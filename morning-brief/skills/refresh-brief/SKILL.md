@@ -13,7 +13,7 @@ A refresh is a checkpoint on today's brief, made when the user asks for one. It 
 
 - `<dir>`: `${user_config.output_dir}` where the host substituted a non-empty value for it; otherwise `${CLAUDE_PLUGIN_DATA}` — the directory the `morning-brief` skill saves to.
 - `<language>`: `${user_config.language}` on the same test; otherwise the language of today's brief.
-- `<areas>`: the areas today's brief is split into, in its order (`morning-brief` skill §Settings). A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals.
+- `<areas>`: the areas of the `morning-brief` skill §Settings, limited to the parts today's brief has and in their order. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals.
 
 ```lean
 /-!

@@ -64,7 +64,7 @@ Today and Ahead carry no verdicts; another person's state appears only beside an
 The brief keeps what a source states apart from this run's own reading, in three standings: stated, proposed, estimate.
 
 - A claim keeps the standing its source gives it.
-- A reading of this run's own is written only where it changes today's act or says which of the user's work a piece of news touches. It is marked as an estimate in `<language>`, beside the observed facts and the source link it rests on. One held weakly says what would settle it.
+- A reading of this run's own is written only where it changes today's act, says which of the user's work a piece of news touches, or places an item or occasion in an area. It is marked as an estimate in `<language>`, beside the observed facts and the source link it rests on. One held weakly says what would settle it.
 - Facts or items placed together invite a relation. It keeps the standing the records give it, and the brief says so where no record states it; a record this run may read that could settle it is read first. Where the run can read for one of several competing claims and not the others, it says so beside them: what reach supplies is not support.
 - An inferred owner, cause, duty, deadline or commitment is never written as fact, and never makes a to-do by itself.
 

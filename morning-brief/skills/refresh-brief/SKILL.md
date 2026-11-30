@@ -150,7 +150,7 @@ end MorningBriefRefreshBrief
 ## Reading
 
 - Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
-- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an item that now passes moves to To-dos in its area's part, and one that no longer holds takes `noLongerOwed`. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
+- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an item that now passes moves to To-dos in its area's part, and one that no longer holds takes `done` where its act was done and `noLongerOwed` otherwise. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
 - A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 
 ## The page

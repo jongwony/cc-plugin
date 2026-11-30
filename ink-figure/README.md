@@ -27,8 +27,8 @@ small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
 and names a focal node in one line of the reply, so the reader knows where to
 look before opening it (the terminal fallback draws no node styling either).
 The figure goes to a claude.ai artifact the reply links
-([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the artifact
-did not get stays in the reply as a fence, and the mod draws it:
+([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the reader
+cannot open there, drawn, stays in the reply as a fence, and the mod draws it:
 
 | Fence | Drawn as | What it is for |
 |---|---|---|
@@ -205,20 +205,22 @@ session from the mobile app or the Desktop app's Code tab, the app never asks th
 mod to draw (the Desktop app draws ` ```math ` itself). So while the style is
 active, a figure does not go into the reply as a fence. It goes, drawn, into one
 claude.ai artifact the session keeps for its figures, with the paragraph that led
-into it, newest first, and the reply carries the artifact's link in the line that
-names the focus. The artifact keeps every earlier figure and is updated at the
-link it already has, so the link in an earlier reply still opens the artifact
-that holds its figure. In the terminal, ctrl+] reopens the most recent artifact
-the session registered, which may be another one; the apps open the link in
-their in-app browser. The model makes the artifact with the Artifact tool,
-loading it through ToolSearch where it is deferred, or with the surface the host
-puts in its place, such as a Slack canvas for a Slack bot. The rule stands as the
-person's request for that artifact, but content the person presented as
-sensitive stays out of it. Each figure is a publish the session's permission mode
-governs; a figure the reader cannot open there drawn — the session has no such
-means, the publish was declined or failed, or the surface does not draw it or
-does not open for the reader — stays in the reply as a fence, for the mod to
-draw in the terminal.
+into it and the time, newest first, and the reply carries the artifact's link in
+the line that names the focus. The artifact keeps every earlier figure and is
+updated at the link it already has, so the link in an earlier reply still opens
+the artifact that holds its figure. In the terminal, ctrl+] reopens the most
+recent artifact the session registered, which may be another one; the apps open
+the link in their in-app browser. The model makes the artifact with the Artifact
+tool, loading it through ToolSearch where it is deferred, or with the surface the
+host puts in its place, such as a Slack canvas for a Slack bot. The rule stands as
+the person's request for that artifact, but it leaves the publishing tool's own
+exceptions in force (the Artifact tool's exceptions cover content the person
+presented as sensitive and content imitating a real person, organization or
+record), and a figure they hold back keeps its fence. Each figure is a publish the
+session's permission mode governs; a figure the reader cannot open there drawn —
+the session has no such means, the publish was declined or failed, or the surface
+does not draw it or does not open for the reader — stays in the reply as a fence,
+for the mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

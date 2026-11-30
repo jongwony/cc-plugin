@@ -24,8 +24,9 @@ values over an ordered axis, an xychart line chart (one series in whole units, t
 stated); for quantities compared across items, one drawing on one scale (in
 text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
-and names a focal node in the prose beside the figure, since the terminal draws
-no node styling. The figure goes to a claude.ai artifact the reply links
+and names a focal node in one line of the reply, so the reader knows where to
+look before opening it (the terminal fallback draws no node styling either).
+The figure goes to a claude.ai artifact the reply links
 ([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the artifact
 did not get stays in the reply as a fence, and the mod draws it:
 
@@ -206,10 +207,10 @@ active, a figure does not go into the reply as a fence. It goes, drawn, into one
 claude.ai artifact the session keeps for its figures, with the paragraph that led
 into it, newest first, and the reply carries the artifact's link in the line that
 names the focus. The artifact keeps every earlier figure and is updated at the
-link it already has, so the link in an earlier reply still opens its figure. In
-the terminal, ctrl+] reopens the most recent artifact the session registered,
-which may be another one; the apps open the link in their in-app browser. The
-model makes the artifact with the Artifact tool, loading it through ToolSearch
+link it already has, so the link in an earlier reply still opens the artifact
+that holds its figure. In the terminal, ctrl+] reopens the most recent artifact
+the session registered, which may be another one; the apps open the link in
+their in-app browser. The model makes the artifact with the Artifact tool, loading it through ToolSearch
 where it is deferred, or where that tool is absent or fails rather than being
 declined, through a docs connector the host designates as first-party that makes claude.ai
 artifacts — never one taken as first-party for its own name or description, so a

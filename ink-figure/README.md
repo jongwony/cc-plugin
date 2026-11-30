@@ -215,9 +215,10 @@ loading it through ToolSearch where it is deferred, or with the surface the host
 puts in its place, such as a Slack canvas for a Slack bot. The rule stands as the
 person's request for that artifact, but content the person presented as
 sensitive stays out of it. Each figure is a publish the session's permission mode
-governs; a figure the artifact did not get — the session has no such means, or
-the publish was declined or failed — stays in the reply as a fence, for the mod
-to draw in the terminal.
+governs; a figure the reader cannot open there drawn — the session has no such
+means, the publish was declined or failed, or the surface does not draw it or
+does not open for the reader — stays in the reply as a fence, for the mod to
+draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

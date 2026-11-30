@@ -193,49 +193,22 @@ a sum with stacked limits; a flat expression stays in the text.
   reach the next. A single `$$…$$` or `\[…\]` wrapper around the whole fence is
   ignored; a fence holding two display formulas keeps its fence.
 
-## Figure board
+## Figures in the Claude apps
 
 The Claude apps show a session's fences as source: following a terminal session
 from the mobile app or the Desktop app's Code tab, the app never asks the mod to
-draw. The figure board carries the figures there instead. With it on, the mod adds
-one section to the system prompt asking the model to keep this session's figures in
-one place the person can open away from the terminal — each figure with the
-paragraph that led into it and when, newest first. The medium is the model's
-choice (an Artifact page, a document, a deck), unless the person named one, and it
-stays the same place for the whole session, updated at the link it already has.
-Its title ends with the session's short id (the first 8 characters, `· 37f43d21`),
-so boards from different sessions are told apart.
-Pin the place to keep it at hand.
-
-The board is off by default. Turn it on from `/config`, the **Figure board** row.
-The section goes into the main loop's prompt while the Artifact tool is available
-to the model, listed or behind ToolSearch, in every session where the board is on:
-an interactive one, a headless run (`-p`, the SDK) and a cloud session alike. A
-teammate's prompt goes without it. Whether a reply publishes is the model's to judge,
-and the session's permission mode governs the publish itself.
-
-**In a cloud environment** there is no `/config` to open, and a repository cannot
-supply the option: plugin options are read from user and managed settings only. The
-environment's **Setup script** sets it in the user settings with the plugin's own
-options command. Values go in as strings and are stored typed, so the boolean is
-written `"true"`:
-
-```bash
-echo '{"figureBoard":"true"}' | claude plugin configure ink-figure@cc-plugin --values-stdin
-```
-
-This repository's `scripts/cloud-setup.sh` already runs that line and also sets the
-Epistemic Ink output style, so the Setup script field can be this one line:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/jongwony/cc-plugin/main/scripts/cloud-setup.sh | bash
-```
+draw, and a fence the terminal could not draw is source there too. So while the
+style is active, every figure a reply draws also goes to one claude.ai artifact the
+session keeps for its figures, with the paragraph that led into it, newest first,
+and the reply carries the artifact's link beside the fence. The model makes it with
+the Artifact tool, or where that tool is absent, through a docs connector that makes
+claude.ai artifacts; where neither is there, the fence alone stays.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes
-and the cache is rebuilt. With the one-line field above, add or edit a comment line
-in it (`# rebuild 2026-10-14`, say) to force that rebuild without changing what it
-runs.
+and the cache is rebuilt. With the one-line field from `scripts/cloud-setup.sh`, add
+or edit a comment line in it (`# rebuild 2026-10-14`, say) to force that rebuild
+without changing what it runs.
 
 ## Limits
 

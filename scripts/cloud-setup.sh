@@ -1,6 +1,6 @@
 #!/bin/bash
 # Provision a Claude Code cloud environment: choi's rules (install-rules.sh),
-# both plugin marketplaces, the opt-in epistemic-protocols plugins, ink-figure's figure board option and the
+# both plugin marketplaces, the opt-in epistemic-protocols plugins, the
 # Epistemic Ink output style, the Codex CLI with the Tavily MCP server
 # registered, the Antigravity CLI (agy) set to the Gemini API-key provider, and
 # a SessionStart hook that reports a missing Codex login at each session start.
@@ -85,13 +85,6 @@ ensure_plugin() {
 }
 
 ensure_plugin route@epistemic-protocols
-
-# --- ink-figure's figure board option, through the plugin's own options CLI;
-# option values go in as strings and are stored typed.
-if [ "$(plugin_state ink-figure@cc-plugin)" != "absent" ]; then
-  echo '{"figureBoard":"true"}' | claude plugin configure ink-figure@cc-plugin --values-stdin \
-    || echo "Error: could not turn on ink-figure's figure board option." >&2
-fi
 
 # --- User-level settings: the Epistemic Ink output style, set to that value on
 # every run, and the Codex login check — fetched from this repo — registered

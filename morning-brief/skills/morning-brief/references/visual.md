@@ -14,7 +14,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - Visual weight follows the action still owed. A finished item recedes; one item's current state is one visual group; the first screen leads with what is still owed.
 - What a judgment needs — time, actor, standing — is on the surface, never only on hover and never only in color, at legible contrast and no smaller than 12px.
 - One period or item set is drawn in one place, once. A figure and the list it pairs with share one order.
-- The page follows the brief's parts (`selection.md` §Shape): one part per area under a heading naming it. An area is shown by that heading and by a text label, never by a status hue; an occasion or item in a figure shared across areas carries its area as a label or glyph.
+- The page follows the brief's parts (`selection.md` §Shape), each under a heading naming its area. An area is shown by that heading and by a text label, never by a status hue; an occasion or item in a figure shared across areas carries its area as a text label.
 - An element, and any relation a figure's layout invites, keep the standing the text gives them, shown by more than color.
 - Before publishing, each item's renderings are compared with its record, and each legend entry with the tokens in use. A disagreement is fixed in the record or in the renderer, never in the one instance. Where the host can show the page, it is looked at once.
 

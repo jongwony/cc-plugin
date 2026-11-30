@@ -15,6 +15,6 @@ No turn waits on an answer before the brief is saved: `/inquire`'s questions are
 
 A candidate is anything that might be the user's open act (`selection.md` §To-do) or an update: news that bears on their projects or on the direction of their work. News and the action it implies are separate candidates, each with its own verdict.
 
-A candidate's source is the record where its current state lives and where the user would act on it, not the message that pointed there. Its area is the area of `<areas>` that its source belongs to. Where the user's instructions do not place that source, this run places it and marks the placement as an estimate (`selection.md` §Statement and estimate).
+A candidate's source is the record where its current state lives and where the user would act on it, not the message that pointed there. A candidate's, an occasion's and a closing line's area is the area of `<areas>` that its source belongs to. Where the user's instructions do not place that source, this run places it and marks the placement as an estimate (`selection.md` §Statement and estimate).
 
 Every candidate is recorded with its source and area, and ends with a verdict and its reason: to-do, push forward, open but not today, update, or drop. A verdict given before the checks is provisional. Every candidate whose verdict places it is shown, and a section of candidates holds no others.

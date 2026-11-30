@@ -212,15 +212,11 @@ the artifact that holds its figure. In the terminal, ctrl+] reopens the most
 recent artifact the session registered, which may be another one; the apps open
 the link in their in-app browser. The model makes the artifact with the Artifact
 tool, loading it through ToolSearch where it is deferred, or with the surface the
-host puts in its place, such as a Slack canvas for a Slack bot. The rule stands as
-the person's request for that artifact, but it leaves the publishing tool's own
-exceptions in force (the Artifact tool's exceptions cover content the person
-presented as sensitive and content imitating a real person, organization or
-record), and a figure they hold back keeps its fence. Each figure is a publish the
-session's permission mode governs; a figure the reader cannot open there drawn —
-the session has no such means, the publish was declined or failed, or the surface
-does not draw it or does not open for the reader — stays in the reply as a fence,
-for the mod to draw in the terminal.
+host puts in its place, such as a Slack canvas for a Slack bot. Each figure is a
+publish the session's permission mode governs; a figure the reader cannot open
+there drawn — the session has no such means, the publish was declined or failed,
+or the surface does not draw it or does not open for the reader — stays in the
+reply as a fence, for the mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

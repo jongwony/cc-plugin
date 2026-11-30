@@ -13,6 +13,7 @@ A refresh is a checkpoint on today's brief, made when the user asks for one. It 
 
 - `<dir>`: `${user_config.output_dir}` where the host substituted a non-empty value for it; otherwise `${CLAUDE_PLUGIN_DATA}` — the directory the `morning-brief` skill saves to.
 - `<language>`: `${user_config.language}` on the same test; otherwise the language of today's brief.
+- `<areas>`: the area parts today's brief has, with any part a checkpoint has added, in their order, each kept whether or not the `morning-brief` skill §Settings still names it. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals or occasions, whatever §Settings names. Otherwise a new arrival's or occasion's area is read from that §Settings as `references/gathering.md` §Candidates states and matched to the part for the same area, however its heading is worded; where §Settings places its source in no area, the run estimates it into one of these parts, the part today's brief already put that source in, where it did, and one whose area has no part goes into a part for that area added after the others.
 
 ```lean
 /-!
@@ -99,7 +100,7 @@ axiom misleads : Context → Item → Bool
 inductive Act
   /-- say why nothing runs: no brief today yet, or no request -/
   | decline
-  /-- re-read every item of the brief at its source, and the day's calendar -/
+  /-- re-read every item of the brief at its source, and the day's occasions -/
   | reread
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
       item whose record moved -/
@@ -148,22 +149,22 @@ end MorningBriefRefreshBrief
 
 ## Reading
 
-- Re-read every item at its source to the latest activity, through the connected tools directly, and the user's calendars for the rest of the day. Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
-- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an item that now passes moves to To-dos, and one that no longer holds takes `noLongerOwed`. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it, and a dropped arrival appears only in the checkpoint block with its reason.
+- Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
+- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an item that now passes moves to To-dos in its area's part, and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
 - A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 
 ## The page
 
-Where the host has an artifact tool and `<dir>/artifact-url` holds today's page, read the record of items that page carries (`references/visual.md` §Figures); where its date is not today, the page is not today's and is not merged into, merge this checkpoint into it — each item's arrival and standing, times, actors — and redraw the whole page from that record: the morning wording and figures are rendered again from it, never patched as HTML fragments. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
+Where the host has an artifact tool and the page at `<dir>/artifact-url` carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it — each item's area, arrival and standing, times, actors — and redraw the whole page from that record: the morning wording and figures are rendered again from it, never patched as HTML fragments. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
 
-- **Top.** A day axis: one lane per item that moved or is still owed, updates included where they moved; a mark at the brief's time and at this checkpoint's; a mark or span where each item moved; and a lane for the day's occasions as the calendar now shows them. Below it, a summary bar with one cell per item in its standing, beside a legend that names each standing with its glyph; what is still owed leads, and the done items are listed under a collapsed "끝난 일 N개" (in the brief's language).
-- **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written beneath it as one group: the label, the time, who acted, and what remains. An arrival goes into the section its verdict gives it, marked with its arrival time; one an earlier checkpoint added stays where that checkpoint put it.
-- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. Opening and Closing lines that restate an item take that item's strike or standing.
+- **Top.** A day axis: one lane per item that moved or is still owed, updates included where they moved; a mark at the brief's time and at this checkpoint's; a mark or span where each item moved; and a lane for the day's occasions as §Reading's re-read now shows them. Below it, a summary bar with one cell per item in its standing, its cells grouped by area in `<areas>` order, beside a legend that names each standing with its glyph; within each area what is still owed leads; every item where `recedes` holds, of every area, is listed under one collapsed "끝난 일 N개" (in the brief's language).
+- **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written beneath it as one group: the label, the time, who acted, and what remains. An arrival is marked with its arrival time where §Reading places it; one an earlier checkpoint added stays where that checkpoint put it.
+- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. Opening and Closing lines that restate an item take that item's strike or standing. A line saying a part or section is empty is reworded once an arrival lands there.
 
 ## The saved file
 
-Append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor, the arrivals with their verdicts (dropped ones with their reason), and closing lines: the as-of time, how far back each read went, what could not be reached, and questions for the user. The morning brief above it is not edited; its checkboxes stay unticked as §Continuity states.
+Append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor and the arrivals with their verdicts (dropped ones with their reason), grouped by area in `<areas>` order; then closing lines: the as-of time, how far back each read went, what could not be reached, and questions for the user, placed as the morning Closing places them (`references/selection.md` §Shape). The morning brief above it is not edited; its checkboxes stay unticked as `references/selection.md` §Continuity states.
 
 ## Reply
 
-The checkpoint's summary — counts by standing, what remains owed today, the arrivals — and the page link.
+The checkpoint's summary — counts by standing, what remains owed today, the arrivals — and the page link, or the saved file's path where no page carries the checkpoint.

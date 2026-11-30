@@ -206,12 +206,16 @@ active, a figure does not go into the reply as a fence. It goes, drawn, into one
 claude.ai artifact the session keeps for its figures, with the paragraph that led
 into it, newest first, and the reply carries the artifact's link in the line that
 names the focus. In the terminal, ctrl+] opens the session's most recent
-artifact; the apps open the link in their in-app browser. The model makes the
+artifact, which is the figures artifact unless the session published another one
+after it; the apps open the link in their in-app browser. The model makes the
 artifact with the Artifact tool, loading it through ToolSearch where it is
 deferred, or where that tool is absent or fails rather than being declined,
-through a docs connector that makes claude.ai artifacts. Each figure is a
-publish the session's permission mode governs; a figure that a denied or failed publish left out of the
-artifact stays in the reply as a fence, for the mod to draw in the terminal.
+through a docs connector the host designates as first-party that makes claude.ai
+artifacts — never one taken as first-party for its own name or description, so a
+figure does not go to a third-party server that claims to make them. Each figure
+is a publish the session's permission mode governs; a figure that a denied or
+failed publish left out of the artifact stays in the reply as a fence, for the
+mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

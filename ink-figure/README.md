@@ -24,8 +24,8 @@ values over an ordered axis, an xychart line chart (one series in whole units, t
 stated); for quantities compared across items, one drawing on one scale (in
 text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
-and names a focal node in the prose beside the figure, since node styling draws
-nothing. The figure goes to a claude.ai artifact the reply links
+and names a focal node in the prose beside the figure, since the terminal draws
+no node styling. The figure goes to a claude.ai artifact the reply links
 ([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the artifact
 did not get stays in the reply as a fence, and the mod draws it:
 
@@ -205,12 +205,13 @@ mod to draw (the Desktop app draws ` ```math ` itself). So while the style is
 active, a figure does not go into the reply as a fence. It goes, drawn, into one
 claude.ai artifact the session keeps for its figures, with the paragraph that led
 into it, newest first, and the reply carries the artifact's link in the line that
-names the focus. In the terminal, ctrl+] opens the session's most recent
-artifact, which is the figures artifact unless the session published another one
-after it; the apps open the link in their in-app browser. The model makes the
-artifact with the Artifact tool, loading it through ToolSearch where it is
-deferred, or where that tool is absent or fails rather than being declined,
-through a docs connector the host designates as first-party that makes claude.ai
+names the focus. The artifact keeps every earlier figure and is updated at the
+link it already has, so the link in an earlier reply still opens its figure. In
+the terminal, ctrl+] reopens the most recent artifact the session registered,
+which may be another one; the apps open the link in their in-app browser. The
+model makes the artifact with the Artifact tool, loading it through ToolSearch
+where it is deferred, or where that tool is absent or fails rather than being
+declined, through a docs connector the host designates as first-party that makes claude.ai
 artifacts — never one taken as first-party for its own name or description, so a
 figure does not go to a third-party server that claims to make them. Each figure
 is a publish the session's permission mode governs; a figure that a denied or

@@ -15,15 +15,20 @@ A Claude Code output style and a mod that draws the figures it writes.
 ## How the style and the mod work together
 
 In every reply while the style is active, not only during a protocol run, it
-reaches for a fence wherever one fits. When the reader's task is taking in
-relations at once — a graph, a flow, states, a sequence, classes, entities — it
-writes a ` ```mermaid ` fence; for measured values over an ordered axis, an
-xychart line chart (one series in whole units, the unit in the title, its scale
+draws a figure wherever one would take load off the reader, without waiting to be
+asked — for instance several relations to hold at once, a flow, states, dependencies, an order,
+a structure, a change to a flow, quantities compared across items. When the
+reader's task is taking in relations at once — a graph, a flow, states, a
+sequence, classes, entities — it writes a ` ```mermaid ` fence; for measured
+values over an ordered axis, an xychart line chart (one series in whole units, the unit in the title, its scale
 stated); for quantities compared across items, one drawing on one scale (in
 text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
-and names a focal node in the prose beside the fence, since node styling draws
-nothing. The mod then draws the fence:
+and names a focal node in one line of the reply, so the reader knows where to
+look before opening it (the terminal fallback draws no node styling either).
+The figure goes to a claude.ai artifact the reply links
+([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the reader
+cannot open there, drawn, stays in the reply as a fence, and the mod draws it:
 
 | Fence | Drawn as | What it is for |
 |---|---|---|
@@ -193,49 +198,37 @@ a sum with stacked limits; a flat expression stays in the text.
   reach the next. A single `$$…$$` or `\[…\]` wrapper around the whole fence is
   ignored; a fence holding two display formulas keeps its fence.
 
-## Figure board
+## Figures in the Claude apps
 
-The Claude apps show a session's fences as source: following a terminal session
-from the mobile app or the Desktop app's Code tab, the app never asks the mod to
-draw. The figure board carries the figures there instead. With it on, the mod adds
-one section to the system prompt asking the model to keep this session's figures in
-one place the person can open away from the terminal — each figure with the
-paragraph that led into it and when, newest first. The medium is the model's
-choice (an Artifact page, a document, a deck), unless the person named one, and it
-stays the same place for the whole session, updated at the link it already has.
-Its title ends with the session's short id (the first 8 characters, `· 37f43d21`),
-so boards from different sessions are told apart.
-Pin the place to keep it at hand.
+The Claude apps show a session's mermaid fences as source: following a terminal
+session from the mobile app or the Desktop app's Code tab, the app never asks the
+mod to draw (the Desktop app draws ` ```math ` itself). So while the style is
+active, a figure does not go into the reply as a fence. It goes, drawn, into one
+claude.ai artifact the session keeps for its figures, with the paragraph that led
+into it and the time, newest first, and the reply carries the artifact's link in
+the line that names the focus. The artifact keeps every earlier figure and is
+updated at the link it already has, so the link in an earlier reply still opens
+the artifact that holds its figure. In the terminal, ctrl+] reopens the most
+recent artifact the session registered, which may be another one; the apps open
+the link in their in-app browser. The model makes the artifact with the Artifact
+tool, loading it through ToolSearch where it is deferred, or with the surface the
+host puts in its place, such as a Slack canvas for a Slack bot. Each figure is a
+publish the session's permission mode governs; a figure the reader cannot open
+there drawn — the session has no such means, the publish was declined or failed,
+or the surface does not draw it or does not open for the reader — stays in the
+reply as a fence, for the mod to draw in the terminal.
 
-The board is off by default. Turn it on from `/config`, the **Figure board** row.
-The section goes into the main loop's prompt while the Artifact tool is available
-to the model, listed or behind ToolSearch, in every session where the board is on:
-an interactive one, a headless run (`-p`, the SDK) and a cloud session alike. A
-teammate's prompt goes without it. Whether a reply publishes is the model's to judge,
-and the session's permission mode governs the publish itself.
-
-**In a cloud environment** there is no `/config` to open, and a repository cannot
-supply the option: plugin options are read from user and managed settings only. The
-environment's **Setup script** sets it in the user settings with the plugin's own
-options command. Values go in as strings and are stored typed, so the boolean is
-written `"true"`:
-
-```bash
-echo '{"figureBoard":"true"}' | claude plugin configure ink-figure@cc-plugin --values-stdin
-```
-
-This repository's `scripts/cloud-setup.sh` already runs that line and also sets the
+A cloud session runs the plugins its environment's setup cache installed, so a new
+ink-figure version reaches cloud sessions only after the Setup script field changes
+and the cache is rebuilt. This repository's `scripts/cloud-setup.sh` sets the
 Epistemic Ink output style, so the Setup script field can be this one line:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jongwony/cc-plugin/main/scripts/cloud-setup.sh | bash
 ```
 
-A cloud session runs the plugins its environment's setup cache installed, so a new
-ink-figure version reaches cloud sessions only after the Setup script field changes
-and the cache is rebuilt. With the one-line field above, add or edit a comment line
-in it (`# rebuild 2026-10-14`, say) to force that rebuild without changing what it
-runs.
+Add or edit a comment line in it (`# rebuild 2026-10-14`, say) to force that
+rebuild without changing what it runs.
 
 ## Limits
 

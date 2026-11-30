@@ -30,7 +30,7 @@ Where a dependency or capability a step names is absent, the run reaches that st
 2. **Candidates.** Record every candidate with a provisional verdict (`references/gathering.md` §Candidates).
 3. **Checks.** Verify each candidate at its source and run the independent checks (`references/selection.md` §Verified, §To-do).
 4. **Compose** the brief (`references/selection.md` §Shape, §Writing, §Statement and estimate), and, where the host has an artifact tool, its page with each section's figures (`references/visual.md`).
-5. **Self-check.** Re-read the draft, and the page's text and figures, against those sections and `references/visual.md`, and against `references/gathering.md` §Candidates and §Boundaries, and fix what departs from them. Confirm that the as-of time is read from the clock now and that every link is to a record this run read.
+5. **Self-check.** Re-read the draft, and the page's text and figures, against those sections and `references/visual.md`, and against `references/gathering.md` §Candidates and §Boundaries below, and fix what departs from them. Confirm that the as-of time is read from the clock now and that every link is to a record this run read.
 6. **Visual page.** Where the host has an artifact tool, publish the self-checked page (`references/visual.md` §Page); otherwise skip this step.
 7. **Save.** Write the brief as markdown to `<dir>/<YYYY-MM-DD>.md`. Where that file already holds refresh checkpoints, keep them below the new brief, each marked superseded, so a later refresh reads them only as candidates.
 8. **Reply** with the brief and the page's link or, where no page carries it, where the saved brief lives.

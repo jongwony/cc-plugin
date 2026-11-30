@@ -13,7 +13,7 @@ A refresh is a checkpoint on today's brief, made when the user asks for one. It 
 
 - `<dir>`: `${user_config.output_dir}` where the host substituted a non-empty value for it; otherwise `${CLAUDE_PLUGIN_DATA}` — the directory the `morning-brief` skill saves to.
 - `<language>`: `${user_config.language}` on the same test; otherwise the language of today's brief.
-- `<areas>`: the area parts today's brief has, in its order, each kept whether or not the `morning-brief` skill §Settings still names it. An arrival's area is read from that §Settings as `references/gathering.md` §Candidates states; an arrival whose area has no part today goes into a part for that area added after the others. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals.
+- `<areas>`: the area parts today's brief has, with any part a checkpoint has added, in their order, each kept whether or not the `morning-brief` skill §Settings still names it. An arrival's area is read from that §Settings as `references/gathering.md` §Candidates states; where §Settings places its source in no area, the run estimates it into one of these parts, and an arrival whose area has no part goes into a part for that area added after the others. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals.
 
 ```lean
 /-!

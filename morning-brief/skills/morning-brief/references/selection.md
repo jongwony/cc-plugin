@@ -32,7 +32,7 @@ Every candidate that could be the user's open act gets an independent check, wha
 
 In this order:
 
-- **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming the area of the item it concerns, or each area it spans; a line about no item names none.
+- **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming the area of the item it concerns, or each area it spans; a line about no item or occasion names none.
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
   - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act.
   - Where there is none, one line says so.

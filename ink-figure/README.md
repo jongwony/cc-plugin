@@ -22,8 +22,10 @@ xychart line chart (one series in whole units, the unit in the title, its scale
 stated); for quantities compared across items, one drawing on one scale (in
 text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
-and names a focal node in the prose beside the fence, since node styling draws
-nothing. The mod then draws the fence:
+and names a focal node in the prose beside the figure, since node styling draws
+nothing. The figure goes to a claude.ai artifact the reply links
+([Figures in the Claude apps](#figures-in-the-claude-apps)); where no artifact can
+be made, the fence stays in the reply and the mod draws it:
 
 | Fence | Drawn as | What it is for |
 |---|---|---|
@@ -195,20 +197,29 @@ a sum with stacked limits; a flat expression stays in the text.
 
 ## Figures in the Claude apps
 
-The Claude apps show a session's fences as source: following a terminal session
-from the mobile app or the Desktop app's Code tab, the app never asks the mod to
-draw, and a fence the terminal could not draw is source there too. So while the
-style is active, every figure a reply draws also goes to one claude.ai artifact the
-session keeps for its figures, with the paragraph that led into it, newest first,
-and the reply carries the artifact's link beside the fence. The model makes it with
-the Artifact tool, or where that tool is absent, through a docs connector that makes
-claude.ai artifacts; where neither is there, the fence alone stays.
+The Claude apps show a session's mermaid fences as source: following a terminal
+session from the mobile app or the Desktop app's Code tab, the app never asks the
+mod to draw (the Desktop app draws ` ```math ` itself). So while the style is
+active, a figure does not go into the reply as a fence. It goes, drawn, into one
+claude.ai artifact the session keeps for its figures, with the paragraph that led
+into it, newest first, and the reply carries the artifact's link in the line that
+names the focus; the apps open the link in their in-app browser. The model makes
+the artifact with the Artifact tool, loading it through ToolSearch where it is
+deferred, or where that tool is absent, through a docs connector that makes
+claude.ai artifacts. Only where neither is there does the figure stay in the reply
+as a fence, for the mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes
-and the cache is rebuilt. With the one-line field from `scripts/cloud-setup.sh`, add
-or edit a comment line in it (`# rebuild 2026-10-14`, say) to force that rebuild
-without changing what it runs.
+and the cache is rebuilt. This repository's `scripts/cloud-setup.sh` sets the
+Epistemic Ink output style, so the Setup script field can be this one line:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jongwony/cc-plugin/main/scripts/cloud-setup.sh | bash
+```
+
+Add or edit a comment line in it (`# rebuild 2026-10-14`, say) to force that
+rebuild without changing what it runs.
 
 ## Limits
 

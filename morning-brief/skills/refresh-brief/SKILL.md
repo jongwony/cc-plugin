@@ -167,4 +167,4 @@ Append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -
 
 ## Reply
 
-The checkpoint's summary — counts by standing, what remains owed today, the arrivals — and the page link.
+The checkpoint's summary — counts by standing, what remains owed today, the arrivals — and the page link, or the saved file's path where no page carries the checkpoint.

@@ -4,7 +4,7 @@ Read at steps 1 and 2 of the procedure, and by the `morning-brief:refresh-brief`
 
 ## What the brief needs established
 
-- **What the user is responsible for**; what that work depends on — the people, upstream projects and services whose change would change it; and what whoever sets its direction, who may be the user alone, is pushing on now. The user's projects are ranked within each of `<areas>` from these only after every connected source has been read: the busiest source is not the most important one.
+- **What the user is responsible for**; what that work depends on — the people, upstream projects and services whose change would change it; and what whoever sets its direction, who may be the user alone, is pushing on now. The user's projects are ranked from these only after every connected source has been read: the busiest source is not the most important one.
 - **What is still open to the user.** Each tool is asked for it directly wherever it can answer, with no date bound; a search the tool supports for the user's own messages, or for messages to them with no reply, counts. A tool that cannot be asked is read back until every exchange where the user was asked or committed to something, and has not since replied, is covered, whatever its date. Where that cannot be completed, the closing names the date reached. The previous brief supplies candidates and never bounds the read.
 - **Updates**, sought by what the user's work depends on, not by where the user speaks.
 - **The calendar**, to a fixed horizon: the next day, and on the week's first brief the rest of the week. Dated events in the user's own records count as occasions too.

@@ -210,14 +210,14 @@ names the focus. The artifact keeps every earlier figure and is updated at the
 link it already has, so the link in an earlier reply still opens the artifact
 that holds its figure. In the terminal, ctrl+] reopens the most recent artifact
 the session registered, which may be another one; the apps open the link in
-their in-app browser. The model makes the artifact with the Artifact tool, loading it through ToolSearch
-where it is deferred, or where that tool is absent or fails rather than being
-declined, through a docs connector the host designates as first-party that makes claude.ai
-artifacts — never one taken as first-party for its own name or description, so a
-figure does not go to a third-party server that claims to make them. Each figure
-is a publish the session's permission mode governs; a figure that a denied or
-failed publish left out of the artifact stays in the reply as a fence, for the
-mod to draw in the terminal.
+their in-app browser. The model makes the artifact with the Artifact tool,
+loading it through ToolSearch where it is deferred, or with the surface the host
+puts in its place, such as a Slack canvas for a Slack bot. The rule stands as the
+person's request for that artifact, but content the person presented as
+sensitive stays out of it. Each figure is a publish the session's permission mode
+governs; a figure the artifact did not get — the session has no such means, or
+the publish was declined or failed — stays in the reply as a fence, for the mod
+to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

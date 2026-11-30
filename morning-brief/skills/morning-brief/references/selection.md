@@ -32,11 +32,11 @@ Every candidate that could be the user's open act gets an independent check, wha
 
 In this order:
 
-- **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming its item's area.
+- **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming the area of the item it concerns, or each area it spans; a line about no item names none.
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
   - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act.
   - Where there is none, one line says so.
-- **One part per area**, in `<areas>` order, under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading, and nothing names an area (`SKILL.md` §Settings).
+- **One part per area**, in `<areas>` order, under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.
 - **Push forward** — each framed as the next step toward what the record shows it serves.
 - **Open, not today** — every open act that is the user's under condition 2 and not owed today. One line each, with the fact that keeps it out of the to-dos. Where its standing has gone stale — past due, nothing waiting — the decision about it is put as a question beside its line.
@@ -46,9 +46,9 @@ In this order:
   - A measured quantity is news only when its change moves the item's standing against the line it is held to.
 - **Today** — the day's occasions from the user's own calendars and records, across every area in one time order, each marked with the area of its source. A conflict among them is stated with the choice it forces.
 - **Ahead** — the next day's shape; on the week's first brief, the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
-- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; questions for the user; and what left the previous brief with no place here, or that none was found. A line about one source sits within the closing, under that source's area; the as-of time and a line that spans areas stay shared.
+- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; questions for the user; and what left the previous brief with no place here, or that none was found. A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 
-Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, in its area's part, with the project it belongs to, where it has one, named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty: each area part's to-dos say so, and an area with no items at all is one line saying so. An empty area, to-dos or today any of whose sources went unread says which went unread, not that it is empty; the closing names those sources.
+Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, in its area's part, with the project it belongs to, where it has one, named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty: each area part's to-dos say so, and an area with no items at all is one line saying so. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
 ## Writing
 

@@ -15,10 +15,12 @@ A Claude Code output style and a mod that draws the figures it writes.
 ## How the style and the mod work together
 
 In every reply while the style is active, not only during a protocol run, it
-reaches for a fence wherever one fits. When the reader's task is taking in
-relations at once — a graph, a flow, states, a sequence, classes, entities — it
-writes a ` ```mermaid ` fence; for measured values over an ordered axis, an
-xychart line chart (one series in whole units, the unit in the title, its scale
+draws a figure wherever one would take load off the reader, without waiting to be
+asked — for instance several relations to hold at once, a flow, states, dependencies, an order,
+a structure, a change to a flow, quantities compared across items. When the
+reader's task is taking in relations at once — a graph, a flow, states, a
+sequence, classes, entities — it writes a ` ```mermaid ` fence; for measured
+values over an ordered axis, an xychart line chart (one series in whole units, the unit in the title, its scale
 stated); for quantities compared across items, one drawing on one scale (in
 text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
@@ -203,11 +205,12 @@ mod to draw (the Desktop app draws ` ```math ` itself). So while the style is
 active, a figure does not go into the reply as a fence. It goes, drawn, into one
 claude.ai artifact the session keeps for its figures, with the paragraph that led
 into it, newest first, and the reply carries the artifact's link in the line that
-names the focus; the apps open the link in their in-app browser. The model makes
-the artifact with the Artifact tool, loading it through ToolSearch where it is
-deferred, or where that tool is absent or cannot add the figure, through a docs
-connector that makes claude.ai artifacts. Each figure is a publish the session's
-permission mode governs; a figure that a denied or failed publish left out of the
+names the focus. In the terminal, ctrl+] opens the session's most recent
+artifact; the apps open the link in their in-app browser. The model makes the
+artifact with the Artifact tool, loading it through ToolSearch where it is
+deferred, or where that tool is absent or fails rather than being declined,
+through a docs connector that makes claude.ai artifacts. Each figure is a
+publish the session's permission mode governs; a figure that a denied or failed publish left out of the
 artifact stays in the reply as a fence, for the mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new

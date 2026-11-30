@@ -24,8 +24,8 @@ text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
 and names a focal node in the prose beside the figure, since node styling draws
 nothing. The figure goes to a claude.ai artifact the reply links
-([Figures in the Claude apps](#figures-in-the-claude-apps)); where no artifact can
-be made, the fence stays in the reply and the mod draws it:
+([Figures in the Claude apps](#figures-in-the-claude-apps)); a figure the artifact
+did not get stays in the reply as a fence, and the mod draws it:
 
 | Fence | Drawn as | What it is for |
 |---|---|---|
@@ -205,9 +205,10 @@ claude.ai artifact the session keeps for its figures, with the paragraph that le
 into it, newest first, and the reply carries the artifact's link in the line that
 names the focus; the apps open the link in their in-app browser. The model makes
 the artifact with the Artifact tool, loading it through ToolSearch where it is
-deferred, or where that tool is absent, through a docs connector that makes
-claude.ai artifacts. Only where neither is there does the figure stay in the reply
-as a fence, for the mod to draw in the terminal.
+deferred, or where that tool is absent or cannot add the figure, through a docs
+connector that makes claude.ai artifacts. Each figure is a publish the session's
+permission mode governs; a figure that a denied or failed publish left out of the
+artifact stays in the reply as a fence, for the mod to draw in the terminal.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

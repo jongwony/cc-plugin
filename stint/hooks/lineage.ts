@@ -85,10 +85,12 @@ export function mark(status: string): string {
   return '●'
 }
 
-/** Cut `text` to `width` cells, counting East Asian wide characters as two. */
+const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Extended_Pictographic}|[\u{20000}-\u{3FFFD}]/u
+
+/** Cut `text` to `width` cells, counting East Asian wide characters and emoji as two. */
 export function fit(text: string, width: number): string {
   if (width <= 0) return ''
-  const cells = (ch: string) => (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/.test(ch) ? 2 : 1)
+  const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
   let used = 0
   let out = ''
   const chars = Array.from(text)

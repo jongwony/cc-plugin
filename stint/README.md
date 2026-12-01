@@ -93,8 +93,8 @@ stint ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)   [펼치�
 ```
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
-(`●` busy, `◐` idle, `○` stopped and dimmed). A session with no Stint relation still shows the
-line, with `없음` and `0`.
+(`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). A session with no Stint
+relation still shows the line, with `없음` and `0`.
 
 The harness records no parent/child relation between Claude sessions, so the skill records it.
 Once a spawn's handshake completes, it runs `scripts/record-lineage.sh <child-sessionId>
@@ -108,7 +108,9 @@ $HOME/.claude/stint/lineage/<parent-sessionId>__<child-sessionId>.json
 The path is fixed under `$HOME/.claude`, not `$CLAUDE_CONFIG_DIR`, so sessions on every account
 share one set of records. The band rereads them at session start, every 30 seconds and after
 each turn, and takes each session's status and name from the session registry
-(`$HOME/.claude/sessions/*.json`); a session without a registry file is drawn as stopped.
+(`$CLAUDE_CONFIG_DIR/sessions/*.json`, or `$HOME/.claude/sessions/*.json` where it is unset;
+another account's `sessions/` is a link to it); a session without a registry file is drawn as
+stopped. A directory that cannot be read leaves the last view standing.
 
 Only local Claude `--bg` Stints spawned through this skill are recorded. Stints spawned before
 this version, or by Codex, have no record and show no relation — nothing is backfilled.

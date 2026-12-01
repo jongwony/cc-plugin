@@ -14,13 +14,11 @@ const REFRESH_MS = 30_000
 // Cells kept clear of the line for its Button.
 const BUTTON_CELLS = 10
 
+// A missing directory holds no records; any other failed listing rejects.
 async function listNames($: EngineInterface, dir: string): Promise<string[]> {
-  try {
-    const entries = await $.fs.list(dir)
-    return entries.filter(e => e.kind === 'file').map(e => e.name)
-  } catch {
-    return []
-  }
+  if (!(await $.fs.exists(dir))) return []
+  const entries = await $.fs.list(dir)
+  return entries.filter(e => e.kind === 'file').map(e => e.name)
 }
 
 async function readText($: EngineInterface, path: string): Promise<string | null> {
@@ -50,7 +48,8 @@ async function load($: EngineInterface): Promise<LineageView> {
 
   const wanted = new Set(edges.flatMap(e => [e.parent, e.child]))
   const live = new Map<string, Live>()
-  const sessionsDir = `${home}/.claude/sessions`
+  const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
+  const sessionsDir = `${configDir === undefined || configDir === '' ? `${home}/.claude` : configDir}/sessions`
   for (const name of await listNames($, sessionsDir)) {
     if (!name.endsWith('.json')) continue
     const text = await readText($, `${sessionsDir}/${name}`)
@@ -62,9 +61,14 @@ async function load($: EngineInterface): Promise<LineageView> {
   return buildView(self, edges, live)
 }
 
+// Only the latest refresh to start may write the view.
+let generation = 0
+
 async function refresh($: EngineInterface): Promise<void> {
+  const mine = ++generation
   try {
     const next = await load($)
+    if (mine !== generation) return
     await update($, view, () => next)
   } catch {
     // An unreadable state leaves the last view standing.

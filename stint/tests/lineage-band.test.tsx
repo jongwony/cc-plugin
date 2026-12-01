@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
+import { fit } from '../hooks/lineage'
+
 const HOME = '/home/t'
 const SELF = '11111111-1111-4111-8111-111111111111'
 const PARENT = '22222222-2222-4222-8222-222222222222'
@@ -17,15 +19,28 @@ const registry = (pid: number, sessionId: string, status: string, name: string) 
   [`${SESSIONS}/${pid}.json`]: JSON.stringify({ pid, sessionId, status, name }),
 })
 
-/** Answers `$.fs`, `$.env` and `$.session.id` from an in-memory tree the test can change. */
-function world(on: On, files: Record<string, string>) {
-  mock.env(on, { HOME })
+const under = (files: Record<string, string>, dir: string) => Object.keys(files).some(p => p.startsWith(`${dir}/`))
+
+/**
+ * Answers `$.fs`, `$.env` and `$.session.id` from an in-memory tree the test can change. A
+ * directory exists while a file lies under it; `gate.list`, when set, runs after each listing
+ * is taken and before it is answered, and may throw or wait.
+ */
+function world(
+  on: On,
+  files: Record<string, string>,
+  env: Record<string, string> = {},
+  gate: { list?: (path: string) => Promise<void> | void } = {},
+) {
+  mock.env(on, { HOME, ...env })
   on('session.id', () => ({ value: SELF }))
-  on('fs.list', (_, e) => {
+  on('fs.exists', (_, e) => ({ value: under(files, e.path!) }))
+  on('fs.list', async (_, e) => {
     const prefix = `${e.path}/`
     const names = Object.keys(files)
       .filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
       .map(p => ({ name: p.slice(prefix.length), kind: 'file' as const, size: files[p]!.length, mtimeMs: 0, isLink: false }))
+    await gate.list?.(e.path!)
     return { value: names }
   })
   on('fs.read', (_, e) => (e.path in files ? { value: files[e.path]! } : { deny: 'ENOENT' }))
@@ -146,4 +161,87 @@ test('a survey holds the band', async ($, on) => {
   const ui = await $.ui.mount({ ...base, props: { ...base.props, hasSurvey: true } })
   expect(await ui.find({ type: 'Text', text: /stint/ })).toBe(undefined)
   await ui.unmount()
+})
+
+test('a listing that fails keeps the last view; a missing directory reads as no records', async ($, on) => {
+  const clock = mock.clock(on)
+  const gate: { list?: (path: string) => void } = {}
+  const files = world(on, { ...edge(SELF, CHILD_A, 'stint::docs-sweep'), ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep') }, {}, gate)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const shown = async () => {
+    const ui = await $.ui.mount(BAND('terminal'))
+    const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+    await ui.unmount()
+    return text
+  }
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  gate.list = path => {
+    if (path === LINEAGE) throw new Error('EACCES')
+  }
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  gate.list = path => {
+    if (path === SESSIONS) throw new Error('EACCES')
+  }
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  gate.list = undefined
+  for (const p of Object.keys(files)) if (p.startsWith(`${LINEAGE}/`)) delete files[p]
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 0')
+})
+
+test('an older refresh that finishes last does not replace a newer view', async ($, on) => {
+  const clock = mock.clock(on)
+  let release: (() => void) | undefined
+  let hold = false
+  const gate = {
+    list: async (path: string) => {
+      if (path !== LINEAGE || !hold) return
+      hold = false
+      await new Promise<void>(r => (release = r))
+    },
+  }
+  const files = world(on, {}, {}, gate)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  hold = true
+  await clock.advance(30_000) // the older refresh lists an empty directory, then waits
+  Object.assign(files, edge(SELF, CHILD_A, 'stint::docs-sweep'), registry(11, CHILD_A, 'idle', 'stint::docs-sweep'))
+  await clock.advance(30_000) // the newer refresh sees the child and writes
+  release?.()
+  await clock.settle()
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  await ui.unmount()
+})
+
+test('the registry is read from CLAUDE_CONFIG_DIR when it is set', async ($, on) => {
+  mock.clock(on)
+  const ALT = '/home/t/.claude-alt'
+  world(
+    on,
+    {
+      ...edge(SELF, CHILD_A, 'stint::docs-sweep'),
+      [`${ALT}/sessions/11.json`]: JSON.stringify({ pid: 11, sessionId: CHILD_A, status: 'busy', name: 'stint::docs-sweep' }),
+    },
+    { CLAUDE_CONFIG_DIR: ALT },
+  )
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  await ui.unmount()
+})
+
+test('fit counts an emoji as two cells', () => {
+  expect(fit('😀', 1)).toBe('…')
+  expect(fit('a😀b', 3)).toBe('a…')
+  expect(fit('a😀b', 4)).toBe('a😀b')
+  expect(fit('가나', 3)).toBe('가…')
 })

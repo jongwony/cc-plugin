@@ -14,28 +14,28 @@ const REFRESH_MS = 30_000
 // Cells kept clear of the line for its Button.
 const BUTTON_CELLS = 10
 
-// A missing directory holds no records; any other failed listing rejects.
-async function listNames($: EngineInterface, dir: string): Promise<string[]> {
+// A missing path reads as `missing`; any other failed read rejects.
+async function unlessMissing<T>($: EngineInterface, path: string, read: () => Promise<T>, missing: T): Promise<T> {
   try {
-    const entries = await $.fs.list(dir)
-    return entries.filter(e => e.kind === 'file').map(e => e.name)
-  } catch (listError) {
-    const isMissing = await $.fs.stat(dir).then(
+    return await read()
+  } catch (readError) {
+    const isMissing = await $.fs.stat(path).then(
       () => false,
       (statError: unknown) => /ENOENT/.test(String(statError)),
     )
-    if (isMissing) return []
-    throw listError
+    if (isMissing) return missing
+    throw readError
   }
 }
 
+async function listNames($: EngineInterface, dir: string): Promise<string[]> {
+  const entries = await unlessMissing($, dir, () => $.fs.list(dir), [])
+  return entries.filter(e => e.kind === 'file').map(e => e.name)
+}
+
 async function readText($: EngineInterface, path: string): Promise<string | null> {
-  try {
-    const text = await $.fs.read(path)
-    return typeof text === 'string' ? text : null
-  } catch {
-    return null
-  }
+  const text = await unlessMissing<unknown>($, path, () => $.fs.read(path), null)
+  return typeof text === 'string' ? text : null
 }
 
 async function load($: EngineInterface): Promise<LineageView> {

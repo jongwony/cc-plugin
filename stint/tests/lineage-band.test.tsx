@@ -21,13 +21,17 @@ const registry = (pid: number, sessionId: string, status: string, name: string) 
 
 const under = (files: Record<string, string>, dir: string) => Object.keys(files).some(p => p.startsWith(`${dir}/`))
 
-type Gate = { list?: (path: string) => Promise<void> | void; stat?: (path: string) => void }
+type Gate = {
+  list?: (path: string) => Promise<void> | void
+  stat?: (path: string) => void
+  read?: (path: string) => void
+}
 
 /**
  * Answers `$.fs`, `$.env` and `$.session.id` from an in-memory tree the test can change. A
  * directory exists while a file lies under it, and a missing one is denied `ENOENT` on list and
  * stat. `gate.list` runs after a listing is taken and before it is answered, and may throw or
- * wait; `gate.stat` runs before a stat is answered, and may throw.
+ * wait; `gate.stat` and `gate.read` run before a stat or a read is answered, and may throw.
  */
 function world(on: On, files: Record<string, string>, env: Record<string, string> = {}, gate: Gate = {}) {
   mock.env(on, { HOME, ...env })
@@ -43,9 +47,13 @@ function world(on: On, files: Record<string, string>, env: Record<string, string
   })
   on('fs.stat', (_, e) => {
     gate.stat?.(e.path!)
+    if (e.path! in files) return { value: { kind: 'file' as const, size: files[e.path!]!.length, mtimeMs: 0, isLink: false } }
     return under(files, e.path!) ? { value: { kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false } } : { deny: 'ENOENT' }
   })
-  on('fs.read', (_, e) => (e.path in files ? { value: files[e.path]! } : { deny: 'ENOENT' }))
+  on('fs.read', (_, e) => {
+    gate.read?.(e.path!)
+    return e.path! in files ? { value: files[e.path!]! } : { deny: 'ENOENT' }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   return files
 }
@@ -201,6 +209,42 @@ test('a listing that fails keeps the last view; a missing directory reads as no 
   for (const p of Object.keys(files)) if (p.startsWith(`${LINEAGE}/`)) delete files[p]
   await clock.advance(30_000)
   expect(await shown()).toContain('↓ children 0')
+})
+
+test('a file that cannot be read keeps the last view; one gone by read time is drawn stopped', async ($, on) => {
+  const clock = mock.clock(on)
+  const gate: Gate = {}
+  const edgeFile = `${LINEAGE}/${SELF}__${CHILD_A}.json`
+  const registryFile = `${SESSIONS}/11.json`
+  const files = world(on, { ...edge(SELF, CHILD_A, 'stint::docs-sweep'), ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep') }, {}, gate)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const shown = async () => {
+    const ui = await $.ui.mount(BAND('terminal'))
+    const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+    await ui.unmount()
+    return text
+  }
+  const denied = (file: string) => (path: string) => {
+    if (path === file) throw new Error('EACCES')
+  }
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  gate.read = denied(registryFile)
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  gate.read = denied(edgeFile)
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  // the child's session exits between the listing and the read
+  gate.read = undefined
+  gate.list = path => {
+    if (path === SESSIONS) delete files[registryFile]
+  }
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 0)')
 })
 
 test('an older refresh that finishes last does not replace a newer view', async ($, on) => {

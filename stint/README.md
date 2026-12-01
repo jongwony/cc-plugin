@@ -113,8 +113,9 @@ another account's `sessions/` is a link to it); a session without a registry fil
 stopped — a child under the name its edge recorded, a parent under the first eight characters
 of its session id. A directory that cannot be read leaves the last view standing.
 
-Only local Claude `--bg` Stints spawned through this skill are recorded. Stints spawned before
-this version, or by Codex, have no record and show no relation — nothing is backfilled.
+Only local Claude `--bg` Stints spawned through this skill are recorded. A Stint spawned before
+this version, or by Codex, has no record of its own parent — nothing is backfilled — while the
+Stints it spawns once updated are recorded.
 
 **Prerequisites**: `bash` and `python3` (the writer), and a Claude Code build with function
 hooks for the band; a build without them ignores `hooks/hooks.json`'s `modules`.

@@ -50,6 +50,8 @@ In this order:
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
+- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections within each part, by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Order and findability).
+
 ## Writing
 
 - An item opens with its point in a short title: an update with what changed; a to-do with the next act given the current state, the person it concerns, and what it is due to where the record shows it. An item the reader can judge from that ends there. Where a record admits more than one way to discharge an obligation, such as delivering or re-dating, the to-do names the obligation and those ways.
@@ -65,6 +67,7 @@ The brief keeps what a source states apart from this run's own reading, in three
 
 - A claim keeps the standing its source gives it.
 - A reading of this run's own is written only where it changes today's act, says which of the user's work a piece of news touches, or places an item or occasion in an area. It is marked as an estimate in `<language>`, beside the observed facts and the source link it rests on. One held weakly says what would settle it.
+- By the user's choice, the morning masthead alone may carry one further estimate: the reading that connects the day's concept to the day's observed situation, for widening the user's vocabulary. It is marked as an estimate beside the facts and source links it rests on, establishes no item's standing, priority, owner, cause, deadline or to-do, and does not extend to the opening, the items or the closing.
 - Facts or items placed together invite a relation. It keeps the standing the records give it, and the brief says so where no record states it; a record this run may read that could settle it is read first. Where the run can read for one of several competing claims and not the others, it says so beside them: what reach supplies is not support.
 - An inferred owner, cause, duty, deadline or commitment is never written as fact, and never makes a to-do by itself.
 

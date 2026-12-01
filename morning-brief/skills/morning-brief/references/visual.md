@@ -10,20 +10,70 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - A figure is drawn only for a relation among items that the text states and its layout does not already show: their order in time, who waits on whom, how measured quantities compare.
 - Where a figure carries values, the page text drops them and keeps what changes the next choice. The page and the saved markdown may differ in wording; the markdown keeps compared values compactly in its text.
 - Values the text compares are drawn as lengths, each value beside its length and the scale stated. Values a figure compares share one unit and the reader's time zone, and each stays on one line. One kind shares one scale in one figure; another kind sits beside as a value or in its own figure. A derived quantity a judgment rests on appears beside its inputs.
-- One record, derived views. The page carries its items' record once, as a data block in its own source, dated with the brief's day: each item with its address, its area where the brief has area parts, marked where that placement is an estimate, arrival, standing, times in the reader's zone, actors and link. The morning build and every refresh write the whole page from that record and the day's checkpoints, in one pass, never by patching HTML fragments. Every place an item appears — a summary cell, a lane mark, a label, a strike-through, a schedule bar — is rendered from the record, never written by hand, and points to the item's address.
+- One record, derived views. The page carries its items' record once, as a data block in its own source, dated with the brief's day: each item with its address, its area where the brief has area parts, marked where that placement is an estimate, arrival, standing, times in the reader's zone, actors and link; the day's section and area `order`; and the `masthead` entry. The morning build and every refresh write the whole page from that record and the day's checkpoints, in one pass, never by patching HTML fragments. Every place an item appears — an index count, a summary cell, a lane mark, a label, a strike-through, a schedule row — is rendered from the record, never written by hand, and points to the item's address.
 - Visual weight follows the action still owed. A finished item recedes; one item's current state is one visual group; the first screen leads with what is still owed.
-- What a judgment needs — time, actor, standing — is on the surface, never only on hover and never only in color, at legible contrast and no smaller than 12px.
+- What a judgment needs — time, actor, standing — is on the surface, never only on hover and never only in color, at legible contrast and no smaller than 12px. Dimmed metadata stays inside that floor.
 - One period or item set is drawn in one place, once. A figure and the list it pairs with share one order.
-- The page follows the brief's parts (`selection.md` §Shape); an occasion or item in a figure shared across areas carries its area as a text label.
+- An occasion or item in a figure shared across areas carries its area as a text label.
 - An element, and any relation a figure's layout invites, keep the standing the text gives them, shown by more than color.
 - Before publishing, each item's renderings are compared with its record, and each legend entry with the tokens in use. A disagreement is fixed in the record or in the renderer, never in the one instance. Where the host can show the page, it is looked at once.
+
+## Layout
+
+- One grid serves every section: a label column sized to the longest section label, and content kept to the running-text measure. Below about 720px the label sits above its content.
+- Sections are separated by space, not by rules running the page's width.
+- Type sets the hierarchy: an upright display face for the masthead and section labels (a script without a true italic is never slanted), a neutral sans for titles and bodies, monospace for times and numbers. Titles are bright, bodies mid-tone, metadata dimmer. No bordered chips or badges.
+- The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once.
+- Inside an area's part, its area is named once by the part's head. In sections that mix areas — the opening, Today, Ahead — each line names its area as a quiet word, as `selection.md` §Shape states.
+- An item's project is a lower-weight tag beside its title. Its links are a source icon with a short target label, the issue key or the document's name, in one dim row.
+- The page carries no checkbox; ticks reach the brief through `morning-brief:refresh-brief`.
+
+## Masthead
+
+- The masthead names the day's overall situation with one concept: a proverb, a lesson or a term, real and of sourced origin, chosen because its meaning names a relation today's records show.
+- A plain, theme-matched panel always shows the date, the as-of time, the concept in the page's strongest type, and one sentence on its origin, with a short gloss of when the term applies where the origin alone leaves that unclear. An artwork's credit sits there too. No text sits over the picture.
+- A disclosure in the same panel, titled "오늘과의 연결 · 추정" in `<language>`, holds the fuller origin and the reading that connects the concept to today: each observed fact with its source link, as `selection.md` §Statement and estimate states for the masthead's estimate. The origin sentence keeps the certainty its own source gives it.
+- The picture depicts the concept's origin, not the work. From about 720px the picture band takes about half the width beside the panel; below that it sits under the panel.
+  - A public-domain artwork is used where its catalog entry supports both its rights status and its tie to the origin, and it stays recognisable in the band's crop. It is fetched once and kept in `<dir>`.
+  - Otherwise the picture is generated from a prompt made only of the public origin scene: no text in the image, a wide aspect for the band, a muted palette clear of the status hues. Nothing of the brief's content enters the prompt.
+  - The picture is kept in `<dir>` beside the day's file, uploaded to the page's own asset store, and held in the record by reference, so a refresh reuses it unchanged.
+- The `masthead` entry carries the concept and its aliases, the origin text and the origin's source, the reading with its facts and source links, the picture's source (artwork title, artist, year and catalog entry, or the generation prompt), and the asset reference.
+- The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per morning: date, concept, aliases, origin source. Terms the user already uses are entered once as known vocabulary, undated. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
+- On a day no concept fits honestly, the panel shows the date and the as-of time beside a neutral band, with no concept, origin or reading. Where the picture cannot be had, the concept and origin stay beside the neutral band, and the closing names the failure once.
+- The masthead is as tall as leaves the opening and today's schedule — on a refresh the overlay too — within a 1440×900 first screen with every disclosure closed.
+
+## Order and findability
+
+- The run orders the sections, and the area parts, by the day's importance (`selection.md` §Shape). Area parts never interleave. Today's schedule normally sits on the first screen: beside the opening where both keep a readable measure, under it otherwise.
+- The record's `order` places every supported section of every area, those with no item this morning included, and gives the day's one area sequence. The index, the parts, and a refresh's summary and lanes all follow that sequence.
+- One index line under the masthead lists the day's sections in their rendered order, each with its count; a section whose sources went unread or were read only in part shows that its coverage is incomplete in place of a count.
+- Section names and ids stay the same every day, derived from area and section.
+
+## Sections
+
+- To-dos and Push forward stay expanded, with the run's offered next step visible.
+- Updates are an unnumbered list: title, project tag and a two-line preview behind a visible control. The preview always keeps an estimate line, and when a dated change lands or since when a state holds.
+- Open, not today is one compact entry per item that may wrap by word: the fact that keeps it out of the to-dos, the stale-item question where it applies, the project tag, the age since its last activity, its marks and its link. Its detail opens on activation.
+- A jump to an item that is finished or no longer owed lands on its struck title and standing line; a jump to any other item opens its detail.
+- An empty section, empty area, empty to-dos and empty Today follow `selection.md` §Shape; where any of their sources went unread or was read in part, the page line says which and how far, not that it is empty.
+- Today's schedule gives each calendar occasion its time range, labels each time from a record as a record time, and states a conflict with the choice it forces.
+- The closing opens with one sentence on provenance, and folds the rest: each source's coverage under its area as `selection.md` §Shape states. An unreached source that qualifies an item's or an area's judgment is also named beside it; one with no item to attach to, and questions only the user can answer, sit above the fold.
+
+## The page's contract with refresh
+
+The page owns its record and these hooks; `morning-brief:refresh-brief` attaches through them and redraws through the page's own renderer.
+
+- Hooks: `data-item="<id>"` on each item, `data-part="title"` and `data-part="detail"` inside it, `data-section="<area>:<section>"` on each section including the line that says it is empty, `data-opening-for="<id>"` on an opening line that restates its item, `data-mention-for="<id>"` on a mention inside a line that states another judgment, and `data-standing-slot` outside any folded body.
+- The root element declares that the page follows this contract. A page without the declaration is a legacy page.
+- In the record, an opening line that restates its item keeps the item's id as its target; a line that states another judgment leaves its target empty and marks its mention inline, and the mention renders as a link to the item with the item's standing beside it. An opening line that says a section is empty marks that area and section in the same way.
+- The renderer renders every item the record holds, a refresh's arrivals included, each at its section's saved place; a section absent in the morning is rendered at its saved place on its first arrival.
 
 ## Page
 
 - Before the page is written, the host's artifact design guidance (the `artifact-design` skill, or the Artifact tool's quickstart) and its `dataviz` skill are loaded where the host offers them, and followed: every figure takes dataviz's method for form, color, marks and labels. Where they are not offered, a figure stays plain and legible.
-- Status colors mark standing only. By the user's choice, and in place of dataviz's status palette, done and done with a remainder take dataviz's categorical slots 3 and 7 (aqua, violet), with each mode's own steps; unchanged, no record and no longer owed take the track neutral. An arrival after the morning is a separate axis: its time tag takes slot 5 (magenta) beside the standing's color, never in place of it. Because that set is not validated for every pair, each standing always carries a glyph and a label beside its color. Any other emphasis takes a neutral or a figure-local accent whose hue stays clear of the status hues. Captions and legends name a meaning beside its swatch, never a color in words. Where dataviz is not offered, the chosen colors still meet text contrast against their surface.
-- Status badges and legends are page-level shared components, defined once. A figure's internals are scoped to that figure, and no class name is shared with page text.
-- Density: figures get a canvas of about 80% of the viewport, and the full width inside the side gutter below about 700px; running text keeps a readable measure of about 68 characters. Body text is 16px at a line height near 1.55, with tight gaps between blocks.
+- Status colors mark standing only. By the user's choice, and in place of dataviz's status palette, done and done with a remainder take dataviz's categorical slots 3 and 7 (aqua, violet), with each mode's own steps; unchanged, no record and no longer owed take the track neutral. An arrival after the morning is a separate axis: its time tag takes slot 5 (magenta) beside the standing's color, never in place of it. Because that set is not validated for every pair, each standing always carries a glyph and a label beside its color. Any other emphasis — the masthead's neutral band and chrome included — takes a neutral or a figure-local accent whose hue stays clear of the status hues; an artwork keeps its own colors. Captions and legends name a meaning beside its swatch, never a color in words. Where dataviz is not offered, the chosen colors still meet text contrast against their surface.
+- Status badges and legends are page-level shared components, defined once. A figure's internals are scoped to that figure. No class name is shared between page text, a figure's internals, layout and standing.
+- Density: the page spans the viewport inside a 16px side gutter; figures get a canvas of about 80% of the viewport, and the full width inside the gutter below about 700px; running text keeps a readable measure of about 68 characters. Body text is 16px at a line height near 1.55, with tight gaps between blocks.
 - A figure stays whole at any width: it re-lays out to fit, without scrolling inside itself or clipping a label.
 - Text wraps where its language breaks: a language read in word units keeps each word whole.
 - One page serves every run, and its address is kept in `<dir>/artifact-url`. The page is a view of this run's brief alone, with the same day's refresh checkpoints laid over it once `morning-brief:refresh-brief` runs: the previous page's content already entered through step 0. After a refusal that hands back the live page, the run publishes this brief whole to the same address; such a refusal is not "cannot write". A new page is made, and its address written, only where none exists at the address or the run cannot write to it.

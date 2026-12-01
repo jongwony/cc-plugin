@@ -10,6 +10,7 @@ with its appropriate home; the user may redirect or decline the offer.
 - **Open decisions:** carry each with its consequence and whether it blocks the merge;
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.
+- **Settled withdrawals:** what the exit's fit pass withdrew, and whether the exit rested on it.
 - **Successor work:** provide each handed-over finding's location and verifying
   evidence as entry points into the work, with its scope/disposition basis.
 - **Directions beyond this unit:** preserve the proposal and falsifier, marked

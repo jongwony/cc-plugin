@@ -115,34 +115,41 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
     simp only [Round.scheduled, hp, schedule] at hx hy
     split at hx <;> simp_all
 
-/-- The fit pass lies outside the round's findings: whatever two clean passes handed back, their
-    decisions included, they give the same exit, the one the rounds read. -/
-theorem fit_outside_round_findings {s : Session} {f g : Fit} (hf : f.clean = true)
-    (hg : g.clean = true) : exitFrom f s = exitFrom g s := by
-  simp only [exitFrom, hf, hg, ite_true]
-
-/-- A pass at the loop's own end, on a head and tree unchanged under it, whose items are all
-    decisions is clean. -/
-private theorem decisions_clean {b : Artifact} {items : List FitItem}
-    (hd : ∀ i ∈ items, ∃ m, i = .decision m) : (Fit.ran b b items).clean = true := by
-  simp only [Fit.clean, beq_self_eq_true, Bool.true_and, Bool.not_eq_eq_eq_not, Bool.not_true,
-    List.any_eq_false]
-  intro i hi
-  obtain ⟨m, rfl⟩ := hd i hi
-  simp [FitItem.withholds]
+/-- The fit pass lies outside the round's findings. The exit reads the pass only through
+    `Fit.clean`: it is `converged` exactly where the pass ran clean and the rounds read `Converged`,
+    and `settled` exactly where the pass ran clean and the rounds read `Settled` but not `Converged`.
+    `Converged` and `Settled` take no fit argument, so no item the pass returns enters a round's
+    reading. -/
+theorem fit_outside_round_findings {s : Session} :
+    (exitAs s = .converged ↔ (fit s).clean = true ∧ Converged s) ∧
+    (exitAs s = .settled ↔ (fit s).clean = true ∧ ¬ Converged s ∧ Settled s) := by
+  unfold exitAs
+  by_cases hc : (fit s).clean = true
+  · by_cases hC : Converged s
+    · simp [hc, hC]
+    · by_cases hS : Settled s
+      · simp [hc, hC, hS]
+      · simp [hc, hC, hS]
+  · simp [hc]
 
 /-- An exit decision the fit pass returned, one that blocks the merge included, leaves a `Converged`
     exit `Converged`. -/
-theorem fit_decisions_keep_converged {s : Session} {b : Artifact} {items : List FitItem}
+theorem fit_decisions_keep_converged {s : Session} {b : Snapshot} {items : List FitItem}
     (hc : Converged s) (hf : fit s = .ran b b items) (hd : ∀ i ∈ items, ∃ m, i = .decision m) :
     exitAs s = .converged := by
-  simp [exitAs, exitFrom, hf, decisions_clean hd, hc]
+  have hclean : (fit s).clean = true := by
+    simp only [hf, Fit.clean, beq_self_eq_true, Bool.true_and, Bool.not_eq_eq_eq_not,
+      Bool.not_true, List.any_eq_false]
+    intro i hi
+    obtain ⟨m, rfl⟩ := hd i hi
+    simp [FitItem.withholds]
+  exact (fit_outside_round_findings.1).2 ⟨hclean, hc⟩
 
 /-- The fit pass never raises an exit: a qualifying exit rests on a fit pass that ran clean and on
     `Converged` or `Settled` as the rounds read it. -/
 theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverged) :
     (fit s).clean = true ∧ (Converged s ∨ Settled s) := by
-  unfold exitAs exitFrom at h
+  unfold exitAs at h
   by_cases hc : (fit s).clean = true
   · refine ⟨hc, ?_⟩
     simp only [hc, ite_true] at h
@@ -153,15 +160,16 @@ theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverg
       · simp [hC, hS] at h
   · simp [hc] at h
 
-/-- The withheld exit: where the fit pass did not run, ran only to report at a stop, saw the head
-    or tree change under it, showed an exit premise false, or discarded a result the exit rested
+/-- The withheld exit: where the fit pass did not run, ran only to report at a stop, saw the
+    snapshot change under it, showed an exit premise false, or discarded a result the exit rested
     on, the exit is `notConverged`. -/
 theorem withheld_exit {s : Session}
-    (h : fit s = .notRun ∨ (∃ items, fit s = .atStop items) ∨ ∃ b a items, fit s = .ran b a items ∧
-      (b ≠ a ∨ .premiseFalse ∈ items ∨ .discarded true ∈ items)) :
+    (h : fit s = .notRun ∨ (∃ b a items, fit s = .atStop b a items) ∨
+      ∃ b a items, fit s = .ran b a items ∧
+        (b ≠ a ∨ .premiseFalse ∈ items ∨ .discarded true ∈ items)) :
     exitAs s = .notConverged := by
   have hc : (fit s).clean = false := by
-    rcases h with h | ⟨items, h⟩ | ⟨b, a, items, hf, hx⟩
+    rcases h with h | ⟨b, a, items, h⟩ | ⟨b, a, items, hf, hx⟩
     · simp [h, Fit.clean]
     · simp [h, Fit.clean]
     · rw [hf]
@@ -173,6 +181,6 @@ theorem withheld_exit {s : Session}
       · have : items.any FitItem.withholds = true :=
           List.any_eq_true.mpr ⟨_, hw, rfl⟩
         simp [Fit.clean, this]
-  simp [exitAs, exitFrom, hc]
+  simp [exitAs, hc]
 
 end ReviewLoop

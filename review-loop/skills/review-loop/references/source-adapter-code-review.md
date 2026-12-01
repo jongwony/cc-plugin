@@ -12,13 +12,22 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   review invocation and determine the contract from its skill expansion and output.
   Mark unknown limits until observed; refresh the affected record fields when runtime
   evidence differs. A contract that cannot be established remains an explicit gap.
-- Pass a designated effort level, with `--max-findings all`, in the form the implementation
-  parses, and read the level actually used from its expansion or output onto the trace. A
-  call that ran at another level than designated, such as a remembered fallback, is a source
-  mismatch under Phase 1.
-- Establish that each review examined the requested local surface before normalizing
-  it. A raw PR number alone addresses remote PR state and can omit local or stacked
-  repairs.
+- Range and intent reach the reviewer only through the skill's args, one string:
+  `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
+  The PR pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
+  landing. The working-tree pointer is the captured base, with each untracked path named.
+  The intent file holds Phase 0's current design-intent bundle, the one the Codex request
+  carries, written to a unique temporary directory (`mktemp -d`).
+- Before normalizing a completed call, confirm from the child's transcript, which the host
+  reference locates, and record on the trace:
+  - the reviewed surface: the diff commands it ran resolve to the designated base and head
+    SHAs, resolved rather than read from an expression's spelling; for working-tree scope,
+    the captured base and the staged, unstaged and untracked changes;
+  - the effort: the level its model requests carry, since one recipe can serve several
+    levels while its expansion's banner names one of them;
+  - the intent read: its tool record reads the intent file.
+
+  Each that differs from the designation is a source mismatch under Phase 1.
 
 Preserve the native result, then normalize only a completed review:
 

@@ -258,6 +258,10 @@ noncomputable def chainOf (s : Session) (f : Finding) : Option Chain :=
 def Spent (s : Session) (f : Finding) : Prop :=
   ∃ c, chainOf s f = some c ∧ c.answer = .spent
 
+/-- The finding is on a chain whose second-link decision is answered and not yet spent. -/
+def Answered (s : Session) (f : Finding) : Prop :=
+  ∃ c, chainOf s f = some c ∧ c.answer = .used
+
 /-- The finding is a chain's second link or later, and the chain's delegated answer is unused. -/
 def SecondLink (s : Session) (f : Finding) : Prop :=
   ∃ c, chainOf s f = some c ∧ c.answer = .unused ∧ 2 ≤ c.links
@@ -335,7 +339,8 @@ inductive Handling
 open Classical in
 /-- A settled drop or carry is relayed. A spent chain is decided. Once the beyond-the-ask list is
     closed, beyond-the-ask work outside its batch that does not block the merge is carried, whatever
-    else holds of it. An open risk and a chain's second link are decided. Every other finding is
+    else holds of it. An open risk and a chain's second link are decided, and so is a link on an
+    answered chain that the answer's direction does not take in. Every other finding is
     repaired or decided on what is still live in it and on whether its side is in scope, whether or
     not a ground settled that it is repaired. -/
 noncomputable def handling (s : Session) (f : Finding) : Handling :=
@@ -347,6 +352,7 @@ noncomputable def handling (s : Session) (f : Finding) : Handling :=
     else if (store s).closed = true ∧ BeyondAsk s f ∧ ¬ InBatch s f ∧ ¬ BlocksMerge s f then
       .relay .carried
     else if RiskOpen s f ∨ SecondLink s f then .decide
+    else if Answered s f ∧ settled s f ≠ some .applied then .decide
     else
       match classOf s f, (provenance s f).side with
       | .judgment, _              => .decide
@@ -361,10 +367,11 @@ inductive Answerer
   | delegable
 
 open Classical in
-/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, and a spent
-    chain take the user's own answer; every other decision may be answered under delegation. -/
+/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, an answered
+    chain and a spent chain take the user's own answer; every other decision may be answered under
+    delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
-  if UserHeld s f ∨ RiskOpen s f ∨ Spent s f then .user else .delegable
+  if UserHeld s f ∨ RiskOpen s f ∨ Answered s f ∨ Spent s f then .user else .delegable
 
 /-! ── APPLY SITES ── -/
 
@@ -727,8 +734,14 @@ scope never becomes a decision, since `handling` applies it.
 `answerer` names who may answer a decision. Where it gives `Answerer.delegable`, the starting
 session may answer under the user's delegation; where it gives `Answerer.user`, only the user's
 own words settle it, and the repairs that do not depend on it go on meanwhile. Each reply says
-whose answer it is, and a person driving the loop directly answers as the user. An answer is
-recorded when it is given, with who answered — the user's words, or the starting session's
+whose answer it is, and a person driving the loop directly answers as the user. When the loop
+records a decision `answerer` makes delegable, the driving session sends it to the starting
+session as a message and goes on without a gate; the answer is carried out on the next apply pass
+that may write it, and the repairs that do not depend on it go on meanwhile. Where no separate
+starting session exists — the driving session is the session the user invoked the loop in, or
+the user drives it directly — there is no one to delegate to: the decision is the user's and goes
+to the exit's decisions, and the driving session never answers its own delegable decision. An
+answer is recorded when it is given, with who answered — the user's words, or the starting session's
 judgment — the ground it cites and the alternatives it set aside; the commits that carry it out
 are attached when they land, and an answer that carries an item may have none.
 
@@ -740,7 +753,11 @@ write, and a delegated answer leaves the count as it was. A chain's first link i
 ordinary `handling`, through Phase 4 step 3. Its second link is the root-or-local decision: remove
 the first addition with the machinery grown around it, or add the next case; it carries its merge
 consequence, and a broken loop addition left in the head blocks the merge. The starting session
-may answer that decision once per chain. Once verification shows that chain's invariant violated,
+may answer that decision once per chain. A link verified on an answered chain before that answer's
+repair lands joins the repair: the writer that carries out the answer takes it in within the
+answered direction, and the loop writes no separate patch and opens no new decision; where it
+cannot be taken in without another direction, the decision on it takes the user's own answer.
+Once verification shows that chain's invariant violated,
 still or again, after that answer's repair, the chain is spent: the loop writes no more on it,
 it goes to the exit's decisions for the user's own answer, flagged merge-blocking where it blocks
 the merge.
@@ -752,9 +769,14 @@ outstanding frozen repairs; each admitted beyond-the-ask repair's scope and comm
 included, and the closed beyond-the-ask list with its batch; each chain by invariant, fix
 predicate and site, with its links, its delegated answer and its carried state; every recorded
 answer with its provenance; the open decisions and outstanding repairs; and a pointer to each
-finding's evidence and provenance. The driving session alone writes it, replacing it atomically,
-and writes a batch closure or a chain's delegated answer before the writer that acts on it is
-dispatched. Working-tree scope keeps no state file: its store — chains, answers and the list —
+finding's evidence and provenance. The driving session writes it by read-modify-write: it
+re-reads the file, applies only this write's event (`Store.step`) to what the file holds now,
+replaces the file atomically, and reads it back to confirm the event took effect — for an answer,
+that the file records this answer, by who gave it and what it says — repeating the cycle where it
+did not. Where the read-back shows another answer already recorded for that decision, the session
+takes the recorded one and dispatches nothing on its own. Two sessions writing in the same
+instant can still lose one write; that race is residual, not a guarantee. A batch closure or a
+chain's answer is written before the writer that acts on it is dispatched. Working-tree scope keeps no state file: its store — chains, answers and the list —
 lives in its invocation, and `Store.step` governs its writes the same way.
 
 ### Scope beyond the ask
@@ -762,8 +784,9 @@ lives in its invocation, and `Store.step` governs its writes the same way.
 A pre-existing-side repair `Licensed` admits under the user's design delegation lands in its own
 commit, and a finding a beyond-the-ask repair induces is beyond-the-ask work too (`BeyondAsk`).
 Beyond-the-ask repairs may ride along while in-scope work is still landing. Once only
-beyond-the-ask work would keep the PR open, the starting session selects one finite batch, which
-is recorded as the list closes before any of it is written; from then on `handling` carries the
+beyond-the-ask work would keep the PR open, the starting session selects one finite batch — a
+delegable decision, sent to it as the Rules say — which is recorded as the list closes before any
+of it is written; from then on `handling` carries the
 beyond-the-ask work outside that batch that does not block the merge to successor work, verified.
 A delegated answer settles direction without reopening the list.
 
@@ -801,9 +824,9 @@ verification evidence.
    For a PR, restore its state file where one exists, from any worktree or clone: the
    rounds it records continue this invocation's trace, and no chain, answer or closed list
    resets. Its open decisions, outstanding repairs and recorded answers stand as it holds
-   them. Where a revision it records — the pre-loop head, a repair commit — is no longer an
-   ancestor of the PR head, present those revisions and stop for recovery direction, as
-   [PR scope](references/pr-scope.md) step 3 does for a broken base. Loop repairs no state
+   them. The revisions it records — the pre-loop head, the landing, repair commits — are
+   evidence pointers, not preconditions; where one is no longer reachable from the
+   reviewed head, the trace notes that once per invocation. Loop repairs no state
    file records, such as those of a loop run before the file existed, are not recovered;
    report that as residual.
 3. For PR repairs, relay an already-settled `head` or `stacked` landing, including a
@@ -884,7 +907,9 @@ invariant and the counterexample, and write the link to its chain before handlin
 This catches insertions and cross-file regressions as well as edits. An independent defect on
 loop-written text is `introduced` and takes ordinary handling at any severity. A finding that
 shows a chain's invariant violated after the chain's delegated answer's repair spends the chain
-(`Event.violate`), written before handling.
+(`Event.violate`), written before handling. A recorded revision is read wherever its object is
+still readable, against the recorded landing head under `stacked`; where it is not, the
+finding's provenance is `indeterminate`, and the loss is residual on the trace and at the exit.
 
 ### Phase 3 — Read the cause and settle disposition
 

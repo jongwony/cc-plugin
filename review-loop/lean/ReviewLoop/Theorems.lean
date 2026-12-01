@@ -248,6 +248,24 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
       · simp [hs, hcc]
       · simp [hs, hcc, hr]
 
+/-- A link on an answered chain is not written on its own: unless the answer's direction settles
+    it as repaired, it is not applied, and any decision on it takes the user's own answer. -/
+theorem answered_link_not_applied_alone {s : Session} {f : Finding} (ha : Answered s f)
+    (hn : settled s f ≠ some .applied) :
+    handling s f ≠ .apply ∧ answerer s f = .user := by
+  refine ⟨?_, by simp [answerer, ha]⟩
+  unfold handling
+  split
+  · simp
+  · simp
+  · by_cases hs : Spent s f
+    · simp [hs]
+    · by_cases hcc : (store s).closed = true ∧ BeyondAsk s f ∧ ¬ InBatch s f ∧ ¬ BlocksMerge s f
+      · simp [hs, hcc]
+      · by_cases hr : RiskOpen s f ∨ SecondLink s f
+        · simp [hs, hcc, hr]
+        · simp [hs, hcc, hr, ha, hn]
+
 /-- Once the beyond-the-ask list is closed, beyond-the-ask work outside the batch that does not
     block the merge is not written, and no decision on it is answered under delegation. -/
 theorem closed_list_writes_nothing_beyond {s : Session} {f : Finding} (h : ClosedCarry s f) :

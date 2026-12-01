@@ -34,7 +34,7 @@ The two seats run through the `codex-plus` and `agy-plus` plugins, and the brief
   - a refuted premise, whichever answers lean on it and however many, is routed by what it changes: where it changes only an assessment — an endorsement's reason is refuted while the draft is right — the assessment is corrected; where the draft is wrong and the fix is factual, the draft is repaired; where the fix turns on the user's choice, it goes to the user as a choice that blocks closing, and the round is not `roundClear`;
   - a premise that cannot be verified goes to the user with the choice it bears on, without blocking closing;
   - a split that survives verification — two grounded positions recommending opposite options — gives the user the alternatives and the trade-off; the facilitator picks neither.
-- **Review.** Whether the host offers a reviewer is settled once, at the consult's start, and recorded; after that, a reviewer that is missing or errors is a failed call. Where the host offers one, once the dispositions are made, write the hand over as a draft, not yet presented, so that its full text is in the session the reviewer reads — on Claude Code, a file beside the raw files written through a tool call whose input carries the whole hand over — and call the reviewer once. Its return is this round's read where the facilitator judges it a review of this round's hand over as written, whole; the read is recorded with this round's brief, and the edits its own points cause do not void it. Any other return — an error, a decline, a cut-off or empty result — is a failed call, made once more; where it fails again, the round is not reviewed, and the hand over says the review failed, describes what the reviewer returned, and asks the user to end the consult or to go on without the review for this round. That answer is not a `Decision` and makes no new brief: going on records this round's review as unavailable, and `stop` is then read on this round. Keep every text the reviewer returns, a failed one included, as received, as its own raw file beside the seats'. A point it raises on the draft is an objection whose source is the reviewer, and goes through Verify and Dispose as a seat's would. A point on the facilitator's own verification, dispositions or account reopens the step it is about: the premise is verified again, the seat's point is disposed of again, or the account is corrected before the hand over goes out. Where the redone step still leaves the facilitator's judgment against a point whose grounds hold, the two positions are a split and go to the user as Dispose's split route has it; the facilitator picks neither. The hand over names the reviewer beside each item it raised or whose route its point changed, and the exit beside each such item it carries. It reads the facilitator's context, so its silence is no evidence for the draft, and agreement between it and the facilitator is not a check. Where the host offers no reviewer, record the review as unavailable.
+- **Review.** Whether the host offers a reviewer is settled once, at the consult's start, and recorded; after that, a reviewer that is missing or errors is a failed call. Where the host offers one, once the dispositions are made, write the hand over as a draft, not yet presented, so that its full text is in the session the reviewer reads — on Claude Code, a file beside the raw files written through a tool call whose input carries the whole hand over — opening with the request to the reviewer to review this round's dispositions, verification and account against the draft and the seats' answers, and call the reviewer once. Its return is this round's read where the facilitator judges it a review of this round's hand over as written, whole; the read is recorded with this round's brief, and the edits its own points cause do not void it. Any other return — an error, a decline, a cut-off or empty result — is a failed call, made once more; where it fails again, the round is not reviewed, and the hand over says the review failed, describes what the reviewer returned, and asks the user to end the consult or to go on without the review for this round. That answer is not a `Decision` and makes no new brief: going on records this round's review as waived on this round's brief, and `stop` is then read on this round. A reviewer call made anywhere else in the consult is kept and its points handled as here, but it is not a round's read. Keep every text the reviewer returns, a failed one included, as received, as its own raw file beside the seats'. A point it raises on the draft is an objection whose source is the reviewer, and goes through Verify and Dispose as a seat's would. A point on the facilitator's own verification, dispositions or account reopens the step it is about: the premise is verified again, the point is disposed of again, or the account is corrected before the hand over goes out. Where the redone step still leaves the facilitator's judgment against a point whose grounds hold, the two positions are a split and go to the user as Dispose's split route has it. The hand over names the reviewer beside each item it raised or whose route its point changed, and the exit carries that mark with each item it hands over; it names no seat. It reads the facilitator's context, so its silence is no evidence for the draft, and agreement between it and the facilitator is not a check. Where the host offers no reviewer, record the review as unavailable.
 - **Hand over.** Present the revised draft, what was applied and on what ground, and each item routed to the user with its reason and what verification found of its premises — the items, not the raw answers of the seats or the reviewer; and any read a seat made beyond the files the brief allows, with what it reached and the kept output file that shows it; where a seat's runtime keeps no record of its reads, say so once for that seat in each hand over; and where the copy check finds that a copy which matched its source at dispatch no longer does, though neither the source nor the facilitator changed it, say that a seat changed it. Where an item is routed to the user or a failed review's question is put, present it with the items and stop for the answer. The user's `Decision`s become the next brief's.
 - **Stop.** End where `stop` holds on the current brief, or where the user ends it, and hand over the `exit`. Each of these makes a new current brief at the moment it is decided, before `stop` is read, so the round that produced it does not stop on the old brief: an applied disposition that changes the draft's text, a factual repair, a copy changed after a brief that supplied it was dispatched, a user's `Decision` at Hand over, and new context bearing on the decision. The advisors then answer the draft as it now stands. Where the exit leaves items the user has not decided, it also gives each seat's raw-answer pointer — its raw files and its session id — and, where any reviewer raw file was kept, the reviewer's raw files, for the user to open on demand.
 - **Delta round.** Where `stop` does not hold, resume the same two sessions with a `DeltaBrief`. Nothing it carries — its free text, its open points and its decisions alike — attributes a point, a verdict or a choice to a seat or the reviewer, or counts agreement: no "you both", no tally, no repeated verdict; a point or decision whose text does is restated without the attribution.
@@ -74,18 +74,21 @@ inductive Source
   | seat (s : Seat)
   | reviewer
 
-/-- The reviewer's read for a round: `unavailable` where the host offers no reviewer, or where the
-    user chose to go on without a review that failed; or `read` with this round's brief, for a
-    return the Review step counts as this round's read. -/
+/-- The reviewer's read for a round: `unavailable` where the host offers no reviewer; `read` with
+    this round's brief, for a return the Review step counts as this round's read; or `waived` with
+    this round's brief, where the user chose to go on without a review that failed. -/
 inductive Review
   | unavailable
   | read (brief : Nat)
+  | waived (brief : Nat)
 
-/-- A round counts as reviewed on its brief where its review is `unavailable` or a read on that
-    brief, as `Review` records them. A read on another brief, or none, does not count. -/
+/-- A round counts as reviewed on its brief where its review is `unavailable`, or a read or a
+    waiver on that brief, as `Review` records them. A read or a waiver on another brief, or none,
+    does not count. -/
 def reviewed (current : Nat) : Option Review → Bool
   | some .unavailable => true
   | some (.read b)    => b == current
+  | some (.waived b)  => b == current
   | none              => false
 
 /-- What an advisor returned for one run: the number of the brief it answered, and its text.
@@ -199,12 +202,12 @@ structure DeltaBrief where
   openPoints     : List Point
   decisions      : List Decision
 
-/-- What the exit hands over: the items still open, each source's raw-answer pointer where any
-    item remains, and the claim. Beside each item the prose names the reviewer where it raised or
-    rerouted it, as the Review step says — outside the `Point`, which reaches the seats
-    source-free. -/
+/-- What the exit hands over: the items still open, each with whether the reviewer is named beside
+    it — where the reviewer raised it or its point changed the item's route — kept outside the
+    `Point`, which reaches the seats source-free; each source's raw-answer pointer where any item
+    remains; and the claim. -/
 structure Exit where
-  toUser : List (Point × Reason)
+  toUser : List (Point × Reason × Bool)
   raw    : List (Source × String)
   claim  : String
 
@@ -212,8 +215,9 @@ structure Exit where
     each seat's raw answers are kept — its raw files and its session id. `reviewerAt`: where the
     reviewer's raw files are kept, `none` where none was kept. The panel's claim is made only where
     the consult stopped; an exit the user called earlier says so instead. -/
-noncomputable def exit (s : Session) (current : Nat) (r : Round) (openItems : List (Point × Reason))
-    (rawAt : Seat → String) (reviewerAt : Option String) : Exit :=
+noncomputable def exit (s : Session) (current : Nat) (r : Round)
+    (openItems : List (Point × Reason × Bool)) (rawAt : Seat → String)
+    (reviewerAt : Option String) : Exit :=
   { toUser := openItems,
     raw := if openItems.isEmpty then []
       else [(.seat .first, rawAt .first), (.seat .second, rawAt .second)] ++

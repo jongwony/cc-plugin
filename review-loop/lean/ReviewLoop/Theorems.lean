@@ -28,7 +28,7 @@ instance instNonemptyNoNew : Nonempty (type_of% @NoNew) := ⟨fun _ _ _ => False
 instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False⟩
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyFit : Nonempty (type_of% @fit) := ⟨fun _ => .notRun⟩
-instance instNonemptyStore : Nonempty (type_of% @store) := ⟨fun _ => ⟨fun _ => none, false⟩⟩
+instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 instance instNonemptyChainKey : Nonempty (type_of% @chainKey) := ⟨fun _ _ => none⟩
 instance instNonemptyInBatch : Nonempty (type_of% @InBatch) := ⟨fun _ _ => False⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ _ => False⟩
@@ -389,6 +389,36 @@ theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
 /-- The beyond-the-ask list closes once: closing a closed list writes nothing. -/
 theorem close_once {st : Store} (h : st.closed = true) : st.step .close = st := by
   simp [Store.step, h]
+
+/-- The store `handling` reads keeps what any prefix of its writes left: whatever was written
+    first, the writes after it take nothing back. -/
+theorem store_keeps_prefix {s : Session} {pre es : List Event} (hw : written s = pre ++ es) :
+    (pre.foldl Store.step Store.empty).Keeps (store s) := by
+  unfold store
+  rw [hw, List.foldl_append]
+  exact Store.keeps_run _ es
+
+/-- A delegated answer written to the store stays consumed in the store `handling` reads, through
+    every later write, a restore among them. -/
+theorem written_answer_stays_consumed {s : Session} {pre es : List Event} {k : String} {c : Chain}
+    (hw : written s = pre ++ es) (hk : (pre.foldl Store.step Store.empty).chains k = some c)
+    (hc : c.answer ≠ .unused) :
+    ∃ c', (store s).chains k = some c' ∧ c'.answer ≠ .unused := by
+  obtain ⟨c', hc', -, hr, -⟩ := (store_keeps_prefix hw).2 k c hk
+  refine ⟨c', hc', fun h => ?_⟩
+  cases ha : c.answer <;> simp_all [ChainAnswer.rank]
+
+/-- A chain spent by any prefix of the writes stays spent in the store `handling` reads: for every
+    finding keyed to it, the loop writes nothing and only the user's own answer settles it. -/
+theorem written_spent_writes_no_more {s : Session} {f : Finding} {pre es : List Event} {k : String}
+    {c : Chain} (hw : written s = pre ++ es) (hk : (pre.foldl Store.step Store.empty).chains k = some c)
+    (hc : c.answer = .spent) (hf : chainKey s f = some k) :
+    handling s f ≠ .apply ∧ answerer s f = .user := by
+  obtain ⟨c', hc', -, hr, -⟩ := (store_keeps_prefix hw).2 k c hk
+  have hsp : c'.answer = .spent := by
+    rw [hc] at hr
+    cases ha : c'.answer <;> simp_all [ChainAnswer.rank]
+  exact spent_chain_writes_no_more ⟨c', by simp [chainOf, hf, hc'], hsp⟩
 
 /-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
     comes to depend on `fit`, or on any judgment not listed below. -/

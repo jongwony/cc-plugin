@@ -152,10 +152,10 @@ inductive Provenance
   | introduced
   /-- absent at base, but an independent condition is jointly necessary -/
   | indeterminate
-  /-- absent at the reviewed artifact captured before the first loop repair (the PR head, or the
-      captured `HEAD` with its working-tree state), and supplied by a loop repair that promised an
-      invariant this finding shows broken; Phase 2 names that repair's commit, the invariant and
-      the counterexample -/
+  /-- absent at the artifact captured before the first loop repair (the PR head, or the tree
+      Phase 0 records for working-tree scope), and supplied by a loop repair that promised an
+      invariant this finding shows broken; Phase 2 names that repair — its commit, or where it has
+      none its apply pass's record on the trace — the invariant and the counterexample -/
   | loopIntroduced
 
 /-- **Your reading** of the captured base for a surviving finding, following moves and renames. -/
@@ -198,29 +198,6 @@ structure Store where
   chains : String → Option Chain
   closed : Bool
 
-/-- **Your reading**: the per-PR state file as Phase 0 restored it and as the driving session has
-    written it since, or, for working-tree scope, the store this invocation keeps; where nothing has
-    been written, a store with no chain and the list open. -/
-axiom store : Session → Store
-
-/-- **Your judgment**: the key of the chain this surviving finding is a link of, or `none`. A
-    `loopIntroduced` finding is a link of the chain of the loop repair Phase 2 names. Once a chain's
-    delegated answer is used, a finding that shows the chain's invariant violated is the chain's by
-    the recurrence rule's invariant identity, even where its counterexample predates the loop. -/
-axiom chainKey : Session → Finding → Option String
-
-/-- The chain this finding is a link of, as the store holds it once Phase 2 has written the link. -/
-noncomputable def chainOf (s : Session) (f : Finding) : Option Chain :=
-  (chainKey s f).bind (store s).chains
-
-/-- The finding is on a chain the loop writes no more on. -/
-def Spent (s : Session) (f : Finding) : Prop :=
-  ∃ c, chainOf s f = some c ∧ c.answer = .spent
-
-/-- The finding is a chain's second link or later, and the chain's delegated answer is unused. -/
-def SecondLink (s : Session) (f : Finding) : Prop :=
-  ∃ c, chainOf s f = some c ∧ c.answer = .unused ∧ 2 ≤ c.links
-
 /-- What the driving session writes to the store. -/
 inductive Event
   /-- Phase 2 verified a loop-introduced link on chain `k`; `beyond` where a beyond-the-ask repair
@@ -256,6 +233,34 @@ def Store.step (st : Store) : Event → Store
     | none   => st
   | .close   => if st.closed then st else { st with closed := true }
   | .restore => st
+
+/-- A store with no chain and the beyond-the-ask list open. -/
+def Store.empty : Store := ⟨fun _ => none, false⟩
+
+/-- **Your reading**: the writes the store records, in order — for PR scope the state file's, the
+    ones Phase 0 restored first; for working-tree scope this invocation's. -/
+axiom written : Session → List Event
+
+/-- The store as its writes leave it. -/
+noncomputable def store (s : Session) : Store := (written s).foldl Store.step Store.empty
+
+/-- **Your judgment**: the key of the chain this surviving finding is a link of, or `none`. A
+    `loopIntroduced` finding is a link of the chain of the loop repair Phase 2 names. Once a chain's
+    delegated answer is used, a finding that shows the chain's invariant violated is the chain's by
+    the recurrence rule's invariant identity, even where its counterexample predates the loop. -/
+axiom chainKey : Session → Finding → Option String
+
+/-- The chain this finding is a link of, as the store holds it once Phase 2 has written the link. -/
+noncomputable def chainOf (s : Session) (f : Finding) : Option Chain :=
+  (chainKey s f).bind (store s).chains
+
+/-- The finding is on a chain the loop writes no more on. -/
+def Spent (s : Session) (f : Finding) : Prop :=
+  ∃ c, chainOf s f = some c ∧ c.answer = .spent
+
+/-- The finding is a chain's second link or later, and the chain's delegated answer is unused. -/
+def SecondLink (s : Session) (f : Finding) : Prop :=
+  ∃ c, chainOf s f = some c ∧ c.answer = .unused ∧ 2 ≤ c.links
 
 /-- **Your judgment**: once the beyond-the-ask list is closed, this finding belongs to the batch
     recorded when it closed. -/
@@ -578,7 +583,7 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
 /-- **Your reading**: the latest round, on the current reviewed artifact, left no repair that is
     settled and writable now unwritten, whether `handling` gave it `Handling.apply` or an answer
     `answerer` admits settled it. A repair whose shape is still open, or whose sites wait on an open
-    decision, is not writable now and stays with that decision. -/
+    decision (`Site.writable` false), is not writable now and stays with that decision. -/
 axiom NoSettledRepair : Session → Prop
 
 /-- **Your reading**: every surfaced finding is dispositioned or left open as a decision
@@ -788,7 +793,9 @@ verification evidence.
 2. Resolve explicit or current-branch PR scope; otherwise use the working tree.
    Capture the resolved diff base SHA and changed-file list. For working-tree scope,
    include staged, unstaged, and recursively enumerated untracked paths, and retain
-   the captured `HEAD` as base even after loop commits. No changes means ask what to
+   the captured `HEAD` as base even after loop commits; record their contents before
+   any loop repair as a tree object, written through a temporary index so the real index
+   stays as it was, which is the artifact `loopIntroduced` reads. No changes means ask what to
    review and stop. For a PR, read [PR scope](references/pr-scope.md) **before the
    first review** for checkout and base preparation, and again before repairs for landing.
    For a PR, restore its state file where one exists, from any worktree or clone: the
@@ -870,9 +877,10 @@ counterexample or a changed dependency, and every new one, however plain it look
 verified against the current artifact before acting. `Refuted` is read from that
 verification; each survivor then takes its `provenance`.
 
-A survivor absent at the reviewed artifact captured before the first loop repair, which a loop repair
-supplies by breaking the invariant that repair promised, is `loopIntroduced`: name the repair's
-commit, the invariant and the counterexample, and write the link to its chain before handling.
+A survivor absent at the artifact captured before the first loop repair, which a loop repair
+supplies by breaking the invariant that repair promised, is `loopIntroduced`, in either scope:
+name the repair — its commit, or where it has none its apply pass's record on the trace — the
+invariant and the counterexample, and write the link to its chain before handling.
 This catches insertions and cross-file regressions as well as edits. An independent defect on
 loop-written text is `introduced` and takes ordinary handling at any severity. A finding that
 shows a chain's invariant violated after the chain's delegated answer's repair spends the chain
@@ -1082,7 +1090,7 @@ Roots: Phase 3 shared-cause reading — each shared cause with the findings it e
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason
-Chains: chains a link was written to this round → links, delegated answer, spent or not (PR scope)
+Chains: chains a link was written to this round → links, delegated answer, spent or not
 Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
 Fit: the exit's fit pass where one ran — its sheet, snapshot before → after, clean or withheld and why

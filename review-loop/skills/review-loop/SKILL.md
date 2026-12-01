@@ -98,7 +98,7 @@ structure Sources where
 
 def Sources.toList (d : Sources) : List Source := d.first :: d.rest
 
-/-- A finding a source reported, or one the loop's own goal reading or fit pass added. -/
+/-- A finding a source reported, or one the loop's own goal reading added. -/
 structure Finding where
   source : Source
   site   : String
@@ -139,8 +139,8 @@ axiom inForce : Session → Option Sources
 
 /-! ── FINDINGS ── -/
 
-/-- **Your judgment**, through `/inquire` on the finding against the current artifact: the
-    artifact refutes it. A refuted finding is dropped with its cited basis and takes no
+/-- **Your judgment**, from verifying the finding against the current artifact under the loop's
+    `/inquire` call: the artifact refutes it. A refuted finding is dropped with its cited basis and takes no
     provenance. -/
 axiom Refuted : Session → Finding → Prop
 
@@ -249,7 +249,7 @@ def scanHolder : Route → Actor
   | .fork => .delegate
   | _     => .drivingSession
 
-/-- Who checks the written sites and reconciles the fit pass's result in Phase 4. -/
+/-- Who checks the written sites in Phase 4. -/
 def writer : Route → Actor
   | .inline => .drivingSession
   | _       => .delegate
@@ -455,6 +455,44 @@ def Settled (s : Session) : Prop :=
   | none   => False
   | some d => Ended s ∧ AllHandled s ∧ Reviewed s d
 
+/-! ── EXIT ── -/
+
+/-- One item the exit's fit pass hands back, as the exit reads it. None is a finding of any round. -/
+inductive FitItem
+  /-- an adaptation that would write the reviewed artifact, which lies outside what the pass may
+      write, so it returned through the pass's `reach`: an exit decision, with its consequence and
+      whether it blocks the merge -/
+  | decision (blocksMerge : Bool)
+  /-- a settled discard, carried out as a recorded withdrawal: the result is no longer relied on.
+      `relied`: the qualifying reading rested on the withdrawn result -/
+  | withdrawal (relied : Bool)
+  /-- it shows a premise of the exit false — a source reviewed the wrong range, say, or a settled
+      repair writable now left unwritten, which the pass reports as this and never as a decision -/
+  | premiseFalse
+
+/-- The exit's fit pass as it stands. -/
+inductive Fit
+  /-- it did not run: an immediate stop or an outside interruption -/
+  | notRun
+  /-- it ran. `before`, `after`: the reviewed artifact — the head SHA, or for working-tree scope the
+      staged, unstaged and untracked state — captured before the pass and read again now -/
+  | ran (before after : Artifact) (items : List FitItem)
+
+/-- **Your reading**: the fit pass run at this exit, on the artifact the latest round reviewed. -/
+axiom fit : Session → Fit
+
+/-- This item withholds a qualifying exit. -/
+def FitItem.withholds : FitItem → Bool
+  | .decision _   => false
+  | .withdrawal r => r
+  | .premiseFalse => true
+
+/-- The fit pass lets the exit stand: it ran, the artifact compares equal before and after it, and
+    nothing it handed back withholds the exit. -/
+def Fit.clean : Fit → Bool
+  | .notRun        => false
+  | .ran b a items => b == a && !(items.any FitItem.withholds)
+
 inductive Exit
   | converged
   /-- not convergence: the loop ends with its decisions handed to the user -/
@@ -464,11 +502,14 @@ inductive Exit
   | notConverged
 
 open Classical in
-/-- How any exit is reported: the user's, a stop, or Phase 5's. An
-    exit before any designation exists, at `Entry.missing` or at the first sources gate, is
-    reported as `Exit.notConverged`. -/
+/-- How any exit is reported: the user's, a stop, or Phase 5's. A qualifying exit needs the fit
+    pass to have run clean; the pass never raises the reading the rounds give. An exit before any
+    designation exists, at `Entry.missing` or at the first sources gate, is reported as
+    `Exit.notConverged`. -/
 noncomputable def exitAs (s : Session) : Exit :=
-  if Converged s then .converged else if Settled s then .settled else .notConverged
+  if (fit s).clean then
+    if Converged s then .converged else if Settled s then .settled else .notConverged
+  else .notConverged
 
 end ReviewLoop
 ```
@@ -490,7 +531,7 @@ round's phase and `schedule` the sources it reviews with. An invocation whose so
 are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works down the frozen set `Round` describes, and its apply pass writes only frozen-set
-repairs, the fit pass's adaptations of them included. Every other finding an A
+repairs. Every other finding an A
 round verifies stays pending, unless `settled` drops or carries it, which is relayed in the round
 that verified it; at the handoff, the frozen repairs still unwritten join them. A pending
 finding is recorded with its verification evidence on that round's `Pending` line. The first
@@ -529,7 +570,9 @@ verification evidence.
    basis, keeping the user's words where they establish direction. Only decisions
    holding independently of current code state enter this design-decision ledger; a
    revised decision supersedes its predecessor, with the retirement on the trace.
-   Where the sources in force are `staged`, read `challenge`.
+   Where the sources in force are `staged`, read `challenge`. Invoke `/inquire` — the
+   skill call itself — once here, at the loop's start, on the change and its harvested
+   ground; Phase 2 verifies every round's findings under that call.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions,
    do-not-reflag instructions, shared-cause hypotheses, and Phase 3 split-consult
@@ -569,9 +612,9 @@ source omitting reach leaves the missing report visible as residual.
 
 ### Phase 2 — Verify and attribute
 
-Invoke `/inquire` — the skill call itself, for every finding however plain it looks — on
-each finding against the current artifact before acting. `Refuted` is read from it; each
-survivor then takes its `provenance`.
+Verify each finding against the current artifact before acting — every finding, however
+plain it looks — under the `/inquire` call Phase 0 made. `Refuted` is read from that
+verification; each survivor then takes its `provenance`.
 
 ### Phase 3 — Read the cause and settle disposition
 
@@ -641,9 +684,13 @@ where that judgment goes, either way it is a plan-level Judgment item, not Mecha
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line.
 An initial uninformed return is absorbed by settled policy. Instance-specific
-dismissals/deferrals never enter reviewer context, so their returns keep that
-disposition and remain residual. A return after a fix was visible or a constituted
-decision conveyed requires diagnosis before the loop ends. A still-self-evident
+dismissals and deferrals never enter reviewer context. A return that matches an earlier
+disposition by claim and failure scenario keeps that disposition and is relayed with a
+pointer to its earlier evidence, once the driving session confirms that the basis it
+cites — the callers, rules and decisions it rests on — still holds on the current
+artifact; where that basis has moved, or the return brings a new counterexample or a
+changed dependency, Phase 2 verifies it afresh. A return after a fix was visible or a
+constituted decision conveyed requires diagnosis before the loop ends. A still-self-evident
 incomplete repair stays Mechanical and is rewritten once in the next apply pass with
 the recurrence history in its hand-off; a recurrence after that diagnosed rewrite
 discredits the Mechanical diagnosis and becomes a decision, showing the repair already
@@ -670,8 +717,7 @@ names; the host reference (for Claude Code, [Claude Code](references/host-claude
 § Writer fork) names the fork mechanism.
 
 A writer returns to the driving session whenever it stops — at a gate it cannot
-settle, before step 4's `/contextualize` call, after which it is resumed with the
-sheet, or at the end of the pass — carrying what Trace and Exit requires of the pass
+settle, or at the end of the pass — carrying what Trace and Exit requires of the pass
 so far, so the driving session records rather than re-derives it.
 
 1. The scan holder scans planned change points, adjacent interactions, and repeated
@@ -702,27 +748,10 @@ so far, so the driving session records rather than re-derives it.
    absence paths included; a check offered as a guard shows that it rejects the failure
    it names. Repair a known discrepancy within the settled disposition and re-check the
    affected bundle before hand-forward; a live judgment returns to Phase 3. Record
-   unavailable checks with their reason and consequence for confidence. The driving
-   session invokes `/contextualize` — the skill call itself, however small the bundle —
-   once on the whole applied bundle against the design-decision ledger and
-   touched-surface conventions.
-5. An adaptation that `/contextualize` actually writes re-enters scan, site screening,
-   sweep, and write verification once. What its sheet hands back as the user's returns
-   to Phase 3, where `handling` reads it; a decision it becomes carries the handling the
-   sheet proposed.
-   Reconcile an already-written adaptation with its settled disposition before hand-forward.
-   A self-evident repair stays within that disposition; a competing repair or a live
-   judgment about evidence support returns to Phase 3 with the current artifact and
-   consequences. A defer or drop verdict states whether the landed effect remains and
-   its authorized basis; the verdict alone does not authorize retaining it. Where the
-   evidence and the user's direction leave what becomes of the landed effect genuinely
-   open, this step holds on one question to the user, whether that effect stays in this
-   unit; the answer, the user's own as for a decision, resumes the
-   step, and an invocation that ends at that gate reports the effect as unresolved. Where either outcome is settled, reconcile the artifact to it and
-   check it. After
-   reconciliation and checks, including explicit unavailable-check limits, the writer
-   commits to the settled landing for PR scope and pushes where that landing has a
-   remote, then returns.
+   unavailable checks with their reason and consequence for confidence.
+5. After the checks, including explicit unavailable-check limits, the writer commits to
+   the settled landing for PR scope and pushes where that landing has a remote, then
+   returns.
 6. After a judgment returned to Phase 3 is settled, resume the pending step in the
    same apply pass with that answer. Where Phase 3 records it as a decision instead, its
    dependent repair is carried unrepaired with it, and the pending step resumes on the
@@ -740,16 +769,41 @@ derivation in its commit message, that message is a fix-status claim under Phase
 the repair commits are judged from their content in the diff as part of the whole range.
 
 These reviews are the next round's: Phase 1's rules for parallel sources and failed
-calls apply to them, and their findings and direction go straight to Phase 2. End where
-`Converged` holds, or where `Settled` holds. The loop
+calls apply to them, and their findings and direction go straight to Phase 2. Where
+`Converged` or `Settled` holds, the exit's fit pass runs before the exit is reported, and
+the loop ends on the exit `exitAs` then reads. The loop
 never merges; the session that started it reads the exit's merge-blocking decisions before
 it does.
 
-Unreached axes, missing reach reports, open deferrals, and explicitly retained
-adaptation effects remain residual; they do not themselves force another round and are
+Unreached axes, missing reach reports, and open deferrals remain residual; they do not themselves force another round and are
 never reported as clearance.
 
 An external interruption supplies no convergence evidence.
+
+### The exit's fit pass
+
+Where `Converged` or `Settled` holds, the driving session invokes `/contextualize` — the
+skill call itself — once, on the artifact the latest round reviewed, against the
+design-decision ledger and touched-surface conventions, before the exit is reported. The
+call states that the reviewed artifact lies outside what this run may write. An
+adaptation that would write it therefore returns through the pass's reach as an exit
+decision with its consequence and merge-blocking flag (`FitItem.decision`); one that
+blocks the merge joins the exit's merge-blocking decisions, a `Converged` exit included.
+A settled discard is carried out as a recorded withdrawal (`FitItem.withdrawal`) and
+reported as a settled withdrawal. A settled repair writable now that the loop left
+unwritten is an exit premise shown false (`FitItem.premiseFalse`), never a decision.
+
+Capture the reviewed head SHA — for working-tree scope, the staged, unstaged and
+untracked state — before the call, and read it again after it (`Fit.ran`). Where
+`Fit.clean` fails, the exit is withheld. A change made under the pass is reverted, after
+which the exit goes out with that pass's sheet, or the next round re-reviews the new
+head. A premise shown false, or a withdrawal the exit rested on, sends the loop to the
+next round under Phase 5, a settled repair still unwritten going to Phase 4 first.
+
+A stop the user makes runs the pass the same way where the stop leaves room for it, and
+the exit report carries its sheet; the pass never raises the exit `exitAs` reads. An
+immediate stop or an outside interruption records that the pass did not run
+(`Fit.notRun`).
 
 ## Trace and Exit
 
@@ -777,8 +831,8 @@ and unavailable-check reasons with that repair's Relay/Gated/Decisions entry; ke
 evidence distinct from the source-reported `Exercised` line. Assign exactly one
 Relay/Gated/Decisions home: Gated where a gate asked the user, epistemic risk gates
 included; Decisions where `handling` recorded one, a later Phase 4 gate's answer
-included. A pending finding's home is `Pending` until the first Phase B round handles it. Record the fit pass as its own entry, with adaptation, any retroactive rejecting verdict, and
-the resulting artifact state and disposition. Preserve write discrepancies and their
+included. A pending finding's home is `Pending` until the first Phase B round handles it.
+Preserve write discrepancies and their
 reconciliation; carried reasons are records, while subsequent reviews detect findings
 fresh.
 
@@ -786,6 +840,8 @@ At every exit, present the exit as `exitAs` reads it, what ended it — the loop
 user's stop, or an outside interruption — and, where a review ran, the reviewed head (or
 working-tree state), the final round's phase and the sources in force, the open decisions
 heaviest consequence first with those that block the merge marked — each decision's consequence and merge-blocking flag
-judged afresh on the final reviewed artifact — and the accumulated dispositions and residual,
-including standing source limits. Read [exit handover](references/exit-handover.md) before
+judged afresh on the final reviewed artifact — the fit pass's sheet: its exit decisions among
+those open decisions, merge-blocking ones marked whatever the exit, its settled withdrawals, and
+the reviewed artifact before and after it, or that the pass did not run — and the accumulated
+dispositions and residual, including standing source limits. Read [exit handover](references/exit-handover.md) before
 offering durable recording.

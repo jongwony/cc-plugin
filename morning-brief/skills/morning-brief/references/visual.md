@@ -20,7 +20,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 
 ## Layout
 
-- One grid serves every section: a short fixed label column, and content kept to the running-text measure. Below about 720px the label sits above its content.
+- One grid serves every section: a short fixed label column, and running text kept to the measure, with figures taking the canvas §Page gives them. Below about 720px the label sits above its content.
 - Sections are separated by space, not by rules running the page's width.
 - Type sets the hierarchy: an upright display face for the masthead and section labels (a script without a true italic is never slanted), a neutral sans for titles and bodies, monospace for times and numbers. Titles are bright, bodies mid-tone, metadata dimmer. No bordered chips or badges.
 - The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once, naming the previous brief as what it compares against.

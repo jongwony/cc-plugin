@@ -37,7 +37,8 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
     levels while its expansion's banner names one of them;
   - the intent read: its tool record reads the intent file.
 
-  Each that differs from the designation is a source mismatch under Phase 1.
+  Each that differs from the designation, or that the transcript cannot confirm, is a source
+  mismatch under Phase 1.
 
 Preserve the native result, then normalize only a completed review:
 

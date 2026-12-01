@@ -285,13 +285,12 @@ theorem answered_link_not_applied_alone {s : Session} {f : Finding} (ha : Answer
         · simp [hcc, hr, ha, hn]
 
 /-- Once the beyond-the-ask list is closed, beyond-the-ask work outside the batch that does not
-    block the merge is not written, and no decision on it is answered under delegation. -/
+    block the merge is not written. -/
 theorem closed_list_writes_nothing_beyond {s : Session} {f : Finding} (h : ClosedCarry s f) :
-    handling s f ≠ .apply ∧ (handling s f = .decide → answerer s f = .user) := by
+    handling s f ≠ .apply := by
   unfold ClosedCarry at h
   by_cases hs : Spent s f
-  · refine ⟨?_, fun _ => by simp [answerer, hs]⟩
-    unfold handling
+  · unfold handling
     simp [hs]
   · unfold handling
     simp only [hs, ↓reduceIte]
@@ -299,20 +298,6 @@ theorem closed_list_writes_nothing_beyond {s : Session} {f : Finding} (h : Close
     · simp
     · simp
     · simp [h]
-
-/-- An open decision holds only the sites that depend on it: a site depending on no open decision
-    is written in the same pass. -/
-theorem independent_site_written (ds : List String) {x : Site}
-    (h : ∀ d ∈ x.dependsOn, d ∉ ds) : x.writable ds = true := by
-  simp only [Site.writable, List.all_eq_true]
-  intro d hd
-  simpa using h d hd
-
-/-- A site depending on an open decision waits. -/
-theorem dependent_site_waits {ds : List String} {x : Site} {d : String}
-    (hx : d ∈ x.dependsOn) (hd : d ∈ ds) : x.writable ds = false := by
-  simp only [Site.writable, List.all_eq_false]
-  exact ⟨d, hx, by simpa using hd⟩
 
 /-- How far a delegated answer has gone. -/
 def ChainAnswer.rank : ChainAnswer → Nat

@@ -33,7 +33,7 @@ flowchart LR
   W -->|its points| RP["Points on the draft verified and disposed, a questioned step of the facilitator's redone, a dispute it still holds to the user as a split"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
-  W -->|failed twice, disclosed in the hand-over| H
+  W -->|failed twice, disclosed in the hand-over, with any points it carries| RP
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number] --> P

@@ -99,7 +99,7 @@ theorem keepsOpen_ignores_sources (s : Session) {o₁ o₂ : Objection}
 
 /-- Where the consult stopped, the exit makes the panel's claim. -/
 theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true) :
     (exit s cur r items rawAt reviewerAt).claim =
       "this panel raised no new grounded objection to the current brief in this material" := by
@@ -107,7 +107,7 @@ theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round}
 
 /-- Where the consult did not stop, the exit says that it ended before a stopping round. -/
 theorem exit_claim_early {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = false) :
     (exit s cur r items rawAt reviewerAt).claim =
       "the consult ended before a round on the current brief stopped it" := by
@@ -115,7 +115,7 @@ theorem exit_claim_early {s : Session} {cur : Nat} {r : Round}
 
 /-- A round that is not `roundClear` never issues the panel's claim. -/
 theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {reviewerAt : Option String} (h : roundClear s r.view = false) :
     (exit s cur r items rawAt reviewerAt).claim =
       "the consult ended before a round on the current brief stopped it" :=
@@ -123,14 +123,14 @@ theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round}
 
 /-- The exit hands over exactly the open items it is given. -/
 theorem exit_hands_over {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {reviewerAt : Option String} :
     (exit s cur r items rawAt reviewerAt).toUser = items := rfl
 
 /-- Where open items remain, the exit gives both seats' raw-answer pointers, then the reviewer's
     where any reviewer raw file was kept. -/
 theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {reviewerAt : Option String} (h : items ≠ []) :
     (exit s cur r items rawAt reviewerAt).raw =
       [(.seat .first, rawAt .first), (.seat .second, rawAt .second)] ++
@@ -139,7 +139,7 @@ theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round}
 
 /-- Where open items remain and a reviewer raw file was kept, its pointer is in the exit. -/
 theorem exit_raw_reviewer {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
+    {items : List ExitItem}
     {rawAt : Seat → String} {p : String} (h : items ≠ []) :
     (.reviewer, p) ∈ (exit s cur r items rawAt (some p)).raw := by
   simp [exit, h]

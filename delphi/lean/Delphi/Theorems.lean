@@ -150,7 +150,7 @@ theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List (Poi
     {rawAt : Seat → String} {reviewerAt : Option String} : (exit s cur r items rawAt reviewerAt).toUser = items := rfl
 
 /-- Where open items remain, the exit gives both seats' raw-answer pointers, then the reviewer's
-    where it read any round of the consult. -/
+    where any reviewer raw file was kept. -/
 theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
     {rawAt : Seat → String} {reviewerAt : Option String} (h : items ≠ []) :
     (exit s cur r items rawAt reviewerAt).raw =
@@ -158,7 +158,7 @@ theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List (
         (reviewerAt.map (Source.reviewer, ·)).toList := by
   simp [exit, h]
 
-/-- Where open items remain and the reviewer read any round, its raw pointer is in the exit. -/
+/-- Where open items remain and a reviewer raw file was kept, its pointer is in the exit. -/
 theorem exit_raw_reviewer {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
     {rawAt : Seat → String} {p : String} (h : items ≠ []) :
     (.reviewer, p) ∈ (exit s cur r items rawAt (some p)).raw := by

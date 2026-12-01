@@ -36,7 +36,7 @@ In this order:
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
   - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act.
   - Where there is none, one line says so.
-- **One part per area**, in `<areas>` order, under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
+- **One part per area**, by default in `<areas>` order (**Order** below), under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.
 - **Push forward** — each framed as the next step toward what the record shows it serves.
 - **Open, not today** — every open act that is the user's under condition 2 and not owed today. One line each, with the fact that keeps it out of the to-dos. Where its standing has gone stale — past due, nothing waiting — the decision about it is put as a question beside its line.
@@ -50,7 +50,7 @@ In this order:
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
-- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections within each part, by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Order and findability).
+- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — those within each part, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Order and findability).
 
 ## Writing
 

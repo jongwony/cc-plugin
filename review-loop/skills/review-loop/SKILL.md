@@ -307,8 +307,8 @@ axiom Full : Session → Round → Source → Prop
     over; its later return is not new and preserves the disposition. -/
 axiom NoNew : Session → Round → Source → Prop
 
-/-- **Your reading**: findings of this source's return in this round, new as `NoNew` reads it,
-    survive verification. -/
+/-- **Your reading**: at least one finding of this source's return in this round, new as `NoNew`
+    reads it, survives verification. -/
 axiom Held : Session → Round → Source → Prop
 
 /-- This source's return in this round is usable and a full review of the round's artifact. -/
@@ -320,7 +320,8 @@ def Round.clear (s : Session) (r : Round) (x : Source) : Prop := r.full s x ∧ 
 /-- **Your judgment**, at Phase 0 from the change and its harvested intent, and again on the first
     A round's verified findings before its apply pass: the change carries an invariant in dispute,
     or a consequential risk that a second reviewer should challenge before the first edit. Where
-    it holds on that second reading, the first A round runs no apply pass. -/
+    it holds on that second reading, the first A round runs no apply pass. After round 1 it keeps
+    its round-1 reading; a later dispute reaches `otherJudgment`. -/
 axiom challenge : Session → Bool
 
 /-- What an A round leaves, read at its end. Claude's first review is round 1's Claude review
@@ -330,7 +331,7 @@ axiom challenge : Session → Bool
     full Claude review (`Full`) of a head carrying it no longer returns its defect, so the round
     that writes a repair leaves it outstanding until the next A round's review. The count is of
     outstanding steps: a frozen repair counts 2 until it is written, 1 once written until
-    discharged, and 0 once discharged or once a Phase 4 step 2 answer defers or drops it.
+    discharged, and 0 once discharged or once a Phase 4 step 2 answer or step 5 verdict defers or drops it.
     `before`: the count the previous A round left, twice the frozen set in the first A round.
     `after`: the count at the end of the round. A round without Claude's review writes no frozen
     repair and changes no count, and before Claude's first review fixes the frozen set the count
@@ -528,8 +529,7 @@ verification evidence.
    basis, keeping the user's words where they establish direction. Only decisions
    holding independently of current code state enter this design-decision ledger; a
    revised decision supersedes its predecessor, with the retirement on the trace.
-   Where the sources in force are `staged`, read `challenge` from the change and that intent,
-   and again on the first A round's verified findings before its apply pass.
+   Where the sources in force are `staged`, read `challenge`.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions,
    do-not-reflag instructions, shared-cause hypotheses, and Phase 3 split-consult
@@ -731,10 +731,10 @@ so far, so the driving session records rather than re-derives it.
 ### Phase 5 — Re-review and stop on evidence
 
 When the processed round has not reached an end below, a settled repair the round handles
-still unwritten goes to Phase 4 first; then refresh changed files and
+still unwritten goes to Phase 4 first, where Phase 4 runs an apply pass; then refresh changed files and
 design intent and obtain a **full** re-review from each source the next round schedules,
 including after dispositions that landed no edit. For PR scope, use the re-review pointer supplied
-by [PR scope](references/pr-scope.md). Where the ledger convention puts a repair's
+by [PR scope](references/pr-scope.md), or the reviewed pointer where no repair has landed since the review. Where the ledger convention puts a repair's
 derivation in its commit message, that message is a fix-status claim under Phase 0 rule
 5: point the re-review at the ledger through the pre-repair range only, and state that
 the repair commits are judged from their content in the diff as part of the whole range.
@@ -757,8 +757,8 @@ Present each round's trace and continue without a gate:
 
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
-Challenge: `challenge` readings and their basis — Phase 0's, and the second on the first A round's verified findings (round 1, where the sources in force are staged)
-Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed), or `no Claude review` where the round's `Call:` line shows Claude's call gave none (Phase A rounds only)
+Challenge: `challenge` readings and their basis (round 1, where the sources in force are staged)
+Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed), marked `no Claude review` where the round's `Call:` line shows Claude's call gave none (Phase A rounds only)
 Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

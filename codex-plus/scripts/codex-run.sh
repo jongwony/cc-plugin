@@ -42,6 +42,7 @@ SESSION_ID=""
 CWD=""
 OUTPUT_FILE=""
 TIER=""
+NO_SUBAGENTS=""
 
 usage() {
   cat <<'USAGE'
@@ -86,6 +87,11 @@ Options:
   -o, --output-last-message FILE
                          Also write codex's final message to FILE (deterministic
                          capture, decoupled from stdout banner noise)
+      --no-subagents     Run without the sub-agents codex would otherwise spawn
+                         on its own (sets agents.enabled=false). Pass it again
+                         on resume where the session started with it. The
+                         codex CLI check it needs: the codex skill's Quick
+                         Reference, "No self-spawned sub-agents"
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -124,6 +130,7 @@ while [[ $# -gt 0 ]]; do
     -C|--cwd) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; CWD="$2"; shift 2 ;;
     -S|--session-id) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; SESSION_ID="$2"; shift 2 ;;
     -o|--output-last-message) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; OUTPUT_FILE="$2"; shift 2 ;;
+    --no-subagents) NO_SUBAGENTS=1; shift ;;
     -h|--help) usage 0 ;;
     -*) echo "Unknown option: $1" >&2; usage 1 ;;
     *) [[ -z "${PROMPT_FILE:-}" ]] || { echo "Error: only one prompt file is accepted, got \"$PROMPT_FILE\" and \"$1\"" >&2; usage 1; }; PROMPT_FILE="$1"; shift ;;
@@ -177,6 +184,7 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 # config key rather than a flag, so a resumed turn has to be handed it again for
 # the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
+[[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 if [[ -n "$SESSION_ID" ]]; then
   # A resumed turn does NOT inherit the session's model or effort. codex reads
   # both from the flags and config in force at resume time, so passing nothing

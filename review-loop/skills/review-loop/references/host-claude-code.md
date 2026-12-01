@@ -15,11 +15,14 @@ not the model name or the presence of a plugin directory alone.
   source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and
   local configuration its wrapper runs. This is an external CLI review, regardless of
-  which model drives Claude Code.
+  which model drives Claude Code. It is available only where codex-plus is 3.1.3 or
+  later and the `codex` CLI passes the check the codex-plus `codex` skill names for
+  `--no-subagents`.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex
-  session through codex-plus, or for `code-review` an isolated subagent given the
+  session through codex-plus with `--no-subagents -s read-only -C` the reviewed
+  checkout, like the review call, or for `code-review` an isolated subagent given the
   review pointer, intent, and the consult's question, since the review skill's report
   has no place for its answer.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the

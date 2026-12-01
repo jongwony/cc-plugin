@@ -19,7 +19,8 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   change's size and risk, and that chosen level is the designation the effort check
   compares against.
   The pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
-  landing of PR scope. This contract does not yet establish a working-tree pointer.
+  landing of PR scope. For working-tree scope, the args carry the working-tree pointer;
+  establish that each review examined the requested local surface before normalizing it.
   The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
   current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
   calibration, and on a re-review Phase 5's ledger statement; it is written to a unique

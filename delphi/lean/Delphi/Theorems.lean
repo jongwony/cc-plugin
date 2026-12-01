@@ -26,7 +26,7 @@ theorem answered_none (cur : Nat) : answered cur none = false := rfl
 theorem stop_on_current {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
     r.brief = cur := by
   simp [stop, Round.view] at h
-  exact h.1.1.1.1.1
+  exact h.1.1.1.1
 
 /-- The consult stops only on a round where both seats answered the current brief. -/
 theorem stop_needs_both {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
@@ -34,7 +34,7 @@ theorem stop_needs_both {s : Session} {cur : Nat} {r : Round} (h : stop s cur r 
   have hd := stop_on_current h
   simp [stop, Round.view, Round.complete] at h
   subst hd
-  exact h.1.1.1.1.2
+  exact h.1.1.1.2
 
 /-- A round in which a seat has not answered its brief never stops the consult. -/
 theorem unanswered_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.complete = false) :
@@ -45,29 +45,6 @@ theorem unanswered_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.comp
 theorem stale_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.brief ≠ cur) :
     stop s cur r = false := by
   simp [stop, Round.view, h]
-
-/-- The consult stops only on a round reviewed on its brief: a read or a waiver recorded on that
-    brief, or `unavailable`. -/
-theorem stop_needs_review {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
-    reviewed r.brief r.review = true := by
-  simp [stop, Round.view] at h
-  exact h.1.1.1.2
-
-/-- A round not reviewed on its brief — no read, no waiver and no `unavailable`, or a read or a
-    waiver on another brief — never stops the consult. -/
-theorem unreviewed_never_stops {s : Session} {cur : Nat} {r : Round}
-    (h : reviewed r.brief r.review = false) : stop s cur r = false := by
-  simp [stop, Round.view, h]
-
-/-- A reviewer's read on another brief does not clear this one. -/
-theorem stale_review_never_stops {s : Session} {cur : Nat} {r : Round} {b : Nat}
-    (hr : r.review = some (.read b)) (hb : b ≠ r.brief) : stop s cur r = false :=
-  unreviewed_never_stops (by simp [reviewed, hr, hb])
-
-/-- A waiver on another brief does not clear this one. -/
-theorem stale_waiver_never_stops {s : Session} {cur : Nat} {r : Round} {b : Nat}
-    (hr : r.review = some (.waived b)) (hb : b ≠ r.brief) : stop s cur r = false :=
-  unreviewed_never_stops (by simp [reviewed, hr, hb])
 
 /-- A round that is not `roundClear` — a pending choice that blocks closing, unfinished
     verification, an answer that does not evaluate the brief — never stops the consult, even with
@@ -103,8 +80,7 @@ theorem stop_nothing_open {s : Session} {cur : Nat} {r : Round} (h : stop s cur 
   simpa using this
 
 /-- Whether a round stops depends only on its source-free view: two rounds with the same brief,
-    the same completeness, the same review status and the same points stop alike, whichever
-    sources raised the points. -/
+    the same completeness and the same points stop alike, whichever sources raised the points. -/
 theorem stop_depends_on_view (s : Session) (cur : Nat) {r₁ r₂ : Round}
     (h : r₁.view = r₂.view) : stop s cur r₁ = stop s cur r₂ := by
   simp only [stop, h]
@@ -121,39 +97,13 @@ theorem keepsOpen_ignores_sources (s : Session) {o₁ o₂ : Objection}
     (h : o₁.point = o₂.point) : keepsOpen s o₁.point = keepsOpen s o₂.point := by
   rw [h]
 
-/-- A host with no reviewer never blocks: a round recorded as `unavailable` stops exactly as the
-    same round would with a reviewer that read its brief. -/
-theorem unavailable_never_blocks (s : Session) (cur : Nat) (r : Round) :
-    stop s cur { r with review := some .unavailable } =
-      stop s cur { r with review := some (.read r.brief) } := by
-  apply stop_depends_on_view
-  simp [Round.view, Round.complete, reviewed]
-
 /-- Where the consult stopped, the exit makes the panel's claim. -/
 theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round}
     {items : List (Point × Reason × Bool)}
-    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true)
-    (hr : ∀ b, r.review ≠ some (.waived b)) :
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true) :
     (exit s cur r items rawAt reviewerAt).claim =
       "this panel raised no new grounded objection to the current brief in this material" := by
-  simp only [exit, h, ite_true]
-  cases hrv : r.review with
-  | none => rfl
-  | some v =>
-    cases v with
-    | unavailable => rfl
-    | read b => rfl
-    | waived b => exact absurd hrv (hr b)
-
-/-- Where the consult stopped on a round whose review was waived, the claim says so. -/
-theorem exit_claim_waived {s : Session} {cur : Nat} {r : Round}
-    {items : List (Point × Reason × Bool)}
-    {rawAt : Seat → String} {reviewerAt : Option String} {b : Nat} (h : stop s cur r = true)
-    (hr : r.review = some (.waived b)) :
-    (exit s cur r items rawAt reviewerAt).claim =
-      "this panel raised no new grounded objection to the current brief in this material; " ++
-        "the outside review of this round was waived" := by
-  simp [exit, h, hr, panelClaim]
+  simp [exit, h]
 
 /-- Where the consult did not stop, the exit says that it ended before a stopping round. -/
 theorem exit_claim_early {s : Session} {cur : Nat} {r : Round}

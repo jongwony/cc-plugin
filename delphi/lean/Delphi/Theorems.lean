@@ -106,7 +106,8 @@ theorem stop_depends_on_view (s : Session) (cur : Nat) {r₁ r₂ : Round}
 
 /-- The disposition of an objection is independent of its `sources` field. It is not
     independence from the session, which the judgment also reads. -/
-theorem dispose_ignores_sources (s : Session) {o₁ o₂ : Objection} (h : o₁.point = o₂.point) :
+theorem dispose_ignores_sources (s : Session) {o₁ o₂ : Objection}
+    (h : o₁.point = o₂.point) :
     dispose s o₁.point = dispose s o₂.point := by
   rw [h]
 
@@ -147,7 +148,8 @@ theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round} {items : List (Po
 
 /-- The exit hands over exactly the open items it is given. -/
 theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Seat → String} {reviewerAt : Option String} : (exit s cur r items rawAt reviewerAt).toUser = items := rfl
+    {rawAt : Seat → String} {reviewerAt : Option String} :
+    (exit s cur r items rawAt reviewerAt).toUser = items := rfl
 
 /-- Where open items remain, the exit gives both seats' raw-answer pointers, then the reviewer's
     where any reviewer raw file was kept. -/
@@ -166,7 +168,8 @@ theorem exit_raw_reviewer {s : Session} {cur : Nat} {r : Round} {items : List (P
 
 /-- Where no open item remains, the exit gives no raw-answer pointer. -/
 theorem exit_no_raw_when_closed {s : Session} {cur : Nat} {r : Round}
-    {rawAt : Seat → String} {reviewerAt : Option String} : (exit s cur r [] rawAt reviewerAt).raw = [] := by
+    {rawAt : Seat → String} {reviewerAt : Option String} :
+    (exit s cur r [] rawAt reviewerAt).raw = [] := by
   simp [exit]
 
 end Delphi

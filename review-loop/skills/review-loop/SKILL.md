@@ -481,9 +481,9 @@ abbrev Snapshot := String
 /-- The exit's fit pass as it stands. `before`, `after`: the snapshot captured before the pass and
     read again once it ended or was interrupted. -/
 inductive Fit
-  /-- it did not run: no round has reviewed an artifact yet (an exit at `Entry.missing` or at the
-      first sources gate included), an immediate stop, or an outside interruption before the pass
-      began -/
+  /-- it did not run to its return: no round has reviewed an artifact yet (an exit at
+      `Entry.missing` or at the first sources gate included), an immediate stop, or an outside
+      interruption before the pass returned its sheet -/
   | notRun
   /-- it ran at the loop's own end -/
   | ran (before after : Snapshot) (items : List FitItem)
@@ -511,7 +511,7 @@ inductive Exit
   /-- every source clear; the fit pass's exit decisions, merge-blocking ones included, still go to
       the user -/
   | converged
-  /-- not convergence: the loop ends with decisions on its findings handed to the user -/
+  /-- not convergence: the loop ends with its decisions handed to the user -/
   | settled
   /-- reported as non-convergence, with the latest reviewed artifact, later edits, unfinished
       repairs, residuals, and retained decisions -/
@@ -580,8 +580,8 @@ verification evidence.
    different settled landing belongs to a new invocation.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change
    and the intent that governs it; its collection is this harvest. A question it hands
-   back as the user's is recorded as a decision with its consequence and merge-blocking
-   flag; what it could not reach goes to the exit's residual.
+   back as the user's goes to the exit's open decisions with its consequence and
+   merge-blocking flag; what it could not reach goes to the exit's residual.
    Harvest intent for the changed surface: applicable rules, project-guide rationale,
    adjacent design comments, and relevant context already at hand. Resolve the project's
    goal and authority order from its own declarations; report what the search did not
@@ -801,13 +801,14 @@ An external interruption supplies no convergence evidence.
 ### The exit's fit pass
 
 Where `Converged` or `Settled` holds, the driving session invokes `/contextualize` — the
-skill call itself — once at each exit the rounds reach, on the artifact the latest round
+skill call itself — once, at the exit, on the artifact the latest round
 reviewed, against the design-decision ledger and touched-surface conventions, before the
 exit is reported. A stop the user makes runs the pass to report only, where the stop
 leaves room for it (`Fit.atStop`): the report carries its sheet, the exit stays
 `notConverged`, and the loop does not go on. Where no round has reviewed an artifact yet,
-or at an immediate stop or an outside interruption before the pass begins, the pass does
-not run (`Fit.notRun`).
+or at an immediate stop or an outside interruption before the pass returns its sheet, the
+pass did not run (`Fit.notRun`); a pass that began and was interrupted is never recorded
+as `Fit.ran`.
 
 Every pass runs under one boundary and one guard. The call states that nothing outside
 the conversation is within what this run may write — the reviewed artifact, its checkout
@@ -817,13 +818,12 @@ doc says: an exit decision that blocks the merge joins the exit's merge-blocking
 decisions, a `Converged` exit included; a settled discard is reported as a settled
 withdrawal; the places its reach names as not reached go to the exit's residual.
 
-Where `Fit.clean` holds, the exit goes out as `exitAs` reads it. A premise shown false
-means the review predicates did not hold: the round has not reached its end, and Phase 5
-goes on as for any such round — an unwritten in-loop repair goes to Phase 4, and a wrong
-pointer is a Phase 1 source mismatch. A change to the snapshot under the pass, or a
-discard the exit rested on, ends the invocation: the exit goes out `notConverged` with
-the sheet, the change or the discard an exit decision that blocks the merge. Reverting
-or re-reviewing is a later invocation's, on the user's answer.
+Where `Fit.clean` holds, the exit goes out as `exitAs` reads it. Where it does not, the
+invocation ends: the exit goes out `notConverged` with the sheet, and what withheld it —
+a change to the snapshot under the pass, a premise shown false, or a discard the exit
+rested on — is an exit decision with its consequence; the change and the discard block
+the merge. Re-running, reverting or re-reviewing is a later invocation's, on the user's
+answer.
 
 ## Trace and Exit
 

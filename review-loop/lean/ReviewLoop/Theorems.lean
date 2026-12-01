@@ -115,11 +115,11 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
     simp only [Round.scheduled, hp, schedule] at hx hy
     split at hx <;> simp_all
 
-/-- The fit pass lies outside the round's findings. The exit reads the pass only through
-    `Fit.clean`: it is `converged` exactly where the pass ran clean and the rounds read `Converged`,
-    and `settled` exactly where the pass ran clean and the rounds read `Settled` but not `Converged`.
-    `Converged` and `Settled` take no fit argument, so no item the pass returns enters a round's
-    reading. -/
+/-- The exit reads the fit pass only through `Fit.clean`: it is `converged` exactly where the pass
+    ran clean and the rounds read `Converged`, and `settled` exactly where the pass ran clean and the
+    rounds read `Settled` but not `Converged`. That the pass lies outside the round's findings —
+    `Converged` and `Settled` read no judgment of it — is the build-time check at the end of this
+    module. -/
 theorem fit_outside_round_findings {s : Session} :
     (exitAs s = .converged ↔ (fit s).clean = true ∧ Converged s) ∧
     (exitAs s = .settled ↔ (fit s).clean = true ∧ ¬ Converged s ∧ Settled s) := by
@@ -182,5 +182,37 @@ theorem withheld_exit {s : Session}
           List.any_eq_true.mpr ⟨_, hw, rfl⟩
         simp [Fit.clean, this]
   simp [exitAs, hc]
+
+/-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
+    comes to depend on `fit`, or on any judgment not listed below. -/
+
+/--
+info: 'ReviewLoop.Converged' depends on axioms: [AllDispositioned,
+ EditedSinceReview,
+ Full,
+ GoalRead,
+ NoNew,
+ NoSettledRepair,
+ RecurrencePending,
+ Session,
+ head,
+ inForce,
+ trace]
+-/
+#guard_msgs in #print axioms Converged
+
+/--
+info: 'ReviewLoop.Settled' depends on axioms: [AllHandled,
+ EditedSinceReview,
+ Full,
+ GoalRead,
+ NoSettledRepair,
+ RecurrencePending,
+ Session,
+ head,
+ inForce,
+ trace]
+-/
+#guard_msgs in #print axioms Settled
 
 end ReviewLoop

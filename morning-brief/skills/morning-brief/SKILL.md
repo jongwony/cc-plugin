@@ -20,7 +20,7 @@ An item is in the brief because this run verified it against its source's curren
 ## Dependency
 
 - **Aitesis** (`/inquire`) — step 1 is written for it. It runs in the main conversation, and its reads may be delegated.
-- **The masthead picture** (`references/visual.md` §Masthead) — the artifact tool's asset store (the page declares the `assets` capability) to serve it, and, for a generated picture, a Gemini API key in the environment (`GEMINI_API_KEY`). Without either, the masthead takes its neutral band.
+- **The masthead picture** (`references/visual.md` §Masthead) — the artifact tool's asset store (the page declares the `assets` capability) to serve any picture, and, for a generated one, a Gemini API key in the environment (`GEMINI_API_KEY`). Without the asset store no picture is shown; without the key only a generated picture is unavailable. Where no picture can be had, the masthead takes the fallback `references/visual.md` §Masthead gives it.
 
 Where a dependency or capability a step names is absent, the run reaches that step's outcome by the means it has, and says so in the closing.
 
@@ -32,14 +32,14 @@ Where a dependency or capability a step names is absent, the run reaches that st
 3. **Checks.** Verify each candidate at its source and run the independent checks (`references/selection.md` §Verified, §To-do).
 4. **Compose** the brief (`references/selection.md` §Shape, §Writing, §Statement and estimate), and, where the host has an artifact tool, its page with each section's figures, the day's order, and its masthead concept and picture (`references/visual.md`).
 5. **Self-check.** Re-read the draft, and the page's text and figures, against those sections and `references/visual.md`, and against `references/gathering.md` §Candidates and this file's §Boundaries, and fix what departs from them. Confirm that the as-of time is read from the clock now and that every link is to a record this run read.
-6. **Visual page.** Where the host has an artifact tool, upload the masthead picture to the page's asset store, publish the self-checked page (`references/visual.md` §Page), and append the day's concept to the concept history; otherwise skip this step.
+6. **Visual page.** Where the host has an artifact tool: where the page does not yet exist or does not declare `assets`, publish it first, declaring `assets`; upload the masthead picture, where there is one, to the page's asset store and put the returned reference in the record; publish the self-checked page (`references/visual.md` §Page); and add the day's concept, where there is one, to the concept history as `references/visual.md` §Masthead states. Otherwise skip this step.
 7. **Save.** Write the brief as markdown to `<dir>/<YYYY-MM-DD>.md`. Where that file already holds refresh checkpoints, keep them below the new brief, each marked superseded, so a later refresh reads them only as candidates.
 8. **Reply** with the brief and the page's link or, where no page carries it, where the saved brief lives; with `--no-save`, the brief alone.
 
 ## Boundaries
 
 - The run only reads. It sends, posts, answers, accepts or edits nothing in any connected tool; its only writes are the saved brief, its own private page with that page's assets, that page's address, and in `<dir>` the masthead picture and the concept history. A scratch file a read needs goes outside the project and is removed.
-- The only content it sends outward is what fetching a public-domain artwork needs, and a picture-generation prompt made of a public concept's origin scene; nothing read from the user's sources enters either.
+- Beyond the connected tools and the artifact host, it sends outward only a lookup of a public concept's origin keyed by the concept alone, what fetching a public-domain artwork needs, and a picture-generation prompt made of that origin scene; nothing read from the user's sources enters any of them.
 - It reads records, through the connected tools and the code host's CLI. It runs no command against infrastructure or production systems; a system's state is stated from its record.
 - The brief is made once a day and replied. The day's later checkpoints belong to the `morning-brief:refresh-brief` skill; alerting again and delivering it elsewhere belong to whatever runs after this skill, so content its source restricts is named by an identifier and kind that disclose none of it.
 - Every subagent it launches runs on Opus (`model: opus`) and carries these boundaries in its brief.

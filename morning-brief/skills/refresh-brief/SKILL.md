@@ -107,7 +107,7 @@ inductive Act
   | checkArrivals
   /-- the page's record of items: read from the live page, this checkpoint merged into it -/
   | updateRecord
-  /-- the whole page redrawn from that record: the top, then each item in place -/
+  /-- the whole page redrawn from that record: the overlay, then each item in place -/
   | redraw
   /-- re-read what is about to go out against `references/visual.md` and the morning-brief
       skill's step 5: times from the clock, every link to a record this run read -/
@@ -130,7 +130,7 @@ def refresh (o : Observed) : List Act :=
 def admitsAsToDo (c : Context) (i : Item) : Bool := checked c i
 
 /-- A done item, or one no longer owed, is struck through and recedes in place, and is listed in
-    the top's fold; every other standing keeps full weight in place. -/
+    the overlay's fold; every other standing keeps full weight in place. -/
 def recedes : Standing → Bool
   | .done | .noLongerOwed => true
   | _                     => false
@@ -150,20 +150,20 @@ end MorningBriefRefreshBrief
 ## Reading
 
 - Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
-- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an item that now passes moves to To-dos in its area's part, and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
+- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an existing item that now passes becomes a to-do of its area while staying in its morning section, its standing slot saying it is now a to-do and the summary bar and the checkpoint block counting it among the to-dos, and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
 - A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 
 ## The page
 
-Where the host has an artifact tool and the page at `<dir>/artifact-url` carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it — each item's area, arrival and standing, times, actors, and the arrivals with their sections — and redraw the whole page through the page's own renderer, as `references/visual.md` §The page's contract with refresh gives it. The morning page's layout, order, masthead and agenda are the page's; this skill adds only the overlay below the masthead and the content of each item's standing slot, never item markup and never a rearrangement. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
+Where the host has an artifact tool and the page at `<dir>/artifact-url` carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it — each item's area, arrival and standing, times, actors, any page-only rewording, and the arrivals with their sections and wording — and redraw the whole page through the page's own renderer, as `references/visual.md` §The page's contract with refresh gives it. The morning page's layout, order, masthead and agenda are the page's; this skill writes only the overlay below the masthead and the content of each item's standing slot, never item markup and never a rearrangement; a strike, a recede, a page-only rewording and an arrival enter the record, and the page's renderer draws them. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
 
-- **Overlay.** Directly under the masthead:
+- **Overlay.** Directly under the masthead; on a brief without area parts, the items share one lane and one summary group:
   - A day axis: a lane for each area in the day's area sequence and one for the calendar; a mark at the brief's time and at this checkpoint's; and a mark where each item moved, labelled with its time, its actor, and its standing's glyph and word. Marks too close to read apart become one cluster that shows a glyph and word count for each standing it holds, and opens a short list of times, titles and item links.
-  - The calendar lane shows each occasion with its time range and its area as text, and each record time as text. It links to the morning agenda only where a matching occasion is rendered there and is still current, and states a conflict with the choice it forces.
+  - The calendar lane shows each occasion with its time range, its area as text where the brief has area parts, and each record time as text. It links to the morning agenda only where a matching occasion is rendered there and is still current, and states a conflict with the choice it forces.
   - Below the axis, a summary bar with one cell per item in its standing, grouped by area in the day's area sequence, what is still owed leading in each area, beside a legend that names each standing with its glyph; every item where `recedes` holds, of every area, is listed under one collapsed "끝난 일 N개" (in the brief's language).
 - **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written in its standing slot as one group: the label, the time, who acted, and what remains. An arrival is rendered at its section's saved place, marked with its arrival time beside its current standing; one an earlier checkpoint added stays where that checkpoint put it.
-- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening line marked as restating an item takes that item's strike; a line marked as mentioning one keeps its text, and the item's standing shows beside the mention; a closing mention takes the standing where it is marked, and otherwise the correction goes in this checkpoint's closing lines. On a page without the contract's declaration, no opening line is struck: the item's standing shows beside the line. A line saying a part or section is empty is reworded once an arrival lands there.
-- **Masthead.** The masthead and its picture stay as the morning drew them; the overlay carries the later reading.
+- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening line marked as restating an item takes that item's strike; a line marked as mentioning one keeps its text, and the item's standing shows beside the mention; a closing mention takes the standing where it is marked, and otherwise the correction goes in this checkpoint's closing lines. A line saying a part or section is empty is reworded once an arrival lands there.
+- **Legacy page.** A page whose root lacks the declaration of `references/visual.md` §The page's contract with refresh is redrawn whole from its record as that page was drawn: the overlay at the page's top, each item in place, area groups in `<areas>` order, and no opening line struck — the item's standing shows beside the line.
 
 ## The saved file
 

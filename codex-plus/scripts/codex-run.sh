@@ -88,9 +88,10 @@ Options:
                          Also write codex's final message to FILE (deterministic
                          capture, decoupled from stdout banner noise)
       --no-subagents     Run without the sub-agents codex would otherwise spawn
-                         on its own (sets agents.enabled=false), on a new
-                         session or a resumed one. Needs a codex CLI whose
-                         config accepts agents.enabled
+                         on its own (sets agents.enabled=false). Pass it again
+                         on resume where the session started with it. The
+                         codex CLI check it needs: the codex skill's Quick
+                         Reference, "No self-spawned sub-agents"
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not

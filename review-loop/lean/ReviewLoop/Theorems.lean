@@ -29,9 +29,9 @@ instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False�
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyAPass : Nonempty (type_of% @aPass) := ⟨fun _ => ⟨0, 0, false, false⟩⟩
 
-/-- Each A pass that keeps the loop in Phase A strictly shrinks the frozen set's outstanding
-    repairs and leaves some outstanding. The count is a natural number, so Phase A's progress is
-    well-founded: a run of A rounds is no longer than the frozen set. -/
+/-- An A round that keeps the loop in Phase A strictly lowers the frozen set's outstanding count
+    and leaves some outstanding. A run of A rounds is bounded by twice the frozen set only where
+    each round's `before` is the previous A round's `after`, as `APass` defines it. -/
 theorem A_shrinks {p : APass} (h : nextPhase .a p = .a) : p.after < p.before ∧ 0 < p.after := by
   unfold nextPhase at h
   by_cases h1 : (p.recurred || p.otherJudgment) = true
@@ -111,7 +111,7 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
   cases hp : r.phase with
   | b => rfl
   | a =>
-    obtain ⟨x, hx, y, hy, hne, -⟩ := h
+    obtain ⟨-, x, hx, y, hy, hne, -⟩ := h
     simp only [Round.scheduled, hp, schedule, List.mem_filter] at hx hy
     have hxc : x = claude := by simpa using hx.2
     have hyc : y = claude := by simpa using hy.2

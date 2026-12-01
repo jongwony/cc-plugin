@@ -24,13 +24,15 @@ flowchart LR
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> W["Hand-over written as a draft, and the reviewer outside the panel reads it once per round, one retry on failure, where the host offers one"]
-  X --> W
-  K --> W
-  U --> W
+  A --> G{Host offers a reviewer?}
+  X --> G
+  K --> G
+  U --> G
+  G -->|yes| W["Hand-over written as a draft, and the reviewer outside the panel is called to read it once per round, one retry on failure"]
+  G -->|no| H
   W -->|its points| RP["Points on the draft verified and disposed, a questioned step of the facilitator's redone, a dispute it still holds to the user as a split"]
   RP --> H[Revised draft and items, to the user]
-  W -->|no points, or the host offers no reviewer| H
+  W -->|no points| H
   W -->|failed twice, disclosed in the hand-over| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
@@ -43,10 +45,10 @@ flowchart LR
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
 - **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. An applied change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
-- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; the reviewer informs a round and does not gate it: the stop is read on the panel's round alone, whether or not the reviewer's call succeeded. The reviewer is not a seat, so a round is complete when both seats have answered, whatever the reviewer does. A point it raises on the draft is an objection, judged on its point as a seat's is, and it can keep the consult open as one. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
+- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; the stop reads no review state; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The reviewer is not a seat, so a round is complete when both seats have answered, whatever the reviewer does. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a source-free view of the round: its brief, whether both seats answered, and its points.
 - **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the sources an objection lists, the reviewer included. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed sources.
-- **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. Like every brief, nothing it carries, its free text, open points or decisions, attributes a point, a verdict or a choice to a seat or the reviewer, or counts agreement, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
+- **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
 - **The exit.** The exit hands over the items that are still open, as the procedure carries them. Where such items remain, it also gives each advisor's raw-answer pointer, the answer files and the session id, and the reviewer's raw files where any were kept, so that the user can open the raw answers when they need them. The hand-over and the exit do not show the raw answers themselves. The consult claims that this panel raised no new grounded objection to the current brief in this material only when it stopped. When the user ends it earlier, the exit says that the consult ended before a stopping round.
 
 Across rounds, the paragraph after the procedure in `skills/delphi/SKILL.md` governs: what is carried from round to round, and when carrying ends.
@@ -74,7 +76,7 @@ The reviewer outside the panel has no seat in the classical method, and the skil
 - **A check on the monitor.** Linstone and Turoff list "imposing monitor views and preconceptions" and "poor techniques of summarizing" among the common reasons a Delphi fails ([Linstone & Turoff, 1975, Introduction](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf)). CREDES advises an independent coordinator where the research team has a conflict of interest ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685), item 5). Here the facilitator writes the draft and also disposes of the points against it, so a reviewer that sees all of that work is the best-grounded use of one; when it reads is the SKILL.md Review step's.
 - **A review before the result goes out.** CREDES recommends that an external board review the final draft before dissemination (item 7). The skill adopts this in part: the reviewer is asked to read each round's hand-over, and the exit is not separately reviewed.
 
-Two limits keep it outside the panel. Its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. A reviewer point keeps the consult open only as a new grounded point does, and the stop is still read on a round of the panel. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).
+Two limits keep it outside the panel. Its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. The stop reads no review state; the reviewer's points on the draft enter the round as objections. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).
 
 The split into independent perspectives has an earlier form in this author's work. Prothesis, an epistemic-protocols protocol first released on 2025-12-26, split perspectives inside one model, ran one subagent per selected perspective, and synthesized their convergence and divergence. It was retired on 2026-09-26 (epistemic-protocols `d1471a9f`). `/delphi` carries that split across vendors. Prothesis's return-time reports of each perspective's horizon limits were rejected at its retirement, because the limits are known when the advisor is chosen, and they are not imported here.
 

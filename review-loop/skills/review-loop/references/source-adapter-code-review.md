@@ -19,8 +19,9 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   change's size and risk, and that chosen level is the designation the effort check
   compares against.
   The PR pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
-  landing. The working-tree pointer is `git diff {captured_base}` plus each untracked path
-  from `git status --porcelain --untracked-files=all`, named for the reviewer to read.
+  landing. The working-tree pointer is Phase 0's captured base with the staged, unstaged
+  and untracked changes `SKILL.md` Phase 0 rule 2 enumerates, each untracked path named for
+  the reviewer to read.
   The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
   current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
   calibration, and on a re-review Phase 5's ledger statement; it is written to a unique

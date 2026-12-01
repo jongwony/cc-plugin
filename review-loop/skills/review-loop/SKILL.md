@@ -152,10 +152,9 @@ inductive Provenance
   | introduced
   /-- absent at base, but an independent condition is jointly necessary -/
   | indeterminate
-  /-- absent at the artifact captured before the first loop repair (the PR head, or the tree
-      Phase 0 records for working-tree scope), and supplied by a loop repair that promised an
-      invariant this finding shows broken; Phase 2 names that repair — its commit, or where it has
-      none its apply pass's record on the trace — the invariant and the counterexample -/
+  /-- absent at the PR head captured before the first loop repair, and supplied by a loop repair
+      that promised an invariant this finding shows broken; Phase 2 names that repair's commit,
+      the invariant and the counterexample -/
   | loopIntroduced
 
 /-- **Your reading** of the captured base for a surviving finding, following moves and renames. -/
@@ -237,8 +236,8 @@ def Store.step (st : Store) : Event → Store
 /-- A store with no chain and the beyond-the-ask list open. -/
 def Store.empty : Store := ⟨fun _ => none, false⟩
 
-/-- **Your reading**: the writes the store records, in order — for PR scope the state file's, the
-    ones Phase 0 restored first; for working-tree scope this invocation's. -/
+/-- **Your reading**: the writes the per-PR state file records, in order, the ones Phase 0
+    restored first. -/
 axiom written : Session → List Event
 
 /-- The store as its writes leave it. -/
@@ -748,8 +747,8 @@ are attached when they land, and an answer that carries an item may have none.
 
 ### Chains and the state file
 
-A chain is one invariant a loop repair promised and the `loopIntroduced` defects descending from
-it. Its links are counted cumulatively across rounds and invocations; `Store.step` names each
+In PR scope, a chain is one invariant a loop repair promised and the `loopIntroduced` defects
+descending from it. Its links are counted cumulatively across rounds and invocations; `Store.step` names each
 write, and a delegated answer leaves the count as it was. A chain's first link is repaired by the
 ordinary `handling`, through Phase 4 step 3. Its second link is the root-or-local decision: remove
 the first addition with the machinery grown around it, or add the next case; it carries its merge
@@ -781,8 +780,9 @@ did not. Where the read-back shows another answer already recorded for that deci
 takes the recorded one and dispatches nothing on its own. Two sessions writing in the same
 instant can still lose one write; that race is residual, not a guarantee. A batch closure or a
 chain's answer is written before the writer that acts on it is dispatched, Phase 2's links and
-violations before Phase 3 reads them, and every write before the invocation exits. Working-tree scope keeps no state file: its store — chains, answers and the list —
-lives in its invocation, and `Store.step` governs its writes the same way.
+violations before Phase 3 reads them, and every write before the invocation exits. Working-tree
+scope keeps no state file and no chains: a working-tree invocation runs without them, and its
+trace says so once.
 
 ### Scope beyond the ask
 
@@ -824,9 +824,7 @@ verification evidence.
 2. Resolve explicit or current-branch PR scope; otherwise use the working tree.
    Capture the resolved diff base SHA and changed-file list. For working-tree scope,
    include staged, unstaged, and recursively enumerated untracked paths, and retain
-   the captured `HEAD` as base even after loop commits; record their contents before
-   any loop repair as a tree object, written through a temporary index so the real index
-   stays as it was, which is the artifact `loopIntroduced` reads. No changes means ask what to
+   the captured `HEAD` as base even after loop commits. No changes means ask what to
    review and stop. For a PR, read [PR scope](references/pr-scope.md) **before the
    first review** for checkout and base preparation, and again before repairs for landing.
    For a PR, restore its state file where one exists, from any worktree or clone: the
@@ -913,10 +911,9 @@ counterexample or a changed dependency, and every new one, however plain it look
 verified against the current artifact before acting. `Refuted` is read from that
 verification; each survivor then takes its `provenance`.
 
-A survivor absent at the artifact captured before the first loop repair, which a loop repair
-supplies by breaking the invariant that repair promised, is `loopIntroduced`, in either scope:
-name the repair — its commit, or where it has none its apply pass's record on the trace — the
-invariant and the counterexample, and write the link to its chain before handling, once per
+A survivor absent at the PR head captured before the first loop repair, which a loop repair
+supplies by breaking the invariant that repair promised, is `loopIntroduced`: name the repair's
+commit, the invariant and the counterexample, and write the link to its chain before handling, once per
 defect: a finding already written as a link, the same defect by the recurrence rule's identity,
 is not written again when it is verified again, as a Phase A pending finding is in the first
 Phase B round. This catches insertions and cross-file regressions as well as edits. An
@@ -1134,7 +1131,7 @@ Roots: Phase 3 shared-cause reading — each shared cause with the findings it e
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason
-Chains: chains a link was written to this round → links, delegated answer, spent or not
+Chains: chains a link was written to this round → links, delegated answer, spent or not (PR scope)
 Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
 Fit: the exit's fit pass where one ran — its sheet, snapshot before → after, clean or withheld and why

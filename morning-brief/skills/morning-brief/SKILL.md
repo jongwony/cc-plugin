@@ -39,7 +39,7 @@ Where a dependency or capability a step names is absent, the run reaches that st
 ## Boundaries
 
 - The run only reads. It sends, posts, answers, accepts or edits nothing in any connected tool; its only writes are the saved brief, its own private page with that page's assets, that page's address, and in `<dir>` the masthead picture and the concept history. A scratch file a read needs goes outside the project and is removed.
-- Beyond the connected tools and the artifact host, it sends outward only a lookup of a public concept's origin keyed by the concept alone, what fetching a public-domain artwork needs, and a picture-generation prompt made of that origin scene; of what is derived from the day, only concepts enter them — the candidates weighed and the one chosen — and no item content, name or identifier does.
+- Beyond the connected tools and the artifact host, it sends outward only a lookup of a public concept's origin keyed by the concept alone, what fetching a public-domain artwork needs, and a picture-generation prompt made of that origin scene; of what is derived from the day, only the concept enters any of them, and no item content, name or identifier does.
 - It reads records, through the connected tools and the code host's CLI. It runs no command against infrastructure or production systems; a system's state is stated from its record.
 - The brief is made once a day and replied. The day's later checkpoints belong to the `morning-brief:refresh-brief` skill; alerting again and delivering it elsewhere belong to whatever runs after this skill, so content its source restricts is named by an identifier and kind that disclose none of it.
 - Every subagent it launches runs on Opus (`model: opus`) and carries these boundaries in its brief.

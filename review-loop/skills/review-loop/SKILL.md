@@ -786,8 +786,9 @@ lives in its invocation, and `Store.step` governs its writes the same way.
 
 ### Scope beyond the ask
 
-A pre-existing-side repair `Licensed` admits under the user's design delegation lands in its own
-commit, and a defect a beyond-the-ask repair supplies is beyond-the-ask work too (`BeyondAsk`); a
+A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect a
+beyond-the-ask repair supplies, are beyond-the-ask work (`BeyondAsk`); every beyond-the-ask repair,
+a fix for such a defect included, lands in its own commit; a
 pre-existing defect the user's direction, the PR's purpose or a mandated sweep admits is in the
 ask.
 Beyond-the-ask repairs may ride along while in-scope work is still landing. Once only

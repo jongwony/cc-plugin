@@ -137,13 +137,6 @@ theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round}
         (reviewerAt.map (Source.reviewer, ·)).toList := by
   simp [exit, h]
 
-/-- Where open items remain and a reviewer raw file was kept, its pointer is in the exit. -/
-theorem exit_raw_reviewer {s : Session} {cur : Nat} {r : Round}
-    {items : List ExitItem}
-    {rawAt : Seat → String} {p : String} (h : items ≠ []) :
-    (.reviewer, p) ∈ (exit s cur r items rawAt (some p)).raw := by
-  simp [exit, h]
-
 /-- Where no open item remains, the exit gives no raw-answer pointer. -/
 theorem exit_no_raw_when_closed {s : Session} {cur : Nat} {r : Round}
     {rawAt : Seat → String} {reviewerAt : Option String} :

@@ -12,13 +12,30 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   review invocation and determine the contract from its skill expansion and output.
   Mark unknown limits until observed; refresh the affected record fields when runtime
   evidence differs. A contract that cannot be established remains an explicit gap.
-- Pass a designated effort level, with `--max-findings all`, in the form the implementation
-  parses, and read the level actually used from its expansion or output onto the trace. A
-  call that ran at another level than designated, such as a remembered fallback, is a source
+- Range and intent reach the reviewer only through the skill's args, one string:
+  `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
+  The `<effort>` is the invocation's designation; where none is designated, it comes from
+  `delegate-model.md` where the driving session's rules carry it, otherwise from the
+  change's size and risk, and that chosen level is the designation the effort check
+  compares against.
+  The pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
+  landing of PR scope. For working-tree scope, the args carry the working-tree pointer;
+  establish that each review examined the requested local surface before normalizing it.
+  The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
+  current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
+  calibration, and on a re-review Phase 5's ledger statement; it is written to a unique
+  temporary directory (`mktemp -d`).
+- Before normalizing a completed call, confirm from the child's transcript, which the host
+  reference locates, and record on the trace:
+  - the reviewed surface, for PR scope: the review examined the designated surface — the
+    diff commands it ran resolve, rather than by an expression's spelling, to the
+    designated base and head SHAs and cover the whole current changed-file list with no
+    path filter narrowing it, and the files it read come from a checkout at head;
+  - the effort: the level its model requests carry, not its expansion's banner;
+  - the intent read: its tool record reads the intent file.
+
+  Each that differs from the designation, or that the transcript cannot confirm, is a source
   mismatch under Phase 1.
-- Establish that each review examined the requested local surface before normalizing
-  it. A raw PR number alone addresses remote PR state and can omit local or stacked
-  repairs.
 
 Preserve the native result, then normalize only a completed review:
 

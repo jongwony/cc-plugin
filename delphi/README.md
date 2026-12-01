@@ -33,7 +33,8 @@ flowchart LR
   W -->|its points| RP["Points on the draft verified and disposed, a questioned step of the facilitator's redone, a dispute it still holds to the user as a split"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
-  W -->|failed twice, disclosed in the hand-over, with any points it carries| RP
+  W -->|failed twice, with points, disclosed in the hand-over| RP
+  W -->|failed twice, no points, disclosed in the hand-over| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number] --> P
@@ -74,9 +75,9 @@ The procedure keeps three properties of the classical method: separate first ans
 The reviewer outside the panel has no seat in the classical method, and the skill does not give it one. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice", which reports to those who run the study ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). The skill uses it for two things that the literature names:
 
 - **A check on the monitor.** Linstone and Turoff list "imposing monitor views and preconceptions" and "poor techniques of summarizing" among the common reasons a Delphi fails ([Linstone & Turoff, 1975, Introduction](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf)). CREDES advises an independent coordinator where the research team has a conflict of interest ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685), item 5). Here the facilitator writes the draft and also disposes of the points against it, so a reviewer that sees all of that work is the best-grounded use of one; when it reads is the SKILL.md Review step's.
-- **A review before the result goes out.** CREDES recommends that an external board review the final draft before dissemination (item 7). The skill adopts this in part: the reviewer is asked to read each round's hand-over, and the exit is not separately reviewed.
+- **A review before the result goes out.** CREDES recommends that an external board review the final draft before dissemination (item 7). Item 7 recommends review and approval. The skill adopts it in part: the reviewer is asked to read each round's hand-over, it advises the facilitator and approves nothing, and the exit is not separately reviewed.
 
-Two limits keep it outside the panel. Its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. The stop reads no review state; the reviewer's points on the draft enter the round as objections. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).
+A limit keeps it outside the panel: its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).
 
 The split into independent perspectives has an earlier form in this author's work. Prothesis, an epistemic-protocols protocol first released on 2025-12-26, split perspectives inside one model, ran one subagent per selected perspective, and synthesized their convergence and divergence. It was retired on 2026-09-26 (epistemic-protocols `d1471a9f`). `/delphi` carries that split across vendors. Prothesis's return-time reports of each perspective's horizon limits were rejected at its retirement, because the limits are known when the advisor is chosen, and they are not imported here.
 

@@ -286,6 +286,8 @@ abbrev Artifact := String
     no later finding joins it. A frozen repair is discharged when an A round's full Claude review
     (`Full`) of a head carrying it no longer returns its defect. -/
 structure Round where
+  /-- the round's number in this invocation -/
+  number   : Nat
   phase    : Phase
   artifact : Artifact
   sources  : Sources
@@ -295,8 +297,8 @@ structure Round where
   outstanding   : Nat
   /-- a defect the recurrence rule identifies returned after its repair was visible -/
   recurred      : Bool
-  /-- a finding first verified after Claude's first review needs a repair judgment the frozen
-      set's mechanical repairs do not -/
+  /-- a finding first verified after the first A round needs a repair judgment the frozen set's
+      mechanical repairs do not -/
   otherJudgment : Bool
 
 def Round.scheduled (r : Round) : List Source := schedule r.phase r.sources
@@ -488,7 +490,7 @@ round's phase and `schedule` the sources it reviews with. An invocation whose so
 are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works down the frozen set `Round` describes, and its apply pass writes only frozen-set
-repairs; the round after the first A round is its confirmation round. Every other finding an A
+repairs, the fit pass's adaptations of them included. Every other finding an A
 round verifies stays pending, unless `settled` drops or carries it, which is relayed in the round
 that verified it; at the handoff, the frozen repairs still unwritten join them. A pending
 finding is recorded with its verification evidence on that round's `Pending` line. The first
@@ -658,8 +660,8 @@ what this unit carries. A rising count changes neither the criterion nor source 
 
 ### Phase 4 — Apply and check the bundle
 
-An apply pass runs where the settled dispositions leave a repair to write, except where
-`challenge` holds on its reading before round 1's apply pass; otherwise the round goes to Phase 5.
+An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
+round 1 where `challenge` holds; otherwise the round goes to Phase 5.
 
 For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 
@@ -756,7 +758,7 @@ Present each round's trace and continue without a gate:
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` readings and their basis (round 1, where the sources in force are staged)
-Frozen: outstanding before → after — next round Phase A (confirmation | shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed) (Phase A rounds only)
+Frozen: outstanding at the previous A round → this round (none before round 1) — next round Phase A (confirmation | shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed) (Phase A rounds only)
 Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

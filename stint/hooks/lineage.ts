@@ -1,0 +1,112 @@
+import type { LineageNode, LineageView } from '../types'
+
+export type Edge = { parent: string; child: string; name: string }
+export type Live = { status: string; name?: string }
+
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
+
+export const EMPTY: LineageView = { parent: null, children: [] }
+
+/** The two ids an edge file's name carries, or null for any other name. */
+export function edgeIds(fileName: string): { parent: string; child: string } | null {
+  const m = EDGE_FILE.exec(fileName)
+  return m ? { parent: m[1]!, child: m[2]! } : null
+}
+
+/** An edge file's content, held to the ids its name carries; null when it does not parse. */
+export function parseEdge(fileName: string, text: string): Edge | null {
+  const ids = edgeIds(fileName)
+  if (ids === null) return null
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof data !== 'object' || data === null) return null
+  const d = data as Record<string, unknown>
+  if (d.parent !== ids.parent || d.child !== ids.child) return null
+  const name = typeof d.name === 'string' && d.name !== '' ? d.name : ids.child.slice(0, 8)
+  return { parent: ids.parent, child: ids.child, name }
+}
+
+/** A session registry file's id, status and name; null when it is not one. */
+export function parseRegistry(text: string): ({ sessionId: string } & Live) | null {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof data !== 'object' || data === null) return null
+  const d = data as Record<string, unknown>
+  if (typeof d.sessionId !== 'string') return null
+  return {
+    sessionId: d.sessionId,
+    status: typeof d.status === 'string' && d.status !== '' ? d.status : 'live',
+    ...(typeof d.name === 'string' && d.name !== '' ? { name: d.name } : {}),
+  }
+}
+
+function node(sessionId: string, fallbackName: string, live: ReadonlyMap<string, Live>): LineageNode {
+  const found = live.get(sessionId)
+  return {
+    sessionId,
+    name: found?.name ?? fallbackName,
+    status: found?.status ?? 'stopped',
+  }
+}
+
+/** One level up and down from `self`: the edge naming it as child, and those naming it as parent. */
+export function buildView(self: string, edges: readonly Edge[], live: ReadonlyMap<string, Live>): LineageView {
+  const up = edges
+    .filter(e => e.child === self)
+    .sort((a, b) => a.parent.localeCompare(b.parent))[0]
+  const seen = new Set<string>()
+  const children: LineageNode[] = []
+  for (const e of edges) {
+    if (e.parent !== self || e.child === self || seen.has(e.child)) continue
+    seen.add(e.child)
+    children.push(node(e.child, e.name, live))
+  }
+  children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
+  return {
+    parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live),
+    children,
+  }
+}
+
+export const isRunning = (n: LineageNode) => n.status !== 'stopped'
+
+export function mark(status: string): string {
+  if (status === 'stopped') return '○'
+  if (status === 'idle') return '◐'
+  return '●'
+}
+
+const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Extended_Pictographic}|[\u{20000}-\u{3FFFD}]/u
+
+/** Cut `text` to `width` cells, counting East Asian wide characters and emoji as two. */
+export function fit(text: string, width: number): string {
+  if (width <= 0) return ''
+  const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
+  let used = 0
+  let out = ''
+  const chars = Array.from(text)
+  const total = chars.reduce((n, ch) => n + cells(ch), 0)
+  if (total <= width) return text
+  for (const ch of chars) {
+    const w = cells(ch)
+    if (used + w > width - 1) break
+    out += ch
+    used += w
+  }
+  return out + '…'
+}
+
+export function summary(view: LineageView): string {
+  const up = view.parent === null ? '없음' : view.parent.name
+  const running = view.children.filter(isRunning).length
+  return `↑ parent ${up} · ↓ children ${view.children.length} (실행 ${running})`
+}

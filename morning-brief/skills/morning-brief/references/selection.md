@@ -50,7 +50,7 @@ In this order:
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
-- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — those within each part, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Order and findability).
+- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — those within each part, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Masthead).
 
 ## Writing
 

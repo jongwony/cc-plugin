@@ -111,9 +111,7 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
   | b => rfl
   | a =>
     obtain ⟨-, x, hx, y, hy, hne, -⟩ := h
-    simp only [Round.scheduled, hp, schedule, List.mem_filter] at hx hy
-    have hxc : x = claude := by simpa using hx.2
-    have hyc : y = claude := by simpa using hy.2
-    exact absurd (hxc.trans hyc.symm) hne
+    simp only [Round.scheduled, hp, schedule] at hx hy
+    split at hx <;> simp_all
 
 end ReviewLoop

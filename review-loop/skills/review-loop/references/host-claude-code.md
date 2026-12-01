@@ -15,10 +15,9 @@ not the model name or the presence of a plugin directory alone.
   source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and
   local configuration its wrapper runs. This is an external CLI review, regardless of
-  which model drives Claude Code. It is available only where the wrapper takes
-  `--no-subagents` (codex-plus 3.1.0 or later; `codex-run.sh -h` lists it) and the
-  `codex` CLI accepts `agents.enabled` (0.172.0 does; 0.144.6 stops at config load
-  with an `AgentRoleToml` error).
+  which model drives Claude Code. It is available only where codex-plus is 3.1.0 or
+  later (its wrapper takes `--no-subagents`) and the `codex` CLI passes the check the
+  codex-plus `codex` skill names for that option.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex

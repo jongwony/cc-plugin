@@ -15,7 +15,7 @@ not the model name or the presence of a plugin directory alone.
   source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and
   local configuration its wrapper runs. This is an external CLI review, regardless of
-  which model drives Claude Code. It is available only where codex-plus is 3.1.0 or
+  which model drives Claude Code. It is available only where codex-plus is 3.1.5 or
   later (its wrapper takes `--no-subagents`) and the `codex` CLI passes the check the
   codex-plus `codex` skill names for that option.
 

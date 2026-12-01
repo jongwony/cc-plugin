@@ -47,14 +47,14 @@ theorem stale_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.brief ≠
   simp [stop, Round.view, h]
 
 /-- The consult stops only on a round reviewed on its brief: the reviewer read the hand over on
-    that brief, or the host offers no reviewer. -/
+    that brief, the host offers no reviewer, or the user went on without a review that failed. -/
 theorem stop_needs_review {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
     reviewed r.brief r.review = true := by
   simp [stop, Round.view] at h
   exact h.1.1.1.2
 
-/-- A round the reviewer has not read on its brief — no read yet, or a read on an earlier brief —
-    never stops the consult, where the host offers a reviewer. -/
+/-- A round not reviewed on its brief — no read and no `unavailable`, or a read on an earlier
+    brief — never stops the consult. -/
 theorem unreviewed_never_stops {s : Session} {cur : Nat} {r : Round}
     (h : reviewed r.brief r.review = false) : stop s cur r = false := by
   simp [stop, Round.view, h]
@@ -115,8 +115,9 @@ theorem keepsOpen_ignores_sources (s : Session) {o₁ o₂ : Objection}
     (h : o₁.point = o₂.point) : keepsOpen s o₁.point = keepsOpen s o₂.point := by
   rw [h]
 
-/-- A host with no reviewer never blocks: a round recorded as `unavailable` stops exactly as the
-    same round would with a reviewer that read its brief. -/
+/-- A host with no reviewer, or a failed review the user went on without, never blocks: a round
+    recorded as `unavailable` stops exactly as the same round would with a reviewer that read its
+    brief. -/
 theorem unavailable_never_blocks (s : Session) (cur : Nat) (r : Round) :
     stop s cur { r with review := some .unavailable } =
       stop s cur { r with review := some (.read r.brief) } := by

@@ -111,7 +111,8 @@ inductive Act
   /-- the whole page redrawn from that record: the overlay, then each item in place -/
   | redraw
   /-- re-read what is about to go out against `references/visual.md` and the morning-brief
-      skill's step 5: times from the clock, every link to a record this run read -/
+      skill's step 5: times from the clock, every link this checkpoint adds to a record this run
+      read; the morning's links stay as the morning read them -/
   | selfCheck
   /-- republish the page at its address -/
   | publish
@@ -162,7 +163,7 @@ Where the host has an artifact tool and the page at `<dir>/artifact-url` declare
   - A day axis: a lane for each area in the day's area sequence and one for the calendar; a mark at the brief's time and at this checkpoint's; and a mark where each item moved, labelled with its time, its actor, and its standing's glyph and word. Marks too close to read apart become one cluster that shows a glyph and word count for each standing it holds, and opens a short list of times, titles and item links.
   - The calendar lane shows the day's occasions as §Reading's re-read now shows them, each as `references/visual.md` §Sections gives Today's schedule, with its area as text where the brief has area parts. It links to the morning agenda only where a matching occasion is rendered there and is still current.
   - Below the axis, a summary bar with one cell per item in its standing, grouped by area in the day's area sequence, what is still owed leading in each area, beside a legend that names each standing with its glyph; every item where `recedes` holds, of every area, is listed under one collapsed "끝난 일 N개" (in the brief's language).
-- **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written in its standing slot as one group: the label, the time, who acted, and what remains. An arrival is rendered at its section's place in the record's `order`, marked with its arrival time beside its current standing; one an earlier checkpoint added stays where that checkpoint put it.
+- **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written in its standing slot as one group: the label, the time, who acted, and what remains. An arrival is marked with its arrival time beside its current standing; one an earlier checkpoint added stays where that checkpoint put it.
 - **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening, Ahead or Closing line marked as restating an item takes that item's strike or standing; a line marked as mentioning one keeps its text, and the item's standing shows beside the mention; where a closing line names an item without a mark, the correction goes in this checkpoint's closing lines. A line saying a part or section is empty is reworded once an arrival lands there, and a line saying an area's To-dos are empty once an item of that area becomes a to-do.
 
 ## The saved file

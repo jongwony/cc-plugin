@@ -20,7 +20,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 
 ## Layout
 
-- One grid serves every section: a label column sized to the longest section label, and content kept to the running-text measure. Below about 720px the label sits above its content.
+- One grid serves every section: a short fixed label column, and content kept to the running-text measure. Below about 720px the label sits above its content.
 - Sections are separated by space, not by rules running the page's width.
 - Type sets the hierarchy: an upright display face for the masthead and section labels (a script without a true italic is never slanted), a neutral sans for titles and bodies, monospace for times and numbers. Titles are bright, bodies mid-tone, metadata dimmer. No bordered chips or badges.
 - The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once.
@@ -38,7 +38,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
   - Otherwise the picture is generated from a prompt made only of the public origin scene: no text in the image, a wide aspect for the band, a muted palette clear of the status hues. Nothing of the brief's content enters the prompt.
   - The picture is kept in `<dir>` beside the day's file, uploaded to the page's own asset store, and held in the record by reference, so a refresh reuses it unchanged.
 - The `masthead` entry carries the concept and its aliases, the origin text and the origin's source, the reading with its facts and source links, the picture's source (artwork title, artist, year and catalog entry, or the generation prompt), and the asset reference.
-- The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per run: date, concept, aliases, origin source. A term the user already uses is a line with no date, written when the user names it as known; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
+- The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per run: date, concept, aliases, origin source. A term the user already uses is a line with no date, which the run only reads; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
 - On a day no concept fits honestly, the panel shows the date and the as-of time beside a neutral band, with no concept, origin or reading. Where the picture cannot be had, a host without `assets` and a refused upload included, the concept and origin stay beside the neutral band, and the closing names the failure once.
 - The page's renderer sets the masthead's height at every draw, a refresh's included: as tall as leaves the opening and, where the day's order puts it there, today's schedule — on a refresh the overlay too — within a 1440×900 first screen with every disclosure closed, and never below what its panel always shows.
 
@@ -53,7 +53,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 
 - To-dos and Push forward stay expanded, with the run's offered next step visible.
 - Updates are an unnumbered list: title and project tag, and, where the update has more than its title, a two-line preview of its prose and a visible control that opens the rest. The item's estimate line where it has one, and when a dated change lands or since when a state holds, stay visible beside the preview.
-- Open, not today is one compact entry per item that may wrap by word: the fact that keeps it out of the to-dos, the stale-item question where it applies, the project tag, the age since its last activity, its marks and its link. Its detail opens on activation.
+- Open, not today is one compact entry per item that may wrap by word: the fact that keeps it out of the to-dos, the stale-item question where it applies, the project tag, the age since its last activity where the record shows it, its marks and its link. Its detail opens on activation.
 - A jump to an item that is finished or no longer owed lands on its struck title and standing line; a jump to any other item opens its detail.
 - Today's schedule gives each calendar occasion its time range, and labels each time from a record as a record time; its conflicts are stated as `selection.md` §Shape states them.
 - The closing opens with one sentence on provenance, and folds the rest: each source's coverage under its area as `selection.md` §Shape states. An unreached source that qualifies an item's or an area's judgment is also named beside it; one with no item to attach to, and questions only the user can answer, sit above the fold.

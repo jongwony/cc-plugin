@@ -16,9 +16,17 @@ const BUTTON_CELLS = 10
 
 // A missing directory holds no records; any other failed listing rejects.
 async function listNames($: EngineInterface, dir: string): Promise<string[]> {
-  if (!(await $.fs.exists(dir))) return []
-  const entries = await $.fs.list(dir)
-  return entries.filter(e => e.kind === 'file').map(e => e.name)
+  try {
+    const entries = await $.fs.list(dir)
+    return entries.filter(e => e.kind === 'file').map(e => e.name)
+  } catch (listError) {
+    const isMissing = await $.fs.stat(dir).then(
+      () => false,
+      (statError: unknown) => /ENOENT/.test(String(statError)),
+    )
+    if (isMissing) return []
+    throw listError
+  }
 }
 
 async function readText($: EngineInterface, path: string): Promise<string | null> {
@@ -68,8 +76,7 @@ async function refresh($: EngineInterface): Promise<void> {
   const mine = ++generation
   try {
     const next = await load($)
-    if (mine !== generation) return
-    await update($, view, () => next)
+    await update($, view, current => (mine === generation ? next : current))
   } catch {
     // An unreadable state leaves the last view standing.
   }

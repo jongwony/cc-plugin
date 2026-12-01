@@ -110,7 +110,8 @@ share one set of records. The band rereads them at session start, every 30 secon
 each turn, and takes each session's status and name from the session registry
 (`$CLAUDE_CONFIG_DIR/sessions/*.json`, or `$HOME/.claude/sessions/*.json` where it is unset;
 another account's `sessions/` is a link to it); a session without a registry file is drawn as
-stopped. A directory that cannot be read leaves the last view standing.
+stopped — a child under the name its edge recorded, a parent under the first eight characters
+of its session id. A directory that cannot be read leaves the last view standing.
 
 Only local Claude `--bg` Stints spawned through this skill are recorded. Stints spawned before
 this version, or by Codex, have no record and show no relation — nothing is backfilled.

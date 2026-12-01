@@ -21,27 +21,29 @@ const registry = (pid: number, sessionId: string, status: string, name: string) 
 
 const under = (files: Record<string, string>, dir: string) => Object.keys(files).some(p => p.startsWith(`${dir}/`))
 
+type Gate = { list?: (path: string) => Promise<void> | void; stat?: (path: string) => void }
+
 /**
  * Answers `$.fs`, `$.env` and `$.session.id` from an in-memory tree the test can change. A
- * directory exists while a file lies under it; `gate.list`, when set, runs after each listing
- * is taken and before it is answered, and may throw or wait.
+ * directory exists while a file lies under it, and a missing one is denied `ENOENT` on list and
+ * stat. `gate.list` runs after a listing is taken and before it is answered, and may throw or
+ * wait; `gate.stat` runs before a stat is answered, and may throw.
  */
-function world(
-  on: On,
-  files: Record<string, string>,
-  env: Record<string, string> = {},
-  gate: { list?: (path: string) => Promise<void> | void } = {},
-) {
+function world(on: On, files: Record<string, string>, env: Record<string, string> = {}, gate: Gate = {}) {
   mock.env(on, { HOME, ...env })
   on('session.id', () => ({ value: SELF }))
-  on('fs.exists', (_, e) => ({ value: under(files, e.path!) }))
   on('fs.list', async (_, e) => {
+    if (!under(files, e.path!)) return { deny: 'ENOENT' }
     const prefix = `${e.path}/`
     const names = Object.keys(files)
       .filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
       .map(p => ({ name: p.slice(prefix.length), kind: 'file' as const, size: files[p]!.length, mtimeMs: 0, isLink: false }))
     await gate.list?.(e.path!)
     return { value: names }
+  })
+  on('fs.stat', (_, e) => {
+    gate.stat?.(e.path!)
+    return under(files, e.path!) ? { value: { kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false } } : { deny: 'ENOENT' }
   })
   on('fs.read', (_, e) => (e.path in files ? { value: files[e.path]! } : { deny: 'ENOENT' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -165,7 +167,7 @@ test('a survey holds the band', async ($, on) => {
 
 test('a listing that fails keeps the last view; a missing directory reads as no records', async ($, on) => {
   const clock = mock.clock(on)
-  const gate: { list?: (path: string) => void } = {}
+  const gate: Gate = {}
   const files = world(on, { ...edge(SELF, CHILD_A, 'stint::docs-sweep'), ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep') }, {}, gate)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
@@ -175,21 +177,27 @@ test('a listing that fails keeps the last view; a missing directory reads as no 
     await ui.unmount()
     return text
   }
+  const failing = (dir: string) => (path: string) => {
+    if (path === dir) throw new Error('EACCES')
+  }
   expect(await shown()).toContain('↓ children 1 (실행 1)')
 
-  gate.list = path => {
-    if (path === LINEAGE) throw new Error('EACCES')
-  }
+  gate.list = failing(LINEAGE)
   await clock.advance(30_000)
   expect(await shown()).toContain('↓ children 1 (실행 1)')
 
-  gate.list = path => {
-    if (path === SESSIONS) throw new Error('EACCES')
-  }
+  gate.list = failing(SESSIONS)
+  await clock.advance(30_000)
+  expect(await shown()).toContain('↓ children 1 (실행 1)')
+
+  // an ancestor that cannot be searched: the listing and the stat both fail, neither with ENOENT
+  gate.list = failing(LINEAGE)
+  gate.stat = failing(LINEAGE)
   await clock.advance(30_000)
   expect(await shown()).toContain('↓ children 1 (실행 1)')
 
   gate.list = undefined
+  gate.stat = undefined
   for (const p of Object.keys(files)) if (p.startsWith(`${LINEAGE}/`)) delete files[p]
   await clock.advance(30_000)
   expect(await shown()).toContain('↓ children 0')
@@ -199,21 +207,54 @@ test('an older refresh that finishes last does not replace a newer view', async 
   const clock = mock.clock(on)
   let release: (() => void) | undefined
   let hold = false
+  let reached = false
   const gate = {
     list: async (path: string) => {
       if (path !== LINEAGE || !hold) return
       hold = false
+      reached = true
       await new Promise<void>(r => (release = r))
     },
   }
-  const files = world(on, {}, {}, gate)
+  // an edge between two other sessions keeps the lineage directory there for both refreshes
+  const files = world(on, edge(PARENT, CHILD_B, 'someone else'), {}, gate)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   hold = true
-  await clock.advance(30_000) // the older refresh lists an empty directory, then waits
+  await clock.advance(30_000) // the older refresh takes its listing, then waits
+  expect(reached).toBe(true)
   Object.assign(files, edge(SELF, CHILD_A, 'stint::docs-sweep'), registry(11, CHILD_A, 'idle', 'stint::docs-sweep'))
   await clock.advance(30_000) // the newer refresh sees the child and writes
   release?.()
+  await clock.settle()
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  await ui.unmount()
+})
+
+test('an older write that misses its version does not land over a newer view', async ($, on) => {
+  const clock = mock.clock(on)
+  let release: (() => void) | undefined
+  let hold = false
+  let reached = false
+  on('state.set', async (_, e, next) => {
+    if (hold && e.key === 'view') {
+      hold = false
+      reached = true
+      await new Promise<void>(r => (release = r))
+    }
+    return next(e)
+  })
+  const files = world(on, edge(PARENT, CHILD_B, 'someone else'))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  hold = true
+  await clock.advance(30_000) // the older refresh read no child; its write waits
+  expect(reached).toBe(true)
+  Object.assign(files, edge(SELF, CHILD_A, 'stint::docs-sweep'), registry(11, CHILD_A, 'idle', 'stint::docs-sweep'))
+  await clock.advance(30_000) // the newer refresh writes the child
+  release?.() // the older write now misses its version, and update tries it again
   await clock.settle()
 
   const ui = await $.ui.mount(BAND('terminal'))

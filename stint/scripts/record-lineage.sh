@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Record one Stint edge: the calling session spawned <child-sessionId>.
-# Usage: record-lineage.sh <child-sessionId> <child-name>
 # Writes $HOME/.claude/stint/lineage/<parent>__<child>.json, read by the stint band.
 set -euo pipefail
 

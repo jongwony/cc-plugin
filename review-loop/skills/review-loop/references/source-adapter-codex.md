@@ -16,9 +16,8 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
 
 - PR pointer: `git diff {base_sha}...{head_sha}`, where the captured base is the
   resolved diff cut and head is the current repair landing.
-- Working-tree pointer: Phase 0's captured base with the staged, unstaged and untracked
-  changes `SKILL.md` Phase 0 rule 2 enumerates, each untracked path named; ask the
-  reviewer to read those files.
+- Working-tree pointer: `git diff {captured_base}` plus each untracked file from
+  `git status --porcelain --untracked-files=all`; ask the reviewer to read those files.
 - Changed-file list and the current design-intent bundle from Phase 0: repository
   pointers, constituted decisions and their basis, declared authority order or its
   absence, and mission pointer or the recorded absence of a declared goal.

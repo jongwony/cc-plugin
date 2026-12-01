@@ -18,10 +18,8 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   `delegate-model.md` where the driving session's rules carry it, otherwise from the
   change's size and risk, and that chosen level is the designation the effort check
   compares against.
-  The PR pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
-  landing. The working-tree pointer is Phase 0's captured base with the staged, unstaged
-  and untracked changes `SKILL.md` Phase 0 rule 2 enumerates, each untracked path named for
-  the reviewer to read.
+  The pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
+  landing of PR scope. This contract does not yet establish a working-tree pointer.
   The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
   current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
   calibration, and on a re-review Phase 5's ledger statement; it is written to a unique
@@ -31,8 +29,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   - the reviewed surface: the review examined the designated surface — the diff commands it
     ran resolve, rather than by an expression's spelling, to the designated base and head
     SHAs and cover the whole current changed-file list with no path filter
-    narrowing it, and the files it read come from a checkout at head; for working-tree
-    scope, the captured base and the staged, unstaged and untracked changes;
+    narrowing it, and the files it read come from a checkout at head;
   - the effort: the level its model requests carry, not its expansion's banner;
   - the intent read: its tool record reads the intent file.
 

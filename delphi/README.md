@@ -28,8 +28,8 @@ flowchart LR
   X --> G
   K --> G
   U --> G
-  G -->|yes| W["Hand-over written as a draft, and the reviewer outside the panel is called to read it once per round, one retry on failure"]
-  G -->|no| H
+  G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure"]
+  G -->|no, or a reviewer called earlier is absent now and the hand over says the review was not made| H
   W -->|its points| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute it still holds to the user, not blocking"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
@@ -46,7 +46,7 @@ flowchart LR
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
 - **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. An applied change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
-- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; no contract field records whether a review ran or succeeded; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The reviewer is not a seat, so a round is complete when both seats have answered, whatever the reviewer does. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
+- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; no contract field records whether a review ran or succeeded; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The reviewer reads the dispositions made before its call; those its points cause are reviewed in the next round's Review step. The reviewer is not a seat, so a round is complete when both seats have answered, whatever the reviewer does. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a source-free view of the round: its brief, whether both seats answered, and its points.
 - **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the sources an objection lists, the reviewer included. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed sources.
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.

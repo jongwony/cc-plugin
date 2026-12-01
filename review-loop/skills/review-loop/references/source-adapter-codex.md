@@ -50,12 +50,11 @@ review verbatim as an LLM, checking that it actually contains a review verdict o
 requested surface. Read **all** stderr on every outcome, including success; state when
 it was empty. On every outcome, locate the session's rollout file from the
 `session id: <uuid>` line on stderr with
-`find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds
-the full event record where the outcome is unclear. Read `payload.multi_agent_version`
-from its lines whose `type` is `"turn_context"`, the last such line where there are
-several, and put it on the round's `Call:` line; write "unread" where stderr has no
-`session id:` line, `find` returns no rollout, or no such line carries the field. It
-does not bear on the verdict. Capture the results before removing the temporary
+`find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it
+holds the full event record where the outcome is unclear. Put on the round's `Call:`
+line the `payload.multi_agent_version` of its last line whose `type` is
+`"turn_context"`, or "unread" wherever that value cannot be read. It does not bear on
+the verdict. Capture the results before removing the temporary
 directory; the rollout file stays in codex's own session store, which is the user's to
 remove. A terminal failure follows Phase 1's no-review path.
 

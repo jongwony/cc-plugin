@@ -16,8 +16,9 @@ not the model name or the presence of a plugin directory alone.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and
   local configuration its wrapper runs. This is an external CLI review, regardless of
   which model drives Claude Code. It is available only where codex-plus is 3.1.5 or
-  later (its wrapper takes `--no-subagents`) and the `codex` CLI passes the check the
-  codex-plus `codex` skill names for that option.
+  later (the first codex-plus release that carries both `--no-subagents` and the
+  skill's CLI check for it) and the `codex` CLI passes the check the codex-plus `codex`
+  skill names for that option.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex

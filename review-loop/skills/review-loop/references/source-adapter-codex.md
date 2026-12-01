@@ -49,12 +49,14 @@ a nonzero exit or a missing or empty `review.txt` is not a successful review. Re
 review verbatim as an LLM, checking that it actually contains a review verdict on the
 requested surface. Read **all** stderr on every outcome, including success; state when
 it was empty. Where the outcome is unclear, the session's rollout file — located by the
-`session id: <uuid>` line on stderr as `${CODEX_HOME:-~/.codex}/sessions/**/rollout-*-<uuid>.jsonl` — holds
-its full event record. On every outcome, read `turn_context.multi_agent_version` from
-that rollout file and put it on the round's `Call:` line, or "unread" where it is
-absent; it does not bear on the verdict. Capture the results before removing the
-temporary directory; the rollout file stays in codex's own session store, which is the
-user's to remove. A terminal failure follows Phase 1's no-review path.
+`session id: <uuid>` line on stderr with
+`find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"` — holds
+its full event record. On every outcome, read `payload.multi_agent_version` from that
+rollout file's lines whose `type` is `"turn_context"`, the last such line where there
+are several, and put it on the round's `Call:` line, or "unread" where it is absent; it
+does not bear on the verdict. Capture the results before removing the temporary
+directory; the rollout file stays in codex's own session store, which is the user's to
+remove. A terminal failure follows Phase 1's no-review path.
 
 When the user requests a curated review skill, read
 [Codex review options](codex-review-options.md). It changes the child review recipe,

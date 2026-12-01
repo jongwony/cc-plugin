@@ -89,7 +89,10 @@ Options:
                          capture, decoupled from stdout banner noise)
       --no-subagents     Run without the sub-agents codex would otherwise spawn
                          on its own (sets agents.enabled=false), on a new
-                         session or a resumed one
+                         session or a resumed one. A session started with it
+                         stays without them when resumed without it. Needs a
+                         codex whose config knows agents.enabled: 0.172.0 does;
+                         0.144.6 stops with a config error
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -182,7 +185,6 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 # config key rather than a flag, so a resumed turn has to be handed it again for
 # the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
-# Before the branch too, so a resumed turn takes it as well.
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 if [[ -n "$SESSION_ID" ]]; then
   # A resumed turn does NOT inherit the session's model or effort. codex reads

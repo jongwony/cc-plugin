@@ -89,10 +89,9 @@ Options:
                          capture, decoupled from stdout banner noise)
       --no-subagents     Run without the sub-agents codex would otherwise spawn
                          on its own (sets agents.enabled=false), on a new
-                         session or a resumed one. A session started with it
-                         stays without them when resumed without it. Needs a
-                         codex whose config knows agents.enabled: 0.172.0 does;
-                         0.144.6 stops with a config error
+                         session or a resumed one. Needs a codex whose config
+                         accepts agents.enabled: 0.172.0 does; 0.144.6 stops at
+                         config load
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not

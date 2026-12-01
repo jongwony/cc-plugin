@@ -308,8 +308,7 @@ axiom Full : Session → Round → Source → Prop
 axiom NoNew : Session → Round → Source → Prop
 
 /-- **Your reading**: findings of this source's return in this round, new as `NoNew` reads it,
-    survive verification. In the first Phase B round, a finding still pending from Phase A counts
-    among them for the source that found it. -/
+    survive verification. -/
 axiom Held : Session → Round → Source → Prop
 
 /-- This source's return in this round is usable and a full review of the round's artifact. -/
@@ -324,9 +323,10 @@ def Round.clear (s : Session) (r : Round) (x : Source) : Prop := r.full s x ∧ 
     it holds on that second reading, the first A round runs no apply pass. -/
 axiom challenge : Session → Bool
 
-/-- What an A round leaves, read at its end. The frozen set is the verified mechanical repairs
-    (`handling` gives `Handling.apply`) from Claude's first review, fixed once that review is
-    verified; no later finding joins it. A frozen repair is discharged only when an A round's
+/-- What an A round leaves, read at its end. Claude's first review is round 1's Claude review
+    together with round 1's goal reading and fit pass. The frozen set is the verified mechanical
+    repairs (`handling` gives `Handling.apply`) from round 1's Claude review and goal reading,
+    fixed once they are verified, before round 1's apply pass; no later finding joins it. A frozen repair is discharged only when an A round's
     full Claude review (`Full`) of a head carrying it no longer returns its defect, so the round
     that writes a repair leaves it outstanding until the next A round's review. The count is of
     outstanding steps: a frozen repair counts 2 until it is written, 1 once written until
@@ -336,10 +336,9 @@ axiom challenge : Session → Bool
     repair and changes no count, and before Claude's first review fixes the frozen set the count
     is 0. `recurred`: a defect the recurrence rule identifies returned after its repair was
     visible. `otherJudgment`: a repair judgment entered the round — a finding first verified after
-    Claude's first review (round 1's goal reading and fit pass count as part of that review) that
-    `handling` would give `Handling.decide` or that carries an
+    Claude's first review that `handling` would give `Handling.decide` or that carries an
     invariant in dispute or a consequential risk, a frozen repair the round turned into a
-    decision, or a judgment the fit pass's sheet handed back. -/
+    decision, or a judgment the fit pass of a round after round 1 handed back. -/
 structure APass where
   before        : Nat
   after         : Nat
@@ -486,8 +485,8 @@ becomes one, since `handling` applies it.
 ### Phase A and Phase B
 
 A round's phase is its kind, and every round runs Phases 1–5; `upcoming` gives the next
-round's phase and `schedule` the sources it reviews with. A single-source invocation
-runs Phase B rounds as before. Neither phase has a round cap.
+round's phase and `schedule` the sources it reviews with. An invocation whose sources in force
+are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works the frozen set down, `APass` reading each round's progress on it, and its apply
 pass writes only frozen-set repairs, the fit pass's adaptations of them included. Every other
@@ -661,8 +660,8 @@ what this unit carries. A rising count changes neither the criterion nor source 
 
 ### Phase 4 — Apply and check the bundle
 
-An apply pass runs where the settled dispositions leave a repair to write; otherwise the
-round goes to Phase 5.
+An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
+round where `challenge` holds on its second reading; otherwise the round goes to Phase 5.
 
 For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 
@@ -759,7 +758,7 @@ Present each round's trace and continue without a gate:
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` readings and their basis — Phase 0's, and the second on the first A round's verified findings (round 1, where the sources in force are staged)
-Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge) (Phase A rounds only)
+Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed), or `no Claude review` where the round's `Call:` line shows Claude's call gave none (Phase A rounds only)
 Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

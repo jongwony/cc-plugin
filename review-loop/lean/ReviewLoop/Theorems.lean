@@ -160,16 +160,18 @@ theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverg
       · simp [hC, hS] at h
   · simp [hc] at h
 
-/-- The withheld exit: where the fit pass did not run, ran only to report at a stop, saw the
-    snapshot change under it, showed an exit premise false, or discarded a result the exit rested
-    on, the exit is `notConverged`. -/
+/-- The withheld exit: where the fit pass did not run, ran only to report at a stop, was
+    interrupted before it returned, saw the snapshot change under it, showed an exit premise false,
+    or discarded a result the exit rested on, the exit is `notConverged`. -/
 theorem withheld_exit {s : Session}
     (h : fit s = .notRun ∨ (∃ b a items, fit s = .atStop b a items) ∨
+      (∃ b a, fit s = .interrupted b a) ∨
       ∃ b a items, fit s = .ran b a items ∧
         (b ≠ a ∨ .premiseFalse ∈ items ∨ .discarded true ∈ items)) :
     exitAs s = .notConverged := by
   have hc : (fit s).clean = false := by
-    rcases h with h | ⟨b, a, items, h⟩ | ⟨b, a, items, hf, hx⟩
+    rcases h with h | ⟨b, a, items, h⟩ | ⟨b, a, h⟩ | ⟨b, a, items, hf, hx⟩
+    · simp [h, Fit.clean]
     · simp [h, Fit.clean]
     · simp [h, Fit.clean]
     · rw [hf]
@@ -182,6 +184,11 @@ theorem withheld_exit {s : Session}
           List.any_eq_true.mpr ⟨_, hw, rfl⟩
         simp [Fit.clean, this]
   simp [exitAs, hc]
+
+/-- A snapshot change under any pass that began — at the loop's own end, at a stop, or interrupted —
+    yields an exit decision that blocks the merge. -/
+theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitDecisions := by
+  simp [Fit.exitDecisions, h]
 
 /-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
     comes to depend on `fit`, or on any judgment not listed below. -/

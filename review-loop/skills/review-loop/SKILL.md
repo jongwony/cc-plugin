@@ -478,18 +478,20 @@ inductive FitItem
     and the content of the checkout's staged, unstaged and untracked files. -/
 abbrev Snapshot := String
 
-/-- The exit's fit pass as it stands. `before`, `after`: the snapshot captured before the pass and
-    read again once it ended or was interrupted. -/
+/-- The exit's fit pass as it stands. Every pass that began carries `before`, `after`: the snapshot
+    captured before it and read again once it returned, stopped or was interrupted. -/
 inductive Fit
-  /-- it did not run to its return: no round has reviewed an artifact yet (an exit at
-      `Entry.missing` or at the first sources gate included), an immediate stop, or an outside
-      interruption before the pass returned its sheet -/
+  /-- it never began: no round has reviewed an artifact yet (an exit at `Entry.missing` or at the
+      first sources gate included), an immediate stop, or an outside interruption before the pass
+      began -/
   | notRun
   /-- it ran at the loop's own end -/
   | ran (before after : Snapshot) (items : List FitItem)
   /-- it ran at a stop the user made that leaves room for it, to report only: its sheet goes into
       the report, the exit stays `notConverged`, and the loop does not go on -/
   | atStop (before after : Snapshot) (items : List FitItem)
+  /-- it began and was interrupted before it returned its sheet -/
+  | interrupted (before after : Snapshot)
 
 /-- **Your reading**: the fit pass run at this exit, on the artifact the latest round reviewed. -/
 axiom fit : Session → Fit
@@ -506,6 +508,30 @@ def Fit.clean : Fit → Bool
   | .notRun        => false
   | .ran b a items => b == a && !(items.any FitItem.withholds)
   | .atStop ..     => false
+  | .interrupted .. => false
+
+/-- The snapshot changed under a pass that began. -/
+def Fit.changed : Fit → Bool
+  | .notRun            => false
+  | .ran b a _         => b != a
+  | .atStop b a _      => b != a
+  | .interrupted b a   => b != a
+
+/-- What a pass that began handed back; nothing where none returned. -/
+def Fit.items : Fit → List FitItem
+  | .ran _ _ items    => items
+  | .atStop _ _ items => items
+  | _                 => []
+
+/-- The merge-blocking flags of the exit decisions the snapshot and the sheet's `decision` items
+    yield: one that blocks the merge for a snapshot change under a pass that began, and each
+    `decision` item's flag. A premise shown false and a discard the exit rested on go out as the fit
+    section says. -/
+def Fit.exitDecisions (f : Fit) : List Bool :=
+  (if f.changed then [true] else []) ++
+    f.items.filterMap fun
+      | .decision m => some m
+      | _           => none
 
 inductive Exit
   /-- every source clear; the fit pass's exit decisions, merge-blocking ones included, still go to
@@ -806,24 +832,28 @@ reviewed, against the design-decision ledger and touched-surface conventions, be
 exit is reported. A stop the user makes runs the pass to report only, where the stop
 leaves room for it (`Fit.atStop`): the report carries its sheet, the exit stays
 `notConverged`, and the loop does not go on. Where no round has reviewed an artifact yet,
-or at an immediate stop or an outside interruption before the pass returns its sheet, the
-pass did not run (`Fit.notRun`); a pass that began and was interrupted is never recorded
-as `Fit.ran`.
+or at an immediate stop or an outside interruption before the pass begins, the pass does
+not run (`Fit.notRun`); a pass that began and did not return its sheet is interrupted
+(`Fit.interrupted`).
 
 Every pass runs under one boundary and one guard. The call states that nothing outside
 the conversation is within what this run may write — the reviewed artifact, its checkout
 and the PR included. Capture a snapshot before the call (`Snapshot`) and read it again
-once the pass ends or is interrupted. What the pass returns goes into `FitItem` as its
-doc says: an exit decision that blocks the merge joins the exit's merge-blocking
-decisions, a `Converged` exit included; a settled discard is reported as a settled
-withdrawal; the places its reach names as not reached go to the exit's residual.
+once the pass returns, stops or is interrupted; every pass that began compares the two,
+and a change under it is an exit decision that blocks the merge (`Fit.exitDecisions`).
+What the pass returns goes into `FitItem` as its doc says: an exit decision that blocks
+the merge joins the exit's merge-blocking decisions, a `Converged` exit included; a
+settled discard is reported as a settled withdrawal; the places its reach names as not
+reached go to the exit's residual.
 
-Where `Fit.clean` holds, the exit goes out as `exitAs` reads it. Where it does not, the
-invocation ends: the exit goes out `notConverged` with the sheet, and what withheld it —
-a change to the snapshot under the pass, a premise shown false, or a discard the exit
-rested on — is an exit decision with its consequence; the change and the discard block
-the merge. Re-running, reverting or re-reviewing is a later invocation's, on the user's
-answer.
+Where `Fit.clean` holds, the exit goes out as `exitAs` reads it. Where a pass at the
+loop's own end (`Fit.ran`) withholds it, the invocation ends: the exit goes out
+`notConverged` with the sheet, and a premise shown false or a discard the exit rested on
+is an exit decision with its consequence, the discard blocking the merge. At a stop
+(`Fit.atStop`) or an interruption (`Fit.interrupted`), the exit goes out `notConverged`
+with the sheet where one returned. Where the pass did not run (`Fit.notRun`), the exit
+goes out `notConverged` and reports that it did not run, with no cause. Re-running,
+reverting or re-reviewing is a later invocation's, on the user's answer.
 
 ## Trace and Exit
 

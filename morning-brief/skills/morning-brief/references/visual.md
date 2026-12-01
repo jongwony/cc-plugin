@@ -1,6 +1,6 @@
 # Visual page
 
-Read at steps 4 and 7 of the procedure, and by the `morning-brief:refresh-brief` skill.
+Read at steps 4, 5 and 6 of the procedure, and by the `morning-brief:refresh-brief` skill.
 
 ## Figures
 
@@ -38,21 +38,21 @@ A page built quickly will still carry rendering errors. These clauses keep each 
   - Otherwise the picture is generated from a prompt made only of the public origin scene: no text in the image, a wide aspect for the band, a muted palette clear of the status hues. Nothing of the brief's content enters the prompt.
   - The picture is kept as `<dir>/<YYYY-MM-DD>-masthead.<ext>`, uploaded to the page's own asset store, and held in the record by reference, so a refresh reuses it unchanged.
 - The `masthead` entry carries the concept and its aliases, the origin text and the origin's source, the reading with its facts and source links, the picture's source (artwork title, artist, year and catalog entry, or the generation prompt), and the asset reference.
-- The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per morning: date, concept, aliases, origin source. A rerun on a day whose page at `<dir>/artifact-url` holds a record dated today shows that record's masthead again, its concept or its absence and that day's picture, and adds no second line. A term the user already uses is a line with no date, written when the user names it as known; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
+- The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per morning: date, concept, aliases, origin source. A rerun on a day whose page at `<dir>/artifact-url` holds a record dated today keeps that record's concept or its absence and that day's picture, checks the reading again against this run's records, and adds the day's line only where the history has none for that date. A term the user already uses is a line with no date, written when the user names it as known; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
 - On a day no concept fits honestly, the panel shows the date and the as-of time beside a neutral band, with no concept, origin or reading. Where the picture cannot be had, a host without `assets` and a refused upload included, the concept and origin stay beside the neutral band, and the closing names the failure once.
-- The page's renderer sets the masthead's height at every draw, a refresh's included: as tall as leaves the opening and today's schedule — on a refresh the overlay too — within a 1440×900 first screen with every disclosure closed, and never below what its panel always shows.
+- The page's renderer sets the masthead's height at every draw, a refresh's included: as tall as leaves the opening and, where the day's order puts it there, today's schedule — on a refresh the overlay too — within a 1440×900 first screen with every disclosure closed, and never below what its panel always shows.
 
 ## Order and findability
 
 - The order of the sections and the area parts is `selection.md` §Shape's. Where Today's schedule sits on the first screen, it goes beside the opening where both keep a readable measure, under it otherwise.
 - The record's `order` places every supported section of every area, those with no item this morning included, and gives the day's one area sequence. The index, the parts, and a refresh's summary and lanes all follow that sequence.
-- One index line under the masthead lists the day's sections in their rendered order, each with its count; a section whose sources went unread or were read only in part shows that its coverage is incomplete in place of a count. After a refresh, a section holding an item that is now a to-do keeps counting it there and marks it beside its count.
+- One index line under the masthead lists the sections the page renders, in their rendered order, each with its count. Where a section's sources went unread or were read only in part, a zero count gives way to a note that its coverage is incomplete, and any other count shows with its coverage marked incomplete. After a refresh, a section holding an item that is now a to-do keeps counting it there and marks it beside its count.
 - Section names and ids stay the same every day, derived from area and section.
 
 ## Sections
 
 - To-dos and Push forward stay expanded, with the run's offered next step visible.
-- Updates are an unnumbered list: title, project tag, a two-line preview, and a visible control that opens the rest. The preview keeps the item's estimate line where it has one, and when a dated change lands or since when a state holds.
+- Updates are an unnumbered list: title, project tag, a two-line preview of its prose, and a visible control that opens the rest. The item's estimate line where it has one, and when a dated change lands or since when a state holds, stay visible beside the preview.
 - Open, not today is one compact entry per item that may wrap by word: the fact that keeps it out of the to-dos, the stale-item question where it applies, the project tag, the age since its last activity, its marks and its link. Its detail opens on activation.
 - A jump to an item that is finished or no longer owed lands on its struck title and standing line; a jump to any other item opens its detail.
 - Today's schedule gives each calendar occasion its time range, labels each time from a record as a record time, and states a conflict with the choice it forces.
@@ -62,9 +62,9 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 
 The page owns its record and these hooks; `morning-brief:refresh-brief` attaches through them and redraws through the page's own renderer. That renderer also draws what a refresh's redraw shows, as `${CLAUDE_PLUGIN_ROOT}/skills/refresh-brief/SKILL.md` §The page states it.
 
-- Hooks: `data-item="<id>"` on each item, `data-part="title"` and `data-part="detail"` inside it, `data-section="<area>:<section>"` on each section including the line that says it is empty, the area and colon left out where the section has no area (a brief with one area, and the opening, Today, Ahead and Closing), `data-empty-for="<section id>"` on an opening line that says a section is empty, `data-restates="<id>"` on a line in the opening or Ahead that restates its item, `data-mention-for="<id>"` on a mention inside a line that states another judgment, and `data-standing-slot` outside any folded body.
+- Hooks: `data-item="<id>"` on each item, `data-part="title"` and `data-part="detail"` inside it, `data-section="<area>:<section>"` on each section including the line that says it is empty, the area and colon left out where the section has no area (a brief with one area, and the opening, Today, Ahead and Closing), `data-empty-for="<section id>"` on an opening line that says a section is empty, `data-restates="<id>"` on a line in the opening, Ahead or Closing that restates its item, `data-mention-for="<id>"` on a mention inside a line that states another judgment, and `data-standing-slot` outside any folded body.
 - The root element carries `data-brief-contract`, declaring that the page follows this contract. A page without it is a legacy page.
-- In the record, a line in the opening or Ahead that restates its item keeps the item's id as its target; a line that states another judgment leaves its target empty and marks its mention inline, and the mention renders as a link to the item with the item's standing beside it. An opening line that says a section is empty keeps that section's id as its target.
+- In the record, a line in the opening, Ahead or Closing that restates its item keeps the item's id as its target; a line that states another judgment leaves its target empty and marks its mention inline, and the mention renders as a link to the item with the item's standing beside it. An opening line that says a section is empty keeps that section's id as its target.
 - The renderer renders every item the record holds, a refresh's arrivals included, each at its section's place in the record's `order`; a section absent in the morning is rendered at that place on its first arrival.
 
 ## Page

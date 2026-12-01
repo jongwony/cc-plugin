@@ -180,7 +180,7 @@ inductive ChainAnswer
   /-- after that answer's repair, verification showed the chain's invariant violated, still or
       again: the loop writes no more on the chain, and only the user's own answer settles it -/
   | spent
-  deriving DecidableEq
+  deriving DecidableEq -- elab: `Store.step` compares answers
 
 /-- A chain: one invariant a loop repair promised, and the loop-introduced defects descending from
     it, counted cumulatively across rounds and invocations. -/

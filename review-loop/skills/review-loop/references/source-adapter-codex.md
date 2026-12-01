@@ -40,7 +40,8 @@ printf '%s\n' "$review_status" > "$review_dir/status.txt"
 
 Set `review_model` and `review_effort` as above before launch. If the installed
 CLI/model does not support that selection, report the limitation rather than
-silently substituting. Keep the captured revisions locally available.
+silently substituting. `--no-subagents` needs codex-plus 3.1.0 or later; an older
+wrapper's `Unknown option: --no-subagents` is that limitation. Keep the captured revisions locally available.
 A child unable to read a revision
 or the required files has not completed the requested review.
 

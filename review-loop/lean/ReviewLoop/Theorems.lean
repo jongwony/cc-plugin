@@ -27,6 +27,7 @@ instance instNonemptyFull : Nonempty (type_of% @Full) := ⟨fun _ _ _ => False�
 instance instNonemptyNoNew : Nonempty (type_of% @NoNew) := ⟨fun _ _ _ => False⟩
 instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False⟩
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
+instance instNonemptyFit : Nonempty (type_of% @fit) := ⟨fun _ => .notRun⟩
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
     The frozen set is finite, so Phase A's progress is well-founded; nothing is claimed about the
@@ -113,5 +114,112 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
     obtain ⟨-, x, hx, y, hy, hne, -⟩ := h
     simp only [Round.scheduled, hp, schedule] at hx hy
     split at hx <;> simp_all
+
+/-- The exit reads the fit pass only through `Fit.clean`: it is `converged` exactly where the pass
+    ran clean and the rounds read `Converged`, and `settled` exactly where the pass ran clean and the
+    rounds read `Settled` but not `Converged`. That the pass lies outside the round's findings —
+    `Converged` and `Settled` read no judgment of it — is the build-time check at the end of this
+    module. -/
+theorem fit_outside_round_findings {s : Session} :
+    (exitAs s = .converged ↔ (fit s).clean = true ∧ Converged s) ∧
+    (exitAs s = .settled ↔ (fit s).clean = true ∧ ¬ Converged s ∧ Settled s) := by
+  unfold exitAs
+  by_cases hc : (fit s).clean = true
+  · by_cases hC : Converged s
+    · simp [hc, hC]
+    · by_cases hS : Settled s
+      · simp [hc, hC, hS]
+      · simp [hc, hC, hS]
+  · simp [hc]
+
+/-- An exit decision the fit pass returned, one that blocks the merge included, leaves a `Converged`
+    exit `Converged`. -/
+theorem fit_decisions_keep_converged {s : Session} {b : Snapshot} {items : List FitItem}
+    (hc : Converged s) (hf : fit s = .ran b b items) (hd : ∀ i ∈ items, ∃ m, i = .decision m) :
+    exitAs s = .converged := by
+  have hclean : (fit s).clean = true := by
+    simp only [hf, Fit.clean, beq_self_eq_true, Bool.true_and, Bool.not_eq_eq_eq_not,
+      Bool.not_true, List.any_eq_false]
+    intro i hi
+    obtain ⟨m, rfl⟩ := hd i hi
+    simp [FitItem.withholds]
+  exact (fit_outside_round_findings.1).2 ⟨hclean, hc⟩
+
+/-- The fit pass never raises an exit: a qualifying exit rests on a fit pass that ran clean and on
+    `Converged` or `Settled` as the rounds read it. -/
+theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverged) :
+    (fit s).clean = true ∧ (Converged s ∨ Settled s) := by
+  unfold exitAs at h
+  by_cases hc : (fit s).clean = true
+  · refine ⟨hc, ?_⟩
+    simp only [hc, ite_true] at h
+    by_cases hC : Converged s
+    · exact Or.inl hC
+    · by_cases hS : Settled s
+      · exact Or.inr hS
+      · simp [hC, hS] at h
+  · simp [hc] at h
+
+/-- The withheld exit: where the fit pass did not run, ran only to report at a stop, was
+    interrupted before it returned, saw the snapshot change under it, showed an exit premise false,
+    or discarded a result the exit rested on, the exit is `notConverged`. -/
+theorem withheld_exit {s : Session}
+    (h : fit s = .notRun ∨ (∃ b a items, fit s = .atStop b a items) ∨
+      (∃ b a, fit s = .interrupted b a) ∨
+      ∃ b a items, fit s = .ran b a items ∧
+        (b ≠ a ∨ .premiseFalse ∈ items ∨ .discarded true ∈ items)) :
+    exitAs s = .notConverged := by
+  have hc : (fit s).clean = false := by
+    rcases h with h | ⟨b, a, items, h⟩ | ⟨b, a, h⟩ | ⟨b, a, items, hf, hx⟩
+    · simp [h, Fit.clean]
+    · simp [h, Fit.clean]
+    · simp [h, Fit.clean]
+    · rw [hf]
+      rcases hx with hne | hp | hw
+      · simp [Fit.clean, hne]
+      · have : items.any FitItem.withholds = true :=
+          List.any_eq_true.mpr ⟨_, hp, rfl⟩
+        simp [Fit.clean, this]
+      · have : items.any FitItem.withholds = true :=
+          List.any_eq_true.mpr ⟨_, hw, rfl⟩
+        simp [Fit.clean, this]
+  simp [exitAs, hc]
+
+/-- A snapshot change under any pass that began — at the loop's own end, at a stop, or interrupted —
+    yields an exit decision that blocks the merge. -/
+theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitDecisions := by
+  simp [Fit.exitDecisions, h]
+
+/-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
+    comes to depend on `fit`, or on any judgment not listed below. -/
+
+/--
+info: 'ReviewLoop.Converged' depends on axioms: [AllDispositioned,
+ EditedSinceReview,
+ Full,
+ GoalRead,
+ NoNew,
+ NoSettledRepair,
+ RecurrencePending,
+ Session,
+ head,
+ inForce,
+ trace]
+-/
+#guard_msgs in #print axioms Converged
+
+/--
+info: 'ReviewLoop.Settled' depends on axioms: [AllHandled,
+ EditedSinceReview,
+ Full,
+ GoalRead,
+ NoSettledRepair,
+ RecurrencePending,
+ Session,
+ head,
+ inForce,
+ trace]
+-/
+#guard_msgs in #print axioms Settled
 
 end ReviewLoop

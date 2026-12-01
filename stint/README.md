@@ -83,6 +83,39 @@ From Codex, a Claude session is reached through the CLI — a `--bg` spawn for n
 reason to open a session's messaging socket; that socket belongs to the `SendMessage` tool.
 Reaching into a session that is still running is not built on: that path is guarded against injection and still moving, while the `--bg` spawn and `--resume` are the slow layer.
 
+## Who spawned whom: the band
+
+Every Claude Code session with this plugin shows one line above the prompt: the session's Stint
+parent and its Stint children. It starts collapsed —
+
+```
+stint ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)   [펼치기]
+```
+
+— and expands to a one-level tree: the parent, this session, and each child with its status
+(`●` busy, `◐` idle, `○` stopped and dimmed). A session with no Stint relation still shows the
+line, with `없음` and `0`.
+
+The harness records no parent/child relation between Claude sessions, so the skill records it.
+Once a spawn's handshake completes, it runs `scripts/record-lineage.sh <child-sessionId>
+<child-name>`, which writes one file per edge:
+
+```
+$HOME/.claude/stint/lineage/<parent-sessionId>__<child-sessionId>.json
+{"parent": "…", "child": "…", "name": "stint::…", "recordedAt": "2026-12-01T09:00:00Z"}
+```
+
+The path is fixed under `$HOME/.claude`, not `$CLAUDE_CONFIG_DIR`, so sessions on every account
+share one set of records. The band rereads them at session start, every 30 seconds and after
+each turn, and takes each session's status and name from the session registry
+(`$HOME/.claude/sessions/*.json`); a session without a registry file is drawn as stopped.
+
+Only local Claude `--bg` Stints spawned through this skill are recorded. Stints spawned before
+this version, or by Codex, have no record and show no relation — nothing is backfilled.
+
+**Prerequisites**: `bash` and `python3` (the writer), and a Claude Code build with function
+hooks for the band; a build without them ignores `hooks/hooks.json`'s `modules`.
+
 ## Pieces
 
 ```
@@ -90,6 +123,13 @@ stint/
 ├── .claude-plugin/plugin.json          Claude Code manifest
 ├── .codex-plugin/plugin.json           Codex manifest
 ├── README.md                           this file
+├── hooks/
+│   ├── hooks.json                      loads the band module
+│   ├── lineage-band.tsx                the band above the prompt
+│   └── lineage.ts                      reading edge and registry files into the tree
+├── scripts/record-lineage.sh           writes one parent → child edge
+├── tests/lineage-band.test.tsx         `claude plugin test stint`
+├── types/index.d.ts                    the band's state contract
 └── skills/stint/
     ├── SKILL.md                        the operative surface
     └── references/

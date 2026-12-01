@@ -13,7 +13,7 @@ A refresh is a checkpoint on today's brief, made when the user asks for one. It 
 
 - `<dir>`: `${user_config.output_dir}` where the host substituted a non-empty value for it; otherwise `${CLAUDE_PLUGIN_DATA}` — the directory the `morning-brief` skill saves to.
 - `<language>`: `${user_config.language}` on the same test; otherwise the language of today's brief.
-- `<areas>`: the area parts today's brief has, with any part a checkpoint has added, in their order, each kept whether or not the `morning-brief` skill §Settings still names it. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals or occasions, whatever §Settings names. Otherwise a new arrival's or occasion's area is read from that §Settings as `references/gathering.md` §Candidates states and matched to the part for the same area, however its heading is worded; where §Settings places its source in no area, the run estimates it into one of these parts, the part today's brief already put that source in, where it did, and one whose area has no part goes into a part for that area added after the others, appended to the record's `order` where the page declares the contract (**Legacy page.** below).
+- `<areas>`: the area parts today's brief has, with any part a checkpoint has added, in their order, each kept whether or not the `morning-brief` skill §Settings still names it. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area on its arrivals or occasions, whatever §Settings names. Otherwise a new arrival's or occasion's area is read from that §Settings as `references/gathering.md` §Candidates states and matched to the part for the same area, however its heading is worded; where §Settings places its source in no area, the run estimates it into one of these parts, the part today's brief already put that source in, where it did, and one whose area has no part goes into a part for that area added after the others, appended to the record's `order`.
 
 ```lean
 /-!
@@ -42,7 +42,8 @@ axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
     `requested` — the user asked for this refresh in their own turn; `pageable` — the host has an
-    artifact tool and the page at `<dir>/artifact-url` carries a record dated today. -/
+    artifact tool and the page at `<dir>/artifact-url` declares the page contract and carries a
+    record dated today. -/
 structure Observed where
   briefSaved : Bool
   requested  : Bool
@@ -155,7 +156,7 @@ end MorningBriefRefreshBrief
 
 ## The page
 
-Where the host has an artifact tool and the page at `<dir>/artifact-url` carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it, and redraw the whole page: through the page's own renderer, which draws the overlay too, where the page declares the contract `references/visual.md` §The page's contract with refresh gives, and otherwise as **Legacy page.** below states. The morning page's layout, order, masthead and agenda stay as the morning set them, apart from what `references/visual.md` lets a redraw change; the bullets below are what the redraw shows. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
+Where the host has an artifact tool and the page at `<dir>/artifact-url` declares the contract of `references/visual.md` §The page's contract with refresh and carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it, and redraw the whole page through the page's own renderer, which draws the overlay too. The morning page's layout, order, masthead and agenda stay as the morning set them, apart from what `references/visual.md` lets a redraw change; the bullets below are what the redraw shows. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
 
 - **Overlay.** Directly under the masthead; on a brief without area parts, the items share one lane and one summary group:
   - A day axis: a lane for each area in the day's area sequence and one for the calendar; a mark at the brief's time and at this checkpoint's; and a mark where each item moved, labelled with its time, its actor, and its standing's glyph and word. Marks too close to read apart become one cluster that shows a glyph and word count for each standing it holds, and opens a short list of times, titles and item links.
@@ -163,7 +164,6 @@ Where the host has an artifact tool and the page at `<dir>/artifact-url` carries
   - Below the axis, a summary bar with one cell per item in its standing, grouped by area in the day's area sequence, what is still owed leading in each area, beside a legend that names each standing with its glyph; every item where `recedes` holds, of every area, is listed under one collapsed "끝난 일 N개" (in the brief's language).
 - **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written in its standing slot as one group: the label, the time, who acted, and what remains. An arrival is rendered at its section's place in the record's `order`, marked with its arrival time beside its current standing; one an earlier checkpoint added stays where that checkpoint put it.
 - **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening, Ahead or Closing line marked as restating an item takes that item's strike or standing; a line marked as mentioning one keeps its text, and the item's standing shows beside the mention; where a closing line names an item without a mark, the correction goes in this checkpoint's closing lines. A line saying a part or section is empty is reworded once an arrival lands there, and a line saying an area's To-dos are empty once an item of that area becomes a to-do.
-- **Legacy page.** A page whose root lacks that declaration has no renderer for this skill to draw through: this skill draws the whole page itself from its record, as that page was drawn: the overlay at the page's top, each item in place, area groups in `<areas>` order, a section or part the page did not draw where `references/selection.md` §Shape's default order and `<areas>` put it, and no restating line struck — the item's standing shows beside the line.
 
 ## The saved file
 

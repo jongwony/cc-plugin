@@ -281,17 +281,31 @@ def schedule : Phase → Sources → List Source
 abbrev Artifact := String
 
 /-- A round as the trace records it. `sources`: those in force when it ran. `returned`: the
-    sources whose call gave a usable return, in Phase 1's sense. -/
+    sources whose call gave a usable return, in Phase 1's sense. The frozen set is the verified
+    mechanical repairs (`handling` gives `Handling.apply`) from Claude's first review, fixed then;
+    no later finding joins it. A frozen repair is discharged when an A round's full Claude review
+    (`Full`) of a head carrying it no longer returns its defect. -/
 structure Round where
   phase    : Phase
   artifact : Artifact
   sources  : Sources
   returned : List Source
+  /-- in an A round, the frozen repairs this round's Claude review leaves undischarged: not yet
+      written, or written with its defect still returned; unused in a B round -/
+  outstanding   : Nat
+  /-- a defect the recurrence rule identifies returned after its repair was visible -/
+  recurred      : Bool
+  /-- a finding first verified after Claude's first review needs a repair judgment the frozen
+      set's mechanical repairs do not -/
+  otherJudgment : Bool
 
 def Round.scheduled (r : Round) : List Source := schedule r.phase r.sources
 
-/-- **Your reading**: the latest round the trace records. -/
-axiom latest : Session → Option Round
+/-- **Your reading**: the rounds this invocation's trace records, newest first. -/
+axiom trace : Session → List Round
+
+/-- The latest round the trace records. -/
+noncomputable def latest (s : Session) : Option Round := (trace s).head?
 
 /-- **Your reading**: the artifact as it stands now — the current repair landing's head, or the
     working tree's state. -/
@@ -317,62 +331,46 @@ def Round.full (s : Session) (r : Round) (x : Source) : Prop := x ∈ r.returned
 /-- That full return is clear: `approve`, or zero new non-refuted findings. -/
 def Round.clear (s : Session) (r : Round) (x : Source) : Prop := r.full s x ∧ NoNew s r x
 
-/-- **Your judgment**, at Phase 0 from the change and its harvested intent, and again on the first
-    A round's verified findings before its apply pass: the change carries an invariant in dispute,
-    or a consequential risk that a second reviewer should challenge before the first edit. Where
-    it holds on that second reading, the first A round runs no apply pass. After round 1 it keeps
-    its round-1 reading; a later dispute reaches `otherJudgment`. -/
+/-- **Your judgment**, at Phase 0 from the change and its harvested intent, and again on Claude's
+    first review's verified findings before round 1's apply pass: the change carries an invariant
+    in dispute, or a consequential risk that a second reviewer should challenge before the first
+    edit. Where it holds, the invocation goes to B before any A write. -/
 axiom challenge : Session → Bool
-
-/-- What an A round leaves, read at its end. Claude's first review is round 1's Claude review
-    together with round 1's goal reading and fit pass. The frozen set is the verified mechanical
-    repairs (`handling` gives `Handling.apply`) from round 1's Claude review and goal reading,
-    fixed once they are verified, before round 1's apply pass; no later finding joins it. A frozen repair is discharged only when an A round's
-    full Claude review (`Full`) of a head carrying it no longer returns its defect, so the round
-    that writes a repair leaves it outstanding until the next A round's review. The count is of
-    outstanding steps: a frozen repair counts 2 until it is written, 1 once written until
-    discharged, and 0 once discharged or once a Phase 4 step 2 answer or step 5 verdict defers or drops it.
-    `before`: the count the previous A round left, twice the frozen set in the first A round.
-    `after`: the count at the end of the round. A round without Claude's review writes no frozen
-    repair and changes no count, and before Claude's first review fixes the frozen set the count
-    is 0. `recurred`: a defect the recurrence rule identifies returned after its repair was
-    visible. `otherJudgment`: a repair judgment entered the round — a finding first verified after
-    Claude's first review that `handling` would give `Handling.decide` or that carries an
-    invariant in dispute or a consequential risk, a frozen repair the round turned into a
-    decision, or a judgment the fit pass of a round after round 1 handed back. -/
-structure APass where
-  before        : Nat
-  after         : Nat
-  recurred      : Bool
-  otherJudgment : Bool
-
-/-- **Your reading** of the A round just ended. -/
-axiom aPass : Session → APass
 
 /-- The first round's phase. -/
 def startPhase (d : Sources) (c : Bool) : Phase :=
   if d.staged && !c then .a else .b
 
-/-- The phase after a round of phase `p`. A continues only while its round strictly lowers the
-    frozen set's outstanding count; B continues as B. -/
-def nextPhase : Phase → APass → Phase
-  | .b, _ => .b
-  | .a, p =>
-    if p.recurred || p.otherJudgment then .b
-    else if p.after = 0 then .b
-    else if p.after < p.before then .a
-    else .b
+/-- The outstanding count the round before left, where that round was an A round. -/
+def prevA : List Round → Option Nat
+  | p :: _ =>
+    match p.phase with
+    | .a => some p.outstanding
+    | .b => none
+  | [] => none
+
+/-- The phase after round `r`, given what the A round before it left. B continues as B. A
+    continues only while a round strictly lowers the outstanding frozen repairs; the round after
+    the first A round, with none before it, is the confirmation round. -/
+def nextPhase (r : Round) (prev : Option Nat) : Phase :=
+  match r.phase with
+  | .b => .b
+  | .a =>
+    if r.recurred || r.otherJudgment then .b
+    else if r.outstanding = 0 then .b
+    else
+      match prev with
+      | none   => .a
+      | some p => if r.outstanding < p then .a else .b
 
 /-- The phase the next round takes. -/
 noncomputable def upcoming (s : Session) : Phase :=
-  match inForce s, latest s with
-  | none,   _      => .b
-  | some d, none   => startPhase d (challenge s)
-  | some d, some r =>
+  match inForce s, trace s with
+  | none,   _         => .b
+  | some d, []        => startPhase d (challenge s)
+  | some d, r :: rest =>
     if d.staged then
-      match r.phase with
-      | .a => if challenge s then .b else nextPhase .a (aPass s)
-      | .b => .b
+      if (r.phase matches .a) && challenge s then .b else nextPhase r (prevA rest)
     else .b
 
 /-- The Phase 3 split consult's condition, in round `r` on the artifact standing now: one
@@ -418,8 +416,8 @@ def LatestB (s : Session) : Prop :=
   | some r => r.phase = .b
 
 /-- The reviews every qualifying exit reads: a full return of the current artifact in the latest
-    round, a B round, from every source in force. An A return on the same artifact, whatever is in
-    force at exit, a consult, or a missing return does not count. -/
+    round, a B round, from every source in force. An A return on the same artifact (whatever is
+    in force at exit), a consult, or a missing return does not count. -/
 def Reviewed (s : Session) (d : Sources) : Prop :=
   LatestB s ∧ ∀ x ∈ d.toList, FullyReviewed s x
 
@@ -439,13 +437,13 @@ axiom AllHandled : Session → Prop
 def Ended (s : Session) : Prop :=
   ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ GoalRead s ∧ NoSettledRepair s
 
-/-- Convergence holds only of the current reviewed artifact, and only through a clear full return
-    from every source in force in the latest round, a B round; before any designation exists
-    there is nothing to converge on. -/
+/-- Convergence holds only of the current reviewed artifact, and only through the reviews
+    `Reviewed` reads, each of them clear; before any designation exists there is nothing to
+    converge on. -/
 def Converged (s : Session) : Prop :=
   match inForce s with
   | none   => False
-  | some d => Ended s ∧ AllDispositioned s ∧ LatestB s ∧ ∀ x ∈ d.toList, Clear s x
+  | some d => Ended s ∧ AllDispositioned s ∧ Reviewed s d ∧ ∀ x ∈ d.toList, Clear s x
 
 /-- The loop has done what review can settle: a completed round on the current reviewed artifact,
     with the reviews `Reviewed` reads, added no further settled repair. What is left is the
@@ -479,7 +477,7 @@ The phases run in order. A gate presents its question and ends the turn: silence
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work
 where it held. A decision (`Handling.decide`) is not a gate: it is recorded, the round goes
 on with what is settled, and the exit hands it over; an answer that arrives earlier is
-carried out on the next apply pass. A decision takes the user's own answer, carried in their
+carried out on the next apply pass that may write it. A decision takes the user's own answer, carried in their
 words, not the starting session's; a mechanical finding within this change's scope never
 becomes one, since `handling` applies it.
 
@@ -489,12 +487,12 @@ A round's phase is its kind, and every round runs Phases 1–5; `upcoming` gives
 round's phase and `schedule` the sources it reviews with. An invocation whose sources in force
 are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
-Phase A works the frozen set down, `APass` reading each round's progress on it, and its apply
-pass writes only frozen-set repairs, the fit pass's adaptations of them included. Every other
-finding an A round verifies, its first review's included, stays pending, unless `settled` drops
-or carries it, which is relayed in the round that verified it; at the handoff, every frozen
-repair still unwritten that no Phase 4 step 2 answer deferred or dropped joins them. A pending finding is recorded with its verification evidence
-on that round's `Pending` line. The first Phase B round verifies it again through Phase 2
+Phase A works down the frozen set `Round` describes, and its apply pass writes only frozen-set
+repairs; the round after the first A round is its confirmation round. Every other finding an A
+round verifies stays pending, unless `settled` drops or carries it, which is relayed in the round
+that verified it; at the handoff, the frozen repairs still unwritten join them. A pending
+finding is recorded with its verification evidence on that round's `Pending` line. The first
+Phase B round verifies it again through Phase 2
 against that round's artifact, beside its own findings, and then gives it ordinary `handling`
 whether or not a B reviewer reports it again; an answer that arrives during Phase A for a
 finding outside the frozen set is carried out on the first Phase B round's apply pass. At any
@@ -660,8 +658,8 @@ what this unit carries. A rising count changes neither the criterion nor source 
 
 ### Phase 4 — Apply and check the bundle
 
-An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
-round where `challenge` holds on its second reading; otherwise the round goes to Phase 5.
+An apply pass runs where the settled dispositions leave a repair to write, except where
+`challenge` holds on its reading before round 1's apply pass; otherwise the round goes to Phase 5.
 
 For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 
@@ -734,7 +732,7 @@ When the processed round has not reached an end below, a settled repair the roun
 still unwritten goes to Phase 4 first, where Phase 4 runs an apply pass; then refresh changed files and
 design intent and obtain a **full** re-review from each source the next round schedules,
 including after dispositions that landed no edit. For PR scope, use the re-review pointer supplied
-by [PR scope](references/pr-scope.md), or the reviewed pointer where no repair has landed since the review. Where the ledger convention puts a repair's
+by [PR scope](references/pr-scope.md), or the reviewed pointer where the head has not moved since the review. Where the ledger convention puts a repair's
 derivation in its commit message, that message is a fix-status claim under Phase 0 rule
 5: point the re-review at the ledger through the pre-repair range only, and state that
 the repair commits are judged from their content in the diff as part of the whole range.
@@ -758,7 +756,7 @@ Present each round's trace and continue without a gate:
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` readings and their basis (round 1, where the sources in force are staged)
-Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed), marked `no Claude review` where the round's `Call:` line shows Claude's call gave none (Phase A rounds only)
+Frozen: outstanding before → after — next round Phase A (confirmation | shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed) (Phase A rounds only)
 Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

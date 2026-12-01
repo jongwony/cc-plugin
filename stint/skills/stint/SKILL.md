@@ -190,6 +190,9 @@ A spawned session never reads this file. Everything it owes anyone is carried in
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.
   The ACK's `from` matching that path completes the handshake; a differing socket means the
   spawn is not yet confirmed.
+- **Once the handshake completes for a local Claude `--bg` Stint, record the edge**:
+  `${CLAUDE_PLUGIN_ROOT}/scripts/record-lineage.sh <sessionId> <name>`, both taken from that
+  jobId's row — under another account, the row its own `claude agents --json` lists.
 
 ### Talking to it
 

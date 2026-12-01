@@ -1101,7 +1101,8 @@ and the PR included. Capture a snapshot before the call (`Snapshot`) and read it
 once the pass returns, stops or is interrupted; every pass that began compares the two,
 and a change under it is an exit decision that blocks the merge (`Fit.exitDecisions`).
 What the pass returns goes into `FitItem` as its doc says: an exit decision takes the
-user's own answer, and one that blocks the merge joins the exit's merge-blocking decisions, a
+user's own answer, since what surfaces just before the exit lies outside the loop and its
+delegation, and one that blocks the merge joins the exit's merge-blocking decisions, a
 `Converged` exit included; a
 settled discard is reported as a settled withdrawal; the places its reach names as not
 reached go to the exit's residual.

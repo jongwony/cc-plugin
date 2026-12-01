@@ -23,7 +23,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - One grid serves every section: a short fixed label column, and content kept to the running-text measure. Below about 720px the label sits above its content.
 - Sections are separated by space, not by rules running the page's width.
 - Type sets the hierarchy: an upright display face for the masthead and section labels (a script without a true italic is never slanted), a neutral sans for titles and bodies, monospace for times and numbers. Titles are bright, bodies mid-tone, metadata dimmer. No bordered chips or badges.
-- The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once.
+- The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once, naming the previous brief as what it compares against.
 - Inside an area's part, its area is named once by the part's head. In sections that mix areas — the opening, Today, Ahead — the area a line names under `selection.md` §Shape is a quiet word.
 - An item's project is a lower-weight tag beside its title. Its links are a source icon with a short target label, the issue key or the document's name, in one dim row.
 - The page carries no checkbox; ticks reach the brief through `morning-brief:refresh-brief`.
@@ -35,7 +35,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - A disclosure in the same panel, titled "오늘과의 연결 · 추정" in `<language>`, holds the fuller origin and the reading that connects the concept to today: each observed fact with its source link, as `selection.md` §Statement and estimate states for the masthead's estimate. The origin sentence keeps the certainty its own source gives it.
 - The picture depicts the concept's origin, not the work. From about 720px the picture band takes about half the width beside the panel; below that it sits under the panel.
   - A public-domain artwork is used where its catalog entry supports both its rights status and its tie to the origin, and it stays recognisable in the band's crop. It is fetched once and kept in `<dir>`.
-  - Otherwise the picture is generated from a prompt made only of the public origin scene: no text in the image, a wide aspect for the band, a muted palette clear of the status hues. Nothing of the brief's content enters the prompt.
+  - Otherwise the picture is generated from a prompt made only of the public origin scene: no text in the image, a wide aspect for the band, a muted palette clear of the status hues.
   - The picture is kept in `<dir>` beside the day's file, uploaded to the page's own asset store, and held in the record by reference, so a refresh reuses it unchanged.
 - The `masthead` entry carries the concept and its aliases, the origin text and the origin's source, the reading with its facts and source links, the picture's source (artwork title, artist, year and catalog entry, or the generation prompt), and the asset reference.
 - The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per run: date, concept, aliases, origin source. A term the user already uses is a line with no date, which the run only reads; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
@@ -45,7 +45,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 ## Order and findability
 
 - The order of the sections and the area parts is `selection.md` §Shape's. Where Today's schedule sits on the first screen, it goes beside the opening where both keep a readable measure, under it otherwise.
-- The record's `order` places every supported section of every area, those with no item this morning included, and gives the day's one area sequence. The index, the parts, and a refresh's summary and lanes all follow that sequence.
+- The record's `order` places every supported section of every area, those with no item this morning included, and gives the day's one area sequence. The index and the parts follow that sequence.
 - One index line under the masthead lists the sections the page renders, in their rendered order, each with its count. Where a section's sources went unread or were read only in part, a zero count gives way to a note that its coverage is incomplete, and any other count shows with its coverage marked incomplete. After a refresh, a section holding an item that is now a to-do keeps counting it there and marks it beside its count.
 - Section names and ids stay the same every day, derived from area and section.
 

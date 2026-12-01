@@ -32,10 +32,10 @@ not the model name or the presence of a plugin directory alone.
   makes a new call, which carries the loop's context as it then stands.
 - State file (PR scope):
   `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
-  JSON, with `trace.md` beside it. `<forge-host>` is the PR's forge host (`github.com`),
-  and `<base-repository-id>` is the numeric id of the repository the PR merges into
-  (`gh api repos/<owner>/<repo> --jq .id`), which survives renames and is the same from
-  every clone. Any session running as the same OS user reaches the file from
+  JSON, with `trace.md` beside it. `<forge-host>` is the PR's forge host, and
+  `<base-repository-id>` is the stable numeric id of the repository the PR merges into, which
+  survives renames and is the same from every clone: for `github.com`,
+  `gh api repos/<owner>/<repo> --jq .id`; another forge supplies its own. Any session running as the same OS user reaches the file from
   any worktree or clone. `mkdir -p` the PR directory before the first write. Each write
   re-reads `state.json`, applies its event, writes a temporary file in the same directory and
   `mv`s it over `state.json`, then reads it back; the read-back comes before dispatching the

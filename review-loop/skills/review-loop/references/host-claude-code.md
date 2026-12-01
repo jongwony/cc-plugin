@@ -35,8 +35,8 @@ not the model name or the presence of a plugin directory alone.
   JSON, with `trace.md` beside it. `<forge-host>` is the PR's forge host (`github.com`),
   and `<base-repository-id>` is the numeric id of the repository the PR merges into
   (`gh api repos/<owner>/<repo> --jq .id`), which survives renames and is the same from
-  every clone. Both accounts run as the same OS user, so either reaches the file from any
-  worktree. Replace it by writing a temporary file in the same directory and `mv` over
+  every clone. Any session running as the same OS user reaches the file from
+  any worktree or clone. Replace it by writing a temporary file in the same directory and `mv` over
   `state.json`; read it back before dispatching the writer whose pass it records.
 
 After designation, load only the adapter of each selected source:

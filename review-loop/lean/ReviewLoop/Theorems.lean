@@ -198,16 +198,29 @@ theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitD
 
 /-! ── Chains, the beyond-the-ask list, delegated answers, and the state file ── -/
 
+/-- The closed-list carry: once the list is closed, beyond-the-ask work outside its batch that does
+    not block the merge. -/
+def ClosedCarry (s : Session) (f : Finding) : Prop :=
+  (store s).closed = true ∧ BeyondAsk s f ∧ ¬ InBatch s f ∧ ¬ BlocksMerge s f
+
 /-- A chain's second link, its delegated answer unused, is a decision whatever ground would settle
-    its repair. -/
+    its repair, unless the closed list carries it. -/
 theorem second_link_decides {s : Session} {f : Finding} (hl : SecondLink s f)
-    (hd : settled s f ≠ some .dropped) (hc : settled s f ≠ some .carried) :
-    handling s f = .decide := by
+    (hd : settled s f ≠ some .dropped) (hc : settled s f ≠ some .carried)
+    (hcc : ¬ ClosedCarry s f) : handling s f = .decide := by
+  have hs : ¬ Spent s f := by
+    rintro ⟨c, hc1, hc2⟩
+    obtain ⟨c', hc1', hc2', -⟩ := hl
+    rw [hc1] at hc1'
+    cases hc1'
+    rw [hc2] at hc2'
+    cases hc2'
+  unfold ClosedCarry at hcc
   unfold handling
   split
   · contradiction
   · contradiction
-  · simp [hl]
+  · simp [hs, hcc, hl]
 
 /-- On a spent chain the loop writes nothing, and only the user's own answer settles it. -/
 theorem spent_chain_writes_no_more {s : Session} {f : Finding} (hs : Spent s f) :
@@ -226,20 +239,29 @@ theorem user_answers_reach {s : Session} {f : Finding} (h : UserHeld s f ∨ Ris
 theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
     handling s f ≠ .apply := by
   unfold handling
-  split <;> simp [hr]
-
-/-- Once the beyond-the-ask list is closed, the loop writes none of the beyond-the-ask work
-    outside the batch that does not block the merge. -/
-theorem closed_list_writes_nothing_beyond {s : Session} {f : Finding}
-    (hcl : (store s).closed = true) (hb : BeyondAsk s f) (hn : ¬ InBatch s f)
-    (hm : ¬ BlocksMerge s f) : handling s f ≠ .apply := by
-  unfold handling
   split
   · simp
   · simp
-  · by_cases h : RiskOpen s f ∨ Spent s f ∨ SecondLink s f
-    · simp [h]
-    · simp [h, hcl, hb, hn, hm]
+  · by_cases hs : Spent s f
+    · simp [hs]
+    · by_cases hcc : (store s).closed = true ∧ BeyondAsk s f ∧ ¬ InBatch s f ∧ ¬ BlocksMerge s f
+      · simp [hs, hcc]
+      · simp [hs, hcc, hr]
+
+/-- Once the beyond-the-ask list is closed, beyond-the-ask work outside the batch that does not
+    block the merge is not written, and no decision on it is answered under delegation. -/
+theorem closed_list_writes_nothing_beyond {s : Session} {f : Finding} (h : ClosedCarry s f) :
+    handling s f ≠ .apply ∧ (handling s f = .decide → answerer s f = .user) := by
+  unfold ClosedCarry at h
+  by_cases hs : Spent s f
+  · refine ⟨?_, fun _ => by simp [answerer, hs]⟩
+    unfold handling
+    split <;> simp [hs]
+  · unfold handling
+    split
+    · simp
+    · simp
+    · simp [hs, h]
 
 /-- An open decision holds only the sites that depend on it: a site depending on no open decision
     is written in the same pass. -/
@@ -289,7 +311,7 @@ private theorem keeps_set {st : Store} {k : String} {c c' : Chain} (hk : st.chai
     exact ⟨c', by simp [Store.set], hl, hr, hb⟩
   · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, Nat.le_refl _, rfl⟩
 
-/-- Every write keeps what the file held. -/
+/-- Every write `Store.step` names keeps what the store held. -/
 theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
   cases e with
   | link k b =>
@@ -317,19 +339,22 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
       · next h => exact keeps_set hk (Nat.le_refl _) (by simp [h, ChainAnswer.rank]) rfl
       · exact Store.Keeps.refl _
     · exact Store.Keeps.refl _
-  | close => exact ⟨fun _ => rfl, fun _ c h => ⟨c, h, Nat.le_refl _, Nat.le_refl _, rfl⟩⟩
+  | close =>
+    simp only [Store.step]
+    split
+    · exact Store.Keeps.refl _
+    · exact ⟨fun _ => rfl, fun _ c h => ⟨c, h, Nat.le_refl _, Nat.le_refl _, rfl⟩⟩
   | restore => exact Store.Keeps.refl _
 
-/-- Across any sequence of writes — an interruption and a re-invocation's restore from another
-    worktree included — the file keeps what it held: a closed list stays closed, and no chain
-    loses a link or takes back its delegated answer. -/
+/-- Across any sequence of the writes `Store.step` names, `restore` among them, a closed list stays
+    closed, and no chain loses a link or its origin or takes back its delegated answer. -/
 theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
   induction es generalizing st with
   | nil => exact Store.Keeps.refl _
   | cons e es ih => exact (Store.keeps_step st e).trans (ih (st.step e))
 
-/-- A chain answered under delegation stays answered through every later write: an interruption
-    before the answer's commit and a resumed invocation's restore leave it used or spent. -/
+/-- A chain whose delegated answer is taken stays used or spent through any later sequence of the
+    writes `Store.step` names, `restore` among them. -/
 theorem delegated_answer_stays_consumed {st : Store} {k : String} {c : Chain}
     (hk : st.chains k = some c) (hc : c.answer ≠ .unused) (es : List Event) :
     ∃ c', (es.foldl Store.step st).chains k = some c' ∧ c'.answer ≠ .unused := by
@@ -337,16 +362,33 @@ theorem delegated_answer_stays_consumed {st : Store} {k : String} {c : Chain}
   refine ⟨c', hc', fun h => ?_⟩
   cases ha : c.answer <;> simp_all [ChainAnswer.rank]
 
-/-- A chain's first link starts it with one link and its delegated answer unused: neither a second
-    link nor spent, so the first link is re-derived rather than decided. -/
+/-- A chain's first link starts it with one link and its delegated answer unused. -/
 theorem first_link_starts_chain {st : Store} {k : String} (b : Bool) (hk : st.chains k = none) :
     (st.step (.link k b)).chains k = some ⟨1, b, .unused⟩ := by
   simp [Store.step, hk, Store.set]
+
+/-- A finding on a chain with one link and its answer unused is neither a second link nor spent,
+    so `handling` reads it as it reads any other finding. -/
+theorem first_link_not_chain_decided {s : Session} {f : Finding} {b : Bool}
+    (h : chainOf s f = some ⟨1, b, .unused⟩) : ¬ SecondLink s f ∧ ¬ Spent s f := by
+  constructor
+  · rintro ⟨c, hc, -, hl⟩
+    rw [h] at hc
+    cases hc
+    simp at hl
+  · rintro ⟨c, hc, ha⟩
+    rw [h] at hc
+    cases hc
+    cases ha
 
 /-- A chain whose delegated answer is taken does not take a second one. -/
 theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
     (hk : st.chains k = some c) (hc : c.answer ≠ .unused) : st.step (.answer k) = st := by
   simp [Store.step, hk, hc]
+
+/-- The beyond-the-ask list closes once: closing a closed list writes nothing. -/
+theorem close_once {st : Store} (h : st.closed = true) : st.step .close = st := by
+  simp [Store.step, h]
 
 /-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
     comes to depend on `fit`, or on any judgment not listed below. -/

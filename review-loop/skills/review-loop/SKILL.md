@@ -152,9 +152,10 @@ inductive Provenance
   | introduced
   /-- absent at base, but an independent condition is jointly necessary -/
   | indeterminate
-  /-- absent at the PR head captured before the first loop repair, and supplied by a loop repair
-      that promised an invariant this finding shows broken; Phase 2 names that repair's commit,
-      the invariant and the counterexample -/
+  /-- absent at the reviewed artifact captured before the first loop repair (the PR head, or the
+      captured `HEAD` with its working-tree state), and supplied by a loop repair that promised an
+      invariant this finding shows broken; Phase 2 names that repair's commit, the invariant and
+      the counterexample -/
   | loopIntroduced
 
 /-- **Your reading** of the captured base for a surviving finding, following moves and renames. -/
@@ -191,14 +192,15 @@ structure Chain where
   beyond : Bool
   answer : ChainAnswer
 
-/-- The part of the per-PR state file the contract reads: each chain by its key (the invariant,
-    the fix predicate and the site), and whether the beyond-the-ask list is closed. -/
+/-- The part of the store the contract reads: each chain by its key (the invariant, the fix
+    predicate and the site), and whether the beyond-the-ask list is closed. -/
 structure Store where
   chains : String → Option Chain
   closed : Bool
 
 /-- **Your reading**: the per-PR state file as Phase 0 restored it and as the driving session has
-    written it since; with no file, a store with no chain and the list open. -/
+    written it since, or, for working-tree scope, the store this invocation keeps; where nothing has
+    been written, a store with no chain and the list open. -/
 axiom store : Session → Store
 
 /-- **Your judgment**: the key of the chain this surviving finding is a link of, or `none`. A
@@ -219,7 +221,7 @@ def Spent (s : Session) (f : Finding) : Prop :=
 def SecondLink (s : Session) (f : Finding) : Prop :=
   ∃ c, chainOf s f = some c ∧ c.answer = .unused ∧ 2 ≤ c.links
 
-/-- What the driving session writes to the state file. -/
+/-- What the driving session writes to the store. -/
 inductive Event
   /-- Phase 2 verified a loop-introduced link on chain `k`; `beyond` where a beyond-the-ask repair
       starts the chain -/
@@ -237,7 +239,8 @@ def Store.set (st : Store) (k : String) (c : Chain) : Store :=
   { st with chains := fun k' => if k' = k then some c else st.chains k' }
 
 /-- Each write. A delegated answer is taken only on a second link whose answer is unused; a
-    violation spends only a used answer; restoring reads the file as written. -/
+    violation spends only a used answer; the list closes once; restoring reads the file as
+    written. -/
 def Store.step (st : Store) : Event → Store
   | .link k b =>
     match st.chains k with
@@ -251,17 +254,16 @@ def Store.step (st : Store) : Event → Store
     match st.chains k with
     | some c => if c.answer = .used then st.set k { c with answer := .spent } else st
     | none   => st
-  | .close   => { st with closed := true }
+  | .close   => if st.closed then st else { st with closed := true }
   | .restore => st
 
-/-- **Your judgment**: once the beyond-the-ask list is closed, this finding belongs to the batch the
-    starting session selected before closing it. -/
+/-- **Your judgment**: once the beyond-the-ask list is closed, this finding belongs to the batch
+    recorded when it closed. -/
 axiom InBatch : Session → Finding → Prop
 
-/-- **Your judgment**: merging with this finding unrepaired would carry it to the running service,
-    its users, or the sessions that load a changed rule or skill; a pre-existing defect blocks the
-    merge only where this change exposes or worsens it, and a broken loop addition left in the head
-    blocks it. -/
+/-- **Your judgment**: this finding blocks the merge, as Phase 3 reads a decision's merge-blocking
+    flag; beyond that reading, a pre-existing defect blocks the merge only where this change exposes
+    or worsens it, and a broken loop addition left in the head blocks it. -/
 axiom BlocksMerge : Session → Finding → Prop
 
 /-- Beyond-the-ask work: a pre-existing-side defect, or a link of a chain a beyond-the-ask repair
@@ -276,11 +278,15 @@ noncomputable def BeyondAsk (s : Session) (f : Finding) : Prop :=
 inductive Disposition | applied | dropped | carried
 
 /-- **Your reading**: the disposition a citable ground already settles for this finding — the
-    user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found, or
-    citable precedent — or `none`. A ground that settles `applied` settles that the finding is
-    repaired; it settles the repair's shape and its scope only where it says so, and `classOf`
-    and `Licensed` read what it leaves. -/
+    user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found,
+    citable precedent, or an answer `answerer` admits to the finding's decision — or `none`. A
+    ground that settles `applied` settles that the finding is repaired; it settles the repair's
+    shape and its scope only where it says so, and `classOf` and `Licensed` read what it
+    leaves. -/
 axiom settled : Session → Finding → Option Disposition
+
+/-- **Your judgment**: the finding's repair rests on a value only the user holds. -/
+axiom UserHeld : Session → Finding → Prop
 
 inductive Class
   /-- Extension: a verified bug with a self-evident localized fix, or another deterministic edit
@@ -288,8 +294,9 @@ inductive Class
   | mechanical
   /-- Constitution: materially different repair trajectories (withholding a whole carrier, where
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
-      unentrusted scope/risk decisions, a repair that rests on a value only the user holds, or a
-      repair whose Mechanical diagnosis a recurrence after its diagnosed rewrite has discredited -/
+      unentrusted scope/risk decisions, a repair that rests on a value only the user holds
+      (`UserHeld`), or a repair whose Mechanical diagnosis a recurrence after its diagnosed
+      rewrite has discredited -/
   | judgment
 
 /-- **Your judgment** of a surviving finding that is to be repaired or whose disposition nothing
@@ -301,9 +308,6 @@ axiom classOf : Session → Finding → Class
     sweep, settled precedent, or the user's design delegation for a repair in its own commit —
     takes the repair of this pre-existing-side defect into this unit. -/
 axiom Licensed : Session → Finding → Prop
-
-/-- **Your judgment**: the finding's repair rests on a value only the user holds. -/
-axiom UserHeld : Session → Finding → Prop
 
 /-- **Your judgment**: Phase 4 step 2 found an epistemic risk in this finding's repair that no
     answer of the user's has settled. -/
@@ -324,19 +328,20 @@ inductive Handling
   | decide
 
 open Classical in
-/-- A settled drop or carry is relayed. An open risk, a spent chain and a chain's second link are
-    decided. Once the beyond-the-ask list is closed, beyond-the-ask work outside its batch that
-    does not block the merge is carried. Every other finding is repaired or decided on what is
-    still live in it and on whether its side is in scope, whether or not a ground settled that it
-    is repaired. -/
+/-- A settled drop or carry is relayed. A spent chain is decided. Once the beyond-the-ask list is
+    closed, beyond-the-ask work outside its batch that does not block the merge is carried, whatever
+    else holds of it. An open risk and a chain's second link are decided. Every other finding is
+    repaired or decided on what is still live in it and on whether its side is in scope, whether or
+    not a ground settled that it is repaired. -/
 noncomputable def handling (s : Session) (f : Finding) : Handling :=
   match settled s f with
   | some .dropped => .relay .dropped
   | some .carried => .relay .carried
   | _ =>
-    if RiskOpen s f ∨ Spent s f ∨ SecondLink s f then .decide
+    if Spent s f then .decide
     else if (store s).closed = true ∧ BeyondAsk s f ∧ ¬ InBatch s f ∧ ¬ BlocksMerge s f then
       .relay .carried
+    else if RiskOpen s f ∨ SecondLink s f then .decide
     else
       match classOf s f, (provenance s f).side with
       | .judgment, _              => .decide
@@ -358,7 +363,8 @@ noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
 
 /-! ── APPLY SITES ── -/
 
-/-- A site an apply pass enumerated, with the open decisions its repair depends on. -/
+/-- A site an apply pass enumerated, with the open decisions its repair depends on, each named by
+    the record it has on the trace and, for PR scope, in the state file. -/
 structure Site where
   dependsOn : List String
 
@@ -374,8 +380,8 @@ def Site.writable (openDecisions : List String) (x : Site) : Bool :=
 inductive Delegation | fullContextFork | freshContextDelegate | none
 
 /-- The writer route. `fork`: one full-context fork per apply pass, resumed only within that
-    pass. `brief`: a fresh-context
-    delegate, handed the enumerated predicate and screened sites in a self-contained brief.
+    pass. `brief`: a fresh-context delegate, handed the enumerated predicate and screened sites,
+    and for a chain link the chain's history, in a self-contained brief.
     `inline`: the driving session writes. -/
 inductive Route | fork | brief | inline
 
@@ -431,7 +437,7 @@ abbrev Artifact := String
     no later finding joins it. A frozen repair is discharged when an A round's full Claude review
     (`Full`) of a head carrying it no longer returns its defect. -/
 structure Round where
-  /-- the round's number in this invocation -/
+  /-- the round's number in the trace, the rounds a restored state file records included -/
   number   : Nat
   phase    : Phase
   artifact : Artifact
@@ -570,8 +576,8 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
   LatestB s ∧ ∀ x ∈ d.toList, FullyReviewed s x
 
 /-- **Your reading**: the latest round, on the current reviewed artifact, left no repair that is
-    settled and writable now unwritten, whether `handling` gave it `Handling.apply` or a user's
-    answer settled it. A repair whose shape is still open, or whose sites wait on an open
+    settled and writable now unwritten, whether `handling` gave it `Handling.apply` or an answer
+    `answerer` admits settled it. A repair whose shape is still open, or whose sites wait on an open
     decision, is not writable now and stays with that decision. -/
 axiom NoSettledRepair : Session → Prop
 
@@ -617,7 +623,8 @@ inductive FitItem
       no longer relied on. `relied`: the qualifying reading rested on the withdrawn result. -/
   | discarded (relied : Bool)
   /-- a premise of the exit shown false — a source reviewed the wrong range, say, or an in-loop
-      repair left unwritten: one the loop's own `handling` or a user's answer settled, writable now.
+      repair left unwritten: one the loop's own `handling` or an answer `answerer` admits settled,
+      writable now.
       Every other adaptation the pass's evidence settles is a `decision`. -/
   | premiseFalse
 
@@ -730,8 +737,8 @@ the first addition with the machinery grown around it, or add the next case; it 
 consequence, and a broken loop addition left in the head blocks the merge. The starting session
 may answer that decision once per chain. Once verification shows that chain's invariant violated,
 still or again, after that answer's repair, the chain is spent: the loop writes no more on it,
-it goes to the exit's decisions for the user's own answer, and where it blocks the merge it waits
-on the user before the merge; otherwise it goes to successor work.
+it goes to the exit's decisions for the user's own answer, flagged merge-blocking where it blocks
+the merge.
 
 For PR scope, the driving session keeps the per-PR state file the host reference names, with the
 round trace beside it. It holds the captured base and the PR head before the first loop repair;
@@ -742,7 +749,8 @@ predicate and site, with its links, its delegated answer and its carried state; 
 answer with its provenance; the open decisions and outstanding repairs; and a pointer to each
 finding's evidence and provenance. The driving session alone writes it, replacing it atomically,
 and writes a batch closure or a chain's delegated answer before the writer that acts on it is
-dispatched. Working-tree scope keeps no state file; its state lives in its invocation.
+dispatched. Working-tree scope keeps no state file: its store — chains, answers and the list —
+lives in its invocation, and `Store.step` governs its writes the same way.
 
 ### Scope beyond the ask
 
@@ -786,7 +794,11 @@ verification evidence.
    For a PR, restore its state file where one exists, from any worktree or clone: the
    rounds it records continue this invocation's trace, and no chain, answer or closed list
    resets. Its open decisions, outstanding repairs and recorded answers stand as it holds
-   them.
+   them. Where a revision it records — the pre-loop head, a repair commit — is no longer an
+   ancestor of the PR head, present those revisions and stop for recovery direction, as
+   [PR scope](references/pr-scope.md) step 3 does for a broken base. Loop repairs no state
+   file records, such as those of a loop run before the file existed, are not recovered;
+   report that as residual.
 3. For PR repairs, relay an already-settled `head` or `stacked` landing, including a
    stated standing practice. State the reading and its basis. When unsettled, proceed
    with read-only review and finding disposition; ask before the first repair.
@@ -858,7 +870,7 @@ counterexample or a changed dependency, and every new one, however plain it look
 verified against the current artifact before acting. `Refuted` is read from that
 verification; each survivor then takes its `provenance`.
 
-A survivor absent at the PR head captured before the first loop repair, which a loop repair
+A survivor absent at the reviewed artifact captured before the first loop repair, which a loop repair
 supplies by breaking the invariant that repair promised, is `loopIntroduced`: name the repair's
 commit, the invariant and the counterexample, and write the link to its chain before handling.
 This catches insertions and cross-file regressions as well as edits. An independent defect on
@@ -947,7 +959,7 @@ artifact add evidence for it, not a failed repair.
 End recurrence through repair or constituted direction, not reviewer suppression.
 
 Read trajectory from recurrence, causes, and base provenance, not finding-count
-trends. Separate introduced, fix-induced, and pre-existing-side work when deciding
+trends. Separate introduced, loop-introduced, and pre-existing-side work when deciding
 what this unit carries. A rising count changes neither the criterion nor source scope.
 
 ### Phase 4 — Apply and check the bundle

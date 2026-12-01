@@ -27,10 +27,10 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   temporary directory (`mktemp -d`).
 - Before normalizing a completed call, confirm from the child's transcript, which the host
   reference locates, and record on the trace:
-  - the reviewed surface: the review examined the designated surface — the diff commands it
-    ran resolve, rather than by an expression's spelling, to the designated base and head
-    SHAs and cover the whole current changed-file list with no path filter
-    narrowing it, and the files it read come from a checkout at head;
+  - the reviewed surface, for PR scope: the review examined the designated surface — the
+    diff commands it ran resolve, rather than by an expression's spelling, to the
+    designated base and head SHAs and cover the whole current changed-file list with no
+    path filter narrowing it, and the files it read come from a checkout at head;
   - the effort: the level its model requests carry, not its expansion's banner;
   - the intent read: its tool record reads the intent file.
 

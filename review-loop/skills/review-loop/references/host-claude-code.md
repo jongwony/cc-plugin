@@ -9,8 +9,10 @@ not the model name or the presence of a plugin directory alone.
   confirm scope and reporting limits through the first read-only review call.
   Invoke the skill directly from the driving session: a `context: fork` skill runs as a
   background child whose transcript opens with the skill expansion and none of the
-  driving session's conversation. A call that returns the recipe into the driving
-  session instead has no isolated route; report this source unavailable.
+  driving session's conversation, in the driving session's working directory, so the
+  driving session works from the checkout `pr-scope.md` step 2 prepares. A call that
+  returns the recipe into the driving session instead has no isolated route; report this
+  source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and
   local configuration its wrapper runs. This is an external CLI review, regardless of
   which model drives Claude Code.
@@ -29,12 +31,11 @@ After designation, load only the adapter of each selected source:
 [Claude review output](source-adapter-code-review.md) or
 [Codex CLI](source-adapter-codex.md).
 
-The Claude review call's args carry the pointer and the intent file path as the adapter sets them out.
-Completion arrives as a task notification whose task id names the child. The child's
-transcript is `subagents/agent-<task id>.jsonl` under the driving session's directory in
-the host's `projects/` store; its assistant entries record each request's `effort`.
-Review returns to the loop;
-posting comments, editing, and disposition belong to separately authorized actions.
+A Claude review call's completion arrives as a task notification whose task id names the
+child. The child's transcript is `subagents/agent-<task id>.jsonl` under the driving
+session's directory in the host's `projects/` store; its assistant entries record each
+request's `effort`. Review returns to the loop; posting comments, editing, and
+disposition belong to separately authorized actions.
 
 For implementation-specific invocation details, check the installed skill and
 [Claude skill execution](https://code.claude.com/docs/en/skills#run-skills-in-a-subagent).

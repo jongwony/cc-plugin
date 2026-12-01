@@ -49,7 +49,7 @@ theorem one_way_handoff {s : Session} {r : Round} (hl : latest s = some r) (hb :
   rw [hl]
   cases hi : inForce s with
   | none => rfl
-  | some d => simp [hb, nextPhase]
+  | some d => simp [hb]
 
 /-- With an invariant in dispute or a consequential risk to challenge before the first edit, the
     first round is a B round. -/
@@ -57,22 +57,32 @@ theorem direct_B_entry {s : Session} {d : Sources} (hi : inForce s = some d)
     (hl : latest s = none) (hc : challenge s = true) : upcoming s = .b := by
   simp [upcoming, hi, hl, hc, startPhase]
 
+/-- A clear return is a full return. -/
+private theorem fully_of_clear {s : Session} {x : Source} (h : Clear s x) : FullyReviewed s x := by
+  unfold Clear FullyReviewed AtLatest at *
+  cases hl : latest s with
+  | none => simp [hl] at h
+  | some r =>
+    simp only [hl, Round.clear] at h ⊢
+    exact ⟨h.1, h.2.1⟩
+
+/-- Either qualifying exit carries `Ended` and the reviews `Reviewed` reads. -/
+private theorem ended_reviewed {s : Session} {d : Sources} (hi : inForce s = some d)
+    (h : Converged s ∨ Settled s) : Ended s ∧ Reviewed s d := by
+  rcases h with h | h
+  · simp only [Converged, hi] at h
+    obtain ⟨hE, -, hB, hC⟩ := h
+    exact ⟨hE, hB, fun x hx => fully_of_clear (hC x hx)⟩
+  · simp only [Settled, hi] at h
+    exact ⟨h.1, h.2.2⟩
+
 /-- With two or more sources in force, no qualifying exit is read from an A round. -/
 theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
     (hi : inForce s = some d) (_hd : d.dual = true) (hl : latest s = some r)
     (ha : r.phase = .a) : ¬ Converged s ∧ ¬ Settled s := by
   have hnb : ¬ LatestB s := by simp [LatestB, hl, ha]
-  constructor
-  · intro h
-    simp only [Converged, hi] at h
-    obtain ⟨-, -, hR, -⟩ := h
-    unfold Reviewed at hR
-    exact hnb hR.1
-  · intro h
-    simp only [Settled, hi] at h
-    obtain ⟨-, -, hR⟩ := h
-    unfold Reviewed at hR
-    exact hnb hR.1
+  exact ⟨fun h => hnb (ended_reviewed hi (Or.inl h)).2.1,
+    fun h => hnb (ended_reviewed hi (Or.inr h)).2.1⟩
 
 /-- With two or more sources in force, a qualifying exit rests on a B round that is the latest
     round, on the artifact standing now with no edit since, with a full usable return from every
@@ -81,13 +91,7 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
     (_hd : d.dual = true) (h : Converged s ∨ Settled s) :
     ∃ r, latest s = some r ∧ r.phase = .b ∧ r.artifact = head s ∧ ¬ EditedSinceReview s ∧
       ∀ x ∈ d.toList, x ∈ r.returned ∧ Full s r x := by
-  have key : Ended s ∧ Reviewed s d := by
-    rcases h with h | h
-    · simp only [Converged, hi] at h
-      exact ⟨h.1, h.2.2.1⟩
-    · simp only [Settled, hi] at h
-      exact ⟨h.1, h.2.2⟩
-  obtain ⟨hE, hR⟩ := key
+  obtain ⟨hE, hR⟩ := ended_reviewed hi h
   unfold Ended at hE
   unfold Reviewed at hR
   obtain ⟨hlb, hall⟩ := hR
@@ -95,12 +99,12 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
   | none => simp [LatestB, hl] at hlb
   | some r =>
     have hfirst := hall d.first (by simp [Sources.toList])
-    simp only [FullyReviewed, hl] at hfirst
+    simp only [FullyReviewed, AtLatest, hl, Round.full] at hfirst
     refine ⟨r, rfl, ?_, hfirst.1, hE.2.1, ?_⟩
     · simpa [LatestB, hl] using hlb
     · intro x hx
       have hx' := hall x hx
-      simp only [FullyReviewed, hl] at hx'
+      simp only [FullyReviewed, AtLatest, hl, Round.full] at hx'
       exact hx'.2
 
 /-- The split consult runs only in a B round: an A round schedules one source, so no two distinct

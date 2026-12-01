@@ -304,12 +304,12 @@ axiom Full : Session → Round → Source → Prop
 
 /-- **Your reading**: this source's usable return in this round returned `approve` or zero new
     non-refuted findings. A finding is new in its discovery review even when deferred or handed
-    over; its later return is not new and preserves the disposition. A finding still pending from
-    Phase A is new, for the source that found it, in the first Phase B round. -/
+    over; its later return is not new and preserves the disposition. -/
 axiom NoNew : Session → Round → Source → Prop
 
 /-- **Your reading**: findings of this source's return in this round, new as `NoNew` reads it,
-    survive verification. -/
+    survive verification. In the first Phase B round, a finding still pending from Phase A counts
+    among them for the source that found it. -/
 axiom Held : Session → Round → Source → Prop
 
 /-- This source's return in this round is usable and a full review of the round's artifact. -/
@@ -318,9 +318,10 @@ def Round.full (s : Session) (r : Round) (x : Source) : Prop := x ∈ r.returned
 /-- That full return is clear: `approve`, or zero new non-refuted findings. -/
 def Round.clear (s : Session) (r : Round) (x : Source) : Prop := r.full s x ∧ NoNew s r x
 
-/-- **Your judgment**, at Phase 0 from the change and its harvested intent: the change carries an
-    invariant in dispute, or a consequential risk that a second reviewer should challenge before
-    the first edit. -/
+/-- **Your judgment**, at Phase 0 from the change and its harvested intent, and again on the first
+    A round's verified findings before its apply pass: the change carries an invariant in dispute,
+    or a consequential risk that a second reviewer should challenge before the first edit. Where
+    it holds on that second reading, the first A round runs no apply pass. -/
 axiom challenge : Session → Bool
 
 /-- What an A round leaves, read at its end. The frozen set is the verified mechanical repairs
@@ -335,7 +336,8 @@ axiom challenge : Session → Bool
     repair and changes no count, and before Claude's first review fixes the frozen set the count
     is 0. `recurred`: a defect the recurrence rule identifies returned after its repair was
     visible. `otherJudgment`: a repair judgment entered the round — a finding first verified after
-    Claude's first review that `handling` would give `Handling.decide` or that carries an
+    Claude's first review (round 1's goal reading and fit pass count as part of that review) that
+    `handling` would give `Handling.decide` or that carries an
     invariant in dispute or a consequential risk, a frozen repair the round turned into a
     decision, or a judgment the fit pass's sheet handed back. -/
 structure APass where
@@ -366,7 +368,12 @@ noncomputable def upcoming (s : Session) : Phase :=
   match inForce s, latest s with
   | none,   _      => .b
   | some d, none   => startPhase d (challenge s)
-  | some d, some r => if d.staged then nextPhase r.phase (aPass s) else .b
+  | some d, some r =>
+    if d.staged then
+      match r.phase with
+      | .a => if challenge s then .b else nextPhase .a (aPass s)
+      | .b => .b
+    else .b
 
 /-- The Phase 3 split consult's condition, in round `r` on the artifact standing now: one
     scheduled source's full return is clear while another's new findings survive verification. -/
@@ -390,19 +397,19 @@ axiom EditedSinceReview : Session → Prop
     was found. -/
 axiom GoalRead : Session → Prop
 
-/-- This source's usable return in the latest round is a full review of that round's artifact,
-    and that artifact is the one standing now. A return from an earlier round does not count,
-    even on the same artifact. -/
-def FullyReviewed (s : Session) (x : Source) : Prop :=
+/-- `p` holds of the latest round, and that round's artifact is the one standing now. A round
+    before it does not count, even on the same artifact. -/
+def AtLatest (s : Session) (p : Round → Prop) : Prop :=
   match latest s with
   | none   => False
-  | some r => r.artifact = head s ∧ r.full s x
+  | some r => r.artifact = head s ∧ p r
+
+/-- This source's usable return in the latest round is a full review of the artifact standing
+    now. -/
+def FullyReviewed (s : Session) (x : Source) : Prop := AtLatest s (·.full s x)
 
 /-- That full review of the current artifact is clear. -/
-def Clear (s : Session) (x : Source) : Prop :=
-  match latest s with
-  | none   => False
-  | some r => r.artifact = head s ∧ r.clear s x
+def Clear (s : Session) (x : Source) : Prop := AtLatest s (·.clear s x)
 
 /-- The latest round is a B round. -/
 def LatestB (s : Session) : Prop :=
@@ -432,12 +439,13 @@ axiom AllHandled : Session → Prop
 def Ended (s : Session) : Prop :=
   ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ GoalRead s ∧ NoSettledRepair s
 
-/-- Convergence holds only of the current reviewed artifact, and only through the reviews
-    `Reviewed` reads; before any designation exists there is nothing to converge on. -/
+/-- Convergence holds only of the current reviewed artifact, and only through a clear full return
+    from every source in force in the latest round, a B round; before any designation exists
+    there is nothing to converge on. -/
 def Converged (s : Session) : Prop :=
   match inForce s with
   | none   => False
-  | some d => Ended s ∧ AllDispositioned s ∧ Reviewed s d ∧ ∀ x ∈ d.toList, Clear s x
+  | some d => Ended s ∧ AllDispositioned s ∧ LatestB s ∧ ∀ x ∈ d.toList, Clear s x
 
 /-- The loop has done what review can settle: a completed round on the current reviewed artifact,
     with the reviews `Reviewed` reads, added no further settled repair. What is left is the
@@ -478,7 +486,7 @@ becomes one, since `handling` applies it.
 ### Phase A and Phase B
 
 A round's phase is its kind, and every round runs Phases 1–5; `upcoming` gives the next
-round's phase and `Round.scheduled` the sources it reviews with. A single-source invocation
+round's phase and `schedule` the sources it reviews with. A single-source invocation
 runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works the frozen set down, `APass` reading each round's progress on it, and its apply
@@ -489,8 +497,11 @@ repair still unwritten that no Phase 4 step 2 answer deferred or dropped joins t
 on that round's `Pending` line. The first Phase B round verifies it again through Phase 2
 against that round's artifact, beside its own findings, and then gives it ordinary `handling`
 whether or not a B reviewer reports it again; an answer that arrives during Phase A for a
-finding outside the frozen set is carried out on the first Phase B round's apply pass. Any exit hands every
-finding still pending over as successor work, with its verification evidence.
+finding outside the frozen set is carried out on the first Phase B round's apply pass. At any
+exit, each finding still pending takes the reading `handling` gives it on the final artifact: a
+decision goes out as an open decision with its consequence and merge-blocking flag, among the
+exit's merge-blocking decisions where it blocks, and any other finding as successor work with its
+verification evidence.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -518,7 +529,8 @@ finding still pending over as successor work, with its verification evidence.
    basis, keeping the user's words where they establish direction. Only decisions
    holding independently of current code state enter this design-decision ledger; a
    revised decision supersedes its predecessor, with the retirement on the trace.
-   Where the sources in force are `staged`, read `challenge` from the change and that intent.
+   Where the sources in force are `staged`, read `challenge` from the change and that intent,
+   and again on the first A round's verified findings before its apply pass.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions,
    do-not-reflag instructions, shared-cause hypotheses, and Phase 3 split-consult
@@ -746,8 +758,8 @@ Present each round's trace and continue without a gate:
 
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
-Challenge: `challenge` reading and its basis (round 1, where the sources in force are staged)
-Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | no review) (Phase A rounds only)
+Challenge: `challenge` readings and their basis — Phase 0's, and the second on the first A round's verified findings (round 1, where the sources in force are staged)
+Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge) (Phase A rounds only)
 Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

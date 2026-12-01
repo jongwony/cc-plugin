@@ -27,8 +27,17 @@ not the model name or the presence of a plugin directory alone.
   has no place for its answer.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the
   loop's context, runs in the background, and keeps its tool output out of the driving
-  session. Resume the same fork with `SendMessage` to its agent name to continue with
-  its context intact; a new `Agent` call starts a writer without the pass's ground.
+  session. Each apply pass makes one `Agent` call. Within that pass, resume its fork with
+  `SendMessage` to its agent name, as after a judgment Phase 3 settles; the next pass
+  makes a new call, which carries the loop's context as it then stands.
+- State file (PR scope):
+  `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
+  JSON, with `trace.md` beside it. `<forge-host>` is the PR's forge host (`github.com`),
+  and `<base-repository-id>` is the numeric id of the repository the PR merges into
+  (`gh api repos/<owner>/<repo> --jq .id`), which survives renames and is the same from
+  every clone. Both accounts run as the same OS user, so either reaches the file from any
+  worktree. Replace it by writing a temporary file in the same directory and `mv` over
+  `state.json`; read it back before dispatching the writer whose pass it records.
 
 After designation, load only the adapter of each selected source:
 [Claude review output](source-adapter-code-review.md) or

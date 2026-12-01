@@ -97,8 +97,9 @@ theorem stop_nothing_open {s : Session} {cur : Nat} {r : Round} (h : stop s cur 
   have := h.1.2 o ho
   simpa using this
 
-/-- Whether a round stops depends only on its seat-free view: two rounds with the same brief,
-    the same completeness and the same points stop alike, whichever seats raised the points. -/
+/-- Whether a round stops depends only on its source-free view: two rounds with the same brief,
+    the same completeness, the same review status and the same points stop alike, whichever
+    sources raised the points. -/
 theorem stop_depends_on_view (s : Session) (cur : Nat) {r₁ r₂ : Round}
     (h : r₁.view = r₂.view) : stop s cur r₁ = stop s cur r₂ := by
   simp only [stop, h]
@@ -122,59 +123,49 @@ theorem unavailable_never_blocks (s : Session) (cur : Nat) (r : Round) :
   apply stop_depends_on_view
   simp [Round.view, Round.complete, reviewed]
 
-/-- A point the reviewer raised that keeps the consult open blocks the stop as a seat's would. -/
-theorem reviewer_point_keeps_open {s : Session} {cur : Nat} {r : Round} {o : Objection}
-    (ho : o ∈ r.objections) (hk : keepsOpen s o.point = true) : stop s cur r = false := by
-  cases h : stop s cur r with
-  | false => rfl
-  | true =>
-    have := stop_nothing_open h o ho
-    rw [hk] at this
-    exact absurd this (by decide)
-
 /-- Where the consult stopped, the exit makes the panel's claim. -/
 theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} (h : stop s cur r = true) :
-    (exit s cur r items rawAt).claim =
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true) :
+    (exit s cur r items rawAt reviewerAt).claim =
       "this panel raised no new grounded objection to the current brief in this material" := by
   simp [exit, h]
 
 /-- Where the consult did not stop, the exit says that it ended before a stopping round. -/
 theorem exit_claim_early {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} (h : stop s cur r = false) :
-    (exit s cur r items rawAt).claim =
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = false) :
+    (exit s cur r items rawAt reviewerAt).claim =
       "the consult ended before a round on the current brief stopped it" := by
   simp [exit, h]
 
 /-- A round that is not `roundClear` never issues the panel's claim. -/
 theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} (h : roundClear s r.view = false) :
-    (exit s cur r items rawAt).claim =
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : roundClear s r.view = false) :
+    (exit s cur r items rawAt reviewerAt).claim =
       "the consult ended before a round on the current brief stopped it" :=
   exit_claim_early (unclear_never_stops h)
 
 /-- The exit hands over exactly the open items it is given. -/
 theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} : (exit s cur r items rawAt).toUser = items := rfl
+    {rawAt : Seat → String} {reviewerAt : Option String} : (exit s cur r items rawAt reviewerAt).toUser = items := rfl
 
 /-- Where open items remain, the exit gives both seats' raw-answer pointers, then the reviewer's
-    where it read the round. -/
+    where it read any round of the consult. -/
 theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} (h : items ≠ []) :
-    (exit s cur r items rawAt).raw =
-      [(.seat .first, rawAt (.seat .first)), (.seat .second, rawAt (.seat .second))] ++
-        reviewerRaw rawAt r.review := by
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : items ≠ []) :
+    (exit s cur r items rawAt reviewerAt).raw =
+      [(.seat .first, rawAt .first), (.seat .second, rawAt .second)] ++
+        (reviewerAt.map (Source.reviewer, ·)).toList := by
   simp [exit, h]
 
-/-- Where open items remain and the reviewer read the round, its raw pointer is in the exit. -/
+/-- Where open items remain and the reviewer read any round, its raw pointer is in the exit. -/
 theorem exit_raw_reviewer {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
-    {rawAt : Source → String} {b : Nat} (h : items ≠ []) (hr : r.review = some (.read b)) :
-    (.reviewer, rawAt .reviewer) ∈ (exit s cur r items rawAt).raw := by
-  simp [exit, h, hr, reviewerRaw]
+    {rawAt : Seat → String} {p : String} (h : items ≠ []) :
+    (.reviewer, p) ∈ (exit s cur r items rawAt (some p)).raw := by
+  simp [exit, h]
 
 /-- Where no open item remains, the exit gives no raw-answer pointer. -/
 theorem exit_no_raw_when_closed {s : Session} {cur : Nat} {r : Round}
-    {rawAt : Source → String} : (exit s cur r [] rawAt).raw = [] := by
+    {rawAt : Seat → String} {reviewerAt : Option String} : (exit s cur r [] rawAt reviewerAt).raw = [] := by
   simp [exit]
 
 end Delphi

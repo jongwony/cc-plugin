@@ -14,15 +14,24 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   evidence differs. A contract that cannot be established remains an explicit gap.
 - Range and intent reach the reviewer only through the skill's args, one string:
   `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
+  The `<effort>` is the invocation's designation; where none is designated, it comes from
+  `delegate-model.md` where the driving session's rules carry it, otherwise from the
+  change's size and risk, and that chosen level is the designation the effort check
+  compares against.
   The PR pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
-  landing. The working-tree pointer is the captured base, with each untracked path named.
-  The intent file holds Phase 0's current design-intent bundle, the one the Codex request
-  carries, written to a unique temporary directory (`mktemp -d`).
+  landing. The working-tree pointer is `git diff {captured_base}` plus each untracked path
+  from `git status --porcelain --untracked-files=all`, named for the reviewer to read.
+  The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
+  current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
+  calibration, and on a re-review Phase 5's ledger statement; it is written to a unique
+  temporary directory (`mktemp -d`).
 - Before normalizing a completed call, confirm from the child's transcript, which the host
   reference locates, and record on the trace:
-  - the reviewed surface: the diff commands it ran resolve to the designated base and head
-    SHAs, resolved rather than read from an expression's spelling; for working-tree scope,
-    the captured base and the staged, unstaged and untracked changes;
+  - the reviewed surface: the review examined the designated surface — the diff commands it
+    ran resolve, rather than by an expression's spelling, to the designated base and head
+    SHAs and cover the whole current changed-file list with no path filter
+    narrowing it, and the files it read come from a checkout at head; for working-tree
+    scope, the captured base and the staged, unstaged and untracked changes;
   - the effort: the level its model requests carry, since one recipe can serve several
     levels while its expansion's banner names one of them;
   - the intent read: its tool record reads the intent file.

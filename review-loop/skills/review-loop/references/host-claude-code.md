@@ -29,7 +29,7 @@ After designation, load only the adapter of each selected source:
 [Claude review output](source-adapter-code-review.md) or
 [Codex CLI](source-adapter-codex.md).
 
-The call's args carry the pointer and the intent file path as the adapter sets them out.
+The Claude review call's args carry the pointer and the intent file path as the adapter sets them out.
 Completion arrives as a task notification whose task id names the child. The child's
 transcript is `subagents/agent-<task id>.jsonl` under the driving session's directory in
 the host's `projects/` store; its assistant entries record each request's `effort`.

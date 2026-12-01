@@ -318,16 +318,17 @@ axiom challenge : Session → Bool
 /-- What an A round leaves, read at its end. The frozen set is the verified mechanical repairs
     (`handling` gives `Handling.apply`) from Claude's first review, fixed once that review is
     verified; no later finding joins it. A frozen repair is discharged only when an A round's
-    Claude review of a head carrying it no longer returns its defect, so the round that writes a
-    repair leaves it outstanding until the next A round's review. The count is of outstanding
-    steps: a frozen repair counts 2 until it is written, 1 once written until discharged, and 0
-    once discharged. `before`: the count the previous A round left, twice the frozen set in the
-    first A round. `after`: the count at the end of the round. A round without Claude's review
-    reads both as 0. `recurred`: a defect the recurrence
-    rule identifies returned after its repair was visible. `otherJudgment`: a repair judgment
-    entered the round — a finding outside the frozen set that `handling` would give
-    `Handling.decide` or that carries an invariant in dispute or a consequential risk, or a frozen
-    repair the round turned into a decision. -/
+    full Claude review (`Full`) of a head carrying it no longer returns its defect, so the round
+    that writes a repair leaves it outstanding until the next A round's review. The count is of
+    outstanding steps: a frozen repair counts 2 until it is written, 1 once written until
+    discharged, and 0 once discharged or once a Phase 4 step 2 answer defers or drops it.
+    `before`: the count the previous A round left, twice the frozen set in the first A round.
+    `after`: the count at the end of the round. A round without Claude's review changes no count,
+    and before Claude's first review fixes the frozen set the count is 0. `recurred`: a defect the
+    recurrence rule identifies returned after its repair was visible. `otherJudgment`: a repair
+    judgment entered the round — a finding outside the frozen set that `handling` would give
+    `Handling.decide` or that carries an invariant in dispute or a consequential risk, a frozen
+    repair the round turned into a decision, or a judgment the fit pass's sheet handed back. -/
 structure APass where
   before        : Nat
   after         : Nat
@@ -400,10 +401,10 @@ def LatestB (s : Session) : Prop :=
   | some r => r.phase = .b
 
 /-- The reviews every qualifying exit reads: a full return of the current artifact in the latest
-    round from every source in force, that round a B round where two or more are in force. An A
-    return on the same artifact, a consult, or a missing return does not count. -/
+    round, a B round, from every source in force. An A return on the same artifact, whatever is in
+    force at exit, a consult, or a missing return does not count. -/
 def Reviewed (s : Session) (d : Sources) : Prop :=
-  (d.dual = true → LatestB s) ∧ ∀ x ∈ d.toList, FullyReviewed s x
+  LatestB s ∧ ∀ x ∈ d.toList, FullyReviewed s x
 
 /-- **Your reading**: the latest round, on the current reviewed artifact, left no repair that is
     settled and writable now unwritten, whether `handling` gave it `Handling.apply` or a user's
@@ -471,12 +472,13 @@ round's phase and `Round.scheduled` the sources it reviews with. A single-source
 runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works the frozen set down, `APass` reading each round's progress on it, and its apply
-pass writes only frozen-set repairs. Every other finding an A round verifies, its first
-review's included, stays pending, unless `settled` drops or carries it, which is relayed in the
-round that verified it. A pending finding is recorded with its verification evidence on that
-round's `Pending` line. The first Phase B round verifies it again through Phase 2 against that
-round's artifact, beside its own findings, and then gives it ordinary `handling` whether or not
-a B reviewer reports it again. An exit before any Phase B round lists the pending findings with
+pass writes only frozen-set repairs, the fit pass's adaptations of them included. Every other
+finding an A round verifies, its first review's included, stays pending, unless `settled` drops
+or carries it, which is relayed in the round that verified it; at the handoff, every frozen
+repair still unwritten that no Phase 4 step 2 answer deferred or dropped joins them. A pending finding is recorded with its verification evidence
+on that round's `Pending` line. The first Phase B round verifies it again through Phase 2
+against that round's artifact, beside its own findings, and then gives it ordinary `handling`
+whether or not a B reviewer reports it again. Any exit lists every finding still pending with
 the residual.
 
 ### Phase 0 — Set the invocation and its ground
@@ -538,8 +540,7 @@ further review call, Phase 2 verification, or apply pass.
 
 A call ending without a usable review contributes no verdict and satisfies neither
 `Converged` nor `Settled`. Show what returned and ask whether to continue this round without that
-source's review, switch source, or stop. Continuing a Phase A round without Claude's review
-ends Phase A: the next round is a Phase B round. A failure that persists makes the source
+source's review, switch source, or stop. A failure that persists makes the source
 unavailable under Phase 0 rule 1, where its designation is settled. An extraction
 failure calls for inspecting raw output; it does not prove source failure. A capable
 source omitting reach leaves the missing report visible as residual.
@@ -557,9 +558,7 @@ the source found nothing. Name the goal and consequence behind any additional fi
 verify it through Phase 2, and include it in classification. Record an empty goal
 reading too; omit this pass only where no declared goal was found.
 
-Where `SplitConsult` holds of this round — one scheduled source's full return is clear while
-another's new findings survive verification, which only a Phase B round can show — consult
-across that split before reading the set: ask
+Where `SplitConsult` holds of this round, consult across that split before reading the set: ask
 the source still holding findings what in the artifact would turn its verdict to
 approve, and give those findings to the converged source to adjudicate, withholding the
 loop's dispositions from both. A consult is not a review. Its answers are material that
@@ -712,8 +711,7 @@ so far, so the driving session records rather than re-derives it.
 When the processed round has not reached an end below, a settled repair the round handles
 still unwritten goes to Phase 4 first; then refresh changed files and
 design intent and obtain a **full** re-review from each source the next round schedules,
-including after dispositions that landed no edit. Its phase is `upcoming`'s, which at the end
-of a Phase A round reads `aPass`. For PR scope, use the re-review pointer supplied
+including after dispositions that landed no edit. For PR scope, use the re-review pointer supplied
 by [PR scope](references/pr-scope.md). Where the ledger convention puts a repair's
 derivation in its commit message, that message is a fix-status claim under Phase 0 rule
 5: point the re-review at the ledger through the pre-repair range only, and state that
@@ -739,7 +737,7 @@ Present each round's trace and continue without a gate:
 Round k — Phase A | B — host / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` reading and its basis (round 1, where the sources in force are staged)
 Frozen: outstanding steps (`APass`) before → after — next round Phase A (shrinking) | Phase B (discharged | stalled | recurred | other judgment | no review) (Phase A rounds only)
-Pending: findings verified this round and left for the first Phase B round, each with its verification evidence (Phase A rounds only)
+Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)

@@ -59,7 +59,7 @@ theorem direct_B_entry {s : Session} {d : Sources} (hi : inForce s = some d)
 
 /-- With two or more sources in force, no qualifying exit is read from an A round. -/
 theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
-    (hi : inForce s = some d) (hd : d.dual = true) (hl : latest s = some r)
+    (hi : inForce s = some d) (_hd : d.dual = true) (hl : latest s = some r)
     (ha : r.phase = .a) : ¬ Converged s ∧ ¬ Settled s := by
   have hnb : ¬ LatestB s := by simp [LatestB, hl, ha]
   constructor
@@ -67,18 +67,18 @@ theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
     simp only [Converged, hi] at h
     obtain ⟨-, -, hR, -⟩ := h
     unfold Reviewed at hR
-    exact hnb (hR.1 hd)
+    exact hnb hR.1
   · intro h
     simp only [Settled, hi] at h
     obtain ⟨-, -, hR⟩ := h
     unfold Reviewed at hR
-    exact hnb (hR.1 hd)
+    exact hnb hR.1
 
 /-- With two or more sources in force, a qualifying exit rests on a B round that is the latest
     round, on the artifact standing now with no edit since, with a full usable return from every
     source in force in that same round. -/
 theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s = some d)
-    (hd : d.dual = true) (h : Converged s ∨ Settled s) :
+    (_hd : d.dual = true) (h : Converged s ∨ Settled s) :
     ∃ r, latest s = some r ∧ r.phase = .b ∧ r.artifact = head s ∧ ¬ EditedSinceReview s ∧
       ∀ x ∈ d.toList, x ∈ r.returned ∧ Full s r x := by
   have key : Ended s ∧ Reviewed s d := by
@@ -90,8 +90,7 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
   obtain ⟨hE, hR⟩ := key
   unfold Ended at hE
   unfold Reviewed at hR
-  obtain ⟨hB, hall⟩ := hR
-  have hlb := hB hd
+  obtain ⟨hlb, hall⟩ := hR
   cases hl : latest s with
   | none => simp [LatestB, hl] at hlb
   | some r =>

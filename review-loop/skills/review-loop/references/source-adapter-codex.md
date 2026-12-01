@@ -31,7 +31,7 @@ Run through the host's supervised/background execution facility and wait for its
 completion signal. This command is the ordinary prompt-based route:
 
 ```bash
-codex-run.sh -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
+codex-run.sh --no-subagents -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
   -o "$review_dir/review.txt" "$review_dir/prompt.txt" \
   > "$review_dir/stdout.txt" 2> "$review_dir/stderr.txt"
 review_status=$?

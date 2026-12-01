@@ -52,15 +52,15 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 ## Sections
 
 - To-dos and Push forward stay expanded, with the run's offered next step visible.
-- Updates are an unnumbered list: title, project tag, a two-line preview of its prose, and a visible control that opens the rest. The item's estimate line where it has one, and when a dated change lands or since when a state holds, stay visible beside the preview.
+- Updates are an unnumbered list: title and project tag, and, where the update has more than its title, a two-line preview of its prose and a visible control that opens the rest. The item's estimate line where it has one, and when a dated change lands or since when a state holds, stay visible beside the preview.
 - Open, not today is one compact entry per item that may wrap by word: the fact that keeps it out of the to-dos, the stale-item question where it applies, the project tag, the age since its last activity, its marks and its link. Its detail opens on activation.
 - A jump to an item that is finished or no longer owed lands on its struck title and standing line; a jump to any other item opens its detail.
-- Today's schedule gives each calendar occasion its time range, labels each time from a record as a record time, and states a conflict with the choice it forces.
+- Today's schedule gives each calendar occasion its time range, and labels each time from a record as a record time; its conflicts are stated as `selection.md` §Shape states them.
 - The closing opens with one sentence on provenance, and folds the rest: each source's coverage under its area as `selection.md` §Shape states. An unreached source that qualifies an item's or an area's judgment is also named beside it; one with no item to attach to, and questions only the user can answer, sit above the fold.
 
 ## The page's contract with refresh
 
-The page owns its record and these hooks; `morning-brief:refresh-brief` attaches through them and redraws through the page's own renderer. That renderer also draws what a refresh's redraw shows, as `${CLAUDE_PLUGIN_ROOT}/skills/refresh-brief/SKILL.md` §The page states it.
+The page owns its record and these hooks; `morning-brief:refresh-brief` attaches through them and redraws through the page's own renderer. That renderer also draws what a refresh's redraw shows, as §The page of the `refresh-brief` skill's `SKILL.md` states it — the `refresh-brief` folder beside this skill's own.
 
 - Hooks: `data-item="<id>"` on each item, `data-part="title"` and `data-part="detail"` inside it, `data-section="<area>:<section>"` on each section including the line that says it is empty, the area and colon left out where the section has no area (a brief with one area, and the opening, Today, Ahead and Closing), `data-empty-for="<section id>"` on an opening line that says a section is empty, `data-restates="<id>"` on a line in the opening, Ahead or Closing that restates its item, `data-mention-for="<id>"` on a mention inside a line that states another judgment, and `data-standing-slot` outside any folded body.
 - The root element carries `data-brief-contract`, declaring that the page follows this contract. A page without it is a legacy page.

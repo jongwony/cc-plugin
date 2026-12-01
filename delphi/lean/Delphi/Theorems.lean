@@ -46,20 +46,20 @@ theorem stale_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.brief ≠
     stop s cur r = false := by
   simp [stop, Round.view, h]
 
-/-- The consult stops only on a round reviewed on its brief: the reviewer read the hand over on
-    that brief, the host offers no reviewer, or the user went on without a review that failed. -/
+/-- The consult stops only on a round reviewed on its brief: a review recorded on that brief, or
+    `unavailable`. -/
 theorem stop_needs_review {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
     reviewed r.brief r.review = true := by
   simp [stop, Round.view] at h
   exact h.1.1.1.2
 
-/-- A round not reviewed on its brief — no read and no `unavailable`, or a read on an earlier
+/-- A round not reviewed on its brief — no read and no `unavailable`, or a read on another
     brief — never stops the consult. -/
 theorem unreviewed_never_stops {s : Session} {cur : Nat} {r : Round}
     (h : reviewed r.brief r.review = false) : stop s cur r = false := by
   simp [stop, Round.view, h]
 
-/-- A reviewer's read on an earlier brief does not clear a later one. -/
+/-- A reviewer's read on another brief does not clear this one. -/
 theorem stale_review_never_stops {s : Session} {cur : Nat} {r : Round} {b : Nat}
     (hr : r.review = some (.read b)) (hb : b ≠ r.brief) : stop s cur r = false :=
   unreviewed_never_stops (by simp [reviewed, hr, hb])

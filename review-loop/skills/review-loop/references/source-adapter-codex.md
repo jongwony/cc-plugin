@@ -48,12 +48,13 @@ the wrapper propagates codex's exit status. Read the child exit code from `statu
 a nonzero exit or a missing or empty `review.txt` is not a successful review. Read the
 review verbatim as an LLM, checking that it actually contains a review verdict on the
 requested surface. Read **all** stderr on every outcome, including success; state when
-it was empty. Where the outcome is unclear, the session's rollout file — located by the
+it was empty. On every outcome, locate the session's rollout file from the
 `session id: <uuid>` line on stderr with
-`find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"` — holds
-its full event record. On every outcome, read `payload.multi_agent_version` from that
-rollout file's lines whose `type` is `"turn_context"`, the last such line where there
-are several, and put it on the round's `Call:` line, or "unread" where it is absent; it
+`find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds
+the full event record where the outcome is unclear. Read `payload.multi_agent_version`
+from its lines whose `type` is `"turn_context"`, the last such line where there are
+several, and put it on the round's `Call:` line; write "unread" where stderr has no
+`session id:` line, `find` returns no rollout, or no such line carries the field. It
 does not bear on the verdict. Capture the results before removing the temporary
 directory; the rollout file stays in codex's own session store, which is the user's to
 remove. A terminal failure follows Phase 1's no-review path.

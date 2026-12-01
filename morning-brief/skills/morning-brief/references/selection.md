@@ -36,7 +36,7 @@ In this order:
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
   - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act.
   - Where there is none, one line says so.
-- **One part per area**, in `<areas>` order, under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
+- **One part per area**, by default in `<areas>` order (**Order** below), under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.
 - **Push forward** — each framed as the next step toward what the record shows it serves.
 - **Open, not today** — every open act that is the user's under condition 2 and not owed today. One line each, with the fact that keeps it out of the to-dos. Where its standing has gone stale — past due, nothing waiting — the decision about it is put as a question beside its line.
@@ -49,6 +49,8 @@ In this order:
 - **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; questions for the user; and what left the previous brief with no place here, or that none was found. A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
+
+- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — those within each part, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Order and findability).
 
 ## Writing
 
@@ -65,12 +67,13 @@ The brief keeps what a source states apart from this run's own reading, in three
 
 - A claim keeps the standing its source gives it.
 - A reading of this run's own is written only where it changes today's act, says which of the user's work a piece of news touches, or places an item or occasion in an area. It is marked as an estimate in `<language>`, beside the observed facts and the source link it rests on. One held weakly says what would settle it.
+- By the user's choice, the morning masthead alone may carry one further estimate: the reading that connects the day's concept to the day's observed situation, for widening the user's vocabulary. It is marked as an estimate beside the facts and source links it rests on, establishes no item's standing, priority, owner, cause, deadline or to-do, and does not extend to the opening, the items or the closing.
 - Facts or items placed together invite a relation. It keeps the standing the records give it, and the brief says so where no record states it; a record this run may read that could settle it is read first. Where the run can read for one of several competing claims and not the others, it says so beside them: what reach supplies is not support.
 - An inferred owner, cause, duty, deadline or commitment is never written as fact, and never makes a to-do by itself.
 
 ## Continuity
 
-The previous brief is the latest one saved in `<dir>`, read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any. Its items are candidates again: nothing carries over without today's check.
+The previous brief is the latest `<dir>/<YYYY-MM-DD>.md`, read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any. Its items are candidates again: nothing carries over without today's check.
 
 - The saved file keeps the user's words verbatim and visibly apart from the run's own: every checkbox is written unticked, and a carried note is quoted and attributed beside its item.
 - A tick or a note is the user's report. Where the record speaks, the record decides. A record is silent on an act only where the act would leave no trace in it: where the thing delivered would appear in a record read to its latest activity and does not, the record has spoken. Where it is silent, the report stands for the user's own part, and what it says of another person's act stays attributed to the user until that person's record shows it.

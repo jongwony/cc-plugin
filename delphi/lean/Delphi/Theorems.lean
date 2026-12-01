@@ -132,10 +132,28 @@ theorem unavailable_never_blocks (s : Session) (cur : Nat) (r : Round) :
 /-- Where the consult stopped, the exit makes the panel's claim. -/
 theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round}
     {items : List (Point × Reason × Bool)}
-    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true) :
+    {rawAt : Seat → String} {reviewerAt : Option String} (h : stop s cur r = true)
+    (hr : ∀ b, r.review ≠ some (.waived b)) :
     (exit s cur r items rawAt reviewerAt).claim =
       "this panel raised no new grounded objection to the current brief in this material" := by
-  simp [exit, h]
+  simp only [exit, h, ite_true]
+  cases hrv : r.review with
+  | none => rfl
+  | some v =>
+    cases v with
+    | unavailable => rfl
+    | read b => rfl
+    | waived b => exact absurd hrv (hr b)
+
+/-- Where the consult stopped on a round whose review was waived, the claim says so. -/
+theorem exit_claim_waived {s : Session} {cur : Nat} {r : Round}
+    {items : List (Point × Reason × Bool)}
+    {rawAt : Seat → String} {reviewerAt : Option String} {b : Nat} (h : stop s cur r = true)
+    (hr : r.review = some (.waived b)) :
+    (exit s cur r items rawAt reviewerAt).claim =
+      "this panel raised no new grounded objection to the current brief in this material; " ++
+        "the outside review of this round was waived" := by
+  simp [exit, h, hr, panelClaim]
 
 /-- Where the consult did not stop, the exit says that it ended before a stopping round. -/
 theorem exit_claim_early {s : Session} {cur : Nat} {r : Round}

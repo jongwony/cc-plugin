@@ -4,6 +4,10 @@
 
 The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
 
+[![One /delphi run, from the draft to the user's decision (on-screen text in Korean)](media/intro-ko.gif)](media/intro-ko.mp4)
+
+The video shows one run in 47 seconds. The on-screen text is in Korean. Click the preview to open the mp4. The page that draws each frame is [`media/intro-ko.html`](media/intro-ko.html).
+
 ## Prerequisites
 
 The two seats run through `codex-plus` and `agy-plus`, and the brief follows `stint`'s consult guidance. Install all three from this marketplace.

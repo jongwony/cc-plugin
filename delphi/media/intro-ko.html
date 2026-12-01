@@ -1,0 +1,367 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#0e1014;overflow:hidden}canvas{display:block}</style>
+</head><body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+const V = { who: 'Claude', whoSubj: 'Claude가', whoTopic: 'Claude는', lastStep: '사용자에게', head: '결정은 사용자에게', line: '새 근거 있는 반론이 없으면 자문이 끝나고, 커밋은 사용자가 한다' };
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const W = 1920, H = 1080;
+const F = '"Apple SD Gothic Neo","Noto Sans KR",-apple-system,sans-serif';
+const K = { bg:'#0e1014', fg:'#e8eaf0', dim:'#7b8494', faint:'#2a303b', card:'#1a1f28',
+  codex:'#5b9cff', agy:'#f2a33a', ok:'#3ecf8e', bad:'#ff5d5d', warn:'#ffd166', user:'#c58cff' };
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const seg = (t, a, b) => cl((t - a) / (b - a));
+const eio = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const eo = x => 1 - Math.pow(1 - x, 3);
+const ei = x => x * x * x;
+const L = (a, b, k) => a + (b - a) * k;
+const win = (t, a, b, f = 0.5) => seg(t, a, a + f) * (1 - seg(t, b - f, b));
+
+function txt(s, x, y, sz, c, { al = 'center', w = 600, a = 1 } = {}) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.fillStyle = c; X.font = `${w} ${sz}px ${F}`;
+  X.textAlign = al; X.textBaseline = 'middle'; X.fillText(s, x, y); X.restore();
+}
+function rr(x, y, w, h, r) { X.beginPath(); X.roundRect(x, y, w, h, r); }
+function chip(s, x, y, c, a = 1, sz = 20) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.font = `600 ${sz}px ${F}`;
+  const w = X.measureText(s).width + 26;
+  rr(x - w / 2, y - sz * .8, w, sz * 1.6, sz * .8); X.fillStyle = c + '2a'; X.fill();
+  X.strokeStyle = c; X.lineWidth = 1.5; X.stroke();
+  X.fillStyle = c; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillText(s, x, y + 1);
+  X.restore(); return w;
+}
+function line(x1, y1, x2, y2, c, w = 2, a = 1, dash) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.strokeStyle = c; X.lineWidth = w; if (dash) X.setLineDash(dash);
+  X.beginPath(); X.moveTo(x1, y1); X.lineTo(x2, y2); X.stroke(); X.restore();
+}
+function dot(x, y, r, c, a = 1) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.fillStyle = c; X.beginPath(); X.arc(x, y, r, 0, 7); X.fill(); X.restore();
+}
+function ring(x, y, r, c, w, a) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.strokeStyle = c; X.lineWidth = w; X.beginPath(); X.arc(x, y, r, 0, 7); X.stroke(); X.restore();
+}
+function card(cx, cy, w, h, o = {}) {
+  const { label = '', label2 = '', mix = 0, lsz2 = 30, sub = '', a = 1, rot = 0, stroke = K.dim, s = 1, tags = [], glow = 0, glowC = K.ok } = o;
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.translate(cx, cy); X.rotate(rot); X.scale(s, s);
+  if (glow > 0) { X.shadowColor = glowC; X.shadowBlur = 50 * glow; }
+  rr(-w / 2, -h / 2, w, h, 14); X.fillStyle = K.card; X.fill(); X.shadowBlur = 0;
+  X.strokeStyle = stroke; X.lineWidth = 2.5; X.stroke();
+  const ly = tags.length ? -h / 2 + 34 : (sub ? -16 : 0);
+  if (label) txt(label, 0, ly, 30, K.fg, { w: 700, a: 1 - mix });
+  if (label2) txt(label2, 0, ly, lsz2, K.fg, { w: 700, a: mix });
+  if (sub) txt(sub, 0, tags.length ? ly + 32 : 22, 21, K.dim, { w: 500 });
+  tags.forEach((tg, i) => {
+    const ta = tg.a ?? 1; if (ta <= 0) return;
+    X.save(); X.translate((i - (tags.length - 1) / 2) * 150 + (tg.dx || 0), h / 2 - 26 + (tg.dy || 0));
+    X.rotate(tg.r || 0); chip(tg.s, 0, 0, tg.c, ta, 18); X.restore();
+  });
+  X.restore();
+}
+function env(cx, cy, label, { a = 1, s = 1, open = 0 } = {}) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; X.translate(cx, cy); X.scale(s, s);
+  const w = 210, h = 130;
+  rr(-w / 2, -h / 2, w, h, 10); X.fillStyle = '#202634'; X.fill();
+  X.strokeStyle = K.fg; X.lineWidth = 2.5; X.stroke();
+  const fy = L(8, -h / 2 - 48, open);
+  X.beginPath(); X.moveTo(-w / 2, -h / 2); X.lineTo(0, fy); X.lineTo(w / 2, -h / 2); X.stroke();
+  txt(label, 0, 34, 24, K.fg, { w: 700 });
+  X.restore();
+}
+function booth(cx, cy, name, c, a, sub) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a;
+  rr(cx - 240, cy - 130, 480, 260, 22); X.fillStyle = c + '12'; X.fill();
+  X.strokeStyle = c; X.lineWidth = 3; X.stroke();
+  X.restore();
+  txt(name, cx, cy - 160, 36, c, { w: 800, a });
+  txt(sub, cx, cy + 105, 20, K.dim, { w: 500, a });
+}
+function bin(x, y, label, c, a) {
+  if (a <= 0) return;
+  X.save(); X.globalAlpha *= a; rr(x - 160, y - 46, 320, 92, 16);
+  X.fillStyle = c + '18'; X.fill(); X.setLineDash([10, 8]); X.strokeStyle = c; X.lineWidth = 2.5; X.stroke(); X.restore();
+  txt(label, x, y, 28, c, { w: 700, a });
+}
+function user(x, y, a) {
+  if (a <= 0) return;
+  dot(x, y - 58, 26, K.user, a * .85);
+  X.save(); X.globalAlpha *= a; rr(x - 40, y - 24, 80, 86, 34); X.fillStyle = K.user + '55'; X.fill();
+  X.strokeStyle = K.user; X.lineWidth = 2.5; X.stroke(); X.restore();
+  txt('사용자', x, y + 90, 24, K.user, { w: 700, a });
+}
+
+// ── timeline constants ──
+const BL = [560, 380], BR = [1360, 380];
+const STEPS = [[5, 11, '같은 브리프'], [11, 17, '따로 답함'], [17, 25, '전제 검증'], [25, 32, '처분'],
+  [32, 45.2, '델타 브리프'], [45.2, 50.1, V.lastStep]];
+const CAPS = [
+  [2.6, 5, '곧 커밋할 결정 — 초안 하나에서 시작한다'],
+  [5, 11, '똑같은 브리프 한 장을 두 자문에게 — 읽기만 하고, 서로의 답은 보지 않는다'],
+  [11, 17, '반론은 ‘전제’라는 다리 위에 서 있다'],
+  [17, 21.6, V.whoSubj + ' 전제를 하나씩 1차 출처에 대 본다'],
+  [21.6, 25, '둘이 같은 말을 해도 주장 두 개일 뿐 — 검증이 아니다'],
+  [25, 28.8, '누가, 몇 명이 말했는지가 아니라 근거로 처분한다'],
+  [28.8, 32, '사용자만 정할 수 있는 것은 사용자에게 — ' + V.whoTopic + ' 고르지 않는다'],
+  [32, 36, '다음 브리프에는 이름표도, 동의 수도, 지난 판정도 없다'],
+  [36, 39, '같은 두 세션을, 바뀐 것만 들고 다시 부른다'],
+  [39, 42.2, '라운드 #2 — 검증을 통과한 것만 남는다'],
+  [42.2, 45.2, '라운드 #3 — 둘 다 답했고, 새 근거 있는 반론이 없다'],
+];
+const BEAM0 = 18, BEAM1 = 23, BX0 = 300, BX1 = 1620;
+const tx = x => BEAM0 + (BEAM1 - BEAM0) * (x - BX0) / (BX1 - BX0);
+// legs: card, x offset, verdict
+const LEGS = [
+  { c: 'A', x: 500, v: 'ok' }, { c: 'A', x: 620, v: 'bad' },
+  { c: 'C', x: 960, v: 'bad' }, { c: 'B', x: 1360, v: 'unk' },
+];
+const LEG_Y = 805;
+
+function steps(t) {
+  const a = seg(t, 4.6, 5.4); if (a <= 0) return;
+  const n = STEPS.length, gap = 260, x0 = 960 - gap * (n - 1) / 2;
+  STEPS.forEach(([s, e, l], i) => {
+    const on = t >= s && t < e, done = t >= e, x = x0 + i * gap;
+    if (i < n - 1) line(x + 16, 50, x + gap - 16, 50, done ? K.dim : K.faint, 2, a);
+    dot(x, 50, on ? 9 : 7, on ? K.fg : (done ? K.dim : K.faint), a);
+    txt(l, x, 84, 22, on ? K.fg : K.dim, { w: on ? 700 : 500, a: a * (on ? 1 : .7) });
+  });
+}
+function badge(t) {
+  const a = seg(t, 5, 5.6); if (a <= 0) return;
+  const n = t < 36.5 ? 1 : (t < 42.2 ? 2 : 3);
+  chip(`브리프 #${n}`, 1790, 50, K.fg, a, 22);
+}
+function caption(t) {
+  for (const [s, e, c] of CAPS) {
+    const a = win(t, s, e, .4);
+    if (a > 0) txt(c, 960, 1018, 34, K.fg, { w: 600, a });
+  }
+}
+function boothAlpha(t) {
+  let a = seg(t, 5, 6);
+  a *= L(1, .15, seg(t, 25, 26));
+  a = t >= 36 ? seg(t, 5, 6) * L(.15, 1, seg(t, 36, 37)) : a;
+  a *= L(1, 0, seg(t, 45.2, 46.2));
+  return a;
+}
+
+// card A/B/C state
+function cardA(t) {
+  const k = eio(seg(t, 11.5, 13));
+  let x = 560, y = L(420, 640, k), a = seg(t, 11.5, 11.9), s = 1;
+  const rot = -0.06 * eo(seg(t, tx(620) + .8, tx(620) + 1.4));
+  const m = eio(seg(t, 26.3, 27.3));
+  x = L(x, 380, m); y = L(y, 905, m); s = L(1, .5, m);
+  a *= 1 - seg(t, 27.2, 27.6);
+  return { x, y, a, s, rot: rot * (1 - m) };
+}
+function cardB(t) {
+  const k = eio(seg(t, 12, 13.5));
+  let x = 1360, y = L(420, 640, k), a = seg(t, 12, 12.4), s = 1;
+  const m = eio(seg(t, 27.8, 29));
+  x = L(x, 1540, m); y = L(y, 830, m); s = L(1, .55, m);
+  const d = eio(seg(t, 32, 33));
+  x = L(x, 960, d); y = L(y, 680, d); s = L(s, 1.25, d);
+  const g = eio(seg(t, 36, 36.6));
+  x = L(x, 960, g); y = L(y, 640, g); s = L(s, .3, g); a *= 1 - g;
+  return { x, y, a, s };
+}
+function cardC(t) {
+  const ap = eo(seg(t, 14, 14.8));
+  const f = eo(seg(t, tx(960) + .8, tx(960) + 1.8));
+  let x = 960, y = 640 + 120 * f, rot = .32 * f, a = ap * L(1, .55, f), s = L(.6, 1, ap);
+  const m = eio(seg(t, 27, 28));
+  x = L(x, 760, m); y = L(y, 905, m); s = L(s, .5, m); rot *= 1 - m;
+  a *= 1 - seg(t, 27.9, 28.3);
+  return { x, y, a, s, rot };
+}
+
+function draw(t) {
+  X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1;
+  X.fillStyle = K.bg; X.fillRect(0, 0, W, H);
+
+  // ── S1 title + draft ──
+  chip('/delphi', 960, 440, K.fg, seg(t, 3.2, 3.6) * (1 - seg(t, 5.2, 5.7)), 26);
+  if (t < 6.4) {
+    const ap = eo(seg(t, 3.2, 3.8)), sh = eio(seg(t, 5, 6.2));
+    card(960, L(620, 600, sh), L(460, 210, sh), L(250, 130, sh), {
+      label: sh < .4 ? '결정 초안' : '', sub: sh < .4 ? '곧 커밋할 방향 · 설계 · 정책' : '',
+      a: ap * (1 - seg(t, 5.9, 6.3)), s: L(.85, 1, ap), stroke: K.fg });
+  }
+
+  // ── booths + wall ──
+  const ba = boothAlpha(t);
+  booth(BL[0], BL[1], 'Codex', K.codex, ba, '읽기 전용 샌드박스');
+  booth(BR[0], BR[1], 'Antigravity', K.agy, ba, 'Gemini · 읽기만 하는 역할');
+  const wh = eo(seg(t, 6, 7));
+  line(960, 510, 960, 510 - 270 * wh, K.dim, 5, ba * (1 - seg(t, 25, 26)) + ba * seg(t, 36, 37) * (t > 36 ? 1 : 0));
+  txt('칸막이 — 서로의 답을 보지 않는다', 960, 540, 20, K.dim, { w: 500, a: win(t, 6.5, 11) });
+
+  // ── S2 envelopes #1 ──
+  if (t >= 5.9 && t < 11.3) {
+    const k = eio(seg(t, 6.5, 8)), op = eo(seg(t, 8, 8.8)), a = seg(t, 5.9, 6.3) * (1 - seg(t, 10.7, 11.2));
+    if (t < 6.5) env(960, 600, '브리프 #1', { a });
+    else for (const B of [BL, BR]) env(L(960, B[0], k), L(600, B[1] + 18, k), '브리프 #1', { a, open: op, s: L(1, .78, k) });
+    if (t > 8.6) for (const B of [BL, BR]) for (let i = 0; i < 3; i++) {
+      const ph = Math.sin(t * 5 - i * .9) * .5 + .5;
+      dot(B[0] - 34 + i * 34, B[1] - 98, 8, K.fg, a * (.25 + .75 * ph) * seg(t, 8.6, 9));
+    }
+  }
+
+  // ── S3 C arrows ──
+  const arK = eo(seg(t, 13, 14)), arA = 1 - seg(t, 14.8, 15.5);
+  if (t > 13 && t < 15.5) {
+    line(BL[0] + 120, 500, L(BL[0] + 120, 860, arK), L(500, 600, arK), K.codex, 4, arA);
+    line(BR[0] - 120, 500, L(BR[0] - 120, 1060, arK), L(500, 600, arK), K.agy, 4, arA);
+  }
+
+  // ── legs ──
+  const legGrow = eo(seg(t, 14.8, 16)), legFade = 1 - seg(t, 25.8, 26.3);
+  const pos = { A: cardA(t), B: cardB(t), C: cardC(t) };
+  if (legGrow > 0 && legFade > 0) for (const g of LEGS) {
+    const top = 640 + 55;
+    const tt = tx(g.x), judged = t > tt + .15;
+    let c = K.dim, a = legFade, drop = 0;
+    if (judged) c = g.v === 'ok' ? K.ok : g.v === 'bad' ? K.bad : K.warn;
+    if (g.v === 'bad') { const cr = seg(t, tt + .5, tt + 1.3); a *= 1 - cr; drop = 70 * ei(cr); }
+    const y2 = L(top, LEG_Y, legGrow);
+    line(g.x, top, g.x, y2 + drop, c, 6, a, g.v === 'unk' && judged ? [10, 8] : null);
+    if (legGrow > .95) {
+      dot(g.x, LEG_Y + drop, 12, c, a);
+      const lab = !judged ? '전제' : g.v === 'ok' ? '✓ 확인됨' : g.v === 'bad' ? '✗ 반박됨' : '? 확인 불가';
+      txt(lab, g.x, LEG_Y + 36 + drop, 20, c, { w: 600, a: a * seg(t, 15.6, 16.2) });
+    }
+  }
+
+  // ── source bar + beam ──
+  const sa = seg(t, 17, 17.8) * (1 - seg(t, 25, 25.7));
+  if (sa > 0) {
+    X.save(); X.globalAlpha = sa; rr(200, 880, 1520, 54, 12); X.fillStyle = '#ffffff0d'; X.fill();
+    X.strokeStyle = K.dim; X.lineWidth = 1.5; X.stroke(); X.restore();
+    txt('1차 출처 — 코드 · 문서 · 기록', 960, 907, 24, K.dim, { w: 600, a: sa });
+  }
+  const bmA = win(t, 17.8, 23.4, .3);
+  if (bmA > 0) {
+    const bx = L(BX0, BX1, seg(t, BEAM0, BEAM1));
+    X.save(); X.globalAlpha = bmA * .9; const gr = X.createLinearGradient(bx - 40, 0, bx + 40, 0);
+    gr.addColorStop(0, '#ffffff00'); gr.addColorStop(.5, '#ffffff30'); gr.addColorStop(1, '#ffffff00');
+    X.fillStyle = gr; X.fillRect(bx - 40, 560, 80, 380); X.restore();
+    line(bx, 560, bx, 940, K.fg, 2, bmA);
+    chip(V.who, bx, 540, K.fg, bmA, 20);
+  }
+
+  // ── cards ──
+  const A = pos.A, B = pos.B, C = pos.C;
+  card(C.x, C.y, 300, 112, { label: '반론 C', a: C.a, rot: C.rot, s: C.s, stroke: t > tx(960) + .2 ? K.bad : K.dim,
+    tags: [{ s: 'Codex', c: K.codex }, { s: 'Antigravity', c: K.agy }] });
+  card(A.x, A.y, 300, 112, { label: '반론 A', a: A.a, rot: A.rot, s: A.s, tags: [{ s: 'Codex', c: K.codex }],
+    stroke: t > tx(620) + 1 ? K.ok : K.dim });
+  txt('남은 전제로 선다', 560, 560, 22, K.ok, { w: 600, a: win(t, tx(620) + 1.2, 25.5) });
+  // B: tags peel in S6
+  const tagPeel = seg(t, 33, 34);
+  const bDec = eio(seg(t, 31.0, 31.6));
+  const bStroke = bDec > .5 ? K.user : (t > tx(1360) + .2 ? K.warn : K.dim);
+  card(B.x, B.y, 300, 112, { label: '반론 B', label2: '사용자 결정 = 제약', mix: bDec, lsz2: 25, a: B.a, s: B.s, stroke: bStroke,
+    tags: [{ s: 'Antigravity', c: K.agy, a: 1 - tagPeel, dy: 220 * ei(tagPeel), r: .7 * tagPeel, dx: 60 * tagPeel }] });
+  txt('확인 불가 → 사용자에게 (닫힘을 막지는 않음)', 1360, 560, 22, K.warn, { w: 600, a: win(t, tx(1360) + .4, 25.5) });
+
+  // ── S5 draft, bins, user ──
+  const da = seg(t, 25.6, 26.4) * (1 - seg(t, 36, 36.6));
+  const dk = eio(seg(t, 36, 36.6));
+  const v2 = t >= 27.5;
+  card(960, L(360, 610, dk), 400, 190, { label: v2 ? '결정 초안 v2' : '결정 초안 v1',
+    sub: v2 ? '반론 A 반영 → 새 브리프가 된다' : '', a: da, s: L(1, .3, dk), stroke: v2 ? K.ok : K.fg,
+    glow: win(t, 27.4, 29.4, .4) });
+  const bnA = seg(t, 25.3, 26.3) * (1 - seg(t, 32, 32.7));
+  bin(380, 905, '적용 → 초안', K.ok, bnA);
+  bin(760, 905, '폐기', K.bad, bnA);
+  bin(1150, 905, '이전 처분 유지', K.dim, bnA);
+  txt('반복 · 새 근거 없음', 1150, 966, 18, K.dim, { w: 500, a: bnA });
+  bin(1540, 905, '사용자에게', K.user, bnA);
+  line(380, 855, 760, 465, K.ok, 3, win(t, 27.2, 28.6, .3), [8, 8]);
+  const ua = seg(t, 26, 26.8) * (1 - seg(t, 36, 36.6));
+  user(1780, 700, ua);
+  // hand-over: the user decides B; the decision lands on B and B becomes it
+  const dc = eio(seg(t, 30.0, 31.0));
+  chip('사용자 결정 = 제약', L(1780, 1540, dc), L(600, 790, dc), K.user,
+    seg(t, 29.8, 30.1) * (1 - seg(t, 31.0, 31.4)), 22);
+
+  // ── S6 tally + stamp strip ──
+  const s6 = win(t, 32.8, 36.2, .3);
+  if (s6 > 0) {
+    const ka = 1 - seg(t, 34.1, 34.6);
+    chip('동의 1/2', B.x + 150, B.y - 100, K.fg, s6 * ka, 22);
+    const sk = seg(t, 33.6, 34.1);
+    line(B.x + 90, B.y - 100, L(B.x + 90, B.x + 210, sk), B.y - 100, K.bad, 4, s6 * ka * (sk > 0 ? 1 : 0));
+    const st = seg(t, 34.4, 35.1);
+    chip('지난 판정: 사용자에게', B.x - 170, B.y - 100 + 80 * ei(st), K.dim, s6 * (1 - st), 22);
+    const lx = 1500;
+    [['좌석 이름', 33.3], ['동의 수', 34.0], ['판정 반복', 34.7]].forEach(([s, at], i) => {
+      txt(`✕ ${s}`, lx, 520 + i * 56, 30, K.bad, { al: 'left', w: 700, a: s6 * seg(t, at, at + .3) });
+    });
+  }
+
+  // ── S6 envelope #2 ──
+  if (t >= 36.3 && t < 39.6) {
+    const k = eio(seg(t, 37, 38.5)), a = seg(t, 36.3, 36.7) * (1 - seg(t, 39, 39.5)), op = eo(seg(t, 38.5, 39));
+    if (t < 37) env(960, 610, '브리프 #2 · 바뀐 것만', { a, s: 1.15 });
+    else for (const Bp of [BL, BR]) env(L(960, Bp[0], k), L(610, Bp[1] + 20, k), '브리프 #2', { a, open: op, s: L(1.15, .9, k) });
+  }
+  for (const Bp of [BL, BR]) chip('↻ 같은 세션 재개', Bp[0], 548, K.fg, win(t, 37, 40), 20);
+
+  // ── S7 round 2 ──
+  if (t > 39.4 && t < 42.6) {
+    const k = eio(seg(t, 39.5, 40.5)), a = seg(t, 39.5, 39.8);
+    const bx = L(500, 1420, seg(t, 40.6, 41.6)), bmA2 = win(t, 40.5, 41.8, .2);
+    line(bx, 580, bx, 740, K.fg, 2, bmA2);
+    const lt = 40.6 + (700 - 500) / 920, rtt = 40.6 + (1220 - 500) / 920;
+    const lbad = t > lt;
+    card(L(BL[0], 700, k), L(430, 660, k), 230, 86, { label: '반론', a: a * (1 - seg(t, lt + .3, lt + .9)),
+      stroke: lbad ? K.bad : K.dim, rot: .25 * seg(t, lt + .3, lt + .9) });
+    const up = eio(seg(t, rtt + .4, rtt + 1));
+    card(L(BR[0], 1220, k), L(430, 660, k) - 200 * up, 230, 86, { label: '반론', a: a * (1 - up),
+      stroke: t > rtt ? K.ok : K.dim });
+    txt('✗ 반박됨', 700, 730, 22, K.bad, { a: win(t, lt + .1, 42.2, .2) });
+    txt('✓ 적용', 1220, 730, 22, K.ok, { a: win(t, rtt + .1, 42.4, .2) });
+  }
+  // ── S7 round 3: envelopes + ripples ──
+  if (t > 42.1 && t < 43.4) {
+    const k = eio(seg(t, 42.2, 43)), a = 1 - seg(t, 43, 43.3);
+    for (const Bp of [BL, BR]) env(L(960, Bp[0], k), L(610, Bp[1] + 20, k), '브리프 #3', { a, s: L(.8, .7, k), open: k });
+  }
+  const rp = win(t, 43, 45.6, .4);
+  if (rp > 0) for (const Bp of [BL, BR]) for (let i = 0; i < 3; i++) {
+    const ph = seg(t, 43 + i * .5, 44.4 + i * .5);
+    const amp = 1 - seg(t, 43, 45.2) * .6;
+    ring(Bp[0], Bp[1], 30 + 200 * ph, K.fg, 4 * amp, rp * (1 - ph) * amp);
+  }
+  for (const Bp of [BL, BR]) txt('새 반론 없음', Bp[0], 548, 24, K.dim, { w: 600, a: win(t, 43.6, 45.6, .3) });
+  [['두 자문 모두 현재 브리프에 답함', 43.5], ['반론 · 지지의 전제 모두 검증', 43.9], ['새 근거 있는 반론 0', 44.3], ['닫힘을 막는 선택 0', 44.7]].forEach(([s, at], i) => {
+    txt(`✓ ${s}`, 960, 650 + i * 52, 28, K.ok, { w: 600, a: seg(t, at, at + .3) * (1 - seg(t, 45.2, 45.6)) });
+  });
+
+  // ── ending: the draft goes to the user ──
+  const ea = seg(t, 45.4, 46.2);
+  const mv = eio(seg(t, 46.6, 47.8));
+  card(L(960, 1380, mv), 470, 460, 190, { label: '결정 초안 v3', sub: '라운드마다 반영된 것', a: ea, stroke: K.ok, glow: .5 * ea });
+  user(1730, 520, seg(t, 46.4, 47));
+  const ha = seg(t, 47.4, 48.2);
+  txt(V.head, 560, 410, 84, K.fg, { w: 800, a: ha });
+  txt(V.line, 560, 520, 30, K.fg, { w: 600, a: seg(t, 47.8, 48.5) });
+  txt('※ 합의가 아니라, 이 패널 · 이 자료에서 한 주장', 560, 590, 22, K.dim, { w: 500, a: seg(t, 48.2, 48.9) });
+
+  steps(t); badge(t); caption(t);
+}
+
+const OFF = 3.2;
+window.DURATION = 50 - OFF;
+window.seek = t => draw(t + OFF);
+draw(OFF);
+</script></body></html>

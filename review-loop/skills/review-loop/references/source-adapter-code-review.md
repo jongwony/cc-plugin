@@ -33,8 +33,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
     SHAs and cover the whole current changed-file list with no path filter
     narrowing it, and the files it read come from a checkout at head; for working-tree
     scope, the captured base and the staged, unstaged and untracked changes;
-  - the effort: the level its model requests carry, since one recipe can serve several
-    levels while its expansion's banner names one of them;
+  - the effort: the level its model requests carry, not its expansion's banner;
   - the intent read: its tool record reads the intent file.
 
   Each that differs from the designation, or that the transcript cannot confirm, is a source

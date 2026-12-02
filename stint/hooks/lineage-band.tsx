@@ -2,7 +2,22 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { LineageView } from '../types'
-import { EMPTY, SHORTCUT_KEY, buildView, cellWidth, edgeIds, fit, isRunning, isShortcut, mark, parseEdge, parseRegistry, summary } from './lineage'
+import {
+  EMPTY,
+  SHORTCUT_KEY,
+  buildView,
+  cellWidth,
+  edgeIds,
+  fit,
+  isMissing,
+  isRunning,
+  isShortcut,
+  mark,
+  namesSession,
+  parseEdge,
+  parseRegistry,
+  summary,
+} from './lineage'
 import type { Edge, Live } from './lineage'
 
 // Change a tag when its value's fields change: it declines what an earlier
@@ -20,11 +35,11 @@ async function unlessMissing<T>($: EngineInterface, path: string, read: () => Pr
   try {
     return await read()
   } catch (readError) {
-    const isMissing = await $.fs.stat(path).then(
+    const gone = await $.fs.stat(path).then(
       () => false,
-      (statError: unknown) => /ENOENT/.test(String(statError)),
+      (statError: unknown) => isMissing(statError),
     )
-    if (isMissing) return missing
+    if (gone) return missing
     throw readError
   }
 }
@@ -39,8 +54,25 @@ async function readText($: EngineInterface, path: string): Promise<string | null
   return typeof text === 'string' ? text : null
 }
 
-async function isPresent($: EngineInterface, path: string): Promise<boolean> {
-  return unlessMissing($, path, () => $.fs.stat(path).then(() => true), false)
+// Whether a job directory's state.json names `sessionId`: the fleet lists exactly such jobs.
+async function jobNames($: EngineInterface, dir: string, sessionId: string): Promise<boolean> {
+  const text = await readText($, `${dir}/state.json`)
+  return text !== null && namesSession(text, sessionId)
+}
+
+// Proof that a child was removed (`claude rm`, from a session or the fleet): its recorded job
+// directory's state.json is missing while the `jobs/` directory holding it still stands.
+async function proveRemoved($: EngineInterface, childJobDir: string): Promise<boolean> {
+  const jobsDir = childJobDir.slice(0, childJobDir.lastIndexOf('/'))
+  const jobsStand = await $.fs.stat(jobsDir).then(
+    s => s.kind === 'dir',
+    () => false,
+  )
+  if (!jobsStand) return false
+  return $.fs.stat(`${childJobDir}/state.json`).then(
+    () => false,
+    (err: unknown) => isMissing(err),
+  )
 }
 
 async function load($: EngineInterface): Promise<LineageView> {
@@ -49,54 +81,68 @@ async function load($: EngineInterface): Promise<LineageView> {
   if (home === undefined || home === '') return EMPTY
 
   const lineageDir = `${home}/.claude/stint/lineage`
-  const edges: Edge[] = []
-  const files = new Map<Edge, string>()
-  for (const name of await listNames($, lineageDir)) {
-    const ids = edgeIds(name)
-    if (ids === null || (ids.parent !== self && ids.child !== self)) continue
-    const text = await readText($, `${lineageDir}/${name}`)
-    const edge = text === null ? null : parseEdge(name, text)
-    if (edge === null) continue
-    edges.push(edge)
-    files.set(edge, `${lineageDir}/${name}`)
-  }
-  if (edges.length === 0) return EMPTY
+  const names = (await listNames($, lineageDir)).filter(name => edgeIds(name) !== null)
+  if (names.length === 0) return EMPTY
 
-  const wanted = new Set(edges.flatMap(e => [e.parent, e.child]))
   const live = new Map<string, Live>()
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
-  const sessionsDir = `${configDir === undefined || configDir === '' ? `${home}/.claude` : configDir}/sessions`
+  const accountDir = configDir === undefined || configDir === '' ? `${home}/.claude` : configDir
+  const sessionsDir = `${accountDir}/sessions`
   for (const name of await listNames($, sessionsDir)) {
     if (!name.endsWith('.json')) continue
     const text = await readText($, `${sessionsDir}/${name}`)
     const entry = text === null ? null : parseRegistry(text)
-    if (entry === null || !wanted.has(entry.sessionId)) continue
+    if (entry === null) continue
     const { sessionId, ...rest } = entry
     live.set(sessionId, rest)
   }
 
-  // An end is shown while the fleet shows it: a live registry row, or its job directory.
-  const visible = new Set<string>([self, ...live.keys()])
-  const jobPresent = new Map<string, boolean>()
-  const jobDirPresent = async (dir: string) => {
-    let present = jobPresent.get(dir)
-    if (present === undefined) {
-      present = await isPresent($, dir)
-      jobPresent.set(dir, present)
+  // Every edge whose child has no registry row is read, this session's or not, so a removed
+  // child's edge is cleaned by any session's band; only this session's own edges build the view.
+  const edges: Edge[] = []
+  for (const name of names) {
+    const ids = edgeIds(name)!
+    const isOwn = ids.parent === self || ids.child === self
+    if (!isOwn && live.has(ids.child)) continue
+    const path = `${lineageDir}/${name}`
+    const stat = await $.fs.stat(path).catch((err: unknown) => {
+      if (isMissing(err)) return null
+      throw err
+    })
+    if (stat === null) continue
+    const text = await readText($, path)
+    const edge = text === null ? null : parseEdge(name, text)
+    if (edge === null) continue
+    if (
+      !live.has(edge.child) &&
+      typeof edge.childJobDir === 'string' &&
+      stat.version !== undefined &&
+      (await proveRemoved($, edge.childJobDir))
+    ) {
+      // Held to the version read above: an edge rewritten since is left in place.
+      await $.fs.remove(path, { ifVersion: stat.version }).catch(() => undefined)
+      continue
     }
-    return present
+    if (isOwn) edges.push(edge)
   }
+  if (edges.length === 0) return EMPTY
+
+  // An end is shown while the fleet shows it: a live registry row, or a job directory whose
+  // state.json names it. A legacy edge, recorded without job directories, is looked up in this
+  // account's jobs for display only.
+  const visible = new Set<string>([self, ...live.keys()])
+  const checked = new Set<string>()
   for (const edge of edges) {
     for (const [id, dir] of [
       [edge.parent, edge.parentJobDir],
       [edge.child, edge.childJobDir],
     ] as const) {
-      if (visible.has(id) || typeof dir !== 'string') continue
-      if (await jobDirPresent(dir)) visible.add(id)
-    }
-    // A child whose recorded job directory is gone was removed (`claude rm`): drop its edge.
-    if (!visible.has(edge.child) && typeof edge.childJobDir === 'string') {
-      await $.fs.remove(files.get(edge)!).catch(() => undefined)
+      if (visible.has(id) || dir === null) continue
+      const candidate = dir ?? `${accountDir}/jobs/${id.slice(0, 8)}`
+      const key = `${candidate}\n${id}`
+      if (checked.has(key)) continue
+      checked.add(key)
+      if (await jobNames($, candidate, id)) visible.add(id)
     }
   }
   return buildView(self, edges, live, visible)

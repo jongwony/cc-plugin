@@ -4,7 +4,7 @@ export type Edge = {
   parent: string
   child: string
   name: string
-  /** The job directory recorded for each end; null where none was found, absent on an older edge. */
+  /** The job directory recorded for each end; null for an end with no job, absent on a legacy edge. */
   parentJobDir?: string | null
   childJobDir?: string | null
 }
@@ -14,6 +14,29 @@ const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
 export const EMPTY: LineageView = { parent: null, children: [] }
+
+const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
+
+/** A recorded job directory the band accepts: absolute, and ending in `/jobs/<8 hex>`. */
+export function isJobDir(v: unknown): v is string {
+  return typeof v === 'string' && JOB_DIR.test(v)
+}
+
+/** Whether a rejected `$.fs` call reports a missing path: the host ends that message, and no other, with this marker. */
+export function isMissing(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return / failed: ENOENT$/.test(message)
+}
+
+/** Whether a job's `state.json` text names `sessionId`: what puts that job in the fleet. */
+export function namesSession(stateText: string, sessionId: string): boolean {
+  try {
+    const state: unknown = JSON.parse(stateText)
+    return typeof state === 'object' && state !== null && (state as Record<string, unknown>).sessionId === sessionId
+  } catch {
+    return false
+  }
+}
 
 /** The two ids an edge file's name carries, or null for any other name. */
 export function edgeIds(fileName: string): { parent: string; child: string } | null {
@@ -35,7 +58,8 @@ export function parseEdge(fileName: string, text: string): Edge | null {
   const d = data as Record<string, unknown>
   if (d.parent !== ids.parent || d.child !== ids.child) return null
   const name = typeof d.name === 'string' && d.name !== '' ? d.name : ids.child.slice(0, 8)
-  const jobDir = (v: unknown) => (typeof v === 'string' && v !== '' ? v : v === null ? null : undefined)
+  // A field that is not a job directory reads as absent: the edge is then treated as a legacy one.
+  const jobDir = (v: unknown) => (isJobDir(v) ? v : v === null ? null : undefined)
   const edge: Edge = { parent: ids.parent, child: ids.child, name }
   const parentJobDir = jobDir(d.parentJobDir)
   const childJobDir = jobDir(d.childJobDir)

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { fit, isShortcut } from '../hooks/lineage'
+import { fit, isJobDir, isMissing, isShortcut, namesSession } from '../hooks/lineage'
 import { register } from '../hooks/lineage-band'
 
 const HOME = '/home/t'
@@ -20,8 +20,17 @@ const edge = (parent: string, child: string, name: string, dirs: { parentJobDir?
   [`${LINEAGE}/${parent}__${child}.json`]: JSON.stringify({ parent, child, name, recordedAt: '2026-12-01T00:00:00Z', ...dirs }),
 })
 
-/** A job directory, present while a file lies under it. */
-const job = (id: string) => ({ [`${jobDir(id)}/state.json`]: '{}' })
+/** A job the fleet lists: its directory's state.json names the session. */
+const job = (id: string) => ({ [`${jobDir(id)}/state.json`]: JSON.stringify({ sessionId: id }) })
+
+/** The account's jobs/ directory, standing apart from any one job (the daemon keeps it). */
+const JOBS_ROOT = { [`${JOBS}/.daemon`]: '' }
+
+/** How the host rejects a missing path: ` failed: ENOENT` last, and for nothing else. */
+const missing = (path: string) => ({ deny: `${path} failed: ENOENT` })
+
+/** A file's version: changes whenever its content does. */
+const versionOf = (text: string) => Array.from(text).reduce((h, ch) => (h * 31 + ch.codePointAt(0)!) >>> 0, 7) + 1
 
 const registry = (pid: number, sessionId: string, status: string, name: string) => ({
   [`${SESSIONS}/${pid}.json`]: JSON.stringify({ pid, sessionId, status, name }),
@@ -45,7 +54,7 @@ function world(on: On, files: Record<string, string>, env: Record<string, string
   mock.env(on, { HOME, ...env })
   on('session.id', () => ({ value: SELF }))
   on('fs.list', async (_, e) => {
-    if (!under(files, e.path!)) return { deny: 'ENOENT' }
+    if (!under(files, e.path!)) return missing(e.path!)
     const prefix = `${e.path}/`
     const names = Object.keys(files)
       .filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'))
@@ -55,15 +64,24 @@ function world(on: On, files: Record<string, string>, env: Record<string, string
   })
   on('fs.stat', (_, e) => {
     gate.stat?.(e.path!)
-    if (e.path! in files) return { value: { kind: 'file' as const, size: files[e.path!]!.length, mtimeMs: 0, isLink: false } }
-    return under(files, e.path!) ? { value: { kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false } } : { deny: 'ENOENT' }
+    if (e.path! in files) {
+      const text = files[e.path!]!
+      return { value: { kind: 'file' as const, size: text.length, mtimeMs: 0, isLink: false, version: versionOf(text) } }
+    }
+    return under(files, e.path!) ? { value: { kind: 'dir' as const, size: 0, mtimeMs: 0, isLink: false } } : missing(e.path!)
   })
   on('fs.read', (_, e) => {
     gate.read?.(e.path!)
-    return e.path! in files ? { value: files[e.path!]! } : { deny: 'ENOENT' }
+    return e.path! in files ? { value: files[e.path!]! } : missing(e.path!)
   })
   on('fs.remove', (_, e) => {
-    if (!(e.path in files)) return { deny: 'ENOENT' }
+    if (!(e.path in files)) return missing(e.path)
+    if (e.ifVersion !== undefined) {
+      const version = versionOf(files[e.path]!)
+      if (version !== e.ifVersion) return { value: { isDeleted: false, version } }
+      delete files[e.path]
+      return { value: { isDeleted: true, version: 0 } }
+    }
     delete files[e.path]
     return { value: undefined }
   })
@@ -397,6 +415,7 @@ test('an edge is deleted only when its recorded child job directory is gone and 
     ...job(CHILD_C),
     ...edge(SELF, CHILD_D, 'stint::live', { childJobDir: jobDir(CHILD_D) }),
     ...registry(12, CHILD_D, 'busy', 'stint::live'),
+    ...JOBS_ROOT,
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
@@ -411,6 +430,118 @@ test('an edge is deleted only when its recorded child job directory is gone and 
   await clock.advance(30_000)
   expect(`${LINEAGE}/${SELF}__${CHILD_C}.json` in files).toBe(false)
   expect(await shownLine($)).toContain('↓ children 1 (실행 1)')
+})
+
+test('a job directory without state.json is out of the fleet: hidden, and its edge dropped', async ($, on) => {
+  mock.clock(on)
+  const files = world(on, {
+    ...edge(SELF, CHILD_A, 'stint::tmp-left', { childJobDir: jobDir(CHILD_A) }),
+    [`${jobDir(CHILD_A)}/tmp/scratch`]: 'x',
+    ...JOBS_ROOT,
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(`${LINEAGE}/${SELF}__${CHILD_A}.json` in files).toBe(false)
+  expect(await shownLine($)).toContain('↓ children 0')
+})
+
+test('a state.json naming another session neither shows the child nor drops its edge', async ($, on) => {
+  mock.clock(on)
+  const files = world(on, {
+    ...edge(SELF, CHILD_A, 'stint::reused', { childJobDir: jobDir(CHILD_A) }),
+    [`${jobDir(CHILD_A)}/state.json`]: JSON.stringify({ sessionId: CHILD_B }),
+    ...JOBS_ROOT,
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(`${LINEAGE}/${SELF}__${CHILD_A}.json` in files).toBe(true)
+  expect(await shownLine($)).toContain('↓ children 0')
+})
+
+test('no delete without the jobs/ directory standing, or on a failure that is not a missing path', async ($, on) => {
+  const clock = mock.clock(on)
+  const gate: Gate = {}
+  const edgeFile = `${LINEAGE}/${SELF}__${CHILD_A}.json`
+  const files = world(on, { ...edge(SELF, CHILD_A, 'stint::unproven', { childJobDir: jobDir(CHILD_A) }) }, {}, gate)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(edgeFile in files).toBe(true) // no jobs/ directory: the volume or the account is not there
+
+  Object.assign(files, JOBS_ROOT)
+  // a refusal whose text carries ENOENT, but not as the host's missing-path ending
+  gate.stat = path => {
+    if (path === `${jobDir(CHILD_A)}/state.json`) throw new Error(`${path} (ENOENT in name) failed: EACCES`)
+  }
+  await clock.advance(30_000)
+  expect(edgeFile in files).toBe(true)
+
+  gate.stat = undefined
+  await clock.advance(30_000)
+  expect(edgeFile in files).toBe(false)
+})
+
+test('an edge rewritten after it was read is not deleted', async ($, on) => {
+  mock.clock(on)
+  const gate: Gate = {}
+  const edgeFile = `${LINEAGE}/${SELF}__${CHILD_A}.json`
+  const files = world(
+    on,
+    { ...edge(SELF, CHILD_A, 'stint::resumed', { childJobDir: jobDir(CHILD_A) }), ...JOBS_ROOT },
+    {},
+    gate,
+  )
+  let rewritten = false
+  gate.read = path => {
+    if (path !== edgeFile || rewritten) return
+    rewritten = true
+    // the child is spawned again under the same id and its edge recorded anew
+    files[edgeFile] = JSON.stringify({ parent: SELF, child: CHILD_A, name: 'stint::resumed', recordedAt: '2026-12-02T00:00:00Z', childJobDir: jobDir(CHILD_A) })
+  }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(rewritten).toBe(true)
+  expect(edgeFile in files).toBe(true)
+})
+
+test('any band sweeps an edge whose child was removed, even between two other sessions', async ($, on) => {
+  mock.clock(on)
+  const CHILD_C = '55555555-5555-4555-8555-555555555555'
+  const files = world(on, {
+    ...edge(PARENT, CHILD_A, 'stint::removed', { childJobDir: jobDir(CHILD_A) }),
+    ...edge(PARENT, CHILD_B, 'stint::stopped', { childJobDir: jobDir(CHILD_B) }),
+    ...job(CHILD_B),
+    ...edge(PARENT, CHILD_C, 'stint::legacy'),
+    ...JOBS_ROOT,
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(`${LINEAGE}/${PARENT}__${CHILD_A}.json` in files).toBe(false)
+  expect(`${LINEAGE}/${PARENT}__${CHILD_B}.json` in files).toBe(true)
+  expect(`${LINEAGE}/${PARENT}__${CHILD_C}.json` in files).toBe(true)
+  expect(await shownLine($)).toContain('↑ parent 없음 · ↓ children 0')
+})
+
+test('a legacy edge is shown while its account job names the child, and never deleted', async ($, on) => {
+  const clock = mock.clock(on)
+  const files = world(on, { ...edge(SELF, CHILD_A, 'stint::legacy'), ...job(CHILD_A), ...JOBS_ROOT })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(await shownLine($)).toContain('↓ children 1 (실행 0)')
+
+  delete files[`${jobDir(CHILD_A)}/state.json`]
+  await clock.advance(30_000)
+  expect(`${LINEAGE}/${SELF}__${CHILD_A}.json` in files).toBe(true)
+  expect(await shownLine($)).toContain('↓ children 0')
+})
+
+test('a recorded job directory that is not absolute or not under jobs/ reads as legacy', () => {
+  expect(isJobDir(jobDir(CHILD_A))).toBe(true)
+  expect(isJobDir('.claude/jobs/33333333')).toBe(false)
+  expect(isJobDir('/home/t/.claude/jobs/33333333\n/x')).toBe(false)
+  expect(isJobDir('/home/t/.claude/jobs/3333333')).toBe(false)
+  expect(isMissing(new Error('/a/b failed: ENOENT'))).toBe(true)
+  expect(isMissing(new Error('/ENOENT/b failed: EACCES'))).toBe(false)
+  expect(namesSession(JSON.stringify({ sessionId: CHILD_A }), CHILD_A)).toBe(true)
+  expect(namesSession('{}', CHILD_A)).toBe(false)
+  expect(namesSession('not json', CHILD_A)).toBe(false)
 })
 
 test('meta+s alone, unbound, is the shortcut; a bound or other key is not', () => {

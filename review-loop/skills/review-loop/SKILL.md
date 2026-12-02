@@ -236,7 +236,8 @@ inductive Stage
 
 /-- **Your reading**: the stage of the chain this surviving finding is a link of, read with the
     store's record of the chain's links and delegated answer in hand, and with the state file's
-    record of its answers and whether it is spent; `none` where
+    record of its answers and whether it is spent; a finding that shows a chain's invariant
+    violated after an answer's repair landed reads `spent` even where it adds no link; `none` where
     the finding is no chain's link, and always in working-tree scope. Which chain a finding belongs to is matched by the invariant it
     serves, by the recurrence rule's identity, and only a `loopIntroduced` finding adds a link. -/
 axiom stage : Session → Finding → Option Stage
@@ -270,13 +271,14 @@ inductive Disposition | applied | dropped | carried
 /-- **Your reading**: the disposition a citable ground already settles for this finding — the
     user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found,
     citable precedent, or an answer `answerer` admits to the finding's decision — or `none`. A
-    finding whose `stage` is `second`, `departs` or `spent`, and beyond-the-ask work once the
-    user's batch is recorded, are settled only by such an answer, the batch included. A ground that
+    finding whose `stage` is `second`, `departs` or `spent` is settled only by such an answer, and
+    beyond-the-ask work once the user's batch is recorded only by the user's own, the batch included. A ground that
     settles `applied` settles that the finding is repaired; it settles the repair's shape and its
     scope only where it says so, and `classOf` and `Licensed` read what it leaves. -/
 axiom settled : Session → Finding → Option Disposition
 
-/-- **Your judgment**: the finding's repair rests on a value only the user holds. -/
+/-- **Your judgment**: the finding's repair rests on a value only the user holds, and no answer of
+    the user's has settled it. -/
 axiom UserHeld : Session → Finding → Prop
 
 inductive Class
@@ -285,7 +287,7 @@ inductive Class
   | mechanical
   /-- Constitution: materially different repair trajectories (withholding a whole carrier, where
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
-      unentrusted scope/risk decisions, or a repair whose Mechanical diagnosis a recurrence after
+      unentrusted scope decisions, or a repair whose Mechanical diagnosis a recurrence after
       its diagnosed rewrite has discredited -/
   | judgment
 
@@ -334,7 +336,8 @@ open Classical in
     answer, and a spent chain's finding are decided until an answer settles them. Beyond-the-ask
     work goes to successor work once the user's batch is recorded, and is a batch candidate while
     only it is left. An open risk and a repair resting on a value only the user holds are decided.
-    A finding within its chain's answered direction is written. Every other finding is repaired or
+    A finding within its chain's answered direction, or a decided stage an answer settled as
+    repaired, is written. Every other finding is repaired or
     decided on what is still live in it and on whether its side is in scope, whether or not a
     ground settled that it is repaired. -/
 noncomputable def handling (s : Session) (f : Finding) : Handling :=
@@ -346,7 +349,7 @@ noncomputable def handling (s : Session) (f : Finding) : Handling :=
     else if AfterBatch s f then .relay .carried
     else if BatchCandidate s f then .decide
     else if RiskOpen s f ∨ UserHeld s f then .decide
-    else if stage s f = some .answered then .apply
+    else if stage s f = some .answered ∨ Stage.decided (stage s f) = true then .apply
     else
       match classOf s f, (provenance s f).side with
       | .judgment, _              => .decide
@@ -773,8 +776,9 @@ links, its answers and whether it is spent; the user's decisions in their own wo
 delegated answers with their provenance; the open decisions and outstanding repairs; and a pointer
 to each finding's evidence and provenance. A later invocation reads it through Phase 0's `/inquire`
 harvest, which also finds other sessions on the PR and state left behind; that reading reopens
-nothing the file records. The use of a chain's delegated answer and the user's chosen batch are
-written to the file atomically before the writer that acts on them is dispatched.
+nothing the file records. A chain's delegated answer, whatever its disposition, and the user's batch are
+written to the file atomically when they are given, and before any writer that acts on them is
+dispatched.
 
 ### Scope beyond the ask
 
@@ -932,9 +936,6 @@ unlanded work. Across rounds, compare new findings with prior fix predicates on 
 trace: a previously matching site missed by a sweep calls for completing the
 enumeration; an instance outside that predicate calls for reconsidering the abstraction.
 A later-created or newly matching site does not falsify an earlier sweep.
-
-`handling` settles each surviving finding the round verifies, in a Phase A round as in a
-Phase B round.
 
 Reopen only a genuinely live competing judgment. Packaging an identical mechanical fix
 does not reopen disposition.
@@ -1117,7 +1118,6 @@ Call: observed settings or diagnostics, when present
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
-Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason; on this invocation's first round, also the questions Phase 0's `/inquire` handed back as the user's
 Chains: chains a link was written to this round → links, delegated answer, spent or not (PR scope)
 Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
@@ -1127,10 +1127,10 @@ Fit: the exit's fit pass where one ran — its sheet, snapshot before → after,
 
 Each verified finding carries base provenance; an applied fix also carries its predicate
 and sweep side effects. Carry the loop's check artifact, evidence, unexercised limits,
-and unavailable-check reasons with that repair's Relay/Gated/Decisions entry; keep this loop-side
+and unavailable-check reasons with that repair's Relay/Decisions entry; keep this loop-side
 evidence distinct from the source-reported `Exercised` line. Assign exactly one
-Relay/Gated/Decisions home: Gated where a gate asked the user; Decisions where `handling`
-recorded one, a Phase 4 step 2 risk included. For PR scope, each round's trace is
+Relay/Decisions home: Decisions where `handling` recorded one, a Phase 4 step 2 risk
+included; Relay otherwise. For PR scope, each round's trace is
 also appended to the trace beside the state file.
 Preserve write discrepancies and their
 reconciliation; carried reasons are records, while subsequent reviews detect findings
@@ -1146,8 +1146,8 @@ the snapshot before and after it, or that the pass did not run — and the accum
 dispositions and residual, including standing source limits. Read [exit handover](references/exit-handover.md) before
 offering durable recording.
 
-At every exit, the delegated answers go out listed apart from the user's own answers, each with
-who gave it, its ground and its commits. For PR scope, the exit also hands the starting session
+At every exit, the delegated answers go out listed apart from the user's own answers, each
+recorded as the Rules say. For PR scope, the exit also hands the starting session
 what the user reads in the PR's reading: the beyond-the-ask commits, each with the defect it
 repairs, and those delegated answers. Finding dispositions, chain state, counts and the state
 file's other contents stay out of the PR body and PR comments; what reaches the reviewer is

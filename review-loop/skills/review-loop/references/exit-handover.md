@@ -8,8 +8,8 @@ with its appropriate home; the user may redirect or decline the offer.
   For stacked repairs, follow the PR links to the work's issue references. If no layer
   declares a home, say so.
 - **Delegated answers:** each answer the starting session gave under the user's delegation,
-  with who gave it, the ground it cites, the alternatives it set aside and its commits, kept
-  apart from the user's constituted decisions in either scope.
+  recorded as `SKILL.md` §Rules says, kept apart from the user's constituted decisions in
+  either scope.
 - **Open decisions:** carry each with its consequence, whether it blocks the merge, and who
   may answer it (`answerer`);
   for an unsettled conflict, also both governing surfaces, their disagreement, and the

@@ -206,6 +206,15 @@ theorem decided_stage_decides {s : Session} {f : Finding}
     (hn : settled s f = none) : handling s f = .decide := by
   rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
 
+/-- A chain's second link, a link departing from its chain's answer, or a spent chain's finding
+    that an answer settled as repaired is written, where no batch rule, open risk or user-held
+    value holds it. -/
+theorem settled_decision_applies {s : Session} {f : Finding}
+    (hd : Stage.decided (stage s f) = true) (ha : settled s f = some .applied)
+    (hab : ¬ AfterBatch s f) (hbc : ¬ BatchCandidate s f) (hr : ¬ RiskOpen s f)
+    (hu : ¬ UserHeld s f) : handling s f = .apply := by
+  simp [handling, ha, hd, hab, hbc, hr, hu]
+
 /-- A spent chain's finding, and a link departing from its chain's answer, take the user's own
     answer. -/
 theorem spent_or_departing_takes_user {s : Session} {f : Finding}
@@ -228,7 +237,7 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
         · simp [hr]
 
 /-- `handling` does not give `.apply` to a finding whose repair rests on a value only the user
-    holds. -/
+    holds and no answer of theirs has settled. -/
 theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     handling s f ≠ .apply := by
   unfold handling

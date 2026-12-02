@@ -549,7 +549,7 @@ could take it back — and whether it blocks the merge: it does where merging wi
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision, or the declared scope (in PR scope, only where its §Scope beyond the ask takes nothing in), places its ask outside the contract (citing that
+settled decision, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any

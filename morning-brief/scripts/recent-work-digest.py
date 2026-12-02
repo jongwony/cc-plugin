@@ -18,13 +18,15 @@ carries records with their provenance and judges nothing. Each session:
   first, last      its earliest and latest activity in range, its subagents' included
   first_prompt     the provenance of its first prompt where that prompt came before the range
                    end, in range or not, without text
-  user_turns       turns in range whose origin is not peer, task-notification or system, with
-                   their provenance; a long text keeps its head and tail with ' … ' between
+  user_turns       turns in range with their provenance, leaving out a turn whose origin or
+                   turnOrigin is peer, task-notification or system, a compact summary, and a
+                   session's first prompt where it has a launch or subprocess source (that
+                   prompt's provenance stays in first_prompt, marked launch_prompt); a long text
+                   keeps its head and tail with ' … ' between.
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
-                   queued (sent mid-turn, with commandMode and humanTurn where recorded); and
-                   launch_prompt, the first prompt of a session that has a launch or subprocess
-                   source. These are the record's fields; they do not establish who wrote a turn.
+                   and queued (sent mid-turn, with commandMode and humanTurn where recorded).
+                   These are the record's fields; they do not establish who wrote a turn.
   prs              pull requests with a pr-link record in range
   calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
                    the input, never its body, result or outcome
@@ -111,15 +113,19 @@ def activity(d):
     return kind == 'system' and d.get('subtype') in ACTIVE_SYSTEM
 
 
+def scalar_id(v):
+    return isinstance(v, (str, int)) and not isinstance(v, bool)
+
+
 def id_value(value):
     if isinstance(value, dict):
         value = {k: v for k, v in value.items()
-                 if (k == 'id' or k.endswith('_id')) and isinstance(v, (str, int))}
+                 if (k == 'id' or k.endswith('_id')) and scalar_id(v)}
     elif isinstance(value, list):
-        value = [v for v in value if isinstance(v, (str, int))]
-    elif not isinstance(value, (str, int)) or isinstance(value, bool):
-        value = None
-    return value or None
+        value = [v for v in value if scalar_id(v)]
+    elif not scalar_id(value):
+        return None
+    return None if value in ('', [], {}) else value
 
 
 def id_keys(obj):
@@ -127,7 +133,7 @@ def id_keys(obj):
     if isinstance(obj, dict):
         for key in ID_KEYS:
             value = id_value(obj.get(key))
-            if value:
+            if value is not None:
                 ids[key] = value
     return ids
 
@@ -251,6 +257,12 @@ def subagent_uuids(sid, paths):
         except (OSError,) + MALFORMED:
             pass
     return uuids
+
+
+def from_user(d, origin):
+    """Not a peer, task-notification or system turn, nor a compact summary."""
+    return (origin not in NOT_THE_USER and d.get('turnOrigin') not in NOT_THE_USER
+            and not d.get('isCompactSummary'))
 
 
 def candidate(d, text, origin, when):
@@ -402,12 +414,9 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         fp['launch_prompt'] = True
                     if t is None or t < end:
                         s['first_prompt'] = fp
-                    if in_range and origin not in NOT_THE_USER:
-                        turn = candidate(d, text, origin, at(t))
-                        if launched:
-                            turn['launch_prompt'] = True
-                        s['user_turns'].append(turn)
-                elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
+                    if in_range and not launched and from_user(d, origin):
+                        s['user_turns'].append(candidate(d, text, origin, at(t)))
+                elif in_range and not d.get('isMeta') and from_user(d, origin):
                     s['user_turns'].append(candidate(d, text, origin, at(t)))
             elif kind == 'attachment':
                 a = d.get('attachment')
@@ -415,7 +424,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         and not d.get('isMeta') and not a.get('isMeta')):
                     origin = kind_of(a.get('origin'))
                     text = text_of(a.get('prompt'))
-                    if text and text.strip() and origin not in NOT_THE_USER:
+                    if text and text.strip() and from_user(a, origin):
                         turn = dict(cut(text), at=at(t), origin=origin, queued=True)
                         for key in ('commandMode', 'humanTurn'):
                             if a.get(key) is not None:

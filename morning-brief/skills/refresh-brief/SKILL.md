@@ -68,7 +68,8 @@ inductive Standing
   | unchanged
   /-- the act is no longer the user's or no longer owed: reassigned, cancelled, or withdrawn -/
   | noLongerOwed
-  /-- the act's completion would leave no trace in any record, and none speaks to it -/
+  /-- the act's completion would leave no trace in any record, and none speaks to it; or its
+      record is one a refresh does not read -/
   | noRecord
   deriving DecidableEq
 

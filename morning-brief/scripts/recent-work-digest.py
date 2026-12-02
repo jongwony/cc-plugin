@@ -17,8 +17,10 @@ asserts no call's outcome or target and no session's end state. Each session:
   names        [{name, kind}] every title and agent name the session carried before the range
                end, oldest first, a name used again moved to the end; kind is custom-title,
                agent-name or ai-title
-  derived      [{via, id}] every session it derives from (launch, subprocess, fork, compact, ...)
-  parent       the launch or subprocess parent its derived-from record gives
+  derived      [{via, id}] every session it derives from directly (launch, subprocess, fork,
+               compact, ...); a source's own sources it copied are left out, and a launch or
+               subprocess whose parent is unknown has id null
+  parent       the launch or subprocess parent its derived-from record gives, where known
   first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
@@ -30,9 +32,9 @@ asserts no call's outcome or target and no session's end state. Each session:
                that are not marked isMeta (a scheduled first prompt is the one meta record kept):
                the text as recorded, or its head and tail where it was cut, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
-               launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
+               launch_prompt (the first prompt of a session with a launch or subprocess derivation), commandMode and
                humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
-               an injected block, or a generated summary)
+               an injected block, a wake or monitor event, or a generated summary)
   prs          [{pr, agent?}] pull requests with a pr-link record in range, as repo#number:
                pointers; a link does not tell what the session did with the pull request
   calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
@@ -46,12 +48,13 @@ asserts no call's outcome or target and no session's end state. Each session:
                session, never a verified fact
 Calls, errors and prs from the session's subagents (agent-*.jsonl at any depth under
 <sid>/subagents/) carry agent, the subagent's id; their turns and text are not taken.
-A session id found in several transcript files is read across all of them in event-time order,
-each record once.
+A session id found in several transcript files, a `<sid>.orphaned-*` file among them, is read
+across all of them in event-time order, each record once.
 Records a session copies from a session it derives from, its subagents' records included, are left
 out of every field but names, which may also hold a source's titles; a source whose transcript is
 not found, or was read only in part, leaves its copies in place and is named in the session's
-missing_sources (fork, compact, resume, branch and background sources only: those copy records); a
+missing_sources (fork, compact, resume, branch and background sources, which copy records, and
+sources whose derivation kind is absent or unknown); a
 derivation record that could not be read puts null there, its source unknown.
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
 be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
@@ -80,7 +83,8 @@ ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId',
 ACTIVE_SYSTEM = ('api_error', 'local_command', 'compact_boundary', 'scheduled_task_fire')
 HARNESS_PREFIXES = ('[Request interrupted', '<local-command-stdout>', '<local-command-stderr>',
                     '<local-command-caveat>', '<bash-stdout>', '<bash-stderr>',
-                    '<artifact-content-authored-by-', '<system-reminder>')
+                    '<artifact-content-authored-by-', '<system-reminder>', '<wake',
+                    '<ci-monitor-event>')
 
 
 MALFORMED = (ValueError, TypeError, AttributeError)
@@ -234,7 +238,7 @@ def index(sid, paths, bad):
                         or not isinstance(src['id'], (str, type(None)))):
                     bad[0] += 1
                     continue
-                if (src.get('id') and src['id'] != sid
+                if ((src.get('id') or src.get('via') in EDGE_VIAS) and src.get('id') != sid
                         and src.get('started') in (None, sid)):
                     if (src.get('via'), src['id']) not in sources:
                         sources.append((src.get('via'), src['id']))
@@ -371,6 +375,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
          'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'scheduled_fires': [],
          'closing': None, 'closing_at': None, '_unreadable': 0}
+    launched = any(via in EDGE_VIAS for via, _ in sources)
     for via, src in sources:
         if via in EDGE_VIAS:
             s['parent'] = s['parent'] or src
@@ -423,14 +428,14 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
                         if d.get(key) is not None:
                             fp[key] = d[key]
-                    if s['parent']:
+                    if launched:
                         fp['launch_prompt'] = True
                     if harness(text) or d.get('isCompactSummary') or d.get('isVisibleInTranscriptOnly'):
                         fp['harness'] = True
                     s['first_prompt'] = fp
                     if in_range and origin not in NOT_THE_USER:
                         turn = candidate(d, text, origin, at(t))
-                        if s['parent']:
+                        if launched:
                             turn['launch_prompt'] = True
                         s['user_turns'].append(turn)
                 elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
@@ -492,7 +497,8 @@ def transcripts(root):
                 continue
             for entry in os.scandir(folder.path):
                 if entry.name.endswith('.jsonl') and entry.is_file():
-                    paths.setdefault(entry.name[:-len('.jsonl')], []).append(entry.path)
+                    sid = entry.name[:-len('.jsonl')].split('.orphaned-')[0]
+                    paths.setdefault(sid, []).append(entry.path)
         except OSError:
             unreadable += 1
     return paths, unreadable
@@ -567,16 +573,23 @@ def main(argv):
     sessions = []
     for sid in active:
         sources = indexed[sid][0]
+        inherited = set()
+        for _, src in sources:
+            got = load(src) if src in paths else None
+            if got:
+                inherited |= {s2 for _, s2 in got[0]}
+        sources = [(via, src) for via, src in sources if src is None or src not in inherited]
         copied, copied_links, missing = set(), set(), []
         for via, src in sources:
+            copies = via in COPYING_VIAS or via not in EDGE_VIAS + ('clear',)
             got = load(src) if src in paths else None
             if got:
                 sub, ok = subagent_uuids(src, paths[src])
                 copied |= got[1] | sub
                 copied_links |= got[2]
-                if (got[3] or not ok) and via in COPYING_VIAS:
+                if (got[3] or not ok) and copies:
                     missing.append(src)
-            elif via in COPYING_VIAS:
+            elif src is not None and copies:
                 missing.append(src)
         if indexed[sid][4]:
             missing.append(None)

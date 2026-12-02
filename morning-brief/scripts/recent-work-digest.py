@@ -9,7 +9,8 @@ Exit 2 on bad arguments, with this text on stderr; exit 3 when projects-dir cann
 no transcripts (no transcripts, not "no activity").
 
 Prints JSON Lines: the first line {"range", "summary"}, then one compact object per session, in
-order of its first activity. Times are ISO 8601 to the second, in the start argument's offset.
+order of its first activity. Times are ISO 8601 to the second, in this machine's local zone, each
+with the offset in force at that instant.
 The digest judges nothing: it carries records with their provenance for the reader to judge, and
 asserts no call's outcome or target and no session's end state. Each session:
   session
@@ -43,7 +44,8 @@ asserts no call's outcome or target and no session's end state. Each session:
                input carries. Input identifier values only: never a call's body, its result, or
                its outcome
   scheduled_fires  the times of its scheduled-task fires in range
-  mentions     prs and issues named in its assistant text in range: pointers for a lookup
+  mentions     prs (a pull URL or owner/repo#N) and issues (a key in any case, upper-cased) named in
+               its assistant text in range: pointers for a lookup
   errors       [{kind, at, agent?}] API error records in range
   closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
                session, never a verified fact
@@ -60,8 +62,9 @@ missing_sources (fork, compact, resume, branch and background sources, which cop
 sources whose derivation kind is absent or unknown); a
 derivation record that could not be read puts null there, its source unknown.
 summary.unreadable counts transcript files and folders, a session's subagent folders included where
-the session is in range, that could not be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
-does not parse, among them).
+the session is in range, that could not be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record,
+a non-string uuid, a non-scalar pull-request link, or an event whose time is absent or does not parse,
+among them). A session's own unreadable count includes its transcript files that could not be read.
 Standard library only. Reads; writes nothing.
 """
 import datetime
@@ -72,7 +75,8 @@ import sys
 import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
-ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
+PR_REF = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)#(\d+)(?![0-9])')
+ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])', re.I)
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -198,6 +202,10 @@ def records(paths, bad=None):
                         bad[0] += 1
                     continue
                 uuid = d.get('uuid')
+                if uuid is not None and not isinstance(uuid, str):
+                    if bad is not None:
+                        bad[0] += 1
+                    continue
                 if uuid:
                     if uuid in seen:
                         continue
@@ -247,7 +255,10 @@ def index(sid, paths, bad):
                     if entry not in sources:
                         sources.append(entry)
         elif d.get('type') == 'pr-link':
-            links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
+            try:
+                links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
+            except TypeError:
+                damaged[0] += 1
         if d.get('uuid'):
             uuids.add(d['uuid'])
     return sources, uuids, links, damaged[0]
@@ -353,7 +364,7 @@ def subagent(s, path, start, end, at, bounds, seen):
                     continue
                 seen.add(uuid)
             ts = parse_time(d.get('timestamp'))
-            if ts is None and d.get('timestamp') is not None:
+            if ts is None and (d.get('timestamp') is not None or activity(d)):
                 s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             kind = d.get('type')
@@ -376,7 +387,7 @@ def subagent(s, path, start, end, at, bounds, seen):
     s['_unreadable'] += bad[0]
 
 
-def digest(paths, sid, sources, copied, copied_links, start, end, zone):
+def digest(paths, sid, sources, copied, copied_links, start, end):
     s = {'session': sid, 'cwds': [], 'names': [],
          'derived': [{'via': via, 'id': src} for via, src in sources],
          'parent': None, 'first': None, 'last': None,
@@ -389,7 +400,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             s['parent'] = s['parent'] or src
 
     def at(t):
-        return datetime.datetime.fromtimestamp(t, zone).isoformat(timespec='seconds')
+        return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).astimezone().isoformat(
+            timespec='seconds')
 
     first_prompt_seen, bounds, bad, recs = False, [], [0], []
     for path in paths:
@@ -414,7 +426,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     s['names'].append(entry)
                 continue
             ts = parse_time(d.get('timestamp'))
-            if ts is None and d.get('timestamp') is not None:
+            if ts is None and (d.get('timestamp') is not None or activity(d)):
                 s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             in_range = t is not None and start <= t < end
@@ -468,8 +480,10 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                         continue
                     if c.get('type') == 'text' and (c.get('text') or '').strip() and not error:
                         body = c.get('text') or ''
-                        s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body))
-                        s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
+                        s['mentions']['prs'].update('{}#{}'.format(r, n)
+                                                    for r, n in PR.findall(body) + PR_REF.findall(body))
+                        s['mentions']['issues'].update('{}-{}'.format(k.upper(), n)
+                                                       for k, n in ISSUE.findall(body))
                         s['closing'] = head_tail(body, CLOSING_LIMIT)
                         s['closing_at'] = at(t)
                     elif c.get('type') == 'tool_use':
@@ -534,7 +548,6 @@ def main(argv):
     if start >= end:
         print('start must be before end\n' + __doc__, file=sys.stderr)
         return 2
-    zone = start_dt.tzinfo
     config = os.path.expanduser(os.environ.get('CLAUDE_CONFIG_DIR') or '~/.claude')
     root = argv[3] if len(argv) > 3 else os.path.join(config, 'projects')
     if not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
@@ -562,7 +575,7 @@ def main(argv):
             bad = [0]
             try:
                 got = index(sid, paths[sid], bad) if paths[sid] else None
-                indexed[sid] = got[:3] + (got[3] + lost, bad[0]) if got else None
+                indexed[sid] = got[:3] + (got[3] + lost, bad[0], lost) if got else None
                 scanned += sum(size for _, _, size in readable)
                 unreadable += bad[0]
             except (OSError,) + MALFORMED:
@@ -572,7 +585,7 @@ def main(argv):
 
     active = []
     for sid, found in list(paths.items()):
-        newest = 0
+        newest, unlisted = 0, False
         for path in found:
             try:
                 newest = max(newest, os.stat(path).st_mtime)
@@ -581,9 +594,13 @@ def main(argv):
             try:
                 for f in subagent_files(path, sid):
                     newest = max(newest, os.stat(f).st_mtime)
-            except OSError:
-                pass
+            except OSError as e:
+                try:
+                    unlisted = unlisted or os.stat(e.filename).st_mtime >= start
+                except (OSError, TypeError):
+                    unlisted = True
         if newest < start:
+            unreadable += unlisted
             continue
         if load(sid):
             active.append(sid)
@@ -613,12 +630,13 @@ def main(argv):
         if indexed[sid][4]:
             missing.append(None)
         try:
-            s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
+            s = digest(paths[sid], sid, sources, copied, copied_links, start, end)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue
-        own = s.pop('_unreadable') + indexed[sid][4]
-        unreadable += own - indexed[sid][4]
+        mine = s.pop('_unreadable')
+        unreadable += mine
+        own = mine + indexed[sid][4] + indexed[sid][5]
         if own:
             s['unreadable'] = own
         if missing:

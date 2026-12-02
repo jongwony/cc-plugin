@@ -31,7 +31,9 @@ carries records with their provenance and judges nothing. Each session:
   calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
                    the input, never its body, result or outcome
   scheduled_fires  its scheduled-task fires in range
-  mentions         pull requests and issue keys named in its assistant text in range
+  mentions         pull requests and issue keys named in its assistant text in range, and in
+                   its first prompt where that prompt has a launch or subprocess source and falls
+                   in range: pointers, not attribution
   errors           API error records in range
   closing          its own last assistant text in range, at closing_at: a claim of the session
   missing_sources  sources it may still hold copies of: not found, read in part, or unknown
@@ -265,6 +267,12 @@ def from_user(d, origin):
             and not d.get('isCompactSummary'))
 
 
+def add_mentions(s, body):
+    """Pull requests and issue keys a text names, added to the session's mentions as pointers."""
+    s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body) + PR_REF.findall(body))
+    s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
+
+
 def candidate(d, text, origin, when):
     """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
     turn = dict(cut(text), at=when, origin=origin)
@@ -414,6 +422,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         fp['launch_prompt'] = True
                     if t is None or t < end:
                         s['first_prompt'] = fp
+                    if in_range and launched:
+                        add_mentions(s, text)
                     if in_range and not launched and from_user(d, origin):
                         s['user_turns'].append(candidate(d, text, origin, at(t)))
                 elif in_range and not d.get('isMeta') and from_user(d, origin):
@@ -436,10 +446,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         continue
                     if c.get('type') == 'text' and (c.get('text') or '').strip() and not error:
                         body = c.get('text') or ''
-                        s['mentions']['prs'].update('{}#{}'.format(r, n)
-                                                    for r, n in PR.findall(body) + PR_REF.findall(body))
-                        s['mentions']['issues'].update('{}-{}'.format(k, n)
-                                                       for k, n in ISSUE.findall(body))
+                        add_mentions(s, body)
                         s['closing'] = head_tail(body, CLOSING_LIMIT)
                         s['closing_at'] = at(t)
                     elif c.get('type') == 'tool_use':

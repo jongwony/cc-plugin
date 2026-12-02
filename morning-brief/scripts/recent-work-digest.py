@@ -20,10 +20,12 @@ records with their provenance, and recent-work.md §Reading judges. Each session
                arguments, with at, origin, promptSource, entrypoint, isMeta, turnOrigin, and the
                marks queued (sent mid-turn) and launch_prompt (a launcher or another session wrote it)
   prs          pull requests from its pr-link records in range (§Rows connecting record)
-  calls        [{tool, ids, at, ok, created}] every tool call in range that carries identifiers, reads
-               included — an mcp__ call by its identifier keys, a `gh pr` command by number, URL and
-               repo; ok is the paired result's outcome; created holds identifier keys a create's result
-               returns. Identifier values only, never a call's body (§Reading whether a call acted)
+  calls        [{tool, ids, at, ok, result_ids}] every tool call in range that carries identifiers,
+               reads included — an mcp__ call by its identifier keys (ntfy left out: notifications,
+               not records), a `gh pr` command by number, URL and repo; ok is the paired result's
+               outcome; result_ids holds identifier keys the result returned for a call whose input
+               carried none. Identifier values only, never a call's body (§Reading whether a call
+               acted, and whether result_ids name a record it created)
   mentions     prs and issues named in its assistant text in range: pointers for a lookup (§Reading)
   errors       [{kind, at}] API error records in range, and ended_with_error when the last in-range
                event is one (§Reading stopped runs)
@@ -196,7 +198,7 @@ def tool_calls(c):
         return []
     if name == 'Bash':
         return gh_calls(args.get('command'))
-    if name.startswith('mcp__'):
+    if name.startswith('mcp__') and 'ntfy' not in name:
         return [{'tool': name, 'ids': id_keys(args)}]
     return []
 
@@ -294,10 +296,10 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
                     if isinstance(x, dict) and x.get('type') == 'tool_result':
                         for call in pending.pop(x.get('tool_use_id'), []):
                             call['ok'] = not x.get('is_error')
-                            if call.pop('create', None):
+                            if call.pop('no_input_ids', None):
                                 ids = result_ids(x.get('content'))
                                 if ids:
-                                    call['created'] = ids
+                                    call['result_ids'] = ids
             text = text_of(content)
             origin = kind_of(d.get('origin'))
             if text is None or origin in NOT_THE_USER:
@@ -340,7 +342,7 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
                 elif c.get('type') == 'tool_use':
                     for call in tool_calls(c):
                         if call['tool'].startswith('mcp__') and not call['ids']:
-                            call['create'] = True
+                            call['no_input_ids'] = True
                         call['at'], call['ok'] = at(t), None
                         pending.setdefault(c.get('id'), []).append(call)
                         s['calls'].append(call)
@@ -352,11 +354,11 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
                 last_event = (t, bool(error))
     calls = []
     for call in s['calls']:
-        call.pop('create', None)
-        if not (call['ids'] or call.get('created') or call['tool'].startswith('gh pr')):
+        call.pop('no_input_ids', None)
+        if not (call['ids'] or call.get('result_ids') or call['tool'].startswith('gh pr')):
             continue
         key = (call['tool'], json.dumps(call['ids'], sort_keys=True),
-               json.dumps(call.get('created'), sort_keys=True), call['ok'])
+               json.dumps(call.get('result_ids'), sort_keys=True), call['ok'])
         if key not in seen_calls:
             seen_calls[key] = call
             calls.append(call)

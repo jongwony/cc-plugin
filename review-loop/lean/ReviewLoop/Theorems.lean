@@ -130,8 +130,8 @@ theorem clearance_by_qualifies {s : Session} :
     · simp [hm, hf]
   · simp [hm]
 
-/-- An exit the merge may follow rests on readiness, on a fit pass that supports it, and on no
-    merge-blocking decision. -/
+/-- An exit the merge may follow rests on readiness, on a fit pass that supports it and does not
+    defeat the verdict, and on no merge-blocking decision. -/
 theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .withheld) : Qualifies s := by
   by_cases hm : Qualifies s
   · exact hm

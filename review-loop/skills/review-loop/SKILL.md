@@ -172,7 +172,7 @@ def Sources.dual (d : Sources) : Bool := d.rest.any (· != d.first)
 /-- The sources in force run A rounds before B rounds: two or more, Claude's among them. -/
 def Sources.staged (d : Sources) : Bool := d.toList.contains claude && d.dual
 
-/-- A round's kind. Every round, of either kind, runs Phases 1–5. -/
+/-- A round's kind. -/
 inductive RoundKind
   /-- Claude alone reviews; every other source stays in force and gives no verdict -/
   | a
@@ -345,8 +345,8 @@ def ReadyToExit (s : Session) : Prop :=
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
     `ready` on the artifact the latest round reviewed: it returned its sheet after the latest answer, and the sheet leaves
-    every premise of the round verdict standing. False where the pass did not run or finish, or a stop came
-    anywhere in the invocation, before, at or after it. -/
+    every premise of the round verdict standing. False where the pass did not run or finish, or a stop ended
+    the invocation (`Move.stop`); a recovery gate the loop resumed from is none. -/
 axiom FitSupportsExit : Session → Prop
 
 /-- **Your reading**: the fit pass at this `ready` returned a sheet that defeats the round
@@ -545,7 +545,7 @@ could take it back — and whether it blocks the merge: it does where merging wi
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision or the declared scope places its ask outside the contract (citing that
+settled decision, or the declared scope where §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
@@ -647,7 +647,7 @@ intent and obtains a **full** re-review from each source the next round schedule
 dispositions that landed no edit too. For PR scope, use the re-review pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not
 moved. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
-direction go straight to Phase 2. The loop never merges.
+direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
@@ -659,8 +659,7 @@ reported beside the clearance and never as reviewed: they force no round and set
 At each arrival at `ready`, and after an answer leaving the unit there, the driving session invokes `/contextualize` — the skill call
 itself — on the artifact the latest round reviewed, against the
 design-decision ledger and touched-surface conventions, before the exit is reported. The call
-states that nothing outside the conversation is within what this run may write — the
-reviewed artifact, its checkout and the PR included. No pass runs before any round has
+states that nothing outside the conversation is within what this run may write. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
 runs the pass to report only. A pass's exit decisions stay open until answered or no longer standing, each later
 pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it

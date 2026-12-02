@@ -7,13 +7,12 @@ of a plugin directory alone.
 - `code-review`: resolve the advertised skill and isolation route, reuse matching contract
   evidence under [Claude review output](source-adapter-code-review.md), and confirm scope and
   reporting limits through the first read-only review call. Invoke the skill directly from the
-  driving session: a `context: fork` skill runs as a background child whose transcript opens
-  with the skill expansion and none of the driving session's conversation, in the driving
+  driving session: a `context: fork` skill runs as a background child in the driving
   session's working directory, so the driving session works from the checkout `pr-scope.md`
   step 2 prepares. A call that returns the recipe into
   the driving session has no isolated route; report this source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and local
-  configuration its wrapper runs — an external CLI review, whichever model drives Claude Code.
+  configuration its wrapper runs.
   It is available only where codex-plus is 3.1.3 or later and the `codex` CLI passes the check
   the codex-plus `codex` skill names for `--no-subagents`.
 

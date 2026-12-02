@@ -1,6 +1,6 @@
 # Exit Handover
 
-Carry each item with its appropriate
+At the exit, offer to carry each item to its
 home; the user may redirect or decline the offer. The PR's reading is not part of this offer:
 [PR scope](pr-scope.md) §The PR's reading governs it.
 

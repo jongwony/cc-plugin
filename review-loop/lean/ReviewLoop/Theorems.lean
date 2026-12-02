@@ -29,6 +29,7 @@ instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False�
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
+instance instNonemptyFollowUps : Nonempty (type_of% @FollowUps) := ⟨fun _ => False⟩
 instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
@@ -118,22 +119,27 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
     split at hx <;> simp_all
 
 /-- The exit reads the fit pass only through `FitSupportsExit`: it is `converged` exactly where
-    the pass supports the exit, the rounds read `Converged`, and no decision blocks the merge;
-    `settled` exactly where the pass supports it, the rounds read `Settled` but not `Converged`,
-    and no decision blocks the merge; `diverged` exactly where the pass supports it, the rounds
-    read `Converged` or `Settled`, and a decision blocks the merge. That the pass lies outside the
+    the pass supports the exit, the rounds read `Converged`, and nothing blocks the merge or is
+    left to follow up; `settled` exactly where the pass supports it, the rounds read `Converged`
+    or `Settled` without that clean reading, and no decision blocks the merge; `diverged` exactly
+    where the pass supports it, the rounds read `Converged` or `Settled`, and a decision blocks
+    the merge. That the pass lies outside the
     round's findings — `Converged` and `Settled` read no judgment of it — is the build-time check
     at the end of this module. -/
 theorem fit_outside_round_findings {s : Session} :
-    (exitAs s = .converged ↔ FitSupportsExit s ∧ Converged s ∧ ¬ BlocksMerge s) ∧
-    (exitAs s = .settled ↔ FitSupportsExit s ∧ ¬ Converged s ∧ Settled s ∧ ¬ BlocksMerge s) ∧
+    (exitAs s = .converged ↔
+      FitSupportsExit s ∧ Converged s ∧ ¬ FollowUps s ∧ ¬ BlocksMerge s) ∧
+    (exitAs s = .settled ↔ FitSupportsExit s ∧ (Converged s ∨ Settled s) ∧
+      ¬ (Converged s ∧ ¬ FollowUps s) ∧ ¬ BlocksMerge s) ∧
     (exitAs s = .diverged ↔ FitSupportsExit s ∧ (Converged s ∨ Settled s) ∧ BlocksMerge s) := by
   unfold exitAs
   by_cases hc : FitSupportsExit s
   · by_cases hC : Converged s
     · by_cases hB : BlocksMerge s
       · simp [hc, hC, hB]
-      · simp [hc, hC, hB]
+      · by_cases hF : FollowUps s
+        · simp [hc, hC, hB, hF]
+        · simp [hc, hC, hB, hF]
     · by_cases hS : Settled s
       · by_cases hB : BlocksMerge s
         · simp [hc, hC, hS, hB]

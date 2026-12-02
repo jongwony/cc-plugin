@@ -16,7 +16,7 @@ stands: each gate's question, each decision a delegation reaches as it is record
 exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
-it stays open. A person who drives the loop directly is addressed directly.
+it stays open, and the driving session says so, putting the question again with what it needs. A person who drives the loop directly is addressed directly.
 
 ## Caller Signature
 
@@ -218,8 +218,8 @@ inductive Class
   | mechanical
   /-- Constitution: materially different repair trajectories (withholding a whole carrier, where
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
-      unentrusted scope/risk decisions — PR-scope beyond-the-ask work that does not block the
-      merge, once only such work would keep the PR open, among them — a repair that rests on a
+      unentrusted scope/risk decisions (§Scope beyond the ask says when beyond-the-ask work is
+      one), a repair that rests on a
       value only the user holds, or a repair whose Mechanical diagnosis a recurrence after its
       diagnosed rewrite has discredited, a chain's second or later link among them unless an
       answered direction takes it in before that answer's repair lands -/
@@ -470,10 +470,14 @@ axiom FitSupportsExit : Session → Prop
     returned, or a question the loop-start `/inquire` handed back — blocks the merge. -/
 axiom BlocksMerge : Session → Prop
 
+/-- **Your reading**: at the loop's own end, an open decision that does not block the merge
+    remains, or successor work was carried. -/
+axiom FollowUps : Session → Prop
+
 inductive Exit
-  /-- clean convergence: every source clear, and no decision blocks the merge -/
+  /-- clean convergence: every source clear, no open decision, no successor work -/
   | converged
-  /-- mergeable, with non-blocking decisions or successor work left -/
+  /-- mergeable, with non-blocking decisions or successor work left (`FollowUps`) -/
   | settled
   /-- an open decision blocks the merge -/
   | diverged
@@ -487,7 +491,7 @@ open Classical in
 noncomputable def exitAs (s : Session) : Exit :=
   if FitSupportsExit s ∧ (Converged s ∨ Settled s) then
     if BlocksMerge s then .diverged
-    else if Converged s then .converged
+    else if Converged s ∧ ¬ FollowUps s then .converged
     else .settled
   else .notConverged
 
@@ -589,8 +593,8 @@ every repair settled in the round, frozen or not.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions, do-not-reflag
    instructions, shared-cause hypotheses, split-consult answers, chain state and the state
-   file's contents out of reviewer context and the surfaces harvested into it; a recorded
-   answer enters only as the direction it settles. Calibrate source severity by actual
+   file's contents out of what the loop conveys to reviewers; a recorded answer enters only as
+   the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
    high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
    convention-explained wording preference is not a defect.
@@ -671,7 +675,8 @@ answer would reach the running service, its users, or sessions loading a changed
 Before `handling` classifies a surviving finding, read whether it is needed at all. One whose
 ask a settled decision or the declared scope already places outside the contract is dropped
 as `settled` reads it, citing that decision; one that shows only something unstated grounds no
-repair and is dropped on that basis. One that answers a problem an earlier addition created,
+repair and is dropped on that basis. A PR-scope `loopIntroduced` link follows §Chains. Any
+other finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
 judgment, goes to the root-or-local judgment Phase 4 step 3 names, removal its recommendation
 (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read

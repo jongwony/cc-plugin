@@ -25,10 +25,9 @@ asserts no call's outcome or target and no session's end state. Each session:
                and other metadata records are not activity
   first_prompt the provenance of its first prompt — its first non-meta user record, or a
                scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
-               isMeta, turnOrigin, launch_prompt
+               isMeta, turnOrigin, launch_prompt, harness
   user_turns   candidate turns in range whose origin is not peer, task-notification or system:
-               the text as recorded, or its head and tail where it was cut, with at (its send
-               time where the record carries one), origin,
+               the text as recorded, or its head and tail where it was cut, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
                launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
                humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
@@ -105,7 +104,7 @@ def text_of(content):
     if isinstance(content, list):
         if any(isinstance(x, dict) and x.get('type') == 'tool_result' for x in content):
             return None
-        return ' '.join(x.get('text', '') for x in content
+        return ' '.join((x.get('text') or '') for x in content
                         if isinstance(x, dict) and x.get('type') == 'text')
     return None
 
@@ -404,9 +403,6 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                 s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             in_range = t is not None and start <= t < end
-            sent = d.get('sentAtMs')
-            sent = sent / 1000 if isinstance(sent, (int, float)) and not isinstance(sent, bool) else t
-            sent_in_range = sent is not None and start <= sent < end
             if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
                 s['cwds'].append(d['cwd'])
             error = api_error(d) if in_range else None
@@ -421,20 +417,22 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
-                    fp = {'at': at(sent) if sent is not None else None, 'origin': origin}
+                    fp = {'at': at(t) if t is not None else None, 'origin': origin}
                     for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
                         if d.get(key) is not None:
                             fp[key] = d[key]
                     if s['parent']:
                         fp['launch_prompt'] = True
+                    if harness(text) or d.get('isCompactSummary') or d.get('isVisibleInTranscriptOnly'):
+                        fp['harness'] = True
                     s['first_prompt'] = fp
-                    if sent_in_range and origin not in NOT_THE_USER:
-                        turn = candidate(d, text, origin, at(sent))
+                    if in_range and origin not in NOT_THE_USER:
+                        turn = candidate(d, text, origin, at(t))
                         if s['parent']:
                             turn['launch_prompt'] = True
                         s['user_turns'].append(turn)
-                elif sent_in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
-                    s['user_turns'].append(candidate(d, text, origin, at(sent)))
+                elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
+                    s['user_turns'].append(candidate(d, text, origin, at(t)))
             elif kind == 'attachment':
                 a = d.get('attachment')
                 if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
@@ -453,8 +451,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                 for c in d.get('message', {}).get('content', []) or []:
                     if not isinstance(c, dict):
                         continue
-                    if c.get('type') == 'text' and c.get('text', '').strip() and not error:
-                        body = c['text']
+                    if c.get('type') == 'text' and (c.get('text') or '').strip() and not error:
+                        body = c.get('text') or ''
                         s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body))
                         s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
                         s['closing'] = head_tail(body, CLOSING_LIMIT)

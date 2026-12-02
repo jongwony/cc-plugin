@@ -7,7 +7,7 @@ Read at steps 4, 5 and 6 of the procedure, and by the `morning-brief:refresh-bri
 A page built quickly will still carry rendering errors. These clauses keep each error in one place, where one fix reaches every rendering of it.
 
 - The page is composed with the brief, section by section. For each section, the run finds by drawing the mix of text and figures that lowers the reader's load while still giving enough understanding. A figure sits beside the item or section it draws.
-- A figure is drawn only for a relation among items that the text states and its layout does not already show: their order in time, who waits on whom, how measured quantities compare.
+- A figure is drawn only for a relation among items that the text states and its layout does not already show: their order in time, who waits on whom, how measured quantities compare; and for the spawn relation among sessions that `recent-work.md` §Page draws.
 - Where a figure carries values, the page text drops them and keeps what changes the next choice. The page and the saved markdown may differ in wording; the markdown keeps compared values compactly in its text.
 - Values the text compares are drawn as lengths, each value beside its length and the scale stated. Values a figure compares share one unit and the reader's time zone, and each stays on one line. One kind shares one scale in one figure; another kind sits beside as a value or in its own figure. A derived quantity a judgment rests on appears beside its inputs.
 - One record, derived views. The page carries one record, as a data block in its own source, dated with the brief's day, that holds everything the page draws, the `masthead` entry, the day's section and area `order` and the day's checkpoints included, with times in the reader's zone. The page's renderer draws the whole page from that record, a refresh's overlay included, in one pass, never by patching HTML fragments. Each item has an address, and every place it appears — a summary cell, a lane mark, a label, a strike-through, a schedule row — is rendered from the record, never written by hand, and points to that address.
@@ -24,7 +24,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - Sections are separated by space, not by rules running the page's width.
 - Type sets the hierarchy: an upright display face for the masthead and section labels (a script without a true italic is never slanted), a neutral sans for titles and bodies, monospace for times and numbers. Titles are bright, bodies mid-tone, metadata dimmer. No bordered chips or badges.
 - The morning standings against the previous brief mark only what changed: new and moved each take a quiet monochrome glyph and word; unchanged takes no mark, and one key line under the masthead says so once, naming the previous brief as what it compares against.
-- Inside an area's part, its area is named once by the part's head. In sections that mix areas — the opening, Today, Recent work, Ahead — the area a line names under `selection.md` §Shape is a quiet word.
+- Inside an area's part, its area is named once by the part's head. In sections that mix areas — the opening, Today, Ahead — the area a line names under `selection.md` §Shape is a quiet word.
 - An item's project is a lower-weight tag beside its title. Its links are a source icon with a short target label, the issue key or the document's name, in one dim row.
 - The page carries no checkbox; ticks reach the brief through `morning-brief:refresh-brief`.
 

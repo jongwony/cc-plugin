@@ -79,9 +79,8 @@ axiom arrival : Context → Item → Arrival
     activity — the record that owns the act, as `references/selection.md` §Verified names it. Where
     the act would leave no trace in any record (reading a report, say) and the user has not
     reported it, the standing is `noRecord`; what did move around it, such as the report landing,
-    is shown beside it. An item whose source record is a session transcript, which a refresh does
-    not read, is `unchanged`, as no record a refresh reads shows it moved, and the checkpoint's
-    closing names it as not re-read. -/
+    is shown beside it. An item whose record is a session transcript, which a refresh does not read,
+    stays `unchanged`. -/
 axiom standing : Context → Item → Standing
 
 /-- **Your judgment**: candidates not yet in the brief that could be the user's open act, or an
@@ -153,7 +152,7 @@ end MorningBriefRefreshBrief
 
 ## Reading
 
-- Re-read every item at its source to the latest activity, through the connected tools directly — an item whose record is a session transcript excepted, as `standing` states — and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
+- Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
 - An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an existing item that now passes becomes a to-do of its area while staying in its morning section: its entry in this checkpoint carries, with its standing, that it is now a to-do, and the summary bar and the checkpoint block count it among the to-dos; and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
 - A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 

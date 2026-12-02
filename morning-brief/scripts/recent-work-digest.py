@@ -19,6 +19,11 @@ carries records with their provenance and judges nothing. Each session:
   first_prompt     the provenance of its first prompt, in range or not, without text
   user_turns       turns in range whose origin is not peer, task-notification or system, with
                    their provenance; a long text is cut to its head and tail
+                   Provenance is what the record carries: origin and, where set, promptSource,
+                   entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
+                   queued (sent mid-turn, with commandMode and humanTurn where recorded); and
+                   launch_prompt, the first prompt of a session that has a launch or subprocess
+                   source. It shows where a turn came from, not who wrote it.
   prs              pull requests with a pr-link record in range
   calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
                    the input, never its body, result or outcome
@@ -40,7 +45,7 @@ import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 PR_REF = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)#(\d+)(?![0-9])')
-ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])', re.I)
+ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -425,7 +430,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         body = c.get('text') or ''
                         s['mentions']['prs'].update('{}#{}'.format(r, n)
                                                     for r, n in PR.findall(body) + PR_REF.findall(body))
-                        s['mentions']['issues'].update('{}-{}'.format(k.upper(), n)
+                        s['mentions']['issues'].update('{}-{}'.format(k, n)
                                                        for k, n in ISSUE.findall(body))
                         s['closing'] = head_tail(body, CLOSING_LIMIT)
                         s['closing_at'] = at(t)

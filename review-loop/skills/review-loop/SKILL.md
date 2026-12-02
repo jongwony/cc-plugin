@@ -1011,7 +1011,7 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
    to host permissions; an unsettled epistemic risk in a repair (`RiskOpen`) is a decision
    on applying, deferring or dropping it, for the user's own answer. That repair waits
    unwritten; the other sites are written as the preamble's `Site.writable` says.
-   Rejection blocks an edit not yet written.
+   A defer or drop answer blocks the edit if it is not yet written.
 3. A chain's first link is repaired by re-deriving the clause once from the original
    obligation the chain's invariant serves, with the chain's history in the writer's hand,
    rather than by patching the link alone.

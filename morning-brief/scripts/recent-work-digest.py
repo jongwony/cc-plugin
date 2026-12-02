@@ -43,16 +43,16 @@ asserts no call's outcome or target and no session's end state. Each session:
   errors       [{kind, at, agent?}] API error records in range
   closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
                session, never a verified fact
-Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.jsonl, that folder's
-top level only) carry agent, the subagent's id; their turns and text are not taken.
+Calls, errors and prs from the session's subagents (agent-*.jsonl at any depth under
+<sid>/subagents/) carry agent, the subagent's id; their turns and text are not taken.
 A session id found in several transcript files is read across all of them in event-time order,
 each record once.
 Records a session copies from a session it derives from, its subagents' records included, are left
 out of every field but names, which may also hold a source's titles; a source whose transcript is
-not found leaves its copies in place, is named in the session's
+not found, or was read only in part, leaves its copies in place and is named in the session's
 missing_sources (fork, compact, resume, branch and background sources only: those copy records).
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
-be read, unparsable lines and malformed records (a derivation record, or an event whose time
+be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
 does not parse, among them).
 Standard library only. Reads; writes nothing.
 """
@@ -184,7 +184,7 @@ def records(paths, bad=None):
                 except ValueError:
                     d = None
                 if not isinstance(d, dict):
-                    if bad is not None and line.strip():
+                    if bad is not None and line.strip() and line.endswith('\n'):
                         bad[0] += 1
                     continue
                 uuid = d.get('uuid')
@@ -217,10 +217,10 @@ def in_event_order(recs):
 
 
 def index(sid, paths, bad):
-    """The session's derivation sources, the uuids it holds and its pr-link keys; a malformed
-    derivation record is counted in bad[0] and skipped."""
-    sources, uuids, links = [], set(), set()
-    for d in records(paths):
+    """The session's derivation sources, the uuids it holds, its pr-link keys and how many of its
+    lines were unparsable; a malformed derivation record is counted in bad[0] and skipped."""
+    sources, uuids, links, damaged = [], set(), set(), [0]
+    for d in records(paths, damaged):
         if d.get('type') == 'derived-from':
             srcs = d.get('sessions')
             if not isinstance(srcs, list):
@@ -239,26 +239,39 @@ def index(sid, paths, bad):
             links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links
+    return sources, uuids, links, damaged[0]
+
+
+def subagent_files(path, sid):
+    """The agent-*.jsonl files at any depth under the session's subagents folder beside path; raises
+    OSError where that folder exists and a part of it cannot be listed."""
+    folder = os.path.join(os.path.dirname(path), sid, 'subagents')
+    if not os.path.isdir(folder):
+        return []
+    found, errors = [], []
+    for root, _, files in os.walk(folder, onerror=errors.append):
+        found += [os.path.join(root, f) for f in files
+                  if f.startswith('agent-') and f.endswith('.jsonl')]
+    if errors:
+        raise errors[0]
+    return found
 
 
 def subagent_uuids(sid, paths):
     """The record uuids of a session's subagent transcripts, which a session derived from it may copy."""
     uuids, ok = set(), True
     for path in paths:
-        folder = os.path.join(os.path.dirname(path), sid, 'subagents')
         try:
-            entries = [e.path for e in os.scandir(folder)
-                       if e.name.startswith('agent-') and e.name.endswith('.jsonl')]
-        except (FileNotFoundError, NotADirectoryError):
-            continue
+            entries = subagent_files(path, sid)
         except OSError:
             ok = False
             continue
         try:
-            for d in records(entries):
+            bad = [0]
+            for d in records(entries, bad):
                 if d.get('uuid'):
                     uuids.add(d['uuid'])
+            ok = ok and not bad[0]
         except (OSError,) + MALFORMED:
             ok = False
     return uuids, ok
@@ -300,29 +313,25 @@ def subagents(s, paths, start, end, at, bounds, copied):
     """The calls, errors and prs of the session's subagents in range, each marked with its agent."""
     seen = set(copied)
     for path in paths:
-        folder = os.path.join(os.path.dirname(path), s['session'], 'subagents')
         try:
-            entries = [e for e in os.scandir(folder)
-                       if e.name.startswith('agent-') and e.name.endswith('.jsonl')]
-        except (FileNotFoundError, NotADirectoryError):
-            continue
+            entries = subagent_files(path, s['session'])
         except OSError:
             s['_unreadable'] += 1
             continue
         for entry in entries:
             try:
-                if entry.stat().st_mtime < start:
+                if os.stat(entry).st_mtime < start:
                     continue
                 subagent(s, entry, start, end, at, bounds, seen)
             except (OSError,) + MALFORMED:
                 s['_unreadable'] += 1
 
 
-def subagent(s, entry, start, end, at, bounds, seen):
+def subagent(s, path, start, end, at, bounds, seen):
     """One subagent transcript's calls, errors and prs in range, marked with its agent; a record
     another of the session's subagent files already gave is read once."""
-    agent, bad = entry.name[len('agent-'):-len('.jsonl')], [0]
-    for d in records([entry.path], bad):
+    agent, bad = os.path.basename(path)[len('agent-'):-len('.jsonl')], [0]
+    for d in records([path], bad):
         try:
             uuid = d.get('uuid')
             if uuid:
@@ -520,18 +529,20 @@ def main(argv):
     def load(sid):
         nonlocal unreadable, scanned
         if sid not in indexed:
-            readable = []
+            readable, lost = [], 0
             for path in paths[sid]:
                 try:
                     size, mtime = os.stat(path).st_size, os.stat(path).st_mtime
                     readable.append((mtime, path, size))
                 except OSError:
                     unreadable += 1
+                    lost += 1
             readable.sort()
             paths[sid] = [path for _, path, _ in readable]
             bad = [0]
             try:
-                indexed[sid] = index(sid, paths[sid], bad) if paths[sid] else None
+                got = index(sid, paths[sid], bad) if paths[sid] else None
+                indexed[sid] = got[:3] + (got[3] + lost,) if got else None
                 scanned += sum(size for _, _, size in readable)
                 unreadable += bad[0]
             except (OSError,) + MALFORMED:
@@ -548,12 +559,8 @@ def main(argv):
             except OSError:
                 unreadable += 1
             try:
-                folder = os.path.join(os.path.dirname(path), sid, 'subagents')
-                for e in os.scandir(folder):
-                    if e.name.startswith('agent-') and e.name.endswith('.jsonl'):
-                        newest = max(newest, e.stat().st_mtime)
-            except (FileNotFoundError, NotADirectoryError):
-                pass
+                for f in subagent_files(path, sid):
+                    newest = max(newest, os.stat(f).st_mtime)
             except OSError:
                 unreadable += 1
         if newest < start:
@@ -570,7 +577,7 @@ def main(argv):
                 sub, ok = subagent_uuids(src, paths[src])
                 copied |= got[1] | sub
                 copied_links |= got[2]
-                if not ok and via in COPYING_VIAS:
+                if (got[3] or not ok) and via in COPYING_VIAS:
                     missing.append(src)
             elif via in COPYING_VIAS:
                 missing.append(src)

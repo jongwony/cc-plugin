@@ -117,7 +117,8 @@ $HOME/.claude/stint/lineage/<parent-sessionId>__<child-sessionId>.json
 The script writes the edge only when `<child-config-dir>/jobs/<child-jobId>/state.json` names
 the child's session id; otherwise it exits 1 and writes nothing. `parentJobDir` is
 `$CLAUDE_JOB_DIR`, which a background job sets, when its `state.json` names the spawning session;
-`null` for an interactive parent.
+`null` for an interactive parent. Both are recorded with the configuration directory resolved to
+its physical path.
 
 The path is fixed under `$HOME/.claude`, not `$CLAUDE_CONFIG_DIR`, so sessions on every account
 share one set of records. The band rereads them at session start, every 30 seconds and after

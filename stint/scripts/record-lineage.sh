@@ -26,9 +26,6 @@ case "$child_config" in
 esac
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
-child_config="${child_config%/}"
-child_job="$child_config/jobs/$child_job_id"
-
 # Exits 0 when <job>/state.json names <sessionId>, non-zero otherwise; prints nothing.
 job_of() {
   python3 -I -c '
@@ -43,31 +40,37 @@ sys.exit(0 if isinstance(state, dict) and state.get("sessionId") == session else
 ' "$1" "$2"
 }
 
-# The form the band accepts for a recorded job directory; keep in step with JOB_DIR in
-# hooks/lineage.ts. A newline is refused apart, since `.` here matches one.
-is_job_dir() {
-  [[ "$1" =~ ^/.+/jobs/[0-9a-f]{8}$ ]] && [[ "$1" != *$'\n'* ]]
+# The physical path of a configuration directory, every link resolved; fails where it cannot be
+# entered or where it holds a line terminator, which the band does not accept in a recorded path.
+physical_config() {
+  local p
+  p="$(cd -- "$1" >/dev/null && pwd -P)" || return 1
+  case "$p" in
+    *$'\n'* | *$'\r'* | *$'\xe2\x80\xa8'* | *$'\xe2\x80\xa9'*) return 1 ;;
+  esac
+  printf '%s\n' "$p"
 }
 
-# The physical path of a directory, every link resolved; fails where it cannot be entered.
-physical() {
-  (cd -- "$1" >/dev/null && pwd -P)
-}
-
+# The recorded job directory is built as <physical config>/jobs/<jobId>, so its form holds by
+# construction whatever `jobs` itself links to.
+child_config="$(physical_config "$child_config")" \
+  || die "cannot resolve the child configuration directory to a path without line terminators: $4"
+child_job="$child_config/jobs/$child_job_id"
 job_of "$child_job" "$child" \
   || die "no job state at $child_job/state.json naming $child; pass the jobId row's id and the spawn's configuration directory"
-child_job="$(physical "$child_job")" || die "cannot resolve the child job directory: $child_job"
-is_job_dir "$child_job" || die "the child job directory is not of the form /…/jobs/<8 hex>: $child_job"
 
+# The parent's: $CLAUDE_JOB_DIR when it is <config>/jobs/<8 hex> and its state.json names the
+# parent; empty otherwise (an interactive parent).
 parent_job=""
-case "${CLAUDE_JOB_DIR:-}" in
-  /*)
-    if job_of "${CLAUDE_JOB_DIR%/}" "$parent"; then
-      parent_job="$(physical "${CLAUDE_JOB_DIR%/}")" || parent_job=""
-      is_job_dir "$parent_job" || parent_job=""
-    fi
-    ;;
-esac
+pjob="${CLAUDE_JOB_DIR:-}"
+pjob="${pjob%/}"
+pjob_id="${pjob##*/}"
+pjobs="${pjob%/*}"
+if [[ "$pjob" == /* && "$pjob_id" =~ $job_re && "${pjobs##*/}" == jobs ]] && job_of "$pjob" "$parent"; then
+  if pconfig="$(physical_config "${pjobs%/*}")"; then
+    parent_job="$pconfig/jobs/$pjob_id"
+  fi
+fi
 
 dir="$HOME/.claude/stint/lineage"
 mkdir -p "$dir"

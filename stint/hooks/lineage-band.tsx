@@ -92,9 +92,17 @@ async function sweep($: EngineInterface, path: string, name: string, live: Reado
     stat.version !== undefined &&
     (await proveRemoved($, edge.childJobDir))
   ) {
-    // Held to the version read above: an edge rewritten since is left in place.
-    await $.fs.remove(path, { ifVersion: stat.version }).catch(() => undefined)
-    return null
+    // Held to the version read above: an edge rewritten since is left in place, and the view
+    // takes it as it now reads; a remove that failed keeps the edge as read.
+    const removed = await $.fs.remove(path, { ifVersion: stat.version }).then(
+      r => r.isDeleted,
+      () => undefined,
+    )
+    if (removed === true) return null
+    if (removed === false) {
+      const now = await readText($, path)
+      return now === null ? null : parseEdge(name, now)
+    }
   }
   return edge
 }

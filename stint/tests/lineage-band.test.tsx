@@ -502,6 +502,35 @@ test('an edge rewritten after it was read is not deleted', async ($, on) => {
   expect(edgeFile in files).toBe(true)
 })
 
+test('an edge a remove missed stays in view as it now reads', async ($, on) => {
+  mock.clock(on)
+  const gate: Gate = {}
+  const edgeFile = `${LINEAGE}/${SELF}__${CHILD_A}.json`
+  const NEW_JOB = `${JOBS}/bbbbbbbb`
+  const files = world(
+    on,
+    {
+      ...edge(SELF, CHILD_A, 'stint::respawned', { childJobDir: jobDir(CHILD_A) }),
+      [`${NEW_JOB}/state.json`]: JSON.stringify({ sessionId: CHILD_A }),
+      ...JOBS_ROOT,
+    },
+    {},
+    gate,
+  )
+  let rewritten = false
+  gate.stat = path => {
+    if (path !== `${jobDir(CHILD_A)}/state.json` || rewritten) return
+    rewritten = true
+    // while the band proves the old job gone, the child is recorded anew under a job the fleet lists
+    files[edgeFile] = JSON.stringify({ parent: SELF, child: CHILD_A, name: 'stint::respawned', recordedAt: '2026-12-02T00:00:00Z', childJobDir: NEW_JOB })
+  }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(rewritten).toBe(true)
+  expect(edgeFile in files).toBe(true)
+  expect(await shownLine($)).toContain('↓ children 1')
+})
+
 test('any band sweeps an edge whose child was removed, even between two other sessions', async ($, on) => {
   mock.clock(on)
   const CHILD_C = '55555555-5555-4555-8555-555555555555'

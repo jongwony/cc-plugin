@@ -148,8 +148,8 @@ inductive Provenance
   | introduced
   /-- absent at base, but an independent condition is jointly necessary -/
   | indeterminate
-  /-- PR scope: absent at the PR head before the first loop repair, and supplied by a loop repair
-      that promised an invariant this finding shows broken -/
+  /-- PR scope: absent at the PR head before the first loop repair, and supplied by a loop
+      repair -/
   | loopIntroduced
 
 /-- **Your reading** of the captured base for a surviving finding, following moves and renames. -/
@@ -218,7 +218,7 @@ inductive Class
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
       unentrusted scope/risk decisions, a repair that rests on a value only the user holds, or a
       repair whose Mechanical diagnosis a recurrence after its diagnosed rewrite has discredited,
-      a chain's second link among them -/
+      a chain's second or later link no answered direction takes in among them -/
   | judgment
 
 /-- **Your judgment** of a surviving finding that is to be repaired or whose disposition nothing
@@ -228,7 +228,8 @@ axiom classOf : Session → Finding → Class
 
 /-- **Your judgment**: a citable scope license — the user's direction, the purpose, a mandated
     sweep, settled precedent, or in PR scope the user's design delegation the loop-start
-    `/inquire` found — takes the repair of this pre-existing-side defect into this unit. -/
+    `/inquire` found, while in-scope work still lands or the defect blocks the merge — takes the
+    repair of this pre-existing-side defect into this unit. -/
 axiom Licensed : Session → Finding → Prop
 
 /-- What Phase 3 does with one surviving finding. -/
@@ -593,20 +594,22 @@ nothing, what waits on the gate does not proceed, and the user's answer resumes 
 it held. A decision (`Handling.decide`) is not a gate: the exit hands it over, and an answer
 arriving earlier is carried out on the next apply pass that may write it. A decision takes the
 user's own answer, except in PR scope where the loop-start `/inquire` found a delegation
-reaching it in the user's rules or the starting session's brief; none is assumed
-(`premise/recognition-and-authority.md` §Judgment Across Delegation). An answer is recorded when
-given, with who answered, its ground and the alternatives it set aside; its commits are
-attached when they land.
+reaching it in the user's rules or the starting session's brief, none assumed
+(`premise/recognition-and-authority.md` §Judgment Across Delegation); a repair resting on a
+value only the user holds, like Phase 4 step 2's risk, takes theirs even then. An answer is
+recorded when given, with who answered, its ground and the alternatives it set aside; its
+commits are attached when they land.
 
 ### Chains and the state file (PR scope)
 
 A chain is an invariant a loop repair promised and its descendants. Each `loopIntroduced`
-finding Phase 3 keeps is written to its chain as a link (`Event.link`), counted across rounds
-and invocations. A first link is repaired as Phase 4 step 3 says for PR scope; a second link
-is the root-or-local decision, a broken loop addition left in the head blocking the merge,
-which the starting session may answer once per chain (`Event.answer`). A chain verification
-shows violated again after an answered repair landed is spent: its findings go to the exit's
-decisions for the user's own answer, merge-blocking ones flagged.
+finding Phase 3 keeps is written as a link (`Event.link`) to the chain of the repair that
+supplied it, counted across rounds and invocations. A first link is repaired as Phase 4 step 3
+says for PR scope; a second link is the root-or-local decision, a broken loop addition left in
+the head blocking the merge, which the starting session answers at most once per chain
+(`Event.answer`), where Rules' delegation reaches it. A chain verification shows violated
+again after an answered repair landed is spent: its findings go to the exit's decisions for
+the user's own answer, merge-blocking ones flagged.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
 and the PR head before the first loop repair; the landing and the current head; the sources
@@ -707,9 +710,9 @@ current artifact. Every other finding — one whose basis has moved, one bringin
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. `Refuted` is read from that
 verification; each survivor then takes its `provenance`. A `loopIntroduced` survivor names the
-loop repair's commit, the invariant it promised and the counterexample; this catches
-insertions and cross-file regressions as well as edits. An independent defect on loop-written
-text takes the provenance the base gives it.
+loop repair's commit, the invariant it promised and the counterexample, whichever invariant
+the survivor breaks; this catches insertions and cross-file regressions as well as edits. An
+independent defect on loop-written text takes the provenance the base gives it.
 
 ### Phase 3 — Read the cause and settle disposition
 
@@ -736,17 +739,14 @@ rounds, compare new findings with prior fix predicates on the trace: a matching 
 missed calls for completing the enumeration, an instance outside the predicate for
 reconsidering the abstraction; a later-created or newly matching site falsifies no sweep.
 
-`handling` settles each surviving finding.
-
 Reopen only a genuinely live competing judgment: a settled direction stays settled whatever
-shape its repair takes (`premise/recognition-and-authority.md` §Decision Tiering).
-
-Where governing surfaces conflict, or findings pull one clause or invariant in opposite
-directions, a declared authority order or settled direction identifies what governs — the
-direction, not the repair shape or execution permission (`premise/instruction-authoring.md`
-§Conflicting Instructions). Where nothing settles it or its authority is contested, record a
-decision showing both surfaces or readings, their disagreement, their authority relation or
-its absence, and any repair landed in one direction, as an open-ended direction question.
+shape its repair takes (`premise/recognition-and-authority.md` §Decision Tiering). Where
+governing surfaces conflict, or findings pull one clause or invariant in opposite directions,
+a declared authority order or settled direction identifies what governs — the direction, not
+the repair shape or execution permission (`premise/instruction-authoring.md` §Conflicting
+Instructions). Where nothing settles it or its authority is contested, record a decision
+showing both surfaces or readings, their disagreement, their authority relation or its
+absence, and any repair landed in one direction, as an open-ended direction question.
 
 Each decision carries its consequence — who would act on the wrong answer, how soon, and what
 could take it back — and whether it blocks the merge: it does where merging with that wrong
@@ -767,7 +767,7 @@ where the same judgment must hold on every path reaching the same end, is instea
 placed once where every path passes, the cases standing in for it removed, or the declared
 input domain or premises narrowed so the cause falls outside the contract. Unless a citable
 ground settles the root or where that judgment goes, the choice between root and local is a
-plan-level Judgment item.
+plan-level Judgment item. `handling` then settles each surviving finding.
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
 policy absorbs an initial uninformed return; instance-specific dismissals and deferrals stay
@@ -817,7 +817,7 @@ records rather than re-derives it.
    contract leaves to judgment; removing that surrogate with the machinery grown around
    it, against adding the next case, is the plan-level root-or-local judgment. Return to
    autonomous apply after a review without that pattern.
-   In PR scope, [chains](#chains-and-the-state-file-pr-scope) carry this guard: a chain's
+   In PR scope, [chains](#chains-and-the-state-file-pr-scope) take this guard's place: a chain's
    first link is repaired by re-deriving the clause once from the obligation its invariant
    serves, with the chain's history in the writer's hand.
 4. Read every written and swept site against its disposition and exercise the repaired
@@ -901,7 +901,7 @@ the user's stop, or an outside interruption — and, where a review ran: the rev
 working-tree state, the final round's phase and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh
 on the final reviewed artifact, the fit pass's exit decisions among them; the fit pass's
-settled withdrawals and snapshot before and after, or that it did not run; and the
+settled withdrawals and snapshot before and after, or that it did not run, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read
 [exit handover](references/exit-handover.md) before offering durable recording.
 

@@ -1131,7 +1131,7 @@ Goal: loop's goal reading and its findings, including none (omit if no declared 
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
-Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason
+Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason; in round 1, also the questions Phase 0's `/inquire` handed back as the user's
 Chains: chains a link was written to this round → links, delegated answer, spent or not (PR scope)
 Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)

@@ -5,13 +5,13 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 ## Range
 
 - The range ("대상 구간") runs from the first-run start of the previous day file — the latest `<dir>/<YYYY-MM-DD>.md` dated before today — to this run's start, its end ("기준 시각"). A fact dated after the end belongs to the next range.
-- Each day file opens with the marker `<!-- morning-brief:first-run <ISO 8601 time with offset> -->`. A run whose day file already holds the marker keeps it; where the file holds a brief without one, it writes that morning brief's as-of time followed by ` inferred`; otherwise this run's start.
+- Each day file opens with the marker `<!-- morning-brief:first-run <ISO 8601 time with offset> -->`. A run whose day file already holds the marker keeps the earlier of its time and this run's start, with the ` inferred` mark of a kept inferred time; where the file holds a brief without one, it writes that morning brief's as-of time followed by ` inferred`; otherwise this run's start.
 - Reading the previous day file: its marker's time, which a ` inferred` mark makes a fallback; without a marker, the as-of time of its morning brief, also a fallback; with no previous day file, the start of the previous weekday in the reader's zone, a fallback too. Under a fallback the heading states where the range starts and the closing says the start was not recorded.
 - The heading carries the range with dates and times, e.g. "지난 작업 · 12/1(화) 07:02 – 12/2(수) 07:02".
 
 ## Reading
 
-- Sessions: run the digest command `SKILL.md` §Dependency gives, with the range's start and end. Each line after the first is one session's records with their provenance. A non-zero exit leaves the transcripts unread, as §Dependency in `SKILL.md` states; a `summary.unreadable` above 0 leaves the coverage incomplete; the closing says which. A session's `missing_sources` names sources it may still hold copies of.
+- Sessions: run the digest command `SKILL.md` §Dependency gives, with the range's start and end. Each line after the first is one session's records with their provenance. A non-zero exit leaves the transcripts unread, as §Dependency in `SKILL.md` states, unless it came from the run's own arguments, which the run fixes before running it again; a `summary.unreadable` above 0 leaves the coverage incomplete; the closing says which. A session's `missing_sources` names sources it may still hold copies of.
 - A quotation of the user is chosen from `user_turns` where the turn's text reads as the user's own words; its provenance shows where the turn came from, not who wrote it. A slash command is quoted by its arguments.
 - Results are read at their owners, as `selection.md` §Verified states: the code host, Linear (each area's workspace), and the documents, threads and canvases a session acted on. Repositories come from the sessions' `cwds`, else from repository links in the previous brief and connected records; the closing names the repositories covered. A pull-request link or a mention is a pointer, not an attribution. Another author's pull request counts for a project only where a record connects it: a session acted on it, or the user reviewed, commented on or merged it.
 - A claim only a session's own `closing` makes is written as "세션 보고 HH:MM", at its `closing_at`. A reachable owner left unread is named in the closing.
@@ -20,7 +20,7 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 ## Rows
 
 - A row is one project touched in the range: a Linear project; else a Linear issue; else a repository line; else a thread.
-- A session joins the project its own records show it worked on; a session without such a record is "미배정".
+- A session joins the project its own records show it worked on; a session without such a record is "미배정". The brief's own runs — morning briefs, refreshes and their daily host — are the reading, not work on a project.
 - A project enters only where the range holds a result, a stop, a remainder at the end, or a session report for it. Sessions that hold none are counted in the closing.
 - The closed row carries the project's name and kind; its Linear status with the time it was read, or its status at the end where a state history shows it; what changed, said in words with identifiers beside them; what remained at the end ("HH:MM 기준"); and the sessions behind it counted by kind — sessions, Stints, one-line test sessions. A remainder today's brief carries as an item is a marked mention of that item.
 - Under the closed row, one trail line from this project's entries of this week, the week from Monday, in earlier trail stores, timed before the range start, each under its own day ("이번 주: 화 … ／ 수 …"); the week's first brief shows the previous week's ("지난주:").

@@ -192,8 +192,8 @@ def schedule : RoundKind → Sources → List Source
 abbrev Artifact := String
 
 /-- A round as the trace records it. `sources`: those in force when it ran; `returned`: those
-    whose call gave a usable return. The frozen set is the verified mechanical repairs from
-    Claude's first review, fixed then; no later finding joins it. A frozen repair is discharged
+    whose call gave a usable return. The frozen set is the verified writable mechanical repairs
+    from Claude's first review, fixed then; no later finding joins it. A frozen repair is discharged
     when an A round's full Claude review (`Full`) of a head carrying it no longer returns its
     defect. -/
 structure Round where
@@ -410,12 +410,12 @@ inductive Move : Session → Stage → Session → Stage → Prop
   | landed {s t : Session} :
       head t ≠ head s → trace t = trace s → EditedSinceReview t →
       Move s .writing t (.reviewing (upcoming t))
-  /-- the writer returns a live judgment without an edit, or an answer arrives during the pass -/
-  | returned {s t : Session} : sameRound s t → Move s .writing t (route t)
+  /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
+  | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
   /-- an answer arrives before the fit pass -/
   | answered {s t : Session} : sameRound s t → Move s .ready t (route t)
   /-- the exit's fit pass -/
-  | fit {s t : Session} : ReadyToExit s → sameRound s t → Move s .ready t (.exited (exitAs t))
+  | fit {s t : Session} : ReadyToExit s → Move s .ready t (.exited (exitAs t))
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
       Move s k t (.exited .withheld)
@@ -506,7 +506,7 @@ in the round, frozen or not.
    delegation, from their rules or the starting session's brief; for a PR, the state file at
    the path the host reference names, whose outstanding repairs enter round 1 as findings
    Phase 2 verifies on the current artifact, and whose answered decisions, a delegated reply arriving after an
-   earlier exit included, their recorded answer settles where the basis it cites still holds; each `premise/` section a clause
+   earlier exit included (written then as §Chains says), their recorded answer settles where the basis it cites still holds; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
@@ -624,7 +624,7 @@ plan-level Judgment item.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering), and
-`Writable` where it is Mechanical and on the change's side or a citable scope license takes it
+writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, settled precedent, or in PR scope the
 design delegation the loop-start `/inquire` found. Any other repair is a Judgment: a decision
 left open and unrepaired, the loop writing no further repair, leaving a landed one as it stands
@@ -711,8 +711,8 @@ moved. These reviews are the next round's: Phase 1's rules apply to them, and th
 direction go straight to Phase 2. The loop never merges; the session that started
 it reads the exit's merge-blocking decisions before it does.
 
-Unreached axes, missing reach reports, and open deferrals remain residual: they force no
-further round, are reported beside the clearance and never as reviewed, and set no `FollowUps`.
+Unreached axes, missing reach reports, and what `/inquire` could not reach remain residual,
+reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.
 
 ### The exit's fit pass
 

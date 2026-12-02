@@ -155,7 +155,7 @@ theorem route_live (s : Session) (e : Clearance) : route s ≠ .exited e := by
 /-- Only `fit` from `ready` and `stop` reach an exit; `fit` reports `exitAs` after the pass, and
     `stop` reports `withheld` with the fit pass not supporting the exit. -/
 theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (.exited e)) :
-    (k = .ready ∧ ReadyToExit s ∧ sameRound s t ∧ e = exitAs t) ∨
+    (k = .ready ∧ ReadyToExit s ∧ e = exitAs t) ∨
     ((∀ e', k ≠ .exited e') ∧ ¬ FitSupportsExit t ∧ e = .withheld) := by
   generalize hu : Stage.exited e = u at h
   cases h with
@@ -163,21 +163,21 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   | landed _ _ _ => cases hu
   | returned _ => exact absurd hu.symm (route_live _ _)
   | answered _ => exact absurd hu.symm (route_live _ _)
-  | fit hr hs => cases hu; exact Or.inl ⟨rfl, hr, hs, rfl⟩
+  | fit hr => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 
 /-- An exit the merge may follow is reached only by `fit` from `ready`. -/
 theorem qualifying_exit_only_by_fit {s t : Session} {k : Stage} {e : Clearance}
     (h : Move s k t (.exited e)) (he : e ≠ .withheld) :
     k = .ready ∧ ReadyToExit s ∧ e = exitAs t := by
-  rcases exit_moves h with ⟨hk, hr, -, he'⟩ | ⟨-, -, hd⟩
+  rcases exit_moves h with ⟨hk, hr, he'⟩ | ⟨-, -, hd⟩
   · exact ⟨hk, hr, he'⟩
   · exact absurd hd he
 
 /-- The stage an exit reaches agrees with `exitAs` on the session after it. -/
 theorem exited_agrees {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (.exited e)) :
     e = exitAs t := by
-  rcases exit_moves h with ⟨-, -, -, he⟩ | ⟨-, hf, hd⟩
+  rcases exit_moves h with ⟨-, -, he⟩ | ⟨-, hf, hd⟩
   · exact he
   · rw [hd, withheld_exit hf]
 

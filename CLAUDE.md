@@ -13,8 +13,7 @@ continuity.**
 A plugin marketplace, layered by how often each layer changes: the one that
 changes least sits at the bottom and each more frequently changed one is
 composed on top of it — code (`scripts/`) at the bottom, procedure (`SKILL.md`,
-`agents/*.md`, and the `references/` a surface reads when a situation calls
-for one) above it, and data (the manifests) on top:
+`agents/*.md`, `references/`) above it, and data (the manifests) on top:
 
 - `.claude-plugin/marketplace.json` — plugin list + source paths
 

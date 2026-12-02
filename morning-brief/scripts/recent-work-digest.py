@@ -6,66 +6,29 @@ Usage: recent-work-digest.py <start-iso> <end-iso> [projects-dir]
                       start-inclusive, end-exclusive.
   projects-dir        default: $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects.
 Exit 2 on bad arguments, with this text on stderr; exit 3 when projects-dir cannot be read or holds
-no transcripts (no transcripts, not "no activity").
+no transcripts.
 
-Prints JSON Lines: the first line {"range", "summary"}, then one compact object per session, in
-order of its first activity. Times are ISO 8601 to the second, in this machine's local zone, each
-with the offset in force at that instant.
-The digest judges nothing: it carries records with their provenance for the reader to judge, and
-asserts no call's outcome or target and no session's end state. Each session:
-  session
-  cwds         every working directory its main transcript records in range
-  names        [{name, kind}] every title and agent name the session carried before the range
-               end, oldest first, a name used again moved to the end; kind is custom-title,
-               agent-name or ai-title, an agent name that repeats an ai-title being ai-title
-  derived      [{via, id}] every session it derives from directly (launch, subprocess, fork,
-               compact, ...); a source's own sources it copied are left out, a derivation that
-               names the session as the one it started is its own, and a source whose id is unknown
-               has id null
-  parent       the launch or subprocess parent its derived-from record gives, where known
-  first, last  its earliest and latest activity in range, its subagents' included.
-               Activity is a user or assistant record, a queued message, or a system record of
-               subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
-               and other metadata records are not activity
-  first_prompt the provenance of its first prompt — its first non-meta user record, or a
-               scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
-               isMeta, turnOrigin, launch_prompt, harness
-  user_turns   candidate turns in range whose origin is not peer, task-notification or system and
-               that are not marked isMeta (a scheduled first prompt is the one meta record kept):
-               the text as recorded, or its head and tail where it was cut, with at, origin,
-               promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
-               launch_prompt (the first prompt of a session with a launch or subprocess derivation), commandMode and
-               humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
-               an injected block, a wake or monitor event, or a generated summary)
-  prs          [{pr, agent?}] pull requests with a pr-link record in range, as repo#number:
-               pointers; a link does not tell what the session did with the pull request
-  calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
-               notifications, not records), each call at its own time, with the identifier keys its
-               input carries. Input identifier values only: never a call's body, its result, or
-               its outcome
-  scheduled_fires  the times of its scheduled-task fires in range
-  mentions     prs (a pull URL or owner/repo#N) and issues (a key in any case, upper-cased) named in
-               its assistant text in range: pointers for a lookup
-  errors       [{kind, at, agent?}] API error records in range
-  closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
-               session, never a verified fact
-  unreadable   where above 0, how many of its own and its subagents' lines and records could not be
-               read; they are counted in summary.unreadable too
-Calls, errors and prs from the session's subagents (agent-*.jsonl at any depth under
-<sid>/subagents/) carry agent, the subagent's id; their turns and text are not taken.
-A session id found in several transcript files, a `<sid>.orphaned-*` file among them, is read
-across all of them in event-time order, each record once.
-Records a session copies from a session it derives from, its subagents' records included, are left
-out of every field but names, which may also hold a source's titles; a source whose transcript is
-not found, or was read only in part (an unparsable line, a last line left unterminated, or no
-records at all), leaves its copies in place and is named in the session's
-missing_sources (fork, compact, resume, branch and background sources, which copy records, and
-sources whose derivation kind is absent or unknown); a
-derivation record that could not be read puts null there, its source unknown.
-summary.unreadable counts transcript files and folders, a session's subagent folders included where
-the session is in range, that could not be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record,
-a non-string uuid, a non-scalar pull-request link, or an event whose time is absent or does not parse,
-among them). A session's own unreadable count includes its transcript files that could not be read.
+Prints JSON Lines: the first line {"range", "summary"}, then one object per session, in order of
+its first activity. Times are ISO 8601 to the second, in this machine's local zone. The digest
+carries records with their provenance and judges nothing. Each session:
+  session, cwds    its id and the working directories its transcript records in range
+  names            [{name, kind}] its titles and agent names before the range end, as recorded
+  derived          [{via, id}] the sessions it derives from directly (launch, subprocess, fork,
+                   compact, ...); parent is its launch or subprocess source
+  first, last      its earliest and latest activity in range, its subagents' included
+  first_prompt     the provenance of its first prompt, in range or not, without text
+  user_turns       turns in range whose origin is not peer, task-notification or system, with
+                   their provenance; a long text is cut to its head and tail
+  prs              pull requests with a pr-link record in range
+  calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
+                   the input, never its body, result or outcome
+  scheduled_fires  its scheduled-task fires in range
+  mentions         pull requests and issue keys named in its assistant text in range
+  errors           API error records in range
+  closing          its own last assistant text in range, at closing_at: a claim of the session
+  missing_sources  sources it may still hold copies of: not found, read in part, or unknown
+Entries taken from its subagents carry agent. Records copied from a source session are left out.
+summary.unreadable counts the files, folders, lines and records that could not be read.
 Standard library only. Reads; writes nothing.
 """
 import datetime
@@ -81,7 +44,6 @@ ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])', 
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
-COPYING_VIAS = ('fork', 'compact', 'resume', 'branch', 'background')
 NAME_KINDS = {'custom-title': 'customTitle', 'agent-name': 'agentName', 'ai-title': 'aiTitle'}
 NOT_THE_USER = ('peer', 'task-notification', 'system')
 ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId', 'project',
@@ -89,10 +51,8 @@ ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId',
            'threadId', 'draft_id', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId',
            'pull_number', 'issue_number', 'owner', 'repo', 'messageId')
 ACTIVE_SYSTEM = ('api_error', 'local_command', 'compact_boundary', 'scheduled_task_fire')
-HARNESS_PREFIXES = ('[Request interrupted', '<local-command-stdout>', '<local-command-stderr>',
-                    '<local-command-caveat>', '<bash-stdout>', '<bash-stderr>',
-                    '<artifact-content-authored-by-', '<system-reminder>', '<wake',
-                    '<ci-monitor-event>')
+PROVENANCE = ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin', 'isCompactSummary',
+              'isVisibleInTranscriptOnly')
 
 
 MALFORMED = (ValueError, TypeError, AttributeError)
@@ -136,11 +96,6 @@ def head_tail(text, limit):
     if len(text) > limit:
         text = text[:limit // 3] + ' … ' + text[-(limit * 2 // 3):]
     return text
-
-
-def harness(text):
-    """The text opens with a known harness opener."""
-    return text.strip().startswith(HARNESS_PREFIXES)
 
 
 def activity(d):
@@ -187,9 +142,9 @@ def kind_of(origin):
     return origin.get('kind') if isinstance(origin, dict) else origin
 
 
-def records(paths, bad=None, tail=None):
-    """Records of one session across its files, each uuid once; unparsable lines are counted in
-    bad[0] where bad is given, and an unparsable last line still being written in tail[0]."""
+def records(paths, bad=None):
+    """Records of one session across its files, each uuid once; unparsable lines, a last line
+    still being written excepted, and non-string uuids are counted in bad[0] where bad is given."""
     seen = set()
     for path in paths:
         with open(path, encoding='utf-8', errors='replace') as fh:
@@ -201,8 +156,6 @@ def records(paths, bad=None, tail=None):
                 if not isinstance(d, dict):
                     if bad is not None and line.strip() and line.endswith('\n'):
                         bad[0] += 1
-                    elif tail is not None and line.strip():
-                        tail[0] += 1
                     continue
                 uuid = d.get('uuid')
                 if uuid is not None and not isinstance(uuid, str):
@@ -239,21 +192,21 @@ def in_event_order(recs):
 
 def index(sid, paths, bad):
     """The session's derivation sources as (via, id, own), own where the record names the session as
-    the one it started, the uuids it holds, its pr-link keys and how many of its lines were
-    unparsable, a last line left unterminated and a transcript with no records each counting one;
-    a malformed derivation record is counted in bad[0] and skipped."""
-    sources, uuids, links, damaged, tail, count = [], set(), set(), [0], [0], 0
-    for d in records(paths, damaged, tail):
+    the one it started; the uuids it holds; its pr-link keys; whether it was read only in part (an
+    unparsable line or no records); and whether a derivation record of it was malformed, which is
+    also counted in bad[0]."""
+    sources, uuids, links, damaged, count, malformed = [], set(), set(), [0], 0, False
+    for d in records(paths, damaged):
         count += 1
         if d.get('type') == 'derived-from':
             srcs = d.get('sessions')
             if not isinstance(srcs, list):
-                bad[0] += 1
-                continue
+                srcs = [None]
             for src in srcs:
                 if (not isinstance(src, dict) or 'id' not in src
                         or not isinstance(src['id'], (str, type(None)))):
                     bad[0] += 1
+                    malformed = True
                     continue
                 if src.get('id') != sid and src.get('started') in (None, sid):
                     entry = (src.get('via'), src['id'], src.get('started') == sid)
@@ -266,7 +219,7 @@ def index(sid, paths, bad):
                 damaged[0] += 1
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links, damaged[0] + tail[0] + (0 if count else 1)
+    return sources, uuids, links, bool(damaged[0]) or not count, malformed
 
 
 def subagent_files(path, sid):
@@ -286,36 +239,25 @@ def subagent_files(path, sid):
 
 def subagent_uuids(sid, paths):
     """The record uuids of a session's subagent transcripts, which a session derived from it may copy."""
-    uuids, ok = set(), True
+    uuids = set()
     for path in paths:
         try:
-            entries = subagent_files(path, sid)
-        except OSError:
-            ok = False
-            continue
-        try:
-            bad = [0]
-            for d in records(entries, bad):
+            for d in records(subagent_files(path, sid)):
                 if d.get('uuid'):
                     uuids.add(d['uuid'])
-            ok = ok and not bad[0]
         except (OSError,) + MALFORMED:
-            ok = False
-    return uuids, ok
+            pass
+    return uuids
 
 
 def candidate(d, text, origin, when):
     """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
     turn = dict(cut(text), at=when, origin=origin)
-    for key in ('promptSource', 'entrypoint', 'turnOrigin'):
-        if d.get(key) is not None:
+    for key in PROVENANCE:
+        if d.get(key):
             turn[key] = d[key]
-    if d.get('isMeta'):
-        turn['isMeta'] = True
     if d.get('promptSource') == 'queued':
         turn['queued'] = True
-    if harness(text) or d.get('isCompactSummary') or d.get('isVisibleInTranscriptOnly'):
-        turn['harness'] = True
     return turn
 
 
@@ -450,13 +392,11 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
                     fp = {'at': at(t) if t is not None else None, 'origin': origin}
-                    for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
-                        if d.get(key) is not None:
+                    for key in PROVENANCE:
+                        if d.get(key):
                             fp[key] = d[key]
                     if launched:
                         fp['launch_prompt'] = True
-                    if harness(text) or d.get('isCompactSummary') or d.get('isVisibleInTranscriptOnly'):
-                        fp['harness'] = True
                     s['first_prompt'] = fp
                     if in_range and origin not in NOT_THE_USER:
                         turn = candidate(d, text, origin, at(t))
@@ -476,8 +416,6 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                         for key in ('commandMode', 'humanTurn'):
                             if a.get(key) is not None:
                                 turn[key] = a[key]
-                        if harness(text):
-                            turn['harness'] = True
                         s['user_turns'].append(turn)
             elif kind == 'assistant' and in_range:
                 for c in d.get('message', {}).get('content', []) or []:
@@ -508,15 +446,6 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
     s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))
                 for pr, agent in sorted(s['prs'], key=lambda x: (x[0], x[1] or ''))]
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
-    ai = {n['name'] for n in s['names'] if n['kind'] == 'ai-title'}
-    names = []
-    for n in s['names']:
-        if n['kind'] == 'agent-name' and n['name'] in ai:
-            n = {'name': n['name'], 'kind': 'ai-title'}
-        if n in names:
-            names.remove(n)
-        names.append(n)
-    s['names'] = names
     return s
 
 
@@ -567,83 +496,68 @@ def main(argv):
     def load(sid):
         nonlocal unreadable, scanned
         if sid not in indexed:
-            readable, lost = [], 0
+            readable = []
             for path in paths[sid]:
                 try:
-                    size, mtime = os.stat(path).st_size, os.stat(path).st_mtime
-                    readable.append((mtime, path, size))
+                    st = os.stat(path)
+                    readable.append((st.st_mtime, path, st.st_size))
                 except OSError:
                     unreadable += 1
-                    lost += 1
             readable.sort()
             paths[sid] = [path for _, path, _ in readable]
             bad = [0]
             try:
-                got = index(sid, paths[sid], bad) if paths[sid] else None
-                indexed[sid] = got[:3] + (got[3] + lost, bad[0], lost) if got else None
+                indexed[sid] = index(sid, paths[sid], bad) if paths[sid] else None
                 scanned += sum(size for _, _, size in readable)
-                unreadable += bad[0]
             except (OSError,) + MALFORMED:
                 unreadable += 1
                 indexed[sid] = None
+            unreadable += bad[0]
         return indexed[sid]
 
     active = []
     for sid, found in list(paths.items()):
-        newest, unlisted = 0, False
+        newest = 0
         for path in found:
             try:
                 newest = max(newest, os.stat(path).st_mtime)
-            except OSError:
-                pass
-            try:
                 for f in subagent_files(path, sid):
                     newest = max(newest, os.stat(f).st_mtime)
-            except OSError as e:
-                try:
-                    unlisted = unlisted or os.stat(e.filename).st_mtime >= start
-                except (OSError, TypeError):
-                    unlisted = True
-        if newest < start:
-            unreadable += unlisted
-            continue
-        if load(sid):
+            except OSError:
+                pass
+        if newest >= start and load(sid):
             active.append(sid)
     sessions, sub_cache = [], {}
     for sid in active:
+        own_sources, _, _, _, malformed = indexed[sid]
         inherited = set()
-        for _, src, _ in indexed[sid][0]:
+        for _, src, _ in own_sources:
             got = load(src) if src in paths else None
             if got:
                 inherited |= {s2 for _, s2, _ in got[0]}
-        sources = [(via, src) for via, src, own in indexed[sid][0]
+        sources = [(via, src) for via, src, own in own_sources
                    if own or src is None or src not in inherited]
-        copied, copied_links, missing = set(), set(), []
+        copied, copied_links, missing = set(), set(), [None] if malformed else []
         for via, src in sources:
-            copies = via in COPYING_VIAS or via not in EDGE_VIAS + ('clear',)
+            copies = via not in EDGE_VIAS + ('clear',)
             got = load(src) if src in paths else None
             if got:
-                if copies and src not in sub_cache:
-                    sub_cache[src] = subagent_uuids(src, paths[src])
-                sub, ok = sub_cache[src] if copies else (set(), True)
-                copied |= got[1] | sub
+                copied |= got[1]
                 copied_links |= got[2]
-                if (got[3] or not ok) and copies:
-                    missing.append(src)
+                if copies:
+                    if src not in sub_cache:
+                        sub_cache[src] = subagent_uuids(src, paths[src])
+                    copied |= sub_cache[src]
+                    if got[3]:
+                        missing.append(src)
             elif copies:
                 missing.append(src)
-        if indexed[sid][4]:
-            missing.append(None)
         try:
             s = digest(paths[sid], sid, sources, copied, copied_links, start, end)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue
-        mine = s.pop('_unreadable')
-        unreadable += mine
-        own = mine + indexed[sid][4] + indexed[sid][5]
-        if own:
-            s['unreadable'] = own
+        unreadable += s.pop('_unreadable')
         if missing:
             s['missing_sources'] = list(dict.fromkeys(missing))
         if s['first']:

@@ -26,7 +26,8 @@ asserts no call's outcome or target and no session's end state. Each session:
   first_prompt the provenance of its first prompt — its first non-meta user record, or a
                scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
                isMeta, turnOrigin, launch_prompt, harness
-  user_turns   candidate turns in range whose origin is not peer, task-notification or system:
+  user_turns   candidate turns in range whose origin is not peer, task-notification or system and
+               that are not marked isMeta (a scheduled first prompt is the one meta record kept):
                the text as recorded, or its head and tail where it was cut, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
                launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
@@ -50,7 +51,8 @@ each record once.
 Records a session copies from a session it derives from, its subagents' records included, are left
 out of every field but names, which may also hold a source's titles; a source whose transcript is
 not found, or was read only in part, leaves its copies in place and is named in the session's
-missing_sources (fork, compact, resume, branch and background sources only: those copy records).
+missing_sources (fork, compact, resume, branch and background sources only: those copy records); a
+derivation record that could not be read puts null there, its source unknown.
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
 be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
 does not parse, among them).
@@ -537,7 +539,7 @@ def main(argv):
             bad = [0]
             try:
                 got = index(sid, paths[sid], bad) if paths[sid] else None
-                indexed[sid] = got[:3] + (got[3] + lost,) if got else None
+                indexed[sid] = got[:3] + (got[3] + lost, bad[0]) if got else None
                 scanned += sum(size for _, _, size in readable)
                 unreadable += bad[0]
             except (OSError,) + MALFORMED:
@@ -576,6 +578,8 @@ def main(argv):
                     missing.append(src)
             elif via in COPYING_VIAS:
                 missing.append(src)
+        if indexed[sid][4]:
+            missing.append(None)
         try:
             s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
         except (OSError,) + MALFORMED:

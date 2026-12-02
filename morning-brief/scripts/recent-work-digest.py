@@ -43,7 +43,7 @@ Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.json
 the subagent's id; its turns and text are not taken (§Reading: a subagent's act is the session's).
 A session id found in several transcript files is read across all of them, each record once.
 Records a session copies from a session it derives from are left out of every field.
-summary.unreadable counts transcript files and folders that could not be read (§Reading coverage).
+summary.unreadable counts transcript files and folders that could not be read, and malformed records (§Reading coverage).
 Standard library only. Reads; writes nothing.
 """
 import datetime
@@ -75,6 +75,9 @@ HARNESS_PREFIXES = ('[Request interrupted', '<local-command-stdout>', '<local-co
                     '<artifact-content-authored-by-', '<system-reminder>', '<command-message>')
 TAG_BLOCK = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*?/>|<([a-zA-Z][\w-]*)\b[^>]*>.*?</\2\s*>', re.S)
 USER_TAGS = re.compile(r'\A\s*<(bash-input|command-)')
+
+
+MALFORMED = (ValueError, TypeError, AttributeError)
 
 
 def parse_time(value):
@@ -344,7 +347,7 @@ def subagents(s, paths, start, end, at, bounds):
                 if entry.stat().st_mtime < start:
                     continue
                 subagent(s, entry, start, end, at, bounds)
-            except OSError:
+            except (OSError,) + MALFORMED:
                 s['_unreadable'] += 1
 
 
@@ -352,24 +355,27 @@ def subagent(s, entry, start, end, at, bounds):
     """One subagent transcript's calls, errors and prs in range, marked with its agent."""
     agent, pending = entry.name[len('agent-'):-len('.jsonl')], {}
     for d in records([entry.path]):
-        ts = parse_time(d.get('timestamp'))
-        t = ts.timestamp() if ts else None
-        if t is None or not start <= t < end:
-            continue
-        kind = d.get('type')
-        if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber'):
-            s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), agent))
-        elif kind == 'user':
-            take_results(pending, d.get('message', {}).get('content'))
-        elif kind == 'assistant':
-            for c in d.get('message', {}).get('content', []) or []:
-                if isinstance(c, dict) and c.get('type') == 'tool_use':
-                    take_calls(pending, s['calls'], c, at(t), agent)
-        error = api_error(d)
-        if error:
-            s['errors'].append({'kind': error, 'at': at(t), 'agent': agent})
-        if activity(d):
-            bounds.append(t)
+        try:
+            ts = parse_time(d.get('timestamp'))
+            t = ts.timestamp() if ts else None
+            if t is None or not start <= t < end:
+                continue
+            kind = d.get('type')
+            if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber'):
+                s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), agent))
+            elif kind == 'user':
+                take_results(pending, d.get('message', {}).get('content'))
+            elif kind == 'assistant':
+                for c in d.get('message', {}).get('content', []) or []:
+                    if isinstance(c, dict) and c.get('type') == 'tool_use':
+                        take_calls(pending, s['calls'], c, at(t), agent)
+            error = api_error(d)
+            if error:
+                s['errors'].append({'kind': error, 'at': at(t), 'agent': agent})
+            if activity(d):
+                bounds.append(t)
+        except MALFORMED:
+            s['_unreadable'] += 1
 
 
 def digest(paths, sid, sources, copied, copied_links, start, end, zone):
@@ -391,80 +397,83 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     first_prompt_seen, bounds, last_event = False, [], None
     pending, seen_calls = {}, {}
     for d in records(paths):
-        if d.get('type') == 'derived-from' or d.get('uuid') in copied:
-            continue
-        kind = d.get('type')
-        if kind in ('custom-title', 'agent-name', 'ai-title'):
-            name = d.get('customTitle') or d.get('agentName') or d.get('aiTitle')
-            if name and name not in s['names']:
-                s['names'].append(name)
-            continue
-        ts = parse_time(d.get('timestamp'))
-        t = ts.timestamp() if ts else None
-        in_range = t is not None and start <= t < end
-        if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
-            s['cwds'].append(d['cwd'])
-        error = api_error(d) if in_range else None
-        if kind == 'pr-link':
-            key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
-            if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
-                s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
-        elif kind == 'user':
-            content = d.get('message', {}).get('content')
-            take_results(pending, content)
-            text = text_of(content)
-            origin = kind_of(d.get('origin'))
-            if text is None or origin in NOT_THE_USER:
-                pass
-            elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
-                first_prompt_seen = True
-                spawn = SPAWN.match(text)
-                if spawn:
-                    s['spawned_by'] = next(g for g in spawn.groups() if g).strip()
-                fp = {'at': at(t) if t is not None else None, 'origin': origin}
-                for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
-                    if d.get(key) is not None:
-                        fp[key] = d[key]
-                if spawn or s['parent']:
-                    fp['launch_prompt'] = True
-                s['first_prompt'] = fp
-                if in_range:
-                    turn = candidate(d, text, origin, at(t))
+        try:
+            if d.get('type') == 'derived-from' or d.get('uuid') in copied:
+                continue
+            kind = d.get('type')
+            if kind in ('custom-title', 'agent-name', 'ai-title'):
+                name = d.get('customTitle') or d.get('agentName') or d.get('aiTitle')
+                if name and name not in s['names']:
+                    s['names'].append(name)
+                continue
+            ts = parse_time(d.get('timestamp'))
+            t = ts.timestamp() if ts else None
+            in_range = t is not None and start <= t < end
+            if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
+                s['cwds'].append(d['cwd'])
+            error = api_error(d) if in_range else None
+            if kind == 'pr-link':
+                key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
+                if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
+                    s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
+            elif kind == 'user':
+                content = d.get('message', {}).get('content')
+                take_results(pending, content)
+                text = text_of(content)
+                origin = kind_of(d.get('origin'))
+                if text is None or not text.strip() or origin in NOT_THE_USER:
+                    pass
+                elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
+                    first_prompt_seen = True
+                    spawn = SPAWN.match(text)
+                    if spawn:
+                        s['spawned_by'] = next(g for g in spawn.groups() if g).strip()
+                    fp = {'at': at(t) if t is not None else None, 'origin': origin}
+                    for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
+                        if d.get(key) is not None:
+                            fp[key] = d[key]
                     if spawn or s['parent']:
-                        turn['launch_prompt'] = True
-                    s['user_turns'].append(turn)
-            elif in_range and not d.get('isMeta'):
-                s['user_turns'].append(candidate(d, text, origin, at(t)))
-        elif kind == 'attachment':
-            a = d.get('attachment')
-            if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
-                    and kind_of(a.get('origin')) == 'human'):
-                text = text_of(a.get('prompt'))
-                if text and text.strip():
-                    turn = turn_text(text)
-                    turn['at'] = at(t)
-                    turn['origin'] = 'human'
-                    turn['queued'] = True
-                    if harness(text):
-                        turn['harness'] = True
-                    s['user_turns'].append(turn)
-        elif kind == 'assistant' and in_range:
-            for c in d.get('message', {}).get('content', []) or []:
-                if not isinstance(c, dict):
-                    continue
-                if c.get('type') == 'text' and c.get('text', '').strip() and not error:
-                    body = c['text']
-                    s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body))
-                    s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
-                    s['closing'] = head_tail(body, CLOSING_LIMIT)
-                    s['closing_at'] = at(t)
-                elif c.get('type') == 'tool_use':
-                    take_calls(pending, s['calls'], c, at(t))
-        if error:
-            s['errors'].append({'kind': error, 'at': at(t)})
-        if in_range and activity(d):
-            bounds.append(t)
-            last_event = (t, bool(error))
+                        fp['launch_prompt'] = True
+                    s['first_prompt'] = fp
+                    if in_range:
+                        turn = candidate(d, text, origin, at(t))
+                        if spawn or s['parent']:
+                            turn['launch_prompt'] = True
+                        s['user_turns'].append(turn)
+                elif in_range and not d.get('isMeta'):
+                    s['user_turns'].append(candidate(d, text, origin, at(t)))
+            elif kind == 'attachment':
+                a = d.get('attachment')
+                if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
+                        and kind_of(a.get('origin')) == 'human'):
+                    text = text_of(a.get('prompt'))
+                    if text and text.strip():
+                        turn = turn_text(text)
+                        turn['at'] = at(t)
+                        turn['origin'] = 'human'
+                        turn['queued'] = True
+                        if harness(text):
+                            turn['harness'] = True
+                        s['user_turns'].append(turn)
+            elif kind == 'assistant' and in_range:
+                for c in d.get('message', {}).get('content', []) or []:
+                    if not isinstance(c, dict):
+                        continue
+                    if c.get('type') == 'text' and c.get('text', '').strip() and not error:
+                        body = c['text']
+                        s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body))
+                        s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
+                        s['closing'] = head_tail(body, CLOSING_LIMIT)
+                        s['closing_at'] = at(t)
+                    elif c.get('type') == 'tool_use':
+                        take_calls(pending, s['calls'], c, at(t))
+            if error:
+                s['errors'].append({'kind': error, 'at': at(t)})
+            if in_range and activity(d):
+                bounds.append(t)
+                last_event = (t, bool(error))
+        except MALFORMED:
+            s['_unreadable'] += 1
     subagents(s, paths, start, end, at, bounds)
     calls = []
     for call in s['calls']:
@@ -539,7 +548,7 @@ def main(argv):
             try:
                 indexed[sid] = index(sid, paths[sid]) if paths[sid] else None
                 scanned += sum(size for _, _, size in readable)
-            except OSError:
+            except (OSError,) + MALFORMED:
                 unreadable += 1
                 indexed[sid] = None
         return indexed[sid]
@@ -574,7 +583,7 @@ def main(argv):
                 copied_links |= got[2]
         try:
             s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
-        except OSError:
+        except (OSError,) + MALFORMED:
             unreadable += 1
             continue
         unreadable += s.pop('_unreadable')

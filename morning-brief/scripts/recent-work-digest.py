@@ -13,10 +13,12 @@ carries records with their provenance for the reader to judge, and asserts no ca
 target and no session's end state. Each session:
   session
   cwds         every working directory its main transcript records in range
-  names        every title and agent name the session carried before the range end, oldest first
+  names        [{name, kind}] every title and agent name the session carried before the range
+               end, oldest first; kind is custom-title, agent-name or ai-title
   derived      [{via, id}] every session it derives from (launch, subprocess, fork, compact, ...)
   parent       the launch or subprocess parent its derived-from record gives
-  spawned_by   the parent name a spawn header opening a line of its first prompt gives
+  spawned_by   a candidate parent name: the one a line of its first prompt opening with
+               "You were spawned by" gives; it marks nothing
   first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
@@ -26,10 +28,12 @@ target and no session's end state. Each session:
                isMeta, turnOrigin, launch_prompt
   user_turns   candidate turns in range: the text as recorded, head and tail, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
-               launch_prompt (the first prompt of a session that has a launch parent or a spawn
-               header) and harness (a known harness opener: an interrupt notice, command output,
+               launch_prompt (the first prompt of a session that has a launch parent), commandMode and
+               humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
                an injected block, or a generated summary)
-  prs          [{pr, agent?}] pull requests from its pr-link records in range, as repo#number
+  prs          [{pr, first_link, agent?}] pull requests with a pr-link record in range, as
+               repo#number; first_link is the time of the earliest pr-link it holds for that pull
+               request, before the range or in it
   calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
                notifications, not records), with the identifier keys their input carries; each
                tool and record once, at its first time. Input identifier values only: never a
@@ -45,7 +49,7 @@ A session id found in several transcript files is read across all of them in eve
 each record once.
 Records a session copies from a session it derives from are left out of every field; a source
 whose transcript is not found leaves its copies in place, is named in the session's
-missing_sources and is counted in summary.unreadable.
+missing_sources (fork, compact, resume, branch and background sources only: those copy records).
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
 be read, unparsable lines and malformed records.
 Standard library only. Reads; writes nothing.
@@ -63,6 +67,8 @@ SPAWN = re.compile(r'^[ \t]*You were spawned by (?:`([^`\n]+)`|([^\n`]*?\[\w+\])
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
+COPYING_VIAS = ('fork', 'compact', 'resume', 'branch', 'background')
+NAME_KINDS = {'custom-title': 'customTitle', 'agent-name': 'agentName', 'ai-title': 'aiTitle'}
 NOT_THE_USER = ('peer', 'task-notification', 'system')
 ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId', 'project',
            'page_id', 'page_ids', 'parent', 'channel_id', 'thread_ts', 'message_ts', 'thread_id',
@@ -201,8 +207,8 @@ def in_event_order(recs):
 
 
 def index(sid, paths):
-    """The session's derivation sources, the uuids it holds and its pr-link keys."""
-    sources, uuids, links = [], set(), set()
+    """The session's derivation sources, the uuids it holds, its pr-link keys and its names."""
+    sources, uuids, links, titles = [], set(), set(), set()
     for d in records(paths):
         if d.get('type') == 'derived-from':
             for src in d.get('sessions') or []:
@@ -212,9 +218,11 @@ def index(sid, paths):
                         sources.append((src.get('via'), src['id']))
         elif d.get('type') == 'pr-link':
             links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
+        elif d.get('type') in NAME_KINDS:
+            titles.add((d['type'], d.get(NAME_KINDS[d['type']])))
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links
+    return sources, uuids, links, titles
 
 
 def candidate(d, text, origin, when):
@@ -277,12 +285,15 @@ def subagent(s, entry, start, end, at, bounds):
         try:
             ts = parse_time(d.get('timestamp'))
             t = ts.timestamp() if ts else None
+            kind = d.get('type')
+            if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber') and t is not None:
+                pr = ('{}#{}'.format(d['prRepository'], d['prNumber']), agent)
+                s['_links'][pr] = min(t, s['_links'].get(pr, t))
+                if start <= t < end:
+                    s['prs'].add(pr)
             if t is None or not start <= t < end:
                 continue
-            kind = d.get('type')
-            if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber'):
-                s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), agent))
-            elif kind == 'assistant':
+            if kind == 'assistant':
                 for c in d.get('message', {}).get('content', []) or []:
                     if isinstance(c, dict) and c.get('type') == 'tool_use':
                         take_calls(s['calls'], c, at(t), agent)
@@ -296,13 +307,13 @@ def subagent(s, entry, start, end, at, bounds):
     s['_unreadable'] += bad[0]
 
 
-def digest(paths, sid, sources, copied, copied_links, start, end, zone):
+def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end, zone):
     s = {'session': sid, 'cwds': [], 'names': [],
          'derived': [{'via': via, 'id': src} for via, src in sources],
          'parent': None, 'spawned_by': None, 'first': None, 'last': None,
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
          'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'scheduled_fires': [],
-         'closing': None, 'closing_at': None, '_unreadable': 0}
+         'closing': None, 'closing_at': None, '_unreadable': 0, '_links': {}}
     for via, src in sources:
         if via in EDGE_VIAS:
             s['parent'] = s['parent'] or src
@@ -324,12 +335,11 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             if d.get('type') == 'derived-from' or d.get('uuid') in copied:
                 continue
             kind = d.get('type')
-            if kind in ('custom-title', 'agent-name', 'ai-title'):
-                if when >= end:
-                    continue
-                name = d.get('customTitle') or d.get('agentName') or d.get('aiTitle')
-                if name and name not in s['names']:
-                    s['names'].append(name)
+            if kind in NAME_KINDS:
+                name = d.get(NAME_KINDS[kind])
+                entry = {'name': name, 'kind': kind}
+                if when < end and name and (kind, name) not in copied_titles and entry not in s['names']:
+                    s['names'].append(entry)
                 continue
             ts = parse_time(d.get('timestamp'))
             t = ts.timestamp() if ts else None
@@ -339,8 +349,11 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             error = api_error(d) if in_range else None
             if kind == 'pr-link':
                 key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
-                if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
-                    s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
+                if key not in copied_links and t is not None and d.get('prRepository') and d.get('prNumber'):
+                    pr = ('{}#{}'.format(d['prRepository'], d['prNumber']), None)
+                    s['_links'][pr] = min(t, s['_links'].get(pr, t))
+                    if in_range:
+                        s['prs'].add(pr)
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
                 origin = kind_of(d.get('origin'))
@@ -355,12 +368,12 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
                         if d.get(key) is not None:
                             fp[key] = d[key]
-                    if spawn or s['parent']:
+                    if s['parent']:
                         fp['launch_prompt'] = True
                     s['first_prompt'] = fp
                     if in_range and origin not in NOT_THE_USER:
                         turn = candidate(d, text, origin, at(t))
-                        if spawn or s['parent']:
+                        if s['parent']:
                             turn['launch_prompt'] = True
                         s['user_turns'].append(turn)
                 elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
@@ -373,6 +386,9 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     if text and text.strip() and origin not in NOT_THE_USER:
                         turn = {'text': head_tail(text, TEXT_LIMIT), 'at': at(t), 'origin': origin,
                                 'queued': True}
+                        for key in ('commandMode', 'humanTurn'):
+                            if a.get(key) is not None:
+                                turn[key] = a[key]
                         if harness(text):
                             turn['harness'] = True
                         s['user_turns'].append(turn)
@@ -407,7 +423,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     s['calls'] = calls
     if bounds:
         s['first'], s['last'] = at(min(bounds)), at(max(bounds))
-    s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))
+    links = s.pop('_links')
+    s['prs'] = [dict({'pr': pr, 'first_link': at(links[(pr, agent)])}, **({'agent': agent} if agent else {}))
                 for pr, agent in sorted(s['prs'], key=lambda x: (x[0], x[1] or ''))]
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
     return s
@@ -487,8 +504,10 @@ def main(argv):
                 for e in os.scandir(folder):
                     if e.name.startswith('agent-') and e.name.endswith('.jsonl'):
                         newest = max(newest, e.stat().st_mtime)
-            except OSError:
+            except (FileNotFoundError, NotADirectoryError):
                 pass
+            except OSError:
+                unreadable += 1
         if newest < start:
             continue
         if load(sid):
@@ -496,18 +515,17 @@ def main(argv):
     sessions = []
     for sid in active:
         sources = indexed[sid][0]
-        copied, copied_links, missing = set(), set(), []
+        copied, copied_links, copied_titles, missing = set(), set(), set(), []
         for via, src in sources:
             got = load(src) if src in paths else None
             if got:
                 copied |= got[1]
                 copied_links |= got[2]
-            elif via not in EDGE_VIAS:
+                copied_titles |= got[3]
+            elif via in COPYING_VIAS:
                 missing.append(src)
-                if src not in paths:
-                    unreadable += 1
         try:
-            s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
+            s = digest(paths[sid], sid, sources, copied, copied_links, copied_titles, start, end, zone)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue
@@ -517,14 +535,15 @@ def main(argv):
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])
-    sys.stdout.reconfigure(errors='backslashreplace')
-    json.dump({'range': [argv[1], argv[2]], 'sessions': sessions,
+    out = json.dumps({'range': [argv[1], argv[2]], 'sessions': sessions,
                'summary': {'projects_dir': root, 'sessions': len(sessions),
                            'user_turns': sum(len(s['user_turns']) for s in sessions),
                            'calls': sum(len(s['calls']) for s in sessions),
                            'bytes_scanned': scanned, 'unreadable': unreadable,
                            'seconds': round(time.time() - started, 1)}},
-              sys.stdout, ensure_ascii=False, separators=(',', ':'))
+                     ensure_ascii=False, separators=(',', ':'))
+    sys.stdout.buffer.write(out.encode('utf-8', 'replace'))
+    sys.stdout.buffer.flush()
     return 0
 
 

@@ -24,8 +24,9 @@ is an example binding.
    re-review, link it following `gh stack link --help` so existing members and a
    non-default bottom base are preserved, then verify the resulting PR bases and stack
    membership; a base chain alone does not establish linkage.
-6. Before re-review, resolve the selected destination's new local head; on a stack, that is
-   the layer's head, since the lower PR's `headRefOid` omits the repairs.
+6. Before re-review, each fit pass and the exit's report, resolve the selected destination's
+   remote head (on a stack, the layer's);
+   a change no loop writer made is `moved`.
 
 The resulting verdict covers the reviewed range, the repair layer included when stacked. A
 later invocation on the upper PR resolves its own incremental base. The repair layer records
@@ -58,7 +59,8 @@ Phase 2 verifies on the current artifact, whose decisions the user's own answer,
 one (a chain's where `store` took it), settles where the basis it cites still holds (the beyond-the-ask batch regardless), and whose
 other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
 whether it still stands, its consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
-written here, as §Chains and the state file or §Delegation records it.
+written here, as §Chains and the state file or §Delegation records it. An exit before the
+harvest still hands over that file's open decisions.
 
 ## Provenance (Phase 2)
 
@@ -100,7 +102,7 @@ on it is dispatched. Each round's trace is also appended to the trace beside the
 A pre-existing-side repair licensed under the user's design delegation, and a defect
 any beyond-the-ask repair supplies (its chain link still written), are beyond-the-ask work, written
 only as this section says: each lands in its own commit, riding along
-while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
+only in a pass that writes an in-scope repair; otherwise its
 non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
 by default between invocations, recorded as

@@ -350,7 +350,7 @@ def ReadyToExit (s : Session) : Prop :=
 axiom FitSupportsExit : Session → Prop
 
 /-- **Your reading**: the fit pass at this `ready` returned a sheet that defeats the round
-    verdict, such as a wrong review range or a withdrawn result it relied on. -/
+    verdict. -/
 axiom Defeated : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
@@ -568,7 +568,7 @@ not materially diverge (`premise/recognition-and-authority.md` §Decision Tierin
 within a direction the user answered or entrusted, and writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, settled precedent, or in PR scope the
 design delegation the loop-start `/inquire` found. Any other repair is a Judgment: a decision
-left open and unrepaired, the loop writing no further repair, leaving a landed one as it stands
+left open and unrepaired, no further repair written for it, a landed one left as it stands
 and going on with what is settled. Withholding a whole carrier where another repair keeps part
 of what it delivers, a value only the user holds, and a chain's link PR scope's §Chains and the state file reads as a decision each make one. Carried work
 and a non-blocking decision set `FollowUps`; a blocking one sets `BlocksMerge`.
@@ -579,7 +579,7 @@ requires diagnosis before the loop ends. Outside a PR-scope chain, a still-self-
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
-with it in place, and the loop writes no further fix but goes on with what is settled. A contested design decision becomes a
+with it in place, no further fix written for it while the loop goes on with what is settled. A contested design decision becomes a
 decision with the recurrence history. History carries from A rounds into B rounds; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through
 repair or constituted direction, not reviewer suppression.
@@ -647,8 +647,7 @@ intent and obtains a **full** re-review from each source the next round schedule
 dispositions that landed no edit too. For PR scope, use the re-review pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not
 moved. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
-direction go straight to Phase 2. The loop never merges; the session that started
-it reads the exit's merge-blocking decisions before it does.
+direction go straight to Phase 2. The loop never merges.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
@@ -664,11 +663,12 @@ states that nothing outside the conversation is within what this run may write �
 reviewed artifact, its checkout and the PR included. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
 runs the pass to report only. A pass's exit decisions stay open until answered or no longer standing, each later
-pass carrying them. The sheet folds into the exit:
+pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
+`withheld` before any other item:
 
 - a settled repair it shows writable now is `Writable`, returning the unit through `route`;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
-  decision with its consequence and merge-blocking flag, unless it defeats the verdict;
+  decision with its consequence and merge-blocking flag;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported as an exit decision with its
   consequence; a discard the verdict rested on blocks the merge. A pass

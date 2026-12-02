@@ -30,7 +30,7 @@ of a plugin directory alone.
   the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every
   session of the same OS user from any worktree or clone. `<number>` is the PR named at
   invocation (the scope argument or the current-branch PR), never a layer cut during it, so
-  chains do not cross a stacked landing; the
+  chains do not cross a stacked landing; on a layer PR, the
   reviewed PR's file is an earlier record the loop-start `/inquire` reads, its open decisions and
   outstanding repairs on the layer entering as this file's would (a chain decision among them
   for the user's own answer, no `Event.answer` across files), an answer to one of its

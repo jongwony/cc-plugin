@@ -75,6 +75,30 @@ async function proveRemoved($: EngineInterface, childJobDir: string): Promise<bo
   )
 }
 
+// One edge file: deleted where its child was removed, else returned; null where it is gone or
+// unreadable as an edge. A failed read other than a missing file rejects.
+async function sweep($: EngineInterface, path: string, name: string, live: ReadonlyMap<string, Live>): Promise<Edge | null> {
+  const stat = await $.fs.stat(path).catch((err: unknown) => {
+    if (isMissing(err)) return null
+    throw err
+  })
+  if (stat === null) return null
+  const text = await readText($, path)
+  const edge = text === null ? null : parseEdge(name, text)
+  if (edge === null) return null
+  if (
+    !live.has(edge.child) &&
+    typeof edge.childJobDir === 'string' &&
+    stat.version !== undefined &&
+    (await proveRemoved($, edge.childJobDir))
+  ) {
+    // Held to the version read above: an edge rewritten since is left in place.
+    await $.fs.remove(path, { ifVersion: stat.version }).catch(() => undefined)
+    return null
+  }
+  return edge
+}
+
 async function load($: EngineInterface): Promise<LineageView> {
   const self = await $.session.id()
   const home = await $.env.get('HOME')
@@ -104,26 +128,10 @@ async function load($: EngineInterface): Promise<LineageView> {
     const ids = edgeIds(name)!
     const isOwn = ids.parent === self || ids.child === self
     if (!isOwn && live.has(ids.child)) continue
-    const path = `${lineageDir}/${name}`
-    const stat = await $.fs.stat(path).catch((err: unknown) => {
-      if (isMissing(err)) return null
-      throw err
-    })
-    if (stat === null) continue
-    const text = await readText($, path)
-    const edge = text === null ? null : parseEdge(name, text)
-    if (edge === null) continue
-    if (
-      !live.has(edge.child) &&
-      typeof edge.childJobDir === 'string' &&
-      stat.version !== undefined &&
-      (await proveRemoved($, edge.childJobDir))
-    ) {
-      // Held to the version read above: an edge rewritten since is left in place.
-      await $.fs.remove(path, { ifVersion: stat.version }).catch(() => undefined)
-      continue
-    }
-    if (isOwn) edges.push(edge)
+    const kept = sweep($, `${lineageDir}/${name}`, name, live)
+    // Another session's edge that cannot be handled is skipped: it never holds up this view.
+    const edge = isOwn ? await kept : await kept.catch(() => null)
+    if (isOwn && edge !== null) edges.push(edge)
   }
   if (edges.length === 0) return EMPTY
 

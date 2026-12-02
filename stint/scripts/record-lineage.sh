@@ -29,7 +29,7 @@ command -v python3 >/dev/null 2>&1 || die "python3 is required"
 child_config="${child_config%/}"
 child_job="$child_config/jobs/$child_job_id"
 
-# Prints the job directory when its state.json names <sessionId>; exits non-zero otherwise.
+# Exits 0 when <job>/state.json names <sessionId>, non-zero otherwise; prints nothing.
 job_of() {
   python3 -I -c '
 import json, sys
@@ -43,12 +43,30 @@ sys.exit(0 if isinstance(state, dict) and state.get("sessionId") == session else
 ' "$1" "$2"
 }
 
+# The form the band accepts for a recorded job directory; keep in step with JOB_DIR in
+# hooks/lineage.ts. A newline is refused apart, since `.` here matches one.
+is_job_dir() {
+  [[ "$1" =~ ^/.+/jobs/[0-9a-f]{8}$ ]] && [[ "$1" != *$'\n'* ]]
+}
+
+# The physical path of a directory, every link resolved; fails where it cannot be entered.
+physical() {
+  (cd -- "$1" >/dev/null && pwd -P)
+}
+
 job_of "$child_job" "$child" \
   || die "no job state at $child_job/state.json naming $child; pass the jobId row's id and the spawn's configuration directory"
+child_job="$(physical "$child_job")" || die "cannot resolve the child job directory: $child_job"
+is_job_dir "$child_job" || die "the child job directory is not of the form /…/jobs/<8 hex>: $child_job"
 
 parent_job=""
 case "${CLAUDE_JOB_DIR:-}" in
-  /*) if job_of "${CLAUDE_JOB_DIR%/}" "$parent"; then parent_job="${CLAUDE_JOB_DIR%/}"; fi ;;
+  /*)
+    if job_of "${CLAUDE_JOB_DIR%/}" "$parent"; then
+      parent_job="$(physical "${CLAUDE_JOB_DIR%/}")" || parent_job=""
+      is_job_dir "$parent_job" || parent_job=""
+    fi
+    ;;
 esac
 
 dir="$HOME/.claude/stint/lineage"

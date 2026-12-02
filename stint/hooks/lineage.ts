@@ -15,6 +15,7 @@ const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
 export const EMPTY: LineageView = { parent: null, children: [] }
 
+// Keep in step with is_job_dir in scripts/record-lineage.sh, which writes only this form.
 const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
 
 /** A recorded job directory the band accepts: absolute, and ending in `/jobs/<8 hex>`. */

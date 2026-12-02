@@ -611,3 +611,51 @@ test('the shortcut is named on the terminal only, where ui.key is raised; the ho
   expect(button?.props.label).toBe('펼치기')
   await desktop.unmount()
 })
+
+test("another session's edge that cannot be read is skipped; this session's view still draws", async ($, on) => {
+  mock.clock(on)
+  const gate: Gate = {}
+  const foreign = `${LINEAGE}/${PARENT}__${CHILD_B}.json`
+  const files = world(
+    on,
+    {
+      ...edge(SELF, CHILD_A, 'stint::live', { childJobDir: jobDir(CHILD_A) }),
+      ...job(CHILD_A),
+      ...registry(11, CHILD_A, 'busy', 'stint::live'),
+      ...edge(PARENT, CHILD_B, 'stint::elsewhere', { childJobDir: jobDir(CHILD_B) }),
+      ...JOBS_ROOT,
+    },
+    {},
+    gate,
+  )
+  gate.stat = path => {
+    if (path === foreign) throw new Error('EACCES')
+  }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(await shownLine($)).toContain('↓ children 1 (실행 1)')
+  expect(foreign in files).toBe(true)
+})
+
+test("another session's edge whose read is refused is skipped too", async ($, on) => {
+  mock.clock(on)
+  const gate: Gate = {}
+  const foreign = `${LINEAGE}/${PARENT}__${CHILD_B}.json`
+  const files = world(
+    on,
+    {
+      ...edge(SELF, CHILD_A, 'stint::live', { childJobDir: jobDir(CHILD_A) }),
+      ...job(CHILD_A),
+      ...registry(11, CHILD_A, 'busy', 'stint::live'),
+      ...edge(PARENT, CHILD_B, 'stint::elsewhere', { childJobDir: jobDir(CHILD_B) }),
+      ...JOBS_ROOT,
+    },
+    {},
+    gate,
+  )
+  gate.read = path => {
+    if (path === foreign) throw new Error('EACCES')
+  }
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(await shownLine($)).toContain('↓ children 1 (실행 1)')
+  expect(foreign in files).toBe(true)
+})

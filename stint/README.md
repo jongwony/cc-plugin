@@ -143,7 +143,7 @@ registry row, the edge records `childJobDir`, the `jobs/` directory holding it s
 job's `state.json` is missing — and only if the file still has the version the band read. Every
 running band checks every edge whose child has no registry row, not only its own, so a child
 removed after its parent ended is cleaned by the next session that refreshes. An edge without
-`childJobDir` (written before stint 2.3.0) is never deleted.
+`childJobDir` (written by stint 2.2.x and earlier) is never deleted.
 
 `/clear` gives the session a new id, so its relations do not follow it past a `/clear`.
 

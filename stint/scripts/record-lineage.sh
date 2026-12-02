@@ -44,7 +44,7 @@ sys.exit(0 if isinstance(state, dict) and state.get("sessionId") == session else
 # entered or where it holds a line terminator, which the band does not accept in a recorded path.
 physical_config() {
   local p
-  p="$(cd -- "$1" >/dev/null && pwd -P)" || return 1
+  p="$(cd -P -- "$1" >/dev/null && pwd -P)" || return 1
   case "$p" in
     *$'\n'* | *$'\r'* | *$'\xe2\x80\xa8'* | *$'\xe2\x80\xa9'*) return 1 ;;
   esac

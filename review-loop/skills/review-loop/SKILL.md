@@ -608,7 +608,7 @@ answer would reach the running service, its users, or sessions loading a changed
 Read each verified finding as a drop, a carry or a repair: dropped where Phase 2 refuted it, a
 settled decision or the declared scope places its ask outside the contract (citing that
 decision), or it shows only something unstated, which grounds no repair; carried where a citable
-ground hands it to successor work or declared residual, with its reason; otherwise a repair,
+ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link follows §Chains. Any
 other finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to

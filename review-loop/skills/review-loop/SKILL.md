@@ -167,7 +167,7 @@ def Provenance.side : Provenance → Side
 
 /-- PR scope: a chain the state file keeps, under the key the driving session's chain reading
     records (§Chains). `links`: the links written to it; `answered`: the starting session's
-    delegated answer to its second-link decision is used. -/
+    delegated answer to a decision from its second link on is used. -/
 structure Chain where
   links    : Nat
   answered : Bool
@@ -176,8 +176,8 @@ structure Chain where
 structure Store where
   chains : String → Option Chain
 
-/-- A write: a link on chain `k`, or the starting session's delegated answer to chain `k`'s
-    second-link decision. -/
+/-- A write: a link on chain `k`, or the starting session's delegated answer to a decision on
+    chain `k` from its second link on. -/
 inductive Event | link (k : String) | answer (k : String)
 
 def Store.set (st : Store) (k : String) (c : Chain) : Store :=
@@ -510,11 +510,12 @@ file with the invariant, fix predicate, site and loop repair commit, and written
 `Event.link` under the chain's key; links count across rounds and invocations. A first link is
 repaired as Phase 4 step 3 says for PR scope; a second link is the root-or-local decision, a
 broken loop addition left in the head blocking the merge. The starting session's answer to it,
-where Rules' delegation reaches it, is written as `Event.answer`, and a writer acts on it only
-once `store` records it; one `store` does not take goes to the exit's decisions. The user's own
-answer, a spent chain's included, is carried out like any answer of theirs. A chain verification shows violated again after its answered repair landed is
-spent: its findings go to the exit's decisions for the user's own answer, merge-blocking ones
-flagged.
+where Rules' delegation reaches it and no answer has yet settled it, is written as
+`Event.answer`, and a writer acts on it only once `store` records it; one `store` does not take
+goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out
+like any answer of theirs. A chain verification shows violated again after its answered repair
+landed is spent: its findings go to the exit's decisions for the user's own answer,
+merge-blocking ones flagged.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
 and the PR head before the first loop repair; the landing and the current head; the sources
@@ -578,9 +579,8 @@ every repair settled in the round, frozen or not.
    in force are `staged`, read `challenge`.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions, do-not-reflag
-   instructions, shared-cause hypotheses, split-consult answers, chain state, the state file's
-   contents and the loop-written part of the PR's reading out of reviewer context and the
-   surfaces harvested into it; a recorded
+   instructions, shared-cause hypotheses, split-consult answers, chain state and the state
+   file's contents out of reviewer context and the surfaces harvested into it; a recorded
    answer enters only as the direction it settles. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
    high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a

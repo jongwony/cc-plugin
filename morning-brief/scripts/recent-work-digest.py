@@ -16,7 +16,8 @@ carries records with their provenance and judges nothing. Each session:
   derived          [{via, id}] the sessions it derives from directly (launch, subprocess, fork,
                    compact, ...); parent is its launch or subprocess source
   first, last      its earliest and latest activity in range, its subagents' included
-  first_prompt     the provenance of its first prompt, in range or not, without text
+  first_prompt     the provenance of its first prompt where that prompt came before the range
+                   end, in range or not, without text
   user_turns       turns in range whose origin is not peer, task-notification or system, with
                    their provenance; a long text is cut to its head and tail
                    Provenance is what the record carries: origin and, where set, promptSource,
@@ -402,7 +403,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                             fp[key] = d[key]
                     if launched:
                         fp['launch_prompt'] = True
-                    s['first_prompt'] = fp
+                    if t is None or t < end:
+                        s['first_prompt'] = fp
                     if in_range and origin not in NOT_THE_USER:
                         turn = candidate(d, text, origin, at(t))
                         if launched:

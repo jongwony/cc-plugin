@@ -191,8 +191,9 @@ A spawned session never reads this file. Everything it owes anyone is carried in
   The ACK's `from` matching that path completes the handshake; a differing socket means the
   spawn is not yet confirmed.
 - **Once the handshake completes for a local Claude `--bg` Stint, record the edge**:
-  `"${CLAUDE_PLUGIN_ROOT}/scripts/record-lineage.sh" <sessionId> <name>`, both taken from that
-  jobId's row. The script needs `python3`; where it is missing, the user installs it
+  `"${CLAUDE_PLUGIN_ROOT}/scripts/record-lineage.sh" <sessionId> <name> <id> <config-dir>`: the
+  first three from that jobId's row, the last the absolute `<config>` the spawn ran under
+  (`<alt-config>` for a spawn under another account). The script needs `python3`; where it is missing, the user installs it
   (`xcode-select --install` on macOS, the distribution's `python3` package on Linux).
 
 ### Talking to it

@@ -6,31 +6,50 @@ set -euo pipefail
 die() { echo "record-lineage: $*" >&2; exit 1; }
 
 uuid_re='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+job_re='^[0-9a-f]{8}$'
 
-[ "$#" -eq 2 ] || die "usage: record-lineage.sh <child-sessionId> <child-name>"
+[ "$#" -eq 4 ] || die "usage: record-lineage.sh <child-sessionId> <child-name> <child-jobId> <child-config-dir>"
 child="$1"
 name="$2"
+child_job_id="$3"
+child_config="$4"
 parent="${CLAUDE_CODE_SESSION_ID:-}"
 
 [ -n "$parent" ] || die "CLAUDE_CODE_SESSION_ID is unset; run this from the spawning Claude session"
 [[ "$parent" =~ $uuid_re ]] || die "parent session id is not a UUID: $parent"
 [[ "$child" =~ $uuid_re ]] || die "child session id is not a UUID: $child"
 [ "$parent" != "$child" ] || die "a session cannot be its own parent: $child"
+[[ "$child_job_id" =~ $job_re ]] || die "child jobId is not 8 lowercase hex digits: $child_job_id"
+case "$child_config" in
+  /*) ;;
+  *) die "child configuration directory is not absolute: $child_config" ;;
+esac
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 
-# The job directory a session id names, first found among the configuration directories;
-# empty when none holds one (an interactive session).
-job_dir() {
-  local short="${1:0:8}" d
-  for d in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME"/.claude*; do
-    if [ -d "$d/jobs/$short" ]; then
-      (cd "$d/jobs/$short" && pwd -P) || printf '%s\n' "$d/jobs/$short"
-      return
-    fi
-  done
+child_config="${child_config%/}"
+child_job="$child_config/jobs/$child_job_id"
+
+# Prints the job directory when its state.json names <sessionId>; exits non-zero otherwise.
+job_of() {
+  python3 -I -c '
+import json, sys
+job, session = sys.argv[1:3]
+try:
+    with open(job + "/state.json", encoding="utf-8") as f:
+        state = json.load(f)
+except (OSError, ValueError):
+    sys.exit(1)
+sys.exit(0 if isinstance(state, dict) and state.get("sessionId") == session else 1)
+' "$1" "$2"
 }
-parent_job="$(job_dir "$parent")"
-child_job="$(job_dir "$child")"
+
+job_of "$child_job" "$child" \
+  || die "no job state at $child_job/state.json naming $child; pass the jobId row's id and the spawn's configuration directory"
+
+parent_job=""
+case "${CLAUDE_JOB_DIR:-}" in
+  /*) if job_of "${CLAUDE_JOB_DIR%/}" "$parent"; then parent_job="${CLAUDE_JOB_DIR%/}"; fi ;;
+esac
 
 dir="$HOME/.claude/stint/lineage"
 mkdir -p "$dir"
@@ -48,7 +67,7 @@ record = {
     "name": name,
     "recordedAt": at,
     "parentJobDir": parent_job or None,
-    "childJobDir": child_job or None,
+    "childJobDir": child_job,
 }
 with open(out, "w", encoding="utf-8") as f:
     json.dump(record, f, ensure_ascii=False)

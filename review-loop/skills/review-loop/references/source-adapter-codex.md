@@ -1,14 +1,13 @@
 # Codex CLI Adapter
 
-Use after `source=codex` is designated. Start a fresh codex session in the reviewed
-checkout through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`,
-following that skill's delegation rules; check `codex-run.sh -h` for the options it takes.
-Where the driving session's rules carry `delegate-model.md`, the model and effort the
-invocation does not designate come from it; otherwise the selection below applies.
-Unless the user specifies otherwise, retain the review recipe's `gpt-6.2-astra` model
-and select effort by the diff: `high` for small mechanical work, `xhigh` for substantive
-work, `max` for the most demanding reviews. Record the actual setting. A child using
-the driving model remains a separate context, not a different-model comparison.
+Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
+through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`, following that
+skill's delegation rules (`codex-run.sh -h` lists its options). The model and effort the
+invocation does not designate come from `delegate-model.md` where the driving session's rules
+carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
+model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,
+`max` for the most demanding reviews. Record the actual setting. A child using the driving
+model is a separate context, not a different-model comparison.
 
 ## Request
 
@@ -18,12 +17,11 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
   resolved diff cut and head is the current repair landing.
 - Working-tree pointer: `git diff {captured_base}` plus each untracked file from
   `git status --porcelain --untracked-files=all`; ask the reviewer to read those files.
-- Changed-file list and the current design-intent bundle from Phase 0: repository
-  pointers, constituted decisions and their basis, declared authority order or its
-  absence, and mission pointer or the recorded absence of a declared goal.
-- The Source Interface's asks, and its output using findings and the labels
-  `VERDICT: approve | needs-attention`, `EXERCISED:`, and `DIRECTION:`.
-  Convey the mission-based severity calibration.
+- Changed-file list and Phase 0's current design-intent bundle: repository pointers,
+  constituted decisions and their basis, declared authority order or its absence, and mission
+  pointer or the recorded absence of a declared goal.
+- The Source Interface's asks and output, with the labels `VERDICT: approve |
+  needs-attention`, `EXERCISED:`, and `DIRECTION:`, and the mission-based severity calibration.
 
 ## Execution and collection
 

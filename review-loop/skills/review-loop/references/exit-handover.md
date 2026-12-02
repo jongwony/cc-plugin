@@ -1,7 +1,7 @@
 # Exit Handover
 
-Read at every exit, before offering durable recording. Carry each item
-with its appropriate home; the user may redirect or decline the offer.
+Read at every exit, before offering durable recording. Carry each item with its appropriate
+home; the user may redirect or decline the offer.
 
 - **Constituted design decisions:** preserve the user's words and constitutive basis.
   A decision redirecting PR work belongs with the issues that PR declares it closes.

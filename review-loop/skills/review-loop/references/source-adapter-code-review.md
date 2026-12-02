@@ -3,28 +3,26 @@
 The host reference supplies isolation and invocation. This adapter maps the available
 Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
 
-- At selection, reuse an available contract record matching the executable/version,
-  selected skill implementation/version, and relevant configuration. Keep its exact
-  command, accepted scope, output format, reach channel, and evidence
-  pointer on the trace for later invocations. Reuse capability evidence only; each
-  call establishes its own authentication, reviewed scope, and completed result.
-- When a record is absent or its identity changes, start with the host's read-only
-  review invocation and determine the contract from its skill expansion and output.
-  Mark unknown limits until observed; refresh the affected record fields when runtime
-  evidence differs. A contract that cannot be established remains an explicit gap.
+- At selection, reuse an available contract record matching the executable/version, selected
+  skill implementation/version, and relevant configuration, keeping its exact command,
+  accepted scope, output format, reach channel, and evidence pointer on the trace. Reuse
+  capability evidence only; each call establishes its own authentication, reviewed scope, and
+  completed result.
+- When a record is absent or its identity changes, start with the host's read-only review
+  invocation and determine the contract from its skill expansion and output, marking unknown
+  limits until observed and refreshing fields runtime evidence contradicts; a contract that
+  cannot be established remains an explicit gap.
 - Range and intent reach the reviewer only through the skill's args, one string:
   `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
-  The `<effort>` is the invocation's designation; where none is designated, it comes from
-  `delegate-model.md` where the driving session's rules carry it, otherwise from the
-  change's size and risk, and that chosen level is the designation the effort check
-  compares against.
-  The pointer is `{base_sha}...{head_sha}`: the captured base and the current repair
-  landing of PR scope. For working-tree scope, the args carry the working-tree pointer;
-  establish that each review examined the requested local surface before normalizing it.
-  The intent file holds everything else `SKILL.md` has the loop send every source: Phase 0's
-  current design-intent bundle, the Source Interface's asks with Phase 0 rule 5's severity
-  calibration, and on a re-review Phase 5's ledger statement; it is written to a unique
-  temporary directory (`mktemp -d`).
+  `<effort>` is the invocation's designation, or where none is designated, from
+  `delegate-model.md` where the driving session's rules carry it, otherwise from the change's
+  size and risk; the chosen level is what the effort check compares against. The pointer is
+  `{base_sha}...{head_sha}`, the captured base and the current repair landing; for
+  working-tree scope, the working-tree pointer, with each review shown to have examined that
+  local surface before it is normalized. The intent file, in a unique `mktemp -d` directory,
+  holds everything else the loop sends every source: Phase 0's design-intent bundle, the Source
+  Interface's asks with Phase 0 rule 5's severity calibration, and on a re-review Phase 5's
+  ledger statement.
 - Before normalizing a completed call, confirm from the child's transcript, which the host
   reference locates, and record on the trace:
   - the reviewed surface, for PR scope: the review examined the designated surface — the
@@ -39,13 +37,13 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
 
 Preserve the native result, then normalize only a completed review:
 
-- A findings-array implementation: an explicit valid `[]` yields `approve`; a
-  nonempty array yields `needs-attention`. Map file, line, summary, and failure
-  scenario to findings, using behavioral consequence for severity rather than rank.
-- A narrative implementation: extract its actual findings and explicit assessment.
-  An explicit no-issues conclusion on the requested scope may yield `approve`.
-- Skipped PRs, unavailable scope, blocked tools, malformed output, or no actual
-  assessment contribute no completed review, even if no findings were returned.
+- A findings-array implementation: an explicit valid `[]` yields `approve`, a nonempty array
+  `needs-attention`; map file, line, summary, and failure scenario to findings, severity by
+  behavioral consequence rather than rank.
+- A narrative implementation: extract its findings and explicit assessment; an explicit
+  no-issues conclusion on the requested scope may yield `approve`.
+- Skipped PRs, unavailable scope, blocked tools, malformed output, or no actual assessment
+  contribute no completed review, even with no findings returned.
 
 Keep any scope exclusions in the source trade-off at entry and residual at exit: Anthropic's
 public [code-review plugin](https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md),

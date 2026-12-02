@@ -941,11 +941,17 @@ and what could take it back — and whether it blocks the merge: it does where m
 that wrong answer would carry it to the running service, its users, or the sessions that
 load a changed rule or skill.
 
-Read every repair as an ablation before classifying it. A finding grounds a repair
-through the consequence it verified; a finding that shows only something unstated
-grounds none and is dropped on that basis. The repair is the least text that resolves
-that consequence and loses no other obligation — an existing carrier before a new one,
-a removal before an addition — and that reading is a recommendation, not the
+Before `handling` classifies a surviving finding, read whether its repair is needed at all.
+A finding whose ask a settled decision or the declared scope already places outside the
+contract is dropped as `settled` reads it, citing that decision; one whose failure an existing
+rule already prevents is refuted, citing the rule; one that shows only something unstated
+grounds no repair and is dropped on that basis. A finding that answers a problem an earlier
+addition created, where a citable ground settles that the addition computed what the contract
+leaves to judgment, is repaired by removing the addition with the machinery grown around it,
+not by adding the next case; where nothing settles that, the choice between the two is the
+plan-level root-or-local judgment. What survives grounds a repair through the consequence it verified: the least text that
+resolves that consequence and loses no other obligation — an existing carrier before a new
+one, a removal before an addition — and that reading is a recommendation, not the
 disposition. Before classifying a repair that closes one path, read it across the paths
 under the same cause: where it adds a case, conjunct or guard to a definition or a rule
 so that a judgment holds on that path, and the same judgment must hold on every path

@@ -81,7 +81,7 @@ file with the invariant, fix predicate, site and loop repair commit, a new link 
 whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR scope, any other
 is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision, a broken loop addition left in
 the head blocking the merge, unless an answered direction takes it in before that answer's
-repair lands, or its root is verified: that root is removed as Phase 3 settles, the link still
+repair lands, or its root is verified on a chain not spent: that root is removed as Phase 3 settles, the link still
 counted, its ground, removal and commit under Relay. The starting session's answer to the decision, where §Delegation reaches
 it and no answer, the user's own included, has yet settled the chain, is written as `Event.answer` and its record in one update,
 and a writer acts on it only once `store` records it; an answer `store` does not take is

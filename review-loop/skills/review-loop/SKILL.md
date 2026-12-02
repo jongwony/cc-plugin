@@ -353,7 +353,7 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: since this `ready`'s pass began, an answer arrived or a sheet item made a
+/-- **Your reading**: since this arrival at `ready`, an answer arrived or a sheet item made a
     repair writable. -/
 axiom Reentered : Session → Prop
 
@@ -646,10 +646,10 @@ so the driving session records rather than re-derives it.
 ### Phase 5 — Re-review and stop on evidence
 
 Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4; `ready` runs
-[the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to the stage `route` gives; `reviewing` refreshes changed files and design
+[the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit through `route`; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
-dispositions that landed no edit too. For PR scope, use the re-review pointer
-[PR scope](references/pr-scope.md) supplies, or the reviewed pointer where no repair has landed. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
+dispositions that landed no edit too. For PR scope, use the pointer
+[PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split

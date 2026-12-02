@@ -829,7 +829,9 @@ the frozen set.
    find. Convey repository material as
    pointers. Convey loop-constituted design decisions as content with their constitutive
    basis, keeping the user's words where they establish direction; a recorded answer, the
-   user's own or a delegated one, enters as constituted direction marked with who gave it.
+   user's own or a delegated one, enters only as the direction it settles, marked with who
+   gave it and never with its disposition, and an answer that drops or carries one finding
+   does not enter.
    Only decisions
    holding independently of current code state enter this design-decision ledger; a
    revised decision supersedes its predecessor, with the retirement on the trace.
@@ -837,7 +839,7 @@ the frozen set.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions,
    do-not-reflag instructions, shared-cause hypotheses, Phase 3 split-consult
-   answers, chain state, counts and the state file's contents other than its recorded answers
+   answers, chain state, counts and the state file's contents, beyond what rule 4 lets enter,
    out of reviewer context
    and out of surfaces harvested into it. Calibrate
    source severity by actual consequence against the mission: silent wrong results are
@@ -1135,5 +1137,5 @@ At every exit, the delegated answers go out listed apart from the user's own ans
 who gave it, its ground and its commits. For PR scope, the exit also hands the starting session
 what the user reads in the PR's reading: the beyond-the-ask commits, each with the defect it
 repairs, and those delegated answers. Finding dispositions, chain state, counts and the state
-file's contents other than its recorded answers stay out of the PR body, PR comments and the
-reviewer's intent bundle.
+file's other contents stay out of the PR body and PR comments; what reaches the reviewer is
+Phase 0 rule 4's.

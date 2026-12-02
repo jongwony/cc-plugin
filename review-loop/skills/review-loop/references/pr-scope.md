@@ -37,7 +37,7 @@ follows the work's issue links as [exit handover](exit-handover.md) says.
 Where a starting session apart from the driving session holds a delegation Phase 0 rule 4's
 harvest found reaching a decision, none assumed (`premise/recognition-and-authority.md`
 §Judgment Across Delegation), its answer settles it; a repair resting on a value only the user
-holds, Phase 4 step 2's risk, and the beyond-the-ask batch take the user's own even then. An answer is recorded when
+holds, Phase 4 step 2's risk, the beyond-the-ask batch and the chain decisions §Chains and the state file reserves take the user's own even then. An answer is recorded when
 given, with who answered, its ground and the alternatives it set aside, its commits attached
 when they land.
 
@@ -57,9 +57,8 @@ the path the host reference names, whose outstanding repairs enter round 1 as fi
 Phase 2 verifies on the current artifact, whose decisions the user's own answer, or a delegated
 one (a chain's where `store` took it), settles where the basis it cites still holds (the beyond-the-ask batch regardless), and whose
 other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
-consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
-written at this harvest, a chain's as §Chains and the state file writes `Event.answer`, any other as §Delegation records
-an answer.
+whether it still stands, its consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
+written here, as §Chains and the state file or §Delegation records it.
 
 ## Provenance (Phase 2)
 
@@ -104,7 +103,7 @@ only as this section says: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
 non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
-by default between invocations (after a merge, as successor work), recorded as
+by default between invocations (after a merge, in the successor PR's state file), recorded as
 their decision and not reopened; the rest, and every non-blocking candidate after it, go to
 successor work. Merge-blocking
 beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where

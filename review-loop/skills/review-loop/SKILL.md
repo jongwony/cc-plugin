@@ -12,7 +12,7 @@ skills:
 
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
-stands: each gate's question, each decision a delegation reaches or a spent chain raises, as it is recorded, and the
+stands: each gate's question, each decision as it is recorded, and the
 exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
@@ -334,8 +334,7 @@ axiom Writable : Session → Prop
     stays a decision. -/
 axiom AllHandled : Session → Prop
 
-/-- The loop's own work on the current artifact is done, and the exit's fit pass may run. It reads
-    no judgment of that pass. -/
+/-- The loop's own work on the current artifact is done, and the exit's fit pass may run. -/
 def ReadyToExit (s : Session) : Prop :=
   match inForce s with
   | none   => False
@@ -455,7 +454,7 @@ in the round, frozen or not.
    and authority order from its own declarations, or that none was found; the user's
    delegation, from their rules or the starting session's brief; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
-   cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
+   cites, from the epistemic-protocols premise layer its route plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
    decision superseding its predecessor with the retirement on the trace. A question it hands
@@ -549,7 +548,7 @@ answer would reach the running service, its users, or sessions loading a changed
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
 settled decision or the declared scope places its ask outside the contract (citing that
-decision), or it shows only something unstated, which grounds no repair; carried where a citable
+decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
 other finding that answers a problem an earlier addition created,
@@ -645,7 +644,7 @@ so the driving session records rather than re-derives it.
 ### Phase 5 — Re-review and stop on evidence
 
 Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4; `ready` runs
-[the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to Phase 4; `reviewing` refreshes changed files and design
+[the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to the stage `route` gives; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
 dispositions that landed no edit too. For PR scope, use the re-review pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not
@@ -660,7 +659,7 @@ reported beside the clearance and never as reviewed: they force no round and set
 
 ### The exit's fit pass
 
-At each arrival at `ready`, the driving session invokes `/contextualize` — the skill call
+At each arrival at `ready`, and after an answer leaving the unit there, the driving session invokes `/contextualize` — the skill call
 itself — on the artifact the latest round reviewed, against the
 design-decision ledger and touched-surface conventions, before the exit is reported. The call
 states that nothing outside the conversation is within what this run may write — the
@@ -694,7 +693,7 @@ Decisions: findings recorded for the user → consequence, blocks the merge or n
 Chains: chains a link was written to → links, answer and who gave it, spent or not (PR scope)
 Apply: writer route (fork | delegate | driving session) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
-Fit: each fit pass that ran — its sheet, and whether it returned the unit to Phase 4 or why the exit stands or is withheld
+Fit: each fit pass that ran — its sheet, and the stage it returned the unit to or why the exit stands or is withheld
 ```
 
 Each verified finding carries base provenance; an applied fix also carries its predicate,

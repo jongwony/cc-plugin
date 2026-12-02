@@ -197,7 +197,7 @@ theorem withheld_exit {s : Session}
 theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitDecisions := by
   simp [Fit.exitDecisions, h]
 
-/-! ── Chains, delegated answers, the user's batch, and the state file ── -/
+/-! ── Chains, delegated answers, and the state file ── -/
 
 /-- A chain's second link, a link departing from its chain's answer, and a spent chain's finding
     are decisions while no ground settles them. -/
@@ -207,13 +207,12 @@ theorem decided_stage_decides {s : Session} {f : Finding}
   rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
 
 /-- A chain's second link, a link departing from its chain's answer, or a spent chain's finding
-    that an answer settled as repaired is written, where no batch rule, open risk or user-held
-    value holds it. -/
+    that an answer settled as repaired reaches `.apply`, where no open risk or user-held value
+    holds it. -/
 theorem settled_decision_applies {s : Session} {f : Finding}
     (hd : Stage.decided (stage s f) = true) (ha : settled s f = some .applied)
-    (hab : ¬ AfterBatch s f) (hbc : ¬ BatchCandidate s f) (hr : ¬ RiskOpen s f)
-    (hu : ¬ UserHeld s f) : handling s f = .apply := by
-  simp [handling, ha, hd, hab, hbc, hr, hu]
+    (hr : ¬ RiskOpen s f) (hu : ¬ UserHeld s f) : handling s f = .apply := by
+  simp [handling, ha, hd, hr, hu]
 
 /-- A spent chain's finding, and a link departing from its chain's answer, take the user's own
     answer. -/
@@ -232,9 +231,7 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
     · simp
     · split
       · simp
-      · split
-        · simp
-        · simp [hr]
+      · next hn => exact absurd (Or.inl hr) hn
 
 /-- `handling` does not give `.apply` to a finding whose repair rests on a value only the user
     holds and no answer of theirs has settled. -/
@@ -248,59 +245,46 @@ theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     · simp
     · split
       · simp
-      · split
-        · simp
-        · simp [hu]
+      · next hn => exact absurd (Or.inr hu) hn
 
-/-- Once the user's batch is recorded, `handling` does not give `.apply` to beyond-the-ask work
-    that does not block the merge and that no answer settled as repaired. -/
-theorem after_batch_not_written {s : Session} {f : Finding} (h : AfterBatch s f) :
-    handling s f ≠ .apply := by
-  unfold handling
-  split
-  · simp
-  · simp
-  · split
-    · simp
-    · simp
-
-/-- While only beyond-the-ask work is left and no batch is recorded, `handling` does not give
-    `.apply` to beyond-the-ask work that does not block the merge, whatever ground would settle its
-    repair, and `answerer` gives the user. -/
+/-- While only beyond-the-ask work is left, `handling` does not give `.apply` to beyond-the-ask
+    work that does not block the merge and that no answer settled as repaired, and `answerer`
+    gives the user. -/
 theorem batch_candidate_waits_for_user {s : Session} {f : Finding} (hb : BeyondAsk s f)
-    (hm : ¬ BlocksMerge s f) (hn : (store s).batch = false) (ho : OnlyBeyondLeft s) :
+    (hm : ¬ BlocksMerge s f) (ho : OnlyBeyondLeft s) (ha : settled s f ≠ some .applied) :
     handling s f ≠ .apply ∧ answerer s f = .user := by
-  have h : BatchCandidate s f := ⟨hb, hm, hn, ho⟩
+  have h : BatchCandidate s f := ⟨hb, hm, ho⟩
   refine ⟨?_, by simp [answerer, h]⟩
   unfold handling
   split
   · simp
   · simp
-  · split
+  · next sd hd hc =>
+    have hsd : settled s f ≠ some .applied := ha
+    split
     · simp
-    · split <;> simp
+    · next hn => exact absurd ⟨by simpa using hsd, Or.inr h⟩ hn
 
-/-- `st'` keeps everything `st` holds: a recorded batch stays recorded, and each chain has no fewer
-    links and keeps a used delegated answer. -/
+/-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a used delegated
+    answer. -/
 def Store.Keeps (st st' : Store) : Prop :=
-  (st.batch = true → st'.batch = true) ∧
   ∀ k c, st.chains k = some c → ∃ c', st'.chains k = some c' ∧
     c.links ≤ c'.links ∧ (c.answered = true → c'.answered = true)
 
 theorem Store.Keeps.refl (st : Store) : st.Keeps st :=
-  ⟨id, fun _ c h => ⟨c, h, Nat.le_refl _, id⟩⟩
+  fun _ c h => ⟨c, h, Nat.le_refl _, id⟩
 
 theorem Store.Keeps.trans {a b c : Store} (h₁ : a.Keeps b) (h₂ : b.Keeps c) : a.Keeps c := by
-  refine ⟨fun h => h₂.1 (h₁.1 h), fun k x hx => ?_⟩
-  obtain ⟨y, hy, l₁, r₁⟩ := h₁.2 k x hx
-  obtain ⟨z, hz, l₂, r₂⟩ := h₂.2 k y hy
+  intro k x hx
+  obtain ⟨y, hy, l₁, r₁⟩ := h₁ k x hx
+  obtain ⟨z, hz, l₂, r₂⟩ := h₂ k y hy
   exact ⟨z, hz, Nat.le_trans l₁ l₂, fun h => r₂ (r₁ h)⟩
 
 /-- Writing a chain no less far along than the one it replaces keeps the store. -/
 private theorem keeps_set {st : Store} {k : String} {c c' : Chain} (hk : st.chains k = some c)
     (hl : c.links ≤ c'.links) (hr : c.answered = true → c'.answered = true) :
     st.Keeps (st.set k c') := by
-  refine ⟨fun h => h, fun k' x hx => ?_⟩
+  intro k' x hx
   by_cases e : k' = k
   · subst e
     rw [hk] at hx
@@ -316,7 +300,7 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
     split
     · next c hk => exact keeps_set hk (Nat.le_succ _) id
     · next hk =>
-      refine ⟨fun h => h, fun k' x hx => ?_⟩
+      intro k' x hx
       by_cases e : k' = k
       · subst e; rw [hk] at hx; cases hx
       · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
@@ -328,10 +312,8 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
       · exact keeps_set hk (Nat.le_refl _) (fun _ => rfl)
       · exact Store.Keeps.refl _
     · exact Store.Keeps.refl _
-  | batch => exact ⟨fun _ => rfl, fun _ c h => ⟨c, h, Nat.le_refl _, id⟩⟩
 
-/-- Across any sequence of writes, the recorded-batch flag stays set, and no chain loses a link or
-    takes back its delegated answer. -/
+/-- Across any sequence of writes, no chain loses a link or takes back its delegated answer. -/
 theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
   induction es generalizing st with
   | nil => exact Store.Keeps.refl _

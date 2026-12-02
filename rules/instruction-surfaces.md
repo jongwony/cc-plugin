@@ -1,6 +1,6 @@
 # Instruction surfaces
 
-A surface's type is set by who reads it and when it enters that reader's context, not by its file format. Establish a surface's actual loading moment rather than reading it off the directory name or the extension. The earlier a surface enters, the less it carries: what it keeps, what moves to a surface read later, and how its size is measured are epistemic-protocols `premise/instruction-authoring.md` §Inscription Economics.
+A surface's type is set by who reads it and when it enters that reader's context, not by its file format. Establish a surface's actual loading moment rather than reading it off the directory name or the extension. The earlier a surface enters, the less it carries: what it keeps, what moves to a surface read when its situation arises, and how its size is measured are epistemic-protocols `premise/instruction-authoring.md` §Inscription Economics.
 
 ## Types
 

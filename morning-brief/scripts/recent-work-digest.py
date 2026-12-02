@@ -19,7 +19,7 @@ carries records with their provenance and judges nothing. Each session:
   first_prompt     the provenance of its first prompt where that prompt came before the range
                    end, in range or not, without text
   user_turns       turns in range whose origin is not peer, task-notification or system, with
-                   their provenance; a long text is cut to its head and tail
+                   their provenance; a long text keeps its head and tail with ' … ' between
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    queued (sent mid-turn, with commandMode and humanTurn where recorded); and
@@ -90,11 +90,8 @@ def text_of(content):
 
 
 def cut(text):
-    """The text whole, or its head and tail where it is longer than TEXT_LIMIT."""
-    text = text.strip()
-    if len(text) <= TEXT_LIMIT:
-        return {'text': text}
-    return {'head': text[:TEXT_LIMIT // 3], 'tail': text[-(TEXT_LIMIT * 2 // 3):]}
+    """The text, its middle replaced by ' … ' where it is longer than TEXT_LIMIT."""
+    return {'text': head_tail(text, TEXT_LIMIT)}
 
 
 def head_tail(text, limit):

@@ -163,9 +163,9 @@ def Provenance.side : Provenance → Side
   | .indeterminate  => .preExisting
   | .loopIntroduced => .ofChange
 
-/-- PR scope: a chain the state file keeps — an invariant a loop repair promised, with its
-    descendants. `links` counts its `loopIntroduced` defects across rounds and invocations;
-    `answered`: its one delegated answer is used. -/
+/-- PR scope: a chain the state file keeps, under the key the driving session's chain reading
+    records (§Chains). `links`: the links written to it; `answered`: its second-link decision is
+    answered. -/
 structure Chain where
   links    : Nat
   answered : Bool
@@ -174,13 +174,13 @@ structure Chain where
 structure Store where
   chains : String → Option Chain
 
-/-- A write: a link on chain `k`, or the starting session's delegated answer on chain `k`. -/
+/-- A write: a link on chain `k`, or the answer to chain `k`'s second-link decision. -/
 inductive Event | link (k : String) | answer (k : String)
 
 def Store.set (st : Store) (k : String) (c : Chain) : Store :=
   { st with chains := fun k' => if k' = k then some c else st.chains k' }
 
-/-- A delegated answer is taken once per chain, and only from its second link on. -/
+/-- A chain's decision is answered once, and only from its second link on. -/
 def Store.step (st : Store) : Event → Store
   | .link k =>
     match st.chains k with
@@ -458,8 +458,8 @@ def Settled (s : Session) : Prop :=
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
     the loop's own end on the artifact the latest round reviewed: it returned its sheet, and the
     sheet leaves every premise of the round verdict standing; a wrong review range, a settled
-    in-loop repair still writable and unwritten, or the withdrawal of a result the verdict relied
-    on, among others, defeats it. False where the pass did not run, ran only at a stop, or was
+    in-loop repair still writable and unwritten that the rounds' reading missed, or the
+    withdrawal of a result the verdict relied on, among others, defeats it. False where the pass did not run, ran only at a stop, or was
     interrupted. -/
 axiom FitSupportsExit : Session → Prop
 
@@ -499,23 +499,27 @@ they land.
 
 ### Chains and the state file (PR scope)
 
-A chain is an invariant a loop repair promised and its descendants. Each `loopIntroduced`
-finding Phase 3 keeps is written as a link (`Event.link`) to the chain of the repair that
-supplied it, once per defect as the recurrence rule identifies it, counted across rounds and
-invocations. A first link is repaired as Phase 4 step 3
-says for PR scope; a second link is the root-or-local decision, a broken loop addition left in
-the head blocking the merge, which the starting session answers at most once per chain
-(`Event.answer`), where Rules' delegation reaches it. A chain verification shows violated
-again after an answered repair landed is spent: its findings go to the exit's decisions for
-the user's own answer, merge-blocking ones flagged.
+A chain is an invariant a loop repair promised and its descendants. Which chain a
+`loopIntroduced` finding Phase 3 keeps belongs to, and whether it is a new link, is the driving
+session's reading by the recurrence rule's identity: a failed rewrite on a new head is a new
+link, and two reports of one failure on one head are one. That reading is recorded in the state
+file with the invariant, fix predicate, site and loop repair commit, and written as
+`Event.link` under the chain's key; links count across rounds and invocations. A first link is
+repaired as Phase 4 step 3 says for PR scope; a second link is the root-or-local decision, a
+broken loop addition left in the head blocking the merge. Its answer — the user's, or the
+starting session's where Rules' delegation reaches it — is written as `Event.answer`, and a
+writer acts on it only once `store` records it; one `store` does not take goes to the exit's
+decisions. A chain verification shows violated again after its answered repair landed is
+spent: its findings go to the exit's decisions for the user's own answer, merge-blocking ones
+flagged.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
 and the PR head before the first loop repair; the landing and the current head; the sources
-and the scope; each beyond-the-ask repair's scope and commit; each chain by its invariant,
-with its links, answer and spend; the user's decisions in their own words and the delegated
-answers with their provenance; the open decisions and outstanding repairs; and a pointer to
-each finding's evidence and provenance. A delegated answer and the user's batch are written
-to it atomically before any writer acting on them is dispatched.
+and the scope; each beyond-the-ask repair's scope and commit; each chain's links as read above,
+with its answer and spend; the user's decisions in their own words and the delegated answers
+with their provenance; the open decisions and outstanding repairs; and a pointer to each
+finding's evidence and provenance. The user's batch is written to it before any writer acting
+on it is dispatched.
 
 ### Scope beyond the ask (PR scope)
 
@@ -525,7 +529,8 @@ while in-scope work still lands. Once only beyond-the-ask work would keep the PR
 non-blocking candidates read as `judgment` (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
 by default between invocations (an answer during the loop is carried out in it), recorded as
-their decision and not reopened, the rest going to successor work. Merge-blocking
+their decision and not reopened; the rest, and every non-blocking candidate after it, go to
+successor work. Merge-blocking
 beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where
 this change exposes or worsens it.
 
@@ -554,7 +559,8 @@ every repair settled in the round, frozen or not, an answer that arrived during 
    where and stop for recovery direction. A different landing belongs to a new invocation.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
    the intent that governs it; its collection is this harvest. The loop takes from it the
-   project's goal and authority order from its own declarations, or that none was found; for
+   applicable rules and adjacent design rationale for the changed surface; the project's goal
+   and authority order from its own declarations, or that none was found; for
    a PR, the state file at the path the host reference names; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
@@ -567,8 +573,9 @@ every repair settled in the round, frozen or not, an answer that arrived during 
    in force are `staged`, read `challenge`.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions, do-not-reflag
-   instructions, shared-cause hypotheses, split-consult answers, chain state and the state
-   file's contents out of reviewer context and the surfaces harvested into it; a recorded
+   instructions, shared-cause hypotheses, split-consult answers, chain state, the state file's
+   contents and the loop-written part of the PR's reading out of reviewer context and the
+   surfaces harvested into it; a recorded
    answer enters only as the direction it settles. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
    high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
@@ -606,10 +613,11 @@ the basis it cites — the callers, rules and decisions it rests on — still ho
 current artifact. Every other finding — one whose basis has moved, one bringing a new
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. `Refuted` is read from that
-verification; each survivor then takes its `provenance`. A `loopIntroduced` survivor names the
-loop repair's commit, the invariant it promised and the counterexample, whichever invariant
-the survivor breaks; this catches insertions and cross-file regressions as well as edits. An
-independent defect on loop-written text takes the provenance the base gives it.
+verification; each survivor then takes its `provenance`. A survivor is `loopIntroduced` where a
+loop repair's change causes it, whichever invariant it breaks — insertions and cross-file
+regressions included — and names that repair's commit, the invariant it promised and the
+counterexample; a defect that would hold under any wording of loop-written text takes the
+provenance the base gives it.
 
 ### Phase 3 — Read the cause and settle disposition
 
@@ -737,7 +745,7 @@ so the driving session records rather than re-derives it.
 ### Phase 5 — Re-review and stop on evidence
 
 When the processed round has not reached an end below, a settled repair it handles still
-unwritten goes to Phase 4 first; then refresh changed files and design intent and obtain a
+unwritten goes to Phase 4 first, where Phase 4 runs an apply pass; then refresh changed files and design intent and obtain a
 **full** re-review from each source the next round schedules, after dispositions that landed
 no edit too. For PR scope, use the re-review pointer [PR scope](references/pr-scope.md)
 supplies, or the reviewed pointer where the head has not moved. Where the ledger convention
@@ -792,7 +800,7 @@ Roots: Phase 3 shared-cause reading — each shared cause with the findings it e
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded for the user → consequence, blocks the merge or not; answered → who answered, applied | dropped: basis | carried: reason
-Chains: chains a link was written to → links, delegated answer, spent or not (PR scope)
+Chains: chains a link was written to → links, answer and who gave it, spent or not (PR scope)
 Apply: writer route (fork | delegate | driving session) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
 Fit: the exit's fit pass where one ran — its sheet, and why the exit stands or is withheld

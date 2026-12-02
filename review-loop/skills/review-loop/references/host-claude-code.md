@@ -23,14 +23,14 @@ of a plugin directory alone.
   question, since the review skill's report has no place for its answer.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the loop's
   context, runs in the background, and keeps its tool output out of the driving session. Each
-  apply pass makes one `Agent` call; within the pass, resume that fork with `SendMessage` to its
+  apply pass on the fork route (Phase 4) makes one `Agent` call; within the pass, resume that fork with `SendMessage` to its
   agent name; the next pass makes a new call carrying the loop's context as it then stands.
 - State file (PR scope): `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
   with `trace.md` beside it; `<base-repository-id>` is the stable numeric id of the repository
   the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every
   session of the same OS user from any worktree or clone; a `stacked` layer's invocation reads
   and writes the reviewed PR's file. `mkdir -p` the directory before the
-  first write; each write applies its one event to the file's current contents in a temporary
+  first write; each write applies its one update — an event or a field — to the file's current contents in a temporary
   file there, `mv`'d over `state.json`; `trace.md` is appended to.
 
 After designation, load only the adapter of each selected source:

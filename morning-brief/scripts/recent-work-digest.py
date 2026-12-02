@@ -57,7 +57,8 @@ A session id found in several transcript files, a `<sid>.orphaned-*` file among 
 across all of them in event-time order, each record once.
 Records a session copies from a session it derives from, its subagents' records included, are left
 out of every field but names, which may also hold a source's titles; a source whose transcript is
-not found, or was read only in part, leaves its copies in place and is named in the session's
+not found, or was read only in part (an unparsable line, a last line left unterminated, or no
+records at all), leaves its copies in place and is named in the session's
 missing_sources (fork, compact, resume, branch and background sources, which copy records, and
 sources whose derivation kind is absent or unknown); a
 derivation record that could not be read puts null there, its source unknown.
@@ -186,9 +187,9 @@ def kind_of(origin):
     return origin.get('kind') if isinstance(origin, dict) else origin
 
 
-def records(paths, bad=None):
+def records(paths, bad=None, tail=None):
     """Records of one session across its files, each uuid once; unparsable lines are counted in
-    bad[0] where bad is given."""
+    bad[0] where bad is given, and an unparsable last line still being written in tail[0]."""
     seen = set()
     for path in paths:
         with open(path, encoding='utf-8', errors='replace') as fh:
@@ -200,6 +201,8 @@ def records(paths, bad=None):
                 if not isinstance(d, dict):
                     if bad is not None and line.strip() and line.endswith('\n'):
                         bad[0] += 1
+                    elif tail is not None and line.strip():
+                        tail[0] += 1
                     continue
                 uuid = d.get('uuid')
                 if uuid is not None and not isinstance(uuid, str):
@@ -237,9 +240,11 @@ def in_event_order(recs):
 def index(sid, paths, bad):
     """The session's derivation sources as (via, id, own), own where the record names the session as
     the one it started, the uuids it holds, its pr-link keys and how many of its lines were
-    unparsable; a malformed derivation record is counted in bad[0] and skipped."""
-    sources, uuids, links, damaged = [], set(), set(), [0]
-    for d in records(paths, damaged):
+    unparsable, a last line left unterminated and a transcript with no records each counting one;
+    a malformed derivation record is counted in bad[0] and skipped."""
+    sources, uuids, links, damaged, tail, count = [], set(), set(), [0], [0], 0
+    for d in records(paths, damaged, tail):
+        count += 1
         if d.get('type') == 'derived-from':
             srcs = d.get('sessions')
             if not isinstance(srcs, list):
@@ -261,7 +266,7 @@ def index(sid, paths, bad):
                 damaged[0] += 1
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links, damaged[0]
+    return sources, uuids, links, damaged[0] + tail[0] + (0 if count else 1)
 
 
 def subagent_files(path, sid):
@@ -643,7 +648,7 @@ def main(argv):
             s['missing_sources'] = list(dict.fromkeys(missing))
         if s['first']:
             sessions.append(s)
-    sessions.sort(key=lambda s: s['first'])
+    sessions.sort(key=lambda s: parse_time(s['first']).timestamp())
     head = {'range': [argv[1], argv[2]],
             'summary': {'projects_dir': root, 'sessions': len(sessions),
                         'user_turns': sum(len(s['user_turns']) for s in sessions),

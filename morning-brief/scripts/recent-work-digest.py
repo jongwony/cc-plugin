@@ -18,8 +18,9 @@ asserts no call's outcome or target and no session's end state. Each session:
                end, oldest first, a name used again moved to the end; kind is custom-title,
                agent-name or ai-title
   derived      [{via, id}] every session it derives from directly (launch, subprocess, fork,
-               compact, ...); a source's own sources it copied are left out, and a launch or
-               subprocess whose parent is unknown has id null
+               compact, ...); a source's own sources it copied are left out, a derivation that
+               names the session as the one it started is its own, and a source whose id is unknown
+               has id null
   parent       the launch or subprocess parent its derived-from record gives, where known
   first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
@@ -46,6 +47,8 @@ asserts no call's outcome or target and no session's end state. Each session:
   errors       [{kind, at, agent?}] API error records in range
   closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
                session, never a verified fact
+  unreadable   where above 0, how many of its own and its subagents' lines and records could not be
+               read; they are counted in summary.unreadable too
 Calls, errors and prs from the session's subagents (agent-*.jsonl at any depth under
 <sid>/subagents/) carry agent, the subagent's id; their turns and text are not taken.
 A session id found in several transcript files, a `<sid>.orphaned-*` file among them, is read
@@ -224,8 +227,9 @@ def in_event_order(recs):
 
 
 def index(sid, paths, bad):
-    """The session's derivation sources, the uuids it holds, its pr-link keys and how many of its
-    lines were unparsable; a malformed derivation record is counted in bad[0] and skipped."""
+    """The session's derivation sources as (via, id, own), own where the record names the session as
+    the one it started, the uuids it holds, its pr-link keys and how many of its lines were
+    unparsable; a malformed derivation record is counted in bad[0] and skipped."""
     sources, uuids, links, damaged = [], set(), set(), [0]
     for d in records(paths, damaged):
         if d.get('type') == 'derived-from':
@@ -238,10 +242,10 @@ def index(sid, paths, bad):
                         or not isinstance(src['id'], (str, type(None)))):
                     bad[0] += 1
                     continue
-                if ((src.get('id') or src.get('via') in EDGE_VIAS) and src.get('id') != sid
-                        and src.get('started') in (None, sid)):
-                    if (src.get('via'), src['id']) not in sources:
-                        sources.append((src.get('via'), src['id']))
+                if src.get('id') != sid and src.get('started') in (None, sid):
+                    entry = (src.get('via'), src['id'], src.get('started') == sid)
+                    if entry not in sources:
+                        sources.append(entry)
         elif d.get('type') == 'pr-link':
             links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
         if d.get('uuid'):
@@ -572,13 +576,13 @@ def main(argv):
             active.append(sid)
     sessions = []
     for sid in active:
-        sources = indexed[sid][0]
         inherited = set()
-        for _, src in sources:
+        for _, src, _ in indexed[sid][0]:
             got = load(src) if src in paths else None
             if got:
-                inherited |= {s2 for _, s2 in got[0]}
-        sources = [(via, src) for via, src in sources if src is None or src not in inherited]
+                inherited |= {s2 for _, s2, _ in got[0]}
+        sources = [(via, src) for via, src, own in indexed[sid][0]
+                   if own or src is None or src not in inherited]
         copied, copied_links, missing = set(), set(), []
         for via, src in sources:
             copies = via in COPYING_VIAS or via not in EDGE_VIAS + ('clear',)
@@ -589,7 +593,7 @@ def main(argv):
                 copied_links |= got[2]
                 if (got[3] or not ok) and copies:
                     missing.append(src)
-            elif src is not None and copies:
+            elif copies:
                 missing.append(src)
         if indexed[sid][4]:
             missing.append(None)
@@ -598,9 +602,12 @@ def main(argv):
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue
-        unreadable += s.pop('_unreadable')
+        own = s.pop('_unreadable') + indexed[sid][4]
+        unreadable += own - indexed[sid][4]
+        if own:
+            s['unreadable'] = own
         if missing:
-            s['missing_sources'] = missing
+            s['missing_sources'] = list(dict.fromkeys(missing))
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])

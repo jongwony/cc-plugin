@@ -74,7 +74,7 @@ inductive Act
   /-- leave yesterday's Stint running and name it in the report -/
   | keepPrevious
   | spawn
-  /-- a one-shot task 40 minutes on, with this prompt -/
+  /-- a one-shot task 90 minutes on, with this prompt -/
   | scheduleDeadline (prompt : String)
   | pushReady
   | reportFailure
@@ -127,7 +127,7 @@ end MorningBriefDaily
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
 - `spawn` — a Stint as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
-- `scheduleDeadline` — a one-shot `CronCreate` 40 minutes after the spawn.
+- `scheduleDeadline` — a one-shot `CronCreate` 90 minutes after the spawn.
 - `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief Stint's session in the Claude app; no brief content.
 - `reportFailure` — a report to the user with the stage the brief Stint reached, the kind of error and the Stint's own state; it carries no free text from that Stint's transcript.
 

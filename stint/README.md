@@ -98,8 +98,8 @@ relation still shows the line, with `없음` and `0`.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
 folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,
-e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while the toggle is on screen
-and nothing else binds that key; the toggle names it on the terminal only, and reads `stint ▸`
+e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while the band is shown and
+nothing else binds that key; the toggle names it on the terminal only, and reads `stint ▸`
 elsewhere. `ctrl+x ctrl+a` is the engine's own key that collapses the whole band; while it is
 collapsed, or a survey holds the band, `⌥s` goes on as a plain key.
 

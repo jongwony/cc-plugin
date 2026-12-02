@@ -169,7 +169,7 @@ async function load($: EngineInterface): Promise<LineageView> {
 // Only the latest refresh to start may write the view.
 let generation = 0
 
-// Whether the terminal's band shows the toggle: ⌥s is taken only then.
+// Whether the terminal's band is shown, neither collapsed nor held by a survey: ⌥s is taken only then.
 let toggleShown = false
 
 async function refresh($: EngineInterface): Promise<void> {

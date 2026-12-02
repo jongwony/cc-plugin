@@ -7,43 +7,41 @@ Usage: recent-work-digest.py <start-iso> <end-iso> [projects-dir]
 Exit 2 on bad arguments; exit 3 when projects-dir cannot be read (no transcripts, not "no activity").
 
 Prints one JSON object: {"range", "sessions", "summary"}. The digest judges nothing: it carries
-records with their provenance, and recent-work.md §Reading judges. Each session, with what reads it:
+records with their provenance for the reader to judge. Each session:
   session
-  cwds         every working directory in range (§Reading repositories)
-  names        every title and agent name the session carried, oldest first (§Page spawn-line match)
-  derived      [{via, id}] every session it derives from (§Reading how it began)
-  parent       the launch or subprocess parent its derived-from record gives (§Page edge)
-  forked_from  the session it was forked from (§Rows fork header)
-  spawned_by   the parent name the spawn header at its first prompt's start gives (§Page edge)
-  first, last  its earliest and latest activity in range, its subagents' included (§Page node times).
+  cwds         every working directory in range
+  names        every title and agent name the session carried, oldest first
+  derived      [{via, id}] every session it derives from
+  parent       the launch or subprocess parent its derived-from record gives
+  forked_from  the session it was forked from
+  spawned_by   the parent name the spawn header at its first prompt's start gives
+  first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
                and other metadata records are not activity
   first_prompt the provenance of its first prompt, in range or not, with no text: at, origin,
-               promptSource, entrypoint, isMeta, turnOrigin, launch_prompt (§Reading how it began)
-  user_turns   candidate turns in range (§Reading whose words): text, or a slash command's name and
+               promptSource, entrypoint, isMeta, turnOrigin, launch_prompt
+  user_turns   candidate turns in range: text, or a slash command's name and
                arguments, with at, origin, promptSource, entrypoint, isMeta, turnOrigin, and the
                marks queued (sent mid-turn), launch_prompt (a launcher or another session wrote it)
                and harness (a wrapper the harness wrote: an interrupt notice, command output, an
                injected tag block, or a generated summary)
   prs          [{pr, agent?}] pull requests from its pr-link records in range, as repo#number
-               (§Rows connecting record)
   calls        [{tool, ids, at, ok, result_ids}] every tool call in range that carries identifiers,
                reads included — an mcp__ call by its identifier keys (ntfy left out: notifications,
                not records), a `gh pr` command by number, URL and repo; ok is the paired result's
                outcome; result_ids holds identifier keys the result returned for a call whose input
-               carried none. Identifier values only, never a call's body (§Reading whether a call
-               acted, and whether result_ids name a record it created)
-  mentions     prs and issues named in its assistant text in range: pointers for a lookup (§Reading)
+               carried none. Identifier values only, never a call's body
+  mentions     prs and issues named in its assistant text in range: pointers for a lookup
   errors       [{kind, at}] API error records in range, and ended_with_error when the last in-range
-               event is one (§Reading stopped runs)
+               event is one
   closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
-               session, never a verified fact (§Reading "세션 보고 HH:MM")
+               session, never a verified fact
 Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.jsonl) carry agent,
-the subagent's id; its turns and text are not taken (§Reading: a subagent's act is the session's).
+the subagent's id; its turns and text are not taken.
 A session id found in several transcript files is read across all of them, each record once.
 Records a session copies from a session it derives from are left out of every field.
-summary.unreadable counts transcript files and folders that could not be read, and malformed records (§Reading coverage).
+summary.unreadable counts transcript files and folders that could not be read, and malformed records.
 Standard library only. Reads; writes nothing.
 """
 import datetime

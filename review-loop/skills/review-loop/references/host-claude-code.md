@@ -28,8 +28,9 @@ of a plugin directory alone.
 - State file (PR scope): `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
   with `trace.md` beside it; `<base-repository-id>` is the stable numeric id of the repository
   the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every
-  session of the same OS user from any worktree or clone. `<number>` is the PR the invocation
-  reviews, a `stacked` layer's own included, so chains do not cross a stacked landing; the
+  session of the same OS user from any worktree or clone. `<number>` is the PR named at
+  invocation (the scope argument or the current-branch PR), never a layer cut during it, so
+  chains do not cross a stacked landing; the
   reviewed PR's file is an earlier record the loop-start `/inquire` reads. `mkdir -p` the
   directory before the first write; each
   write applies its one update — an event, kept in the order written, or a field — to the

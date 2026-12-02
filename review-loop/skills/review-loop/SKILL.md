@@ -330,8 +330,8 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
 
 /-- **Your reading**: on the current artifact a repair is settled and writable on this pass, by
     the reading of its finding or by an answer, and not yet written. A repair whose shape is still
-    open, whose sites wait on an open decision, or that `challenge` holds before the first write,
-    is not writable. -/
+    open, whose sites wait on an open decision, or that `challenge` holds back from round 1's
+    apply pass, is not writable on that pass. -/
 axiom Writable : Session → Prop
 
 /-- **Your reading**: every verified finding is read — dropped, carried, repaired, or left open
@@ -416,7 +416,7 @@ inductive Move : Session → Stage → Session → Stage → Prop
   | answered {s t : Session} : sameRound s t → Move s .ready t (route t)
   /-- the exit's fit pass -/
   | fit {s t : Session} : ReadyToExit s → sameRound s t → Move s .ready t (.exited (exitAs t))
-  /-- the user's stop, or an outside interruption -/
+  /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
       Move s k t (.exited .withheld)
 
@@ -428,9 +428,9 @@ end ReviewLoop
 The phases run in order. A gate presents its question and ends the turn: silence settles
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work where
 it held. A decision is not a gate: the exit hands it over, and an answer arriving earlier
-re-enters through `route` (`answered`, or `returned` during a pass) and is carried out on the
-next apply pass that may write it. A decision takes the
-user's own answer, except in PR scope where a starting session apart from the driving session
+re-enters through `route` (`reviewed` carries one arriving during the round, `returned` one
+during a pass) and is carried out on the next apply pass that may write it. A decision takes
+the user's own answer, except in PR scope where a starting session apart from the driving session
 holds a delegation Phase 0 rule 4's harvest found reaching it, none assumed
 (`premise/recognition-and-authority.md` §Judgment Across Delegation); a repair resting on a
 value only the user holds, Phase 4 step 2's risk, and the beyond-the-ask batch take theirs even
@@ -446,11 +446,11 @@ session's reading by the recurrence rule's identity: a failed rewrite on a new h
 link, and two reports of one failure on one head are one. That reading is recorded in the state
 file with the invariant, fix predicate, site and loop repair commit, and written as
 `Event.link` under the chain's key; links count across rounds and invocations. A first link is
-repaired as Phase 4 step 3 says for PR scope; a second link is the root-or-local decision, a
-broken loop addition left in the head blocking the merge. The starting session's answer to it,
+repaired as Phase 4 step 3 says for PR scope; from the second link on, a link is the
+root-or-local decision, a broken loop addition left in the head blocking the merge. The starting session's answer to it,
 where Rules' delegation reaches it and no answer has yet settled it, is written as
-`Event.answer` and its record in one update, and a writer acts on it only once `store` records it; one `store` does not take
-goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out
+`Event.answer` and its record in one update, and a writer acts on it only once `store`
+records it; an answer `store` does not take goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out
 like any answer of theirs. A chain verification shows violated again after its answered repair
 landed is spent: its findings go to the exit's decisions for the user's own answer,
 merge-blocking ones flagged.
@@ -505,8 +505,8 @@ in the round, frozen or not.
    and authority order from its own declarations, or that none was found; the user's
    delegation, from their rules or the starting session's brief; for a PR, the state file at
    the path the host reference names, whose outstanding repairs enter round 1 as findings
-   Phase 2 verifies on the current artifact, and whose answered decisions their recorded answer
-   settles where the basis it cites still holds; each `premise/` section a clause
+   Phase 2 verifies on the current artifact, and whose answered decisions, a delegated reply arriving after an
+   earlier exit included, their recorded answer settles where the basis it cites still holds; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
@@ -712,8 +712,7 @@ direction go straight to Phase 2. The loop never merges; the session that starte
 it reads the exit's merge-blocking decisions before it does.
 
 Unreached axes, missing reach reports, and open deferrals remain residual: they force no
-further round and are never reported as clearance. An external interruption supplies no
-clearance evidence.
+further round, are reported beside the clearance and never as reviewed, and set no `FollowUps`.
 
 ### The exit's fit pass
 
@@ -744,7 +743,7 @@ user's answer.
 Present each round's trace and continue without a gate:
 
 ```
-Round k — A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
+Round k — A | B — host / sources in force / scheduled sources → usable returns / stage — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` readings and their basis, and the repairs held for round 2 (round 1, where the sources in force are staged)
 Frozen: outstanding at the previous A round → this round (none before round 1) — next round A (confirmation | shrinking) | B (discharged | stalled | recurred | other judgment | challenge | sources changed) (A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
@@ -770,18 +769,18 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh. For PR scope, each round's trace is also appended to the trace beside the state file.
 
-At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWithFollowUps` or `withheld` as
-`Clearance` defines them — and beside it what ended the loop: its own end, the user's stop, or an
-outside interruption; and, where a review ran: the reviewed head or working-tree state, the
-final round's kind and the sources in force; the open decisions,
-heaviest consequence first, each with its consequence and merge-blocking flag judged afresh
-on the final reviewed artifact, the fit pass's exit decisions among them; the fit pass's
-sheet, settled withdrawals and why the exit stands or is withheld, or that it did not run,
-with no cause; and the accumulated dispositions and residual, standing source limits
-included. Read [exit handover](references/exit-handover.md) before offering durable recording.
+At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWithFollowUps` or
+`withheld` as `Clearance` defines them — and beside it what ended the loop: its own end, the user's
+stop, a stop the procedure makes, or an outside interruption; and, where a review ran: the reviewed
+head or working-tree state, the final round's kind and the sources in force; the open decisions,
+heaviest consequence first, each with its consequence and merge-blocking flag judged afresh on the
+final reviewed artifact, the fit pass's exit decisions among them; the fit pass's sheet, settled
+withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the
+accumulated dispositions and residual, standing source limits included. Read [exit
+handover](references/exit-handover.md) before offering durable recording.
 
-For PR scope, the exit also hands over the PR's reading, and the starting session, or the user
-where none is separate, writes it into the PR: each beyond-the-ask commit with the defect it
-repairs — written on the loop's own reading with the ground that admitted it, or on the user's
+For PR scope, the exit also hands over the PR's reading, and the starting session, or the driving
+session where none is separate, writes it into the PR: each beyond-the-ask commit with the defect
+it repairs — written on the loop's own reading with the ground that admitted it, or on the user's
 answer — apart from the beyond-the-ask work still open as decisions, and the delegated answers.
 Dispositions, chain state and the state file's other contents stay out of the PR body.

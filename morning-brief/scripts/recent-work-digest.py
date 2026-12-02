@@ -21,6 +21,9 @@ Prints one JSON object: {"range", "sessions", "summary"}. Each session, with wha
                `accepted_suggestion` marks a prompt suggestion the user accepted, not typed
   prs          pull requests the session opened or linked, from its pr-link records in range
                (§Rows connecting record)
+  acted_on     its write tool calls in range — an mcp__ tool whose name's first or second word
+               is a write verb (ntfy left out), or `gh pr merge|review|comment N` — as {tool,
+               ids, at}: identifier values only, never the call's body (§Reading owners to read)
   mentions     prs and issues named in its assistant text in range: pointers for a lookup, never
                a connecting record (§Rows)
   closing      its own last assistant text in range, with closing_at: a claim of the session,
@@ -44,6 +47,11 @@ COMMAND_ARGS = re.compile(r'<command-args>(.*?)</command-args>', re.S)
 TURN_TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
+WRITE_VERBS = ('save', 'create', 'update', 'send', 'delete', 'publish', 'edit')
+ID_KEYS = ('id', 'issueId', 'parentId', 'project', 'page_id', 'page_ids', 'parent', 'channel_id',
+           'thread_ts', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId')
+GH_PR = re.compile(r'\bgh pr (merge|review|comment)\s+(\d+)([^;&|\n]*)')
+GH_REPO = re.compile(r'(?:-R|--repo)[ =](\S+)')
 
 
 def parse_time(value):
@@ -80,6 +88,40 @@ def user_turn_text(text):
     if len(text) > TURN_TEXT_LIMIT:
         text = text[:TURN_TEXT_LIMIT // 3] + ' … ' + text[-(TURN_TEXT_LIMIT * 2 // 3):]
     return {'text': text}
+
+
+def acted_on(c):
+    """A write tool call as {tool, ids}: identifier values only, never its body."""
+    name, args = c.get('name') or '', c.get('input')
+    if not isinstance(args, dict):
+        return []
+    if name == 'Bash':
+        out = []
+        for verb, number, rest in GH_PR.findall(args.get('command') or ''):
+            ids = {'number': int(number)}
+            repo = GH_REPO.search(rest)
+            if repo:
+                ids['repo'] = repo.group(1)
+            out.append({'tool': 'gh pr ' + verb, 'ids': ids})
+        return out
+    if not name.startswith('mcp__') or 'ntfy' in name:
+        return []
+    words = re.split(r'[-_]', name.split('__')[-1])
+    if not any(w in WRITE_VERBS for w in words[:2]):
+        return []
+    ids = {}
+    for key in ID_KEYS:
+        value = args.get(key)
+        if isinstance(value, dict):
+            value = {k: v for k, v in value.items()
+                     if (k == 'id' or k.endswith('_id')) and isinstance(v, (str, int))}
+        elif isinstance(value, list):
+            value = [v for v in value if isinstance(v, (str, int))]
+        elif not isinstance(value, (str, int)):
+            value = None
+        if value:
+            ids[key] = value
+    return [{'tool': name, 'ids': ids}]
 
 
 def kind_of(origin):
@@ -129,7 +171,7 @@ def started_by(d, text):
 def digest(path, sid, sources, copied, copied_links, start, end, zone):
     s = {'session': sid, 'cwd': None, 'names': [], 'started_by': None, 'spawned_by': None,
          'parent': None, 'forked_from': None, 'first': None, 'last': None, 'user_turns': [],
-         'prs': set(), 'mentions': {'prs': set(), 'issues': set()},
+         'prs': set(), 'mentions': {'prs': set(), 'issues': set()}, 'acted_on': [],
          'closing': None, 'closing_at': None}
     for via, src in sources:
         if via in EDGE_VIAS:
@@ -194,6 +236,10 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
                     s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
                     s['closing'] = body.strip()[:CLOSING_LIMIT]
                     s['closing_at'] = at(t)
+                elif isinstance(c, dict) and c.get('type') == 'tool_use':
+                    for act in acted_on(c):
+                        act['at'] = at(t)
+                        s['acted_on'].append(act)
         if in_range:
             bounds.append(t)
     if bounds:

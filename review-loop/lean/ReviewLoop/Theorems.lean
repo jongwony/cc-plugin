@@ -28,7 +28,7 @@ instance instNonemptyNoNew : Nonempty (type_of% @NoNew) := ⟨fun _ _ _ => False
 instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False⟩
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
-instance instNonemptyDiverging : Nonempty (type_of% @Diverging) := ⟨fun _ => False⟩
+instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
 instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
@@ -118,23 +118,26 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
     split at hx <;> simp_all
 
 /-- The exit reads the fit pass only through `FitSupportsExit`: it is `converged` exactly where
-    the pass supports the exit and the rounds read `Converged`; `settled` exactly where the pass
-    supports it, the rounds read `Settled` but not `Converged`, and no decision is `Diverging`;
-    `diverged` exactly where the same holds with a `Diverging` decision. That the pass lies outside
-    the round's findings — `Converged` and `Settled` read no judgment of it — is the build-time
-    check at the end of this module. -/
+    the pass supports the exit, the rounds read `Converged`, and no decision blocks the merge;
+    `settled` exactly where the pass supports it, the rounds read `Settled` but not `Converged`,
+    and no decision blocks the merge; `diverged` exactly where the pass supports it, the rounds
+    read `Converged` or `Settled`, and a decision blocks the merge. That the pass lies outside the
+    round's findings — `Converged` and `Settled` read no judgment of it — is the build-time check
+    at the end of this module. -/
 theorem fit_outside_round_findings {s : Session} :
-    (exitAs s = .converged ↔ FitSupportsExit s ∧ Converged s) ∧
-    (exitAs s = .settled ↔ FitSupportsExit s ∧ ¬ Converged s ∧ Settled s ∧ ¬ Diverging s) ∧
-    (exitAs s = .diverged ↔ FitSupportsExit s ∧ ¬ Converged s ∧ Settled s ∧ Diverging s) := by
+    (exitAs s = .converged ↔ FitSupportsExit s ∧ Converged s ∧ ¬ BlocksMerge s) ∧
+    (exitAs s = .settled ↔ FitSupportsExit s ∧ ¬ Converged s ∧ Settled s ∧ ¬ BlocksMerge s) ∧
+    (exitAs s = .diverged ↔ FitSupportsExit s ∧ (Converged s ∨ Settled s) ∧ BlocksMerge s) := by
   unfold exitAs
   by_cases hc : FitSupportsExit s
   · by_cases hC : Converged s
-    · simp [hc, hC]
+    · by_cases hB : BlocksMerge s
+      · simp [hc, hC, hB]
+      · simp [hc, hC, hB]
     · by_cases hS : Settled s
-      · by_cases hD : Diverging s
-        · simp [hc, hC, hS, hD]
-        · simp [hc, hC, hS, hD]
+      · by_cases hB : BlocksMerge s
+        · simp [hc, hC, hS, hB]
+        · simp [hc, hC, hS, hB]
       · simp [hc, hC, hS]
   · simp [hc]
 
@@ -143,15 +146,9 @@ theorem fit_outside_round_findings {s : Session} :
 theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverged) :
     FitSupportsExit s ∧ (Converged s ∨ Settled s) := by
   unfold exitAs at h
-  by_cases hc : FitSupportsExit s
-  · refine ⟨hc, ?_⟩
-    simp only [hc, ite_true] at h
-    by_cases hC : Converged s
-    · exact Or.inl hC
-    · by_cases hS : Settled s
-      · exact Or.inr hS
-      · simp [hC, hS] at h
-  · simp [hc] at h
+  by_cases hq : FitSupportsExit s ∧ (Converged s ∨ Settled s)
+  · exact hq
+  · simp [hq] at h
 
 /-- The withheld exit: where the fit pass does not support the exit, the exit is `notConverged`. -/
 theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .notConverged := by

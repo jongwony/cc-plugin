@@ -466,17 +466,16 @@ def Settled (s : Session) : Prop :=
     interrupted. -/
 axiom FitSupportsExit : Session → Prop
 
-/-- **Your reading**: an open decision records a recurrence after its diagnosed rewrite — the
-    loop's repairs on one site or chain oscillated — and no answer arrived by the loop's end. -/
-axiom Diverging : Session → Prop
+/-- **Your reading**: at the loop's own end, an open decision — a finding's, one the fit pass
+    returned, or a question the loop-start `/inquire` handed back — blocks the merge. -/
+axiom BlocksMerge : Session → Prop
 
 inductive Exit
-  /-- every source clear; the fit pass's exit decisions still go to the user -/
+  /-- clean convergence: every source clear, and no decision blocks the merge -/
   | converged
-  /-- not convergence: the loop ends with its decisions handed to the user -/
+  /-- mergeable, with non-blocking decisions or successor work left -/
   | settled
-  /-- the loop's own end with a `Diverging` decision unanswered — not convergence; the next
-      invocation is where the user's answer, or a fused repair, can settle it -/
+  /-- an open decision blocks the merge -/
   | diverged
   /-- non-convergence, reported with the latest reviewed artifact, later edits, unfinished
       repairs, residuals, and retained decisions -/
@@ -486,10 +485,10 @@ open Classical in
 /-- How any exit is reported: the user's, a stop, or Phase 5's. A qualifying exit needs
     `FitSupportsExit`, which never raises the reading the rounds give. -/
 noncomputable def exitAs (s : Session) : Exit :=
-  if FitSupportsExit s then
-    if Converged s then .converged
-    else if Settled s then (if Diverging s then .diverged else .settled)
-    else .notConverged
+  if FitSupportsExit s ∧ (Converged s ∨ Settled s) then
+    if BlocksMerge s then .diverged
+    else if Converged s then .converged
+    else .settled
   else .notConverged
 
 end ReviewLoop
@@ -692,8 +691,7 @@ requires diagnosis before the loop ends. A still-self-evident incomplete repair 
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
-with it in place, and the loop writes no further fix but goes on with what is settled; left
-unanswered at the loop's end, it makes the exit `diverged`. A contested design decision becomes a
+with it in place, and the loop writes no further fix but goes on with what is settled. A contested design decision becomes a
 decision with the recurrence history. History carries from Phase A into Phase B; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through
 repair or constituted direction, not reviewer suppression.
@@ -783,7 +781,7 @@ runs the pass to report only. The sheet folds into the exit:
 
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag, unless it is one that defeats
-  `FitSupportsExit`; it leaves `Converged` standing even when it blocks the merge;
+  `FitSupportsExit`; one that blocks the merge makes the exit `diverged`;
 - a mismatch settled as another owner's goes to the exit's residual with its owner, and so
   does each place the pass's reach names as not reached;
 - a settled discard is reported as a settled withdrawal;
@@ -826,8 +824,8 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh. For PR scope, each round's trace is also appended to the trace beside the state file.
 
-At every exit, present the exit as `exitAs` reads it — `converged`, `settled`, `diverged` or
-`notConverged` — and what ended it — the loop's own end,
+At every exit, present the exit as `exitAs` reads it — `converged`, `settled` or `diverged` as
+`Exit` defines them, or `notConverged` — and what ended it — the loop's own end,
 the user's stop, or an outside interruption — and, where a review ran: the reviewed head or
 working-tree state, the final round's phase and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh

@@ -17,7 +17,9 @@ session that started it stands where the user stands: each
 gate's question and the exit presentation go to it as a message, and the turn ends at a gate.
 Its reply states whose answer it is — the user's words, or its own judgment; a reply that does
 not say is its own judgment, never the user's, and settles no decision that takes the user's
-own answer. A person who drives the loop directly is addressed directly.
+own answer. A gate's answer is read the same way: the user's words, or the starting session's
+judgment where the user's delegation reaches that gate. A person who drives the loop directly is
+addressed directly.
 
 ## Caller Signature
 
@@ -130,12 +132,12 @@ def entry (designated invokable : List Source) : Entry :=
   | d :: ds, _  => if (d :: ds).all invokable.contains then .use ⟨d, ds⟩ else .ask
 
 /-- **Your reading**: the sources in force — those `entry` settled (`Entry.use`'s, or the one
-    `Entry.relay` names, or the user's answer to `Entry.ask`), as a later turn of the user's has
-    replaced them: a switch offered when a call ended without a usable review, or a correction of
+    `Entry.relay` names, or an answer the gate admits to `Entry.ask`), as a later answer the gate
+    admits has replaced them: a switch offered when a call ended without a usable review, or a correction of
     the designation. Continuing a round without a failed source's review leaves that source in
     force. `none` while no designation exists: `entry` gave `Entry.missing`, or at the initial
     selection no answer to `Entry.ask` has yet named a source. An established designation stays
-    in force until a turn of the user's changes it, a sources gate raised later included. -/
+    in force until an answer the gate admits changes it, a sources gate raised later included. -/
 axiom inForce : Session → Option Sources
 
 /-! ── FINDINGS ── -/
@@ -246,11 +248,6 @@ def Stage.decided : Option Stage → Bool
   | some .spent   => true
   | _             => false
 
-/-- **Your judgment**: this finding blocks the merge, as Phase 3 reads a decision's merge-blocking
-    flag; beyond that reading, a pre-existing defect blocks the merge only where this change exposes
-    or worsens it, and a broken loop addition left in the head blocks it. -/
-axiom BlocksMerge : Session → Finding → Prop
-
 /-- How a finding ends: a verified repair, a drop with its cited basis, or carried with its
     reason — a successor handover or declared residual. -/
 inductive Disposition | applied | dropped | carried
@@ -346,8 +343,8 @@ inductive Answerer
 axiom Delegated : Session → Finding → Prop
 
 open Classical in
-/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a new decision
-    on an answered chain — a link departing from its answer included — a spent chain, a batch
+/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a finding at
+    the `answered`, `departs` or `spent` stage, a batch
     candidate, and any decision no delegation reaches take the user's own answer; every other
     decision may be answered under delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
@@ -719,8 +716,7 @@ scope only); where it gives
 the repairs that do not depend on it go on meanwhile. A person driving the loop directly answers
 as the user. When the loop
 records a decision `answerer` makes delegable, the driving session sends it to the starting
-session as a message and goes on without a gate; the answer is carried out on the next apply pass
-that may write it. Where no separate
+session as a message and goes on without a gate. Where no separate
 starting session exists — the driving session is the session the user invoked the loop in, or
 the user drives it directly — there is no one to delegate to: the decision is the user's and goes
 to the exit's decisions, and the driving session never answers its own delegable decision. An
@@ -740,7 +736,7 @@ it; only a `loopIntroduced` finding adds a link, and a defect is counted once. `
 a finding stands on its chain. A first link is repaired by the ordinary `handling`, through Phase
 4 step 3. A second link is the root-or-local decision: remove the first addition with the
 machinery grown around it, or add the next case; it carries its merge consequence
-(`BlocksMerge`). The starting session may answer that decision
+as Phase 3 reads it. The starting session may answer that decision
 once per chain (`Event.answer`). Once a chain's decision is answered, by the starting session or
 the user, the answer settles a finding within the answered direction — the answered finding
 itself, or a link the direction takes in before the answer's repair lands — and it is repaired
@@ -759,8 +755,10 @@ links, its answers and whether it is spent; the user's decisions in their own wo
 delegated answers with their provenance; the open decisions and outstanding repairs; and a pointer
 to each finding's evidence and provenance. A later invocation reads it through Phase 0's `/inquire`
 harvest, which also finds other sessions on the PR and state left behind. The starting
-session's answer to a chain's second-link decision, whatever its disposition, is written to the
-file atomically when it is given, and before any writer that acts on it is dispatched.
+session's answer to a chain's second-link decision, whatever its disposition, and the user's batch
+are written to the file atomically when given, and before any writer that acts on them is
+dispatched; a batch answered between invocations is written by the next invocation's driving
+session, as its `/inquire` harvest finds it.
 
 ### Scope beyond the ask
 
@@ -771,8 +769,9 @@ direction, the PR's purpose or a mandated sweep admits is in the ask. Beyond-the
 may ride along while in-scope work is still landing. Once only beyond-the-ask work would keep the PR
 open, the loop writes none of it that does not block the merge: those
 candidates are decisions for the user (`BatchCandidate`). The user's answer picks the batch, by
-default between invocations; an answer given while the loop runs is carried out in it.
-Merge-blocking beyond-the-ask work keeps ordinary handling.
+default between invocations; an answer given while the loop runs is carried out in it. Once the
+batch is answered, beyond-the-ask work outside it that does not block the merge is verified and
+carried to successor work. Merge-blocking beyond-the-ask work keeps ordinary handling.
 
 ### Phase A and Phase B
 
@@ -782,8 +781,7 @@ are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
 Phase A works down the frozen set `Round` describes; the frozen set decides only how long A
 runs. An A round handles every finding it verifies as a B round does, and its apply pass writes
-every repair settled in the round: frozen repairs, other findings `handling` applies, and
-answers that arrived since the last pass.
+every repair settled in the round, frozen or not.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -934,16 +932,18 @@ one direction, not a repair either reading settles.
 Each decision carries its consequence — who would act on the wrong answer, how soon,
 and what could take it back — and whether it blocks the merge: it does where merging with
 that wrong answer would carry it to the running service, its users, or the sessions that
-load a changed rule or skill.
+load a changed rule or skill. A pre-existing defect blocks the merge only where this change
+exposes or worsens it, and a broken loop addition left in the head blocks it.
 
 Before `handling` classifies a surviving finding, read whether its repair is needed at all.
 A finding whose ask a settled decision or the declared scope already places outside the
 contract is dropped as `settled` reads it, citing that decision; one whose failure an existing
-rule already prevents is refuted, citing the rule; one that shows only something unstated
+rule already prevents is dropped, that rule its cited basis; one that shows only something unstated
 grounds no repair and is dropped on that basis. A finding that is no chain's link and answers a
 problem an earlier addition created, where a citable ground settles that the addition computed
 what the contract leaves to judgment, is repaired by removing the addition with the machinery
-grown around it, not by adding the next case; where nothing settles that, the choice between the
+grown around it, not by adding the next case — beyond-the-ask work admitted through `Licensed`,
+in its own commit, where the addition is on the pre-existing side; where nothing settles that, the choice between the
 two is the plan-level root-or-local judgment. A chain's link follows §Chains: its first link is
 re-derived by Phase 4 step 3, which may itself remove the earlier addition, and its second link
 is the root-or-local decision, where removal is a direction the decision may take. What survives grounds a repair through the consequence it verified: the least text that
@@ -978,7 +978,8 @@ what this unit carries. A rising count changes neither the criterion nor source 
 ### Phase 4 — Apply and check the bundle
 
 An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
-round 1 where `challenge` holds; otherwise the round goes to Phase 5.
+round 1 where `challenge` holds, whose settled repairs round 2's apply pass writes; otherwise the
+round goes to Phase 5.
 
 For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 
@@ -1005,7 +1006,7 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
 2. Risk is separate from Mechanical/Judgment classification. Route substrate actions
    to host permissions; an unsettled epistemic risk in a repair (`RiskOpen`) is a decision
    on applying, deferring or dropping it, for the user's own answer. That repair waits
-   unwritten; the other sites are written as the preamble's `Site.writable` says.
+   unwritten.
    A defer or drop answer blocks the edit if it is not yet written.
 3. In PR scope, a chain's first link is repaired by re-deriving the clause once from the
    original obligation the chain's invariant serves, with the chain's history in the writer's
@@ -1025,7 +1026,7 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
    shows an answered chain's invariant violated before the answer's repair lands is a violation
    the repair takes in within the answered direction, or, where it needs another direction,
    a live judgment returned to Phase 3. What a pass that returns early leaves uncommitted,
-   `EditedSinceReview` and the exit fit pass's snapshot catch. Record unavailable checks
+   `EditedSinceReview` and the exit's `/contextualize`, which reads the checkout, find. Record unavailable checks
    with their reason and consequence for confidence.
 5. After the checks, including explicit unavailable-check limits, the writer commits to
    the settled landing for PR scope and pushes where that landing has a remote, then
@@ -1132,8 +1133,7 @@ the snapshot before and after it, or that the pass did not run — and the accum
 dispositions and residual, including standing source limits. Read [exit handover](references/exit-handover.md) before
 offering durable recording.
 
-At every exit, the delegated answers go out listed apart from the user's own answers, each
-recorded as the Rules say. For PR scope, the exit also hands the starting session
+For PR scope, the exit hands the starting session, or the user where none is separate,
 what the user reads in the PR's reading: the beyond-the-ask commits, each with the defect it
 repairs, and those delegated answers. Finding dispositions, chain state, counts and the state
 file's other contents stay out of the PR body and PR comments; what reaches the reviewer is

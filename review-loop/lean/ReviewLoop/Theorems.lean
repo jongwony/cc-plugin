@@ -30,7 +30,6 @@ instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => f
 instance instNonemptyFit : Nonempty (type_of% @fit) := ⟨fun _ => .notRun⟩
 instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 instance instNonemptyStage : Nonempty (type_of% @stage) := ⟨fun _ _ => none⟩
-instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ _ => False⟩
 instance instNonemptyBatchCandidate : Nonempty (type_of% @BatchCandidate) := ⟨fun _ _ => False⟩
 instance instNonemptyUserHeld : Nonempty (type_of% @UserHeld) := ⟨fun _ _ => False⟩
 instance instNonemptyRiskOpen : Nonempty (type_of% @RiskOpen) := ⟨fun _ _ => False⟩
@@ -206,8 +205,7 @@ theorem decided_stage_decides {s : Session} {f : Finding}
     (hn : settled s f = none) : handling s f = .decide := by
   rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
 
-/-- A decision on an answered chain, a link departing from its answer, and a spent chain's
-    finding take the user's own answer. -/
+/-- A finding at the `answered`, `departs` or `spent` stage takes the user's own answer. -/
 theorem chain_stage_takes_user {s : Session} {f : Finding}
     (h : stage s f = some .answered ∨ stage s f = some .departs ∨ stage s f = some .spent) :
     answerer s f = .user := by

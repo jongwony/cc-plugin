@@ -6,52 +6,57 @@ Usage: recent-work-digest.py <start-iso> <end-iso> [projects-dir]
   projects-dir        default: $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects.
 Exit 2 on bad arguments; exit 3 when projects-dir cannot be read (no transcripts, not "no activity").
 
-Prints one JSON object: {"range", "sessions", "summary"}. Each session, with what reads it
-(recent-work.md):
-  session, cwd
-  names        every title and agent name the session carried, oldest first (§Page node; matching
-               a spawn line's parent name)
-  started_by   person | session | scheduled | sdk (§Rows session counts by kind)
-  spawned_by   the parent name its spawn line gives (§Page edge)
-  parent       the parent session id its launch record gives (§Page edge where no spawn line names one)
+Prints one JSON object: {"range", "sessions", "summary"}. The digest judges nothing: it carries
+records with their provenance, and recent-work.md §Reading judges. Each session, with what reads it:
+  session
+  cwds         every working directory in range (§Reading repositories)
+  names        every title and agent name the session carried, oldest first (§Page spawn-line match)
+  derived      [{via, id}] every session it derives from (§Reading how it began)
+  parent       the launch or subprocess parent its derived-from record gives (§Page edge)
   forked_from  the session it was forked from (§Rows fork header)
-  first, last  its first and last own event in range (§Page node times)
-  user_turns   in range, candidates for the user's words (§Reading quotation): text, or a slash
-               command's name and arguments; `queued` marks a message sent mid-turn;
-               `accepted_suggestion` marks a prompt suggestion the user accepted, not typed
-  prs          pull requests the session opened or linked, from its pr-link records in range
-               (§Rows connecting record)
-  acted_on     its write tool calls in range — an mcp__ tool whose name's first or second word
-               is a write verb (ntfy left out), or `gh pr merge|review|comment N` — as {tool,
-               ids, at}: identifier values only, never the call's body (§Reading owners to read)
-  mentions     prs and issues named in its assistant text in range: pointers for a lookup, never
-               a connecting record (§Rows)
-  closing      its own last assistant text in range, with closing_at: a claim of the session,
-               never a verified fact (§Reading "세션 보고 HH:MM")
-Records a fork or another derived session copies from its source are left out of every field.
+  spawned_by   the parent name the spawn header at its first prompt's start gives (§Page edge)
+  first, last  its earliest and latest own event in range (§Page node times)
+  user_turns   candidate turns in range (§Reading whose words): text, or a slash command's name and
+               arguments, with at, origin, promptSource, entrypoint, isMeta, turnOrigin, and the
+               marks queued (sent mid-turn) and launch_prompt (a launcher or another session wrote it)
+  prs          pull requests from its pr-link records in range (§Rows connecting record)
+  calls        [{tool, ids, at, ok, created}] every tool call in range that carries identifiers, reads
+               included — an mcp__ call by its identifier keys, a `gh pr` command by number, URL and
+               repo; ok is the paired result's outcome; created holds identifier keys a create's result
+               returns. Identifier values only, never a call's body (§Reading whether a call acted)
+  mentions     prs and issues named in its assistant text in range: pointers for a lookup (§Reading)
+  errors       [{kind, at}] API error records in range, and ended_with_error when the last in-range
+               event is one (§Reading stopped runs)
+  closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
+               session, never a verified fact (§Reading "세션 보고 HH:MM")
+Records a session copies from a session it derives from are left out of every field.
+summary.unreadable counts transcript files and folders that could not be read (§Reading coverage).
 Standard library only. Reads; writes nothing.
 """
 import datetime
-import glob
 import json
 import os
 import re
+import shlex
 import sys
 import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 ISSUE = re.compile(r'\b([A-Z][A-Z0-9]{1,6})-(\d{1,6})\b')
-SPAWN = re.compile(r'You were spawned by `([^`]+)`')
+SPAWN = re.compile(r'\A\s*You were spawned by (?:`([^`\n]+)`|([^\n`]*?\[\w+\])|([^\n`]+?)\.(?:\s|$))')
 COMMAND = re.compile(r'<command-name>\s*/?([^<]+?)\s*</command-name>')
 COMMAND_ARGS = re.compile(r'<command-args>(.*?)</command-args>', re.S)
-TURN_TEXT_LIMIT = 400
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
+TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
+CREATED_LIST_ITEMS = 3
 EDGE_VIAS = ('launch', 'subprocess')
-WRITE_VERBS = ('save', 'create', 'update', 'send', 'delete', 'publish', 'edit')
-ID_KEYS = ('id', 'issueId', 'parentId', 'project', 'page_id', 'page_ids', 'parent', 'channel_id',
-           'thread_ts', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId')
-GH_PR = re.compile(r'\bgh pr (merge|review|comment)\s+(\d+)([^;&|\n]*)')
-GH_REPO = re.compile(r'(?:-R|--repo)[ =](\S+)')
+NOT_THE_USER = ('peer', 'task-notification', 'system')
+ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId', 'project',
+           'page_id', 'page_ids', 'parent', 'channel_id', 'thread_ts', 'message_ts', 'thread_id',
+           'threadId', 'draft_id', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId',
+           'url')
+SEPARATORS = (';', '&&', '||', '|', '&')
 
 
 def parse_time(value):
@@ -77,51 +82,123 @@ def text_of(content):
     return None
 
 
-def user_turn_text(text):
+def head_tail(text, limit):
+    text = text.strip()
+    if len(text) > limit:
+        text = text[:limit // 3] + ' … ' + text[-(limit * 2 // 3):]
+    return text
+
+
+def turn_text(text):
     """A slash command keeps its name and arguments; other text is kept as typed."""
     name = COMMAND.search(text)
     if name:
         args = COMMAND_ARGS.search(text)
         return {'command': name.group(1).strip(),
-                'args': (args.group(1).strip() if args else '')[:TURN_TEXT_LIMIT]}
-    text = text.strip()
-    if len(text) > TURN_TEXT_LIMIT:
-        text = text[:TURN_TEXT_LIMIT // 3] + ' … ' + text[-(TURN_TEXT_LIMIT * 2 // 3):]
-    return {'text': text}
+                'args': head_tail(args.group(1) if args else '', TEXT_LIMIT)}
+    return {'text': head_tail(text, TEXT_LIMIT)}
 
 
-def acted_on(c):
-    """A write tool call as {tool, ids}: identifier values only, never its body."""
+def id_value(value):
+    if isinstance(value, dict):
+        value = {k: v for k, v in value.items()
+                 if (k == 'id' or k.endswith('_id')) and isinstance(v, (str, int))}
+    elif isinstance(value, list):
+        value = [v for v in value if isinstance(v, (str, int))]
+    elif not isinstance(value, (str, int)) or isinstance(value, bool):
+        value = None
+    return value or None
+
+
+def id_keys(obj):
+    ids = {}
+    if isinstance(obj, dict):
+        for key in ID_KEYS:
+            value = id_value(obj.get(key))
+            if value:
+                ids[key] = value
+    return ids
+
+
+def result_ids(content):
+    """Identifier keys a result returns: its top level and one level down, lists to a few items."""
+    if isinstance(content, list):
+        text = ' '.join(x.get('text', '') for x in content
+                        if isinstance(x, dict) and x.get('type') == 'text')
+    else:
+        text = content if isinstance(content, str) else None
+    try:
+        obj = json.loads(text) if text else None
+    except ValueError:
+        return {}
+    if isinstance(obj, str):
+        try:
+            obj = json.loads(obj)
+        except ValueError:
+            return {}
+    if not isinstance(obj, dict):
+        return {}
+    out = id_keys(obj)
+    for key, value in obj.items():
+        nested = []
+        if isinstance(value, dict):
+            nested = [value]
+        elif isinstance(value, list):
+            nested = [v for v in value[:CREATED_LIST_ITEMS] if isinstance(v, dict)]
+        found = [ids for ids in (id_keys(v) for v in nested) if ids]
+        if found:
+            out[key] = found if len(found) > 1 else found[0]
+    return out
+
+
+def gh_calls(command):
+    """`gh pr <sub>` from each command segment that starts with it: number, URL and repo only."""
+    command = HEREDOC.sub('', command or '').replace('\n', ' ; ')
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return []
+    segments, current = [], []
+    for tok in tokens:
+        if tok in SEPARATORS:
+            segments.append(current)
+            current = []
+        else:
+            current.append(tok)
+    segments.append(current)
+    out = []
+    for seg in segments:
+        while seg and (re.match(r'^\w+=', seg[0]) or seg[0] in ('env', 'command')):
+            seg = seg[1:]
+        if len(seg) < 3 or seg[:2] != ['gh', 'pr']:
+            continue
+        ids = {}
+        for i, tok in enumerate(seg[3:], 3):
+            url = PR.search(tok)
+            if url and 'number' not in ids:
+                ids['repo'], ids['number'] = url.group(1), int(url.group(2))
+            elif tok.isdigit() and 'number' not in ids and seg[i - 1] not in ('-R', '--repo'):
+                ids['number'] = int(tok)
+            elif tok in ('-R', '--repo') and i + 1 < len(seg):
+                ids['repo'] = seg[i + 1]
+            elif tok.startswith('--repo='):
+                ids['repo'] = tok.split('=', 1)[1]
+        out.append({'tool': 'gh pr ' + seg[2], 'ids': ids})
+    return out
+
+
+def tool_calls(c):
+    """A tool call as [{tool, ids}] where it carries identifiers; nothing else of it is read."""
     name, args = c.get('name') or '', c.get('input')
     if not isinstance(args, dict):
         return []
     if name == 'Bash':
-        out = []
-        for verb, number, rest in GH_PR.findall(args.get('command') or ''):
-            ids = {'number': int(number)}
-            repo = GH_REPO.search(rest)
-            if repo:
-                ids['repo'] = repo.group(1)
-            out.append({'tool': 'gh pr ' + verb, 'ids': ids})
-        return out
-    if not name.startswith('mcp__') or 'ntfy' in name:
-        return []
-    words = re.split(r'[-_]', name.split('__')[-1])
-    if not any(w in WRITE_VERBS for w in words[:2]):
-        return []
-    ids = {}
-    for key in ID_KEYS:
-        value = args.get(key)
-        if isinstance(value, dict):
-            value = {k: v for k, v in value.items()
-                     if (k == 'id' or k.endswith('_id')) and isinstance(v, (str, int))}
-        elif isinstance(value, list):
-            value = [v for v in value if isinstance(v, (str, int))]
-        elif not isinstance(value, (str, int)):
-            value = None
-        if value:
-            ids[key] = value
-    return [{'tool': name, 'ids': ids}]
+        return gh_calls(args.get('command'))
+    if name.startswith('mcp__'):
+        return [{'tool': name, 'ids': id_keys(args)}]
+    return []
 
 
 def kind_of(origin):
@@ -156,22 +233,27 @@ def index(path):
     return sid, sources, uuids, links
 
 
-def started_by(d, text):
-    """How a session began, read from its first own prompt record."""
-    if d.get('turnOrigin') == 'scheduled':
-        return 'scheduled', None
-    spawn = SPAWN.search(text[:400]) if text else None
-    if spawn:
-        return 'session', spawn.group(1)
-    if d.get('entrypoint') == 'sdk-cli':
-        return 'sdk', None
-    return 'person', None
+def candidate(d, text, origin, when):
+    """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
+    turn = turn_text(text)
+    turn['at'] = when
+    turn['origin'] = origin
+    for key in ('promptSource', 'entrypoint', 'turnOrigin'):
+        if d.get(key) is not None:
+            turn[key] = d[key]
+    if d.get('isMeta'):
+        turn['isMeta'] = True
+    if d.get('promptSource') == 'queued':
+        turn['queued'] = True
+    return turn
 
 
 def digest(path, sid, sources, copied, copied_links, start, end, zone):
-    s = {'session': sid, 'cwd': None, 'names': [], 'started_by': None, 'spawned_by': None,
-         'parent': None, 'forked_from': None, 'first': None, 'last': None, 'user_turns': [],
-         'prs': set(), 'mentions': {'prs': set(), 'issues': set()}, 'acted_on': [],
+    s = {'session': sid, 'cwds': [], 'names': [],
+         'derived': [{'via': via, 'id': src} for via, src in sources],
+         'parent': None, 'forked_from': None, 'spawned_by': None, 'first': None, 'last': None,
+         'user_turns': [], 'prs': set(), 'calls': [],
+         'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'ended_with_error': False,
          'closing': None, 'closing_at': None}
     for via, src in sources:
         if via in EDGE_VIAS:
@@ -182,12 +264,12 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
     def at(t):
         return datetime.datetime.fromtimestamp(t, zone).isoformat(timespec='minutes')
 
-    first_prompt_seen, bounds = False, []
+    first_prompt_seen, bounds, last_event = False, [], None
+    pending, seen_calls = {}, {}
     for d in records(path):
         if d.get('type') == 'derived-from' or d.get('uuid') in copied:
             continue
         kind = d.get('type')
-        s['cwd'] = s['cwd'] or d.get('cwd')
         if kind in ('custom-title', 'agent-name', 'ai-title'):
             name = d.get('customTitle') or d.get('agentName') or d.get('aiTitle')
             if name and name not in s['names']:
@@ -196,57 +278,114 @@ def digest(path, sid, sources, copied, copied_links, start, end, zone):
         ts = parse_time(d.get('timestamp'))
         t = ts.timestamp() if ts else None
         in_range = t is not None and start <= t < end
+        if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
+            s['cwds'].append(d['cwd'])
+        error = None
         if kind == 'pr-link':
             key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
-            if key in copied_links:
-                continue
-            if in_range and d.get('prRepository') and d.get('prNumber'):
+            if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
                 s['prs'].add('{}#{}'.format(d['prRepository'], d['prNumber']))
+        elif kind == 'system' and d.get('subtype') == 'api_error':
+            error = 'api_error'
         elif kind == 'user':
-            text = text_of(d.get('message', {}).get('content'))
+            content = d.get('message', {}).get('content')
+            if isinstance(content, list):
+                for x in content:
+                    if isinstance(x, dict) and x.get('type') == 'tool_result':
+                        for call in pending.pop(x.get('tool_use_id'), []):
+                            call['ok'] = not x.get('is_error')
+                            if call.pop('create', None):
+                                ids = result_ids(x.get('content'))
+                                if ids:
+                                    call['created'] = ids
+            text = text_of(content)
             origin = kind_of(d.get('origin'))
-            if not first_prompt_seen and text is not None and origin in ('human', None) and (
-                    not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
+            if text is None or origin in NOT_THE_USER:
+                pass
+            elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                 first_prompt_seen = True
-                s['started_by'], s['spawned_by'] = started_by(d, text)
-                if s['spawned_by']:
-                    text = None
-            if (text is not None and in_range and origin == 'human'
-                    and d.get('entrypoint') != 'sdk-cli'):
-                turn = user_turn_text(text)
-                turn['at'] = at(t)
-                if d.get('promptSource') == 'suggestion_accepted':
-                    turn['accepted_suggestion'] = True
-                s['user_turns'].append(turn)
+                spawn = SPAWN.match(text)
+                if spawn:
+                    s['spawned_by'] = next(g for g in spawn.groups() if g).strip()
+                if in_range:
+                    turn = candidate(d, text, origin, at(t))
+                    if spawn or s['parent']:
+                        turn['launch_prompt'] = True
+                    s['user_turns'].append(turn)
+            elif in_range and not d.get('isMeta'):
+                s['user_turns'].append(candidate(d, text, origin, at(t)))
         elif kind == 'attachment':
             a = d.get('attachment')
             if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
                     and kind_of(a.get('origin')) == 'human'):
                 text = text_of(a.get('prompt'))
                 if text and text.strip():
-                    turn = user_turn_text(text)
+                    turn = turn_text(text)
                     turn['at'] = at(t)
+                    turn['origin'] = 'human'
                     turn['queued'] = True
                     s['user_turns'].append(turn)
         elif kind == 'assistant' and in_range:
+            if d.get('isApiErrorMessage'):
+                error = str(d.get('error') or 'api_error')
             for c in d.get('message', {}).get('content', []) or []:
-                if isinstance(c, dict) and c.get('type') == 'text' and c.get('text', '').strip():
+                if not isinstance(c, dict):
+                    continue
+                if c.get('type') == 'text' and c.get('text', '').strip() and not error:
                     body = c['text']
                     s['mentions']['prs'].update('{}#{}'.format(r, n) for r, n in PR.findall(body))
                     s['mentions']['issues'].update('{}-{}'.format(k, n) for k, n in ISSUE.findall(body))
-                    s['closing'] = body.strip()[:CLOSING_LIMIT]
+                    s['closing'] = head_tail(body, CLOSING_LIMIT)
                     s['closing_at'] = at(t)
-                elif isinstance(c, dict) and c.get('type') == 'tool_use':
-                    for act in acted_on(c):
-                        act['at'] = at(t)
-                        s['acted_on'].append(act)
+                elif c.get('type') == 'tool_use':
+                    for call in tool_calls(c):
+                        if call['tool'].startswith('mcp__') and not call['ids']:
+                            call['create'] = True
+                        call['at'], call['ok'] = at(t), None
+                        pending.setdefault(c.get('id'), []).append(call)
+                        s['calls'].append(call)
+        if error and in_range:
+            s['errors'].append({'kind': error, 'at': at(t)})
         if in_range:
             bounds.append(t)
+            if kind in ('user', 'assistant', 'system', 'attachment', 'pr-link'):
+                last_event = (t, bool(error))
+    calls = []
+    for call in s['calls']:
+        call.pop('create', None)
+        if not (call['ids'] or call.get('created') or call['tool'].startswith('gh pr')):
+            continue
+        key = (call['tool'], json.dumps(call['ids'], sort_keys=True),
+               json.dumps(call.get('created'), sort_keys=True), call['ok'])
+        if key not in seen_calls:
+            seen_calls[key] = call
+            calls.append(call)
+    s['calls'] = calls
     if bounds:
         s['first'], s['last'] = at(min(bounds)), at(max(bounds))
+    s['ended_with_error'] = bool(last_event and last_event[1])
     s['prs'] = sorted(s['prs'])
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
     return s
+
+
+def transcripts(root):
+    """{session id: path} for every transcript under root, and the folders that could not be listed."""
+    paths, unreadable = {}, 0
+    try:
+        folders = list(os.scandir(root))
+    except OSError:
+        return paths, 1
+    for folder in folders:
+        try:
+            if not folder.is_dir():
+                continue
+            for entry in os.scandir(folder.path):
+                if entry.name.endswith('.jsonl') and entry.is_file():
+                    paths[entry.name[:-len('.jsonl')]] = entry.path
+        except OSError:
+            unreadable += 1
+    return paths, unreadable
 
 
 def main(argv):
@@ -265,40 +404,52 @@ def main(argv):
     if not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
         print('projects dir not readable: ' + root, file=sys.stderr)
         return 3
-    indexed, scanned, unreadable = {}, 0, 0
-    for path in glob.glob(os.path.join(root, '*', '*.jsonl')):
+    paths, unreadable = transcripts(root)
+    indexed, scanned = {}, 0
+
+    def load(sid):
+        nonlocal unreadable, scanned
+        if sid not in indexed:
+            try:
+                indexed[sid] = index(paths[sid])[1:]
+                scanned += os.stat(paths[sid]).st_size
+            except OSError:
+                unreadable += 1
+                indexed[sid] = None
+        return indexed[sid]
+
+    active = []
+    for sid, path in paths.items():
         try:
-            st = os.stat(path)
-            if st.st_mtime < start:
+            if os.stat(path).st_mtime < start:
                 continue
-            sid, sources, uuids, links = index(path)
         except OSError:
             unreadable += 1
             continue
-        scanned += st.st_size
-        indexed[sid] = (path, sources, uuids, links)
+        if load(sid):
+            active.append(sid)
     sessions = []
-    for sid, (path, sources, _, _) in indexed.items():
+    for sid in active:
+        sources = indexed[sid][0]
         copied, copied_links = set(), set()
         for _, src in sources:
-            if src in indexed:
-                copied |= indexed[src][2]
-                copied_links |= indexed[src][3]
+            got = load(src) if src in paths else None
+            if got:
+                copied |= got[1]
+                copied_links |= got[2]
         try:
-            s = digest(path, sid, sources, copied, copied_links, start, end, zone)
+            s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
         except OSError:
             unreadable += 1
             continue
         if s['first']:
             sessions.append(s)
-    counts = {}
-    for s in sessions:
-        counts[s['started_by'] or 'unknown'] = counts.get(s['started_by'] or 'unknown', 0) + 1
     sessions.sort(key=lambda s: s['first'])
     json.dump({'range': [argv[1], argv[2]], 'sessions': sessions,
-               'summary': {'projects_dir': root, 'sessions': len(sessions), 'by_start': counts,
+               'summary': {'projects_dir': root, 'sessions': len(sessions),
                            'user_turns': sum(len(s['user_turns']) for s in sessions),
-                           'bytes_scanned': scanned, 'unreadable_files': unreadable,
+                           'calls': sum(len(s['calls']) for s in sessions),
+                           'bytes_scanned': scanned, 'unreadable': unreadable,
                            'seconds': round(time.time() - started, 1)}},
               sys.stdout, ensure_ascii=False, indent=1)
     return 0

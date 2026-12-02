@@ -205,11 +205,11 @@ theorem decided_stage_decides {s : Session} {f : Finding}
     (hn : settled s f = none) : handling s f = .decide := by
   rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
 
-/-- A finding at the `answered`, `departs` or `spent` stage takes the user's own answer. -/
+/-- A finding at the `departs` or `spent` stage takes the user's own answer. -/
 theorem chain_stage_takes_user {s : Session} {f : Finding}
-    (h : stage s f = some .answered ∨ stage s f = some .departs ∨ stage s f = some .spent) :
+    (h : stage s f = some .departs ∨ stage s f = some .spent) :
     answerer s f = .user := by
-  rcases h with h | h | h <;> simp [answerer, h]
+  rcases h with h | h <;> simp [answerer, h]
 
 /-- A decision no delegation reaches takes the user's own answer. -/
 theorem undelegated_takes_user {s : Session} {f : Finding} (h : ¬ Delegated s f) :

@@ -15,11 +15,10 @@ reads the driving host's reference before starting it; that reference names how 
 is started. That session is the driving session. The
 session that started it stands where the user stands: each
 gate's question and the exit presentation go to it as a message, and the turn ends at a gate.
-Its reply states whose answer it is — the user's words, or its own judgment; a reply that does
-not say is its own judgment, never the user's, and settles no decision that takes the user's
-own answer. A gate's answer is read the same way: the user's words, or the starting session's
-judgment where the user's delegation reaches that gate. A person who drives the loop directly is
-addressed directly.
+The driving session reads each reply whole against the accumulated context for whose answer
+it carries — the user's words, or the starting session's judgment; where it is unclear whether a
+reply carries the user's words for a gate or a decision that takes the user's own answer, that
+gate or decision stays open. A person who drives the loop directly is addressed directly.
 
 ## Caller Signature
 
@@ -254,8 +253,7 @@ inductive Disposition | applied | dropped | carried
 
 /-- **Your reading**: the disposition a citable ground already settles for this finding — the
     user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found,
-    citable precedent, or an answer `answerer` admitted to the finding's decision as that decision
-    stood when the answer was given; the user's batch answer settles beyond-the-ask work outside
+    citable precedent, or an answer `answerer` admits to the finding's decision; the user's batch answer settles beyond-the-ask work outside
     the batch that does not block the merge as `carried` — or `none`. A finding whose `stage` is `second`, `departs` or
     `spent`, and a batch candidate, is settled only by such an answer. A ground that
     settles `applied` settles that the finding is repaired; it settles the repair's shape and its
@@ -273,7 +271,8 @@ inductive Class
   /-- Constitution: materially different repair trajectories (withholding a whole carrier, where
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
       unentrusted scope decisions, or a repair whose Mechanical diagnosis a recurrence after
-      its diagnosed rewrite has discredited -/
+      its diagnosed rewrite has discredited; different shapes within a direction an answer or
+      another ground settled are not such trajectories -/
   | judgment
 
 /-- **Your judgment** of a surviving finding that is to be repaired or whose disposition nothing
@@ -345,12 +344,10 @@ axiom Delegated : Session → Finding → Prop
 
 open Classical in
 /-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a finding at
-    the `answered`, `departs` or `spent` stage, a batch
-    candidate, and any decision no delegation reaches take the user's own answer; every other
-    decision may be answered under delegation. -/
+    the `departs` or `spent` stage, a batch candidate, and any decision no delegation reaches take
+    the user's own answer; every other decision may be answered under delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
-  if UserHeld s f ∨ RiskOpen s f ∨ stage s f = some .answered ∨ stage s f = some .departs ∨
-    stage s f = some .spent ∨
+  if UserHeld s f ∨ RiskOpen s f ∨ stage s f = some .departs ∨ stage s f = some .spent ∨
     BatchCandidate s f ∨ ¬ Delegated s f then .user else .delegable
 
 /-! ── APPLY SITES ── -/
@@ -614,7 +611,7 @@ inductive FitItem
       no longer relied on. `relied`: the qualifying reading rested on the withdrawn result. -/
   | discarded (relied : Bool)
   /-- a premise of the exit shown false — a source reviewed the wrong range, say, or an in-loop
-      repair left unwritten: one the loop's own `handling` or an answer `answerer` admitted settled,
+      repair left unwritten: one the loop's own `handling` or an answer `answerer` admits settled,
       writable now.
       Every other adaptation the pass's evidence settles is a `decision`. -/
   | premiseFalse
@@ -1005,10 +1002,10 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
    it; a new unscreened site returns for screening. Sweep matching sites in this apply
    pass within the settled scope, reporting expansion.
 2. Risk is separate from Mechanical/Judgment classification. Route substrate actions
-   to host permissions; an unsettled epistemic risk in a repair (`RiskOpen`) is a decision
-   on applying, deferring or dropping it, for the user's own answer. That repair waits
-   unwritten.
-   A defer or drop answer blocks the edit if it is not yet written.
+   to host permissions. In PR scope, an unsettled epistemic risk in a repair (`RiskOpen`) is a
+   decision on applying, deferring or dropping it, for the user's own answer, and that repair
+   waits unwritten; in working-tree scope, it goes to the user for apply, defer, or drop as a
+   gate. A defer or drop answer blocks the edit if it is not yet written.
 3. In PR scope, a chain's first link is repaired by re-deriving the clause once from the
    original obligation the chain's invariant serves, with the chain's history in the writer's
    hand, rather than by patching the link alone. In working-tree scope, repeated fix-induced
@@ -1114,7 +1111,8 @@ Fit: the exit's fit pass where one ran — its sheet, snapshot before → after,
 ```
 
 Each verified finding carries base provenance; an applied fix also carries its predicate
-and sweep side effects. Carry the loop's check artifact, evidence, unexercised limits,
+and sweep side effects, and, where the ground that settled it left the shape open, the shape
+chosen and the alternative set aside. Carry the loop's check artifact, evidence, unexercised limits,
 and unavailable-check reasons with that repair's Relay/Decisions entry; keep this loop-side
 evidence distinct from the source-reported `Exercised` line. Assign exactly one
 Relay/Decisions home: Decisions where `handling` recorded one, a Phase 4 step 2 risk
@@ -1135,7 +1133,8 @@ dispositions and residual, including standing source limits. Read [exit handover
 offering durable recording.
 
 For PR scope, the starting session, or the user where none is separate, writes the PR's reading
-at the exit from what the exit hands it: the beyond-the-ask commits, each with the defect it
-repairs, and the delegated answers. Finding dispositions, chain state, counts and the state
+at the exit from what the exit hands it: the beyond-the-ask commits the loop wrote on its own
+reading, each with the defect it repairs and the ground that admitted it, listed apart from the
+beyond-the-ask work handed over as decisions, and the delegated answers. Finding dispositions, chain state, counts and the state
 file's other contents stay out of the PR body and PR comments; what reaches the reviewer is
 Phase 0 rule 4's.

@@ -163,7 +163,7 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   | reviewed _ _ _ _ => exact absurd hu.symm (route_live _ _)
   | landed _ _ _ => cases hu
   | returned _ => exact absurd hu.symm (route_live _ _)
-  | answered _ _ => exact absurd hu.symm (route_live _ _)
+  | answered _ _ _ => exact absurd hu.symm (route_live _ _)
   | fit hr _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 

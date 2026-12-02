@@ -32,8 +32,9 @@ of a plugin directory alone.
   invocation (the scope argument or the current-branch PR), never a layer cut during it, so
   chains do not cross a stacked landing; the
   reviewed PR's file is an earlier record the loop-start `/inquire` reads, its open decisions and
-  outstanding repairs on the layer entering as this file's would, a reply to one of its decisions
-  written to it. `mkdir -p` the
+  outstanding repairs on the layer entering as this file's would (a chain decision among them
+  for the user's own answer, no `Event.answer` across files), a reply to one of its
+  other decisions written to it. `mkdir -p` the
   directory before the first write; each
   write applies its one update — events, kept in the order written, with their fields — to the
   file's current contents in a temporary file there, `mv`'d over `state.json`; `trace.md` is

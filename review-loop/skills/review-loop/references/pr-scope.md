@@ -58,7 +58,7 @@ Phase 2 verifies on the current artifact, whose decisions the user's own answer,
 one (a chain's where `store` took it), settles where the basis it cites still holds (the beyond-the-ask batch regardless), and whose
 other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
 consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
-written at this harvest, a chain's as §Chains writes `Event.answer`, any other as §Delegation records
+written at this harvest, a chain's as §Chains and the state file writes `Event.answer`, any other as §Delegation records
 an answer.
 
 ## Provenance (Phase 2)
@@ -82,7 +82,7 @@ is a decision taking the user's own answer; from the second link on, a link is t
 the head blocking the merge, unless an answered direction takes it in before that answer's
 repair lands, or its root is verified: that root is removed as Phase 3 settles, the link still
 counted, its ground, removal and commit under Relay. The starting session's answer to the decision, where §Delegation reaches
-it and no answer has yet settled it, is written as `Event.answer` and its record in one update,
+it and no answer, the user's own included, has yet settled the chain, is written as `Event.answer` and its record in one update,
 and a writer acts on it only once `store` records it; an answer `store` does not take is
 recorded as not taken and goes to the exit's decisions. A chain verification shows violated again after its answered repair
 landed is spent: its findings, a verified root's included, go to the exit's decisions for the
@@ -115,7 +115,7 @@ this change exposes or worsens it.
 The exit also hands over the PR's reading, and the starting session, or the driving
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed
-with its ground and commit, as inferred; each beyond-the-ask commit with the defect
+with its ground and commit, as inferred unless the user's answer chose it; each beyond-the-ask commit with the defect
 it repairs — written on the loop's own reading with the ground that admitted it, or on the user's
 answer — apart from the beyond-the-ask work still open as decisions, and the delegated answers
 with §Delegation's answer record.

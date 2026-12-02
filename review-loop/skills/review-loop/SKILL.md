@@ -12,7 +12,7 @@ skills:
 
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
-stands: each gate's question, each decision a delegation reaches as it is recorded, and the
+stands: each gate's question, each decision a delegation reaches or a spent chain raises, as it is recorded, and the
 exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
@@ -127,7 +127,7 @@ axiom inForce : Session → Option Sources
 /-! ── CHAINS (PR scope) ── -/
 
 /-- A chain the state file keeps, under the key the driving session's chain reading records
-    (`references/pr-scope.md` §Chains). `links`: the links written to it; `answered`: its one
+    (PR scope's §Chains and the state file). `links`: the links written to it; `answered`: its one
     delegated answer is used. -/
 structure Chain where
   links    : Nat
@@ -346,8 +346,8 @@ def ReadyToExit (s : Session) : Prop :=
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
     `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
-    every premise of the round verdict standing. False where the pass did not run or finish, a stop
-    came at or after it, or `Defeated` holds. -/
+    every premise of the round verdict standing. False where the pass did not run or finish, or a stop came
+    anywhere in the invocation, before, at or after it. -/
 axiom FitSupportsExit : Session → Prop
 
 /-- **Your reading**: the fit pass at this `ready` returned a sheet that defeats the round
@@ -366,7 +366,8 @@ axiom FollowUps : Session → Prop
 
 /-- The review qualifies the landing. Other gates — a failing check, a production deploy — are
     the merge rule's; in working-tree scope the landing is the user's commit. -/
-def Qualifies (s : Session) : Prop := ReadyToExit s ∧ FitSupportsExit s ∧ ¬ BlocksMerge s
+def Qualifies (s : Session) : Prop :=
+  ReadyToExit s ∧ FitSupportsExit s ∧ ¬ Defeated s ∧ ¬ BlocksMerge s
 
 inductive Clearance
   /-- the review clears the landing, nothing owed after it (a drop-only review included) -/
@@ -411,7 +412,8 @@ inductive Move : Session → Stage → Session → Stage → Prop
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
   /-- at `ready` or during the fit pass, an answer or the pass's sheet makes a repair writable -/
-  | answered {s t : Session} : sameRound s t → ¬ Defeated t → Move s .ready t (route t)
+  | answered {s t : Session} : sameRound s t → Writable t → ¬ Defeated t →
+      Move s .ready t (route t)
   /-- the exit's fit pass, nothing made writable or its sheet defeating the verdict -/
   | fit {s t : Session} : ReadyToExit s → (¬ Writable t ∨ Defeated t) →
       Move s .ready t (.exited (exitAs t))
@@ -433,9 +435,7 @@ user's own words are kept where they answer.
 
 ### A rounds and B rounds
 
-Every round, of either `RoundKind`, runs Phases 1–5; `upcoming` gives the next round's kind and
-`schedule` its sources. Sources in force that are not `staged` run B rounds only; neither kind
-has a round cap. The frozen set `Round` describes decides only how long A rounds run: an A round
+Every round, of either `RoundKind`, runs Phases 1–5, and neither kind has a round cap. The frozen set `Round` describes decides only how long A rounds run: an A round
 reads every finding it verifies as a B round does, and its apply pass writes every repair settled
 in the round, frozen or not.
 
@@ -460,7 +460,7 @@ in the round, frozen or not.
    ledger, which only decisions holding independently of current code state enter, a revised
    decision superseding its predecessor with the retirement on the trace. A question it hands
    back as the user's goes to the exit's open decisions with its consequence and
-   merge-blocking flag; what it could not reach goes to the exit's residual. Convey repository
+   merge-blocking flag. Convey repository
    material as pointers, and loop-constituted design decisions as content with their
    constitutive basis and the user's words where they establish direction. Where the sources
    in force are `staged`, read `challenge`.
@@ -501,7 +501,7 @@ for declaring the source failed; a capable source omitting reach leaves that gap
 A return that matches an earlier disposition by claim and failure scenario, where no fix
 was visible and no constituted decision conveyed since, keeps that disposition and is
 relayed with a pointer to its earlier evidence once the driving session confirms that
-the basis it cites — the callers, rules and decisions it rests on — still holds on the
+the basis it cites still holds on the
 current artifact. Every other finding — one whose basis has moved, one bringing a new
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. A finding the artifact refutes — an
@@ -551,7 +551,7 @@ Read each verified finding as a drop, a carry or a repair: dropped where Phase 2
 settled decision or the declared scope places its ask outside the contract (citing that
 decision), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
-whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link follows [PR scope](references/pr-scope.md) §Chains. Any
+whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
 other finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
 judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root checked first
@@ -563,7 +563,8 @@ disposition. A repair adding a case so that a judgment holds on one path, where 
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its
-removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item.
+removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item, for a shared-cause reading
+too, even when each isolated fix looks mechanical.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
@@ -572,12 +573,12 @@ in: the user's direction, the purpose, a mandated sweep, settled precedent, or i
 design delegation the loop-start `/inquire` found. Any other repair is a Judgment: a decision
 left open and unrepaired, the loop writing no further repair, leaving a landed one as it stands
 and going on with what is settled. Withholding a whole carrier where another repair keeps part
-of what it delivers, a value only the user holds, and a chain's link PR scope's §Chains reads as a decision each make one. Carried work
+of what it delivers, a value only the user holds, and a chain's link PR scope's §Chains and the state file reads as a decision each make one. Carried work
 and a non-blocking decision set `FollowUps`; a blocking one sets `BlocksMerge`.
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
-requires diagnosis before the loop ends. A still-self-evident incomplete repair stays
+requires diagnosis before the loop ends. Outside a PR-scope chain, a still-self-evident incomplete repair stays
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
@@ -643,8 +644,7 @@ so the driving session records rather than re-derives it.
 
 ### Phase 5 — Re-review and stop on evidence
 
-Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4, whose
-landed commits lead to `reviewing` on the new head; `ready` runs
+Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4; `ready` runs
 [the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to Phase 4; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
 dispositions that landed no edit too. For PR scope, use the re-review pointer
@@ -671,11 +671,10 @@ pass carrying them. The sheet folds into the exit:
 
 - an item that makes a repair writable returns the unit through `answered` to Phase 4;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
-  decision with its consequence and merge-blocking flag, unless it defeats the verdict; one that
-  blocks the merge makes the clearance `withheld`;
+  decision with its consequence and merge-blocking flag, unless it defeats the verdict;
 - a settled discard is reported as a settled withdrawal;
-- a sheet that defeats the verdict (`Defeated`) makes the clearance `withheld` and is reported as
-  an exit decision with its consequence; a discard the verdict rested on blocks the merge. A pass
+- a sheet that defeats the verdict (`Defeated`) is reported as an exit decision with its
+  consequence; a discard the verdict rested on blocks the merge. A pass
   that did not run or finish creates no exit decision of its own.
 
 Re-running, reverting or re-reviewing after a withheld exit is a later invocation's, on the

@@ -1,12 +1,15 @@
 # Exit Handover
 
-Read at every exit, before offering durable recording. Carry each item
-with its appropriate home; the user may redirect or decline the offer.
+At the exit, offer to carry each item to its
+home; the user may redirect or decline the offer. The PR's reading is not part of this offer:
+[PR scope](pr-scope.md) §The PR's reading governs it.
 
 - **Constituted design decisions:** preserve the user's words and constitutive basis.
   A decision redirecting PR work belongs with the issues that PR declares it closes.
   For stacked repairs, follow the PR links to the work's issue references. If no layer
   declares a home, say so.
+- **Delegated answers:** each with [PR scope](pr-scope.md) §Delegation's answer record, kept apart from
+  the user's own decisions.
 - **Open decisions:** carry each with its consequence and whether it blocks the merge;
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.

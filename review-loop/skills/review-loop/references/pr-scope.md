@@ -79,9 +79,10 @@ link, and two reports of one failure on one head are one. That reading is record
 file with the invariant, fix predicate, site and loop repair commit, and written as
 `Event.link` under the chain's key; links count across rounds and invocations. A first link
 whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR scope, any other
-is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision unless an answered
-direction takes it in before that answer's repair lands, a broken loop addition left in the
-head blocking the merge. The starting session's answer to it, where §Delegation reaches
+is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision, a broken loop addition left in
+the head blocking the merge, unless an answered direction takes it in before that answer's
+repair lands, or its root is verified: that root is removed as Phase 3 settles, the link still
+counted, its ground, removal and commit under Relay and in the PR's reading. The starting session's answer to the decision, where §Delegation reaches
 it and no answer has yet settled it, is written as `Event.answer` and its record in one update,
 and a writer acts on it only once `store` records it; an answer `store` does not take is
 recorded as not taken and goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out

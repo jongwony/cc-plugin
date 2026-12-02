@@ -203,7 +203,19 @@ theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitD
 theorem decided_stage_decides {s : Session} {f : Finding}
     (hs : stage s f = some .second ∨ stage s f = some .departs ∨ stage s f = some .spent)
     (hn : settled s f = none) : handling s f = .decide := by
-  rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
+  by_cases hb : BatchCandidate s f
+  · simp [handling, hn, hb]
+  · rcases hs with h | h | h <;> simp [handling, hn, h, hb, Stage.decided]
+
+/-- A batch candidate is a decision whatever settled its repair, short of a drop or a carry. -/
+theorem batch_candidate_decides {s : Session} {f : Finding} (hb : BatchCandidate s f)
+    (hd : settled s f ≠ some .dropped) (hc : settled s f ≠ some .carried) :
+    handling s f = .decide := by
+  unfold handling
+  split
+  · contradiction
+  · contradiction
+  · simp [hb]
 
 /-- A finding at the `departs` or `spent` stage takes the user's own answer. -/
 theorem chain_stage_takes_user {s : Session} {f : Finding}
@@ -227,7 +239,9 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
     · simp
     · split
       · simp
-      · next hn => exact absurd (Or.inl hr) hn
+      · split
+        · simp
+        · next hn => exact absurd (Or.inl hr) hn
 
 /-- `handling` does not give `.apply` to a finding whose repair rests on a value only the user
     holds and no answer of theirs has settled. -/
@@ -241,7 +255,9 @@ theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     · simp
     · split
       · simp
-      · next hn => exact absurd (Or.inr hu) hn
+      · split
+        · simp
+        · next hn => exact absurd (Or.inr hu) hn
 
 /-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a used delegated
     answer. -/
@@ -302,6 +318,11 @@ theorem store_keeps_prefix {s : Session} {pre es : List Event} (hw : written s =
     (pre.foldl Store.step Store.empty).Keeps (store s) := by
   have h := Store.keeps_run (pre.foldl Store.step Store.empty) es
   simpa [store, hw, List.foldl_append] using h
+
+/-- A link on a chain that exists adds exactly one link and keeps its delegated answer. -/
+theorem link_adds_one {st : Store} {k : String} {c : Chain} (hk : st.chains k = some c) :
+    (st.step (.link k)).chains k = some { c with links := c.links + 1 } := by
+  simp [Store.step, hk, Store.set]
 
 /-- A chain's first link records exactly one link and no delegated answer. -/
 theorem first_link_starts_chain {st : Store} {k : String} (hk : st.chains k = none) :

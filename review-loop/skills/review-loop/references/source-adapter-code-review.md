@@ -47,15 +47,13 @@ Preserve the native result, then normalize only a completed review:
 - Skipped PRs, unavailable scope, blocked tools, malformed output, or no actual
   assessment contribute no completed review, even if no findings were returned.
 
-Keep any scope exclusions in the source trade-off at entry
-and residual at exit. In particular, Anthropic's public
-[code-review plugin](https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md)
-may have PR eligibility checks and an introduced-issues scope; it is not a universal
-contract for every built-in bearing the name. If the implementation cannot honor
-this invocation's local pointer, report the incompatibility instead of changing the
-review target. Its posting options are separate from returning a review to this loop.
+Keep any scope exclusions in the source trade-off at entry and residual at exit: Anthropic's
+public [code-review plugin](https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md),
+for one, may have PR eligibility checks and an introduced-issues scope, and is not the contract
+of every built-in bearing the name. An implementation that cannot honor this invocation's
+local pointer is reported incompatible; the review target stays as designated. Its posting
+options are separate from returning a review to this loop.
 
-Request reach and direction where the implementation permits them. A fixed findings
-array with no reporting fields has no such channel: declare that limit once at entry
-and exit. Populate either slot only from what the reviewer actually returned; a
-normalizer's guess is not source evidence. Leave direction empty when absent.
+Request reach and direction where the implementation permits them; a fixed findings array
+with no reporting fields has no such channel, a limit declared once at entry and exit. Either
+slot holds only what the reviewer returned, and direction stays empty when absent.

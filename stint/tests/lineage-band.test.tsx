@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { fit } from '../hooks/lineage'
+import { fit, isShortcut } from '../hooks/lineage'
 
 const HOME = '/home/t'
 const SELF = '11111111-1111-4111-8111-111111111111'
@@ -11,9 +12,15 @@ const CHILD_B = '44444444-4444-4444-8444-444444444444'
 const LINEAGE = `${HOME}/.claude/stint/lineage`
 const SESSIONS = `${HOME}/.claude/sessions`
 
-const edge = (parent: string, child: string, name: string) => ({
-  [`${LINEAGE}/${parent}__${child}.json`]: JSON.stringify({ parent, child, name, recordedAt: '2026-12-01T00:00:00Z' }),
+const JOBS = `${HOME}/.claude/jobs`
+const jobDir = (id: string) => `${JOBS}/${id.slice(0, 8)}`
+
+const edge = (parent: string, child: string, name: string, dirs: { parentJobDir?: string | null; childJobDir?: string | null } = {}) => ({
+  [`${LINEAGE}/${parent}__${child}.json`]: JSON.stringify({ parent, child, name, recordedAt: '2026-12-01T00:00:00Z', ...dirs }),
 })
+
+/** A job directory, present while a file lies under it. */
+const job = (id: string) => ({ [`${jobDir(id)}/state.json`]: '{}' })
 
 const registry = (pid: number, sessionId: string, status: string, name: string) => ({
   [`${SESSIONS}/${pid}.json`]: JSON.stringify({ pid, sessionId, status, name }),
@@ -54,6 +61,11 @@ function world(on: On, files: Record<string, string>, env: Record<string, string
     gate.read?.(e.path!)
     return e.path! in files ? { value: files[e.path!]! } : { deny: 'ENOENT' }
   })
+  on('fs.remove', (_, e) => {
+    if (!(e.path in files)) return { deny: 'ENOENT' }
+    delete files[e.path]
+    return { value: undefined }
+  })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   return files
 }
@@ -79,7 +91,8 @@ test('collapsed by default: one line with the parent and the children count', as
   world(on, {
     ...edge(PARENT, SELF, 'stint::self'),
     ...edge(SELF, CHILD_A, 'stint::docs-sweep'),
-    ...edge(SELF, CHILD_B, 'stint::brief-watch'),
+    ...edge(SELF, CHILD_B, 'stint::brief-watch', { childJobDir: jobDir(CHILD_B) }),
+    ...job(CHILD_B),
     ...registry(10, PARENT, 'busy', 'roo-412-review-loop'),
     ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep'),
     '/home/t/.claude/sessions/11.key': 'not json',
@@ -100,7 +113,8 @@ test('expanded: parent, this session and each child with its status', async ($, 
   world(on, {
     ...edge(PARENT, SELF, 'stint::self'),
     ...edge(SELF, CHILD_A, 'stint::docs-sweep'),
-    ...edge(SELF, CHILD_B, 'stint::brief-watch'),
+    ...edge(SELF, CHILD_B, 'stint::brief-watch', { childJobDir: jobDir(CHILD_B) }),
+    ...job(CHILD_B),
     ...registry(10, PARENT, 'busy', 'roo-412-review-loop'),
     ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep'),
   })
@@ -216,7 +230,16 @@ test('a file that cannot be read keeps the last view; one gone by read time is d
   const gate: Gate = {}
   const edgeFile = `${LINEAGE}/${SELF}__${CHILD_A}.json`
   const registryFile = `${SESSIONS}/11.json`
-  const files = world(on, { ...edge(SELF, CHILD_A, 'stint::docs-sweep'), ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep') }, {}, gate)
+  const files = world(
+    on,
+    {
+      ...edge(SELF, CHILD_A, 'stint::docs-sweep', { childJobDir: jobDir(CHILD_A) }),
+      ...job(CHILD_A),
+      ...registry(11, CHILD_A, 'idle', 'stint::docs-sweep'),
+    },
+    {},
+    gate,
+  )
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const shown = async () => {
@@ -329,4 +352,101 @@ test('fit counts an emoji as two cells', () => {
   expect(fit('a😀b', 3)).toBe('a…')
   expect(fit('a😀b', 4)).toBe('a😀b')
   expect(fit('가나', 3)).toBe('가…')
+})
+
+const shownLine = async ($: Engine) => {
+  const ui = await $.ui.mount(BAND('terminal'))
+  const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+  await ui.unmount()
+  return text
+}
+
+test('an end the fleet does not show is not drawn: no registry row and no job directory', async ($, on) => {
+  mock.clock(on)
+  world(on, {
+    ...edge(PARENT, SELF, 'stint::self'),
+    ...edge(SELF, CHILD_A, 'stint::gone-legacy'),
+    ...edge(SELF, CHILD_B, 'stint::gone', { childJobDir: jobDir(CHILD_B) }),
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(await shownLine($)).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
+})
+
+test('a parent seen only by its job directory is drawn stopped', async ($, on) => {
+  mock.clock(on)
+  world(on, { ...edge(PARENT, SELF, 'stint::self', { parentJobDir: jobDir(PARENT) }), ...job(PARENT) })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect((await ui.find({ type: 'Text', text: /↑/ }))?.text).toContain(`○ ${PARENT.slice(0, 8)}  stopped`)
+  await ui.unmount()
+})
+
+test('an edge is deleted only when its recorded child job directory is gone and no registry row is live', async ($, on) => {
+  const clock = mock.clock(on)
+  const CHILD_C = '55555555-5555-4555-8555-555555555555'
+  const CHILD_D = '66666666-6666-4666-8666-666666666666'
+  const removed = `${LINEAGE}/${SELF}__${CHILD_A}.json`
+  const files = world(on, {
+    ...edge(SELF, CHILD_A, 'stint::rm-ed', { childJobDir: jobDir(CHILD_A) }),
+    ...edge(SELF, CHILD_B, 'stint::legacy'),
+    ...edge(SELF, CHILD_C, 'stint::stopped', { childJobDir: jobDir(CHILD_C) }),
+    ...job(CHILD_C),
+    ...edge(SELF, CHILD_D, 'stint::live', { childJobDir: jobDir(CHILD_D) }),
+    ...registry(12, CHILD_D, 'busy', 'stint::live'),
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect(removed in files).toBe(false)
+  expect(`${LINEAGE}/${SELF}__${CHILD_B}.json` in files).toBe(true)
+  expect(`${LINEAGE}/${SELF}__${CHILD_C}.json` in files).toBe(true)
+  expect(`${LINEAGE}/${SELF}__${CHILD_D}.json` in files).toBe(true)
+  expect(await shownLine($)).toContain('↓ children 2 (실행 1)')
+
+  // the stopped child is retired: its job directory goes, and the next refresh drops its edge
+  delete files[`${jobDir(CHILD_C)}/state.json`]
+  await clock.advance(30_000)
+  expect(`${LINEAGE}/${SELF}__${CHILD_C}.json` in files).toBe(false)
+  expect(await shownLine($)).toContain('↓ children 1 (실행 1)')
+})
+
+test('meta+s alone, unbound, is the shortcut; a bound or other key is not', () => {
+  expect(isShortcut({ key: 's', meta: true })).toBe(true)
+  expect(isShortcut({ key: 's', meta: true, action: 'chat:modelPicker' })).toBe(false)
+  expect(isShortcut({ key: 's' })).toBe(false)
+  expect(isShortcut({ key: 's', meta: true, ctrl: true })).toBe(false)
+  expect(isShortcut({ key: 's', meta: true, shift: true })).toBe(false)
+  expect(isShortcut({ key: 'p', meta: true })).toBe(false)
+})
+
+test('pressing the toggle folds and unfolds the band', async ($, on) => {
+  mock.clock(on)
+  world(on, {})
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect(await ui.find({ type: 'Text', text: /stint ▾/ })).not.toBe(undefined)
+  await ui.press({ key: 'toggle' })
+  expect(await ui.find({ type: 'Text', text: /stint ▸/ })).not.toBe(undefined)
+  await ui.unmount()
+})
+
+test('the toggle carries the s hotkey and names the shortcut where the line fits', async ($, on) => {
+  mock.clock(on)
+  world(on, {})
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const wide = await $.ui.mount(BAND('terminal'))
+  const button = await wide.find({ type: 'Button', key: 'toggle' })
+  expect(button?.props.hotkey).toBe('s')
+  expect(button?.props.label).toBe('펼치기 ⌥s')
+  await wide.unmount()
+
+  const base = BAND('terminal')
+  const narrow = await $.ui.mount({ ...base, props: { ...base.props, bodyColumns: 30 } })
+  expect((await narrow.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('펼치기')
+  await narrow.unmount()
 })

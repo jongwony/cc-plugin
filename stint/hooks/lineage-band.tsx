@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { LineageView } from '../types'
-import { EMPTY, buildView, edgeIds, fit, isRunning, mark, parseEdge, parseRegistry, summary } from './lineage'
+import { EMPTY, SHORTCUT_KEY, buildView, cellWidth, edgeIds, fit, isRunning, isShortcut, mark, parseEdge, parseRegistry, summary } from './lineage'
 import type { Edge, Live } from './lineage'
 
 // Change a tag when its value's fields change: it declines what an earlier
@@ -11,8 +11,9 @@ const view = atom({ plugin: 'stint', key: 'view' } as const, EMPTY, { shape: 'vi
 const isExpanded = atom({ plugin: 'stint', key: 'isExpanded' } as const, false, { shape: 'expanded-1' })
 
 const REFRESH_MS = 30_000
-// Cells kept clear of the line for its Button.
-const BUTTON_CELLS = 10
+const SHORTCUT_HINT = '⌥s'
+// Cells a Button takes beside the text before it: a space, then `[ label ]`.
+const buttonCells = (label: string) => cellWidth(label) + 5
 
 // A missing path reads as `missing`; any other failed read rejects.
 async function unlessMissing<T>($: EngineInterface, path: string, read: () => Promise<T>, missing: T): Promise<T> {
@@ -38,6 +39,10 @@ async function readText($: EngineInterface, path: string): Promise<string | null
   return typeof text === 'string' ? text : null
 }
 
+async function isPresent($: EngineInterface, path: string): Promise<boolean> {
+  return unlessMissing($, path, () => $.fs.stat(path).then(() => true), false)
+}
+
 async function load($: EngineInterface): Promise<LineageView> {
   const self = await $.session.id()
   const home = await $.env.get('HOME')
@@ -45,12 +50,15 @@ async function load($: EngineInterface): Promise<LineageView> {
 
   const lineageDir = `${home}/.claude/stint/lineage`
   const edges: Edge[] = []
+  const files = new Map<Edge, string>()
   for (const name of await listNames($, lineageDir)) {
     const ids = edgeIds(name)
     if (ids === null || (ids.parent !== self && ids.child !== self)) continue
     const text = await readText($, `${lineageDir}/${name}`)
     const edge = text === null ? null : parseEdge(name, text)
-    if (edge !== null) edges.push(edge)
+    if (edge === null) continue
+    edges.push(edge)
+    files.set(edge, `${lineageDir}/${name}`)
   }
   if (edges.length === 0) return EMPTY
 
@@ -66,7 +74,32 @@ async function load($: EngineInterface): Promise<LineageView> {
     const { sessionId, ...rest } = entry
     live.set(sessionId, rest)
   }
-  return buildView(self, edges, live)
+
+  // An end is shown while the fleet shows it: a live registry row, or its job directory.
+  const visible = new Set<string>([self, ...live.keys()])
+  const jobPresent = new Map<string, boolean>()
+  const jobDirPresent = async (dir: string) => {
+    let present = jobPresent.get(dir)
+    if (present === undefined) {
+      present = await isPresent($, dir)
+      jobPresent.set(dir, present)
+    }
+    return present
+  }
+  for (const edge of edges) {
+    for (const [id, dir] of [
+      [edge.parent, edge.parentJobDir],
+      [edge.child, edge.childJobDir],
+    ] as const) {
+      if (visible.has(id) || typeof dir !== 'string') continue
+      if (await jobDirPresent(dir)) visible.add(id)
+    }
+    // A child whose recorded job directory is gone was removed (`claude rm`): drop its edge.
+    if (!visible.has(edge.child) && typeof edge.childJobDir === 'string') {
+      await $.fs.remove(files.get(edge)!).catch(() => undefined)
+    }
+  }
+  return buildView(self, edges, live, visible)
 }
 
 // Only the latest refresh to start may write the view.
@@ -97,6 +130,12 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('ui.key', { component: 'Prompt', key: 's' }, async ($, e, next) => {
+    if (!isShortcut(e)) return next(e)
+    void update($, isExpanded, was => !was)
+    return {}
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
 
@@ -106,21 +145,30 @@ export const register: Register = on => {
     const width = e.props.bodyColumns
     const toggle = () => update($, isExpanded, was => !was)
 
+    // The shortcut rides in the Button's label only where the line still fits whole.
+    const labelFor = (label: string, text: string) => {
+      const hinted = `${label} ${SHORTCUT_HINT}`
+      return cellWidth(text) + buttonCells(hinted) <= width ? hinted : label
+    }
+
     if (!open) {
+      const text = `stint ▸ ${summary(v)}`
+      const label = labelFor('펼치기', text)
       return (
         <Box>
-          <Text dimColor>{fit(`stint ▸ ${summary(v)}`, width - BUTTON_CELLS)} </Text>
-          <Button key="toggle" label="펼치기" onPress={toggle} />
+          <Text dimColor>{fit(text, width - buttonCells(label))} </Text>
+          <Button key="toggle" label={label} hotkey={SHORTCUT_KEY} onPress={toggle} />
         </Box>
       )
     }
 
     const line = (prefix: string, text: string) => fit(`${prefix}${text}`, width)
+    const head = 'stint ▾ 세션 관계'
     return (
       <Box flexDirection="column">
         <Box>
-          <Text dimColor>stint ▾ 세션 관계 </Text>
-          <Button key="toggle" label="접기" onPress={toggle} />
+          <Text dimColor>{head} </Text>
+          <Button key="toggle" label={labelFor('접기', head)} hotkey={SHORTCUT_KEY} onPress={toggle} />
         </Box>
         <Text dimColor={v.parent !== null && !isRunning(v.parent)}>
           {v.parent === null

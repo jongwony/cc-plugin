@@ -1,6 +1,13 @@
 import type { LineageNode, LineageView } from '../types'
 
-export type Edge = { parent: string; child: string; name: string }
+export type Edge = {
+  parent: string
+  child: string
+  name: string
+  /** The job directory recorded for each end; null where none was found, absent on an older edge. */
+  parentJobDir?: string | null
+  childJobDir?: string | null
+}
 export type Live = { status: string; name?: string }
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
@@ -28,7 +35,13 @@ export function parseEdge(fileName: string, text: string): Edge | null {
   const d = data as Record<string, unknown>
   if (d.parent !== ids.parent || d.child !== ids.child) return null
   const name = typeof d.name === 'string' && d.name !== '' ? d.name : ids.child.slice(0, 8)
-  return { parent: ids.parent, child: ids.child, name }
+  const jobDir = (v: unknown) => (typeof v === 'string' && v !== '' ? v : v === null ? null : undefined)
+  const edge: Edge = { parent: ids.parent, child: ids.child, name }
+  const parentJobDir = jobDir(d.parentJobDir)
+  const childJobDir = jobDir(d.childJobDir)
+  if (parentJobDir !== undefined) edge.parentJobDir = parentJobDir
+  if (childJobDir !== undefined) edge.childJobDir = childJobDir
+  return edge
 }
 
 /** A session registry file's id, status and name; null when it is not one. */
@@ -58,15 +71,23 @@ function node(sessionId: string, fallbackName: string, live: ReadonlyMap<string,
   }
 }
 
-/** One level up and down from `self`: the edge naming it as child, and those naming it as parent. */
-export function buildView(self: string, edges: readonly Edge[], live: ReadonlyMap<string, Live>): LineageView {
+/**
+ * One level up and down from `self`: the edge naming it as child, and those naming it as parent,
+ * each end drawn only while `visible` holds its id.
+ */
+export function buildView(
+  self: string,
+  edges: readonly Edge[],
+  live: ReadonlyMap<string, Live>,
+  visible: ReadonlySet<string>,
+): LineageView {
   const up = edges
-    .filter(e => e.child === self)
+    .filter(e => e.child === self && visible.has(e.parent))
     .sort((a, b) => a.parent.localeCompare(b.parent))[0]
   const seen = new Set<string>()
   const children: LineageNode[] = []
   for (const e of edges) {
-    if (e.parent !== self || e.child === self || seen.has(e.child)) continue
+    if (e.parent !== self || e.child === self || seen.has(e.child) || !visible.has(e.child)) continue
     seen.add(e.child)
     children.push(node(e.child, e.name, live))
   }
@@ -79,6 +100,14 @@ export function buildView(self: string, edges: readonly Edge[], live: ReadonlyMa
 
 export const isRunning = (n: LineageNode) => n.status !== 'stopped'
 
+/** The prompt key that folds and unfolds the band: meta+s (left Option+s where Option sends meta). */
+export const SHORTCUT_KEY = 's'
+
+/** Whether a key pressed at the prompt is the band's shortcut, taken only where nothing binds it. */
+export function isShortcut(e: { key: string; meta?: true; ctrl?: true; shift?: true; action?: string }): boolean {
+  return e.key === SHORTCUT_KEY && e.meta === true && e.ctrl !== true && e.shift !== true && e.action === undefined
+}
+
 export function mark(status: string): string {
   if (status === 'stopped') return '○'
   if (status === 'idle') return '◐'
@@ -87,15 +116,20 @@ export function mark(status: string): string {
 
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Extended_Pictographic}|[\u{20000}-\u{3FFFD}]/u
 
+const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
+
+/** The cells `text` takes, counting East Asian wide characters and emoji as two. */
+export function cellWidth(text: string): number {
+  return Array.from(text).reduce((n, ch) => n + cells(ch), 0)
+}
+
 /** Cut `text` to `width` cells, counting East Asian wide characters and emoji as two. */
 export function fit(text: string, width: number): string {
   if (width <= 0) return ''
-  const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
   let used = 0
   let out = ''
   const chars = Array.from(text)
-  const total = chars.reduce((n, ch) => n + cells(ch), 0)
-  if (total <= width) return text
+  if (cellWidth(text) <= width) return text
   for (const ch of chars) {
     const w = cells(ch)
     if (used + w > width - 1) break

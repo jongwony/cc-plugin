@@ -17,8 +17,6 @@ target and no session's end state. Each session:
                end, oldest first; kind is custom-title, agent-name or ai-title
   derived      [{via, id}] every session it derives from (launch, subprocess, fork, compact, ...)
   parent       the launch or subprocess parent its derived-from record gives
-  spawned_by   a candidate parent name: the one a line of its first prompt opening with
-               "You were spawned by" gives; it marks nothing
   first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
@@ -28,12 +26,11 @@ target and no session's end state. Each session:
                isMeta, turnOrigin, launch_prompt
   user_turns   candidate turns in range: the text as recorded, head and tail, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
-               launch_prompt (the first prompt of a session that has a launch parent), commandMode and
+               launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
                humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
                an injected block, or a generated summary)
-  prs          [{pr, first_link, agent?}] pull requests with a pr-link record in range, as
-               repo#number; first_link is the time of the earliest pr-link it holds for that pull
-               request, before the range or in it
+  prs          [{pr, agent?}] pull requests with a pr-link record in range, as repo#number:
+               pointers; a link does not tell what the session did with the pull request
   calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
                notifications, not records), with the identifier keys their input carries; each
                tool and record once, at its first time. Input identifier values only: never a
@@ -47,7 +44,8 @@ Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.json
 top level only) carry agent, the subagent's id; their turns and text are not taken.
 A session id found in several transcript files is read across all of them in event-time order,
 each record once.
-Records a session copies from a session it derives from are left out of every field; a source
+Records a session copies from a session it derives from are left out of every field but names,
+which may also hold a source's titles; a source
 whose transcript is not found leaves its copies in place, is named in the session's
 missing_sources (fork, compact, resume, branch and background sources only: those copy records).
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
@@ -63,7 +61,6 @@ import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 ISSUE = re.compile(r'\b([A-Z][A-Z0-9]{1,6})-(\d{1,6})\b')
-SPAWN = re.compile(r'^[ \t]*You were spawned by (?:`([^`\n]+)`|([^\n`]*?\[\w+\])|([^\n`]+?)\.(?:\s|$))', re.M)
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -207,8 +204,8 @@ def in_event_order(recs):
 
 
 def index(sid, paths):
-    """The session's derivation sources, the uuids it holds, its pr-link keys and its names."""
-    sources, uuids, links, titles = [], set(), set(), set()
+    """The session's derivation sources, the uuids it holds and its pr-link keys."""
+    sources, uuids, links = [], set(), set()
     for d in records(paths):
         if d.get('type') == 'derived-from':
             for src in d.get('sessions') or []:
@@ -218,11 +215,9 @@ def index(sid, paths):
                         sources.append((src.get('via'), src['id']))
         elif d.get('type') == 'pr-link':
             links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
-        elif d.get('type') in NAME_KINDS:
-            titles.add((d['type'], d.get(NAME_KINDS[d['type']])))
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links, titles
+    return sources, uuids, links
 
 
 def candidate(d, text, origin, when):
@@ -259,6 +254,7 @@ def api_error(d):
 
 def subagents(s, paths, start, end, at, bounds):
     """The calls, errors and prs of the session's subagents in range, each marked with its agent."""
+    seen = set()
     for path in paths:
         folder = os.path.join(os.path.dirname(path), s['session'], 'subagents')
         try:
@@ -273,24 +269,28 @@ def subagents(s, paths, start, end, at, bounds):
             try:
                 if entry.stat().st_mtime < start:
                     continue
-                subagent(s, entry, start, end, at, bounds)
+                subagent(s, entry, start, end, at, bounds, seen)
             except (OSError,) + MALFORMED:
                 s['_unreadable'] += 1
 
 
-def subagent(s, entry, start, end, at, bounds):
-    """One subagent transcript's calls, errors and prs in range, marked with its agent."""
+def subagent(s, entry, start, end, at, bounds, seen):
+    """One subagent transcript's calls, errors and prs in range, marked with its agent; a record
+    another of the session's subagent files already gave is read once."""
     agent, bad = entry.name[len('agent-'):-len('.jsonl')], [0]
     for d in records([entry.path], bad):
         try:
+            uuid = d.get('uuid')
+            if uuid:
+                if uuid in seen:
+                    continue
+                seen.add(uuid)
             ts = parse_time(d.get('timestamp'))
             t = ts.timestamp() if ts else None
             kind = d.get('type')
             if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber') and t is not None:
-                pr = ('{}#{}'.format(d['prRepository'], d['prNumber']), agent)
-                s['_links'][pr] = min(t, s['_links'].get(pr, t))
                 if start <= t < end:
-                    s['prs'].add(pr)
+                    s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), agent))
             if t is None or not start <= t < end:
                 continue
             if kind == 'assistant':
@@ -307,13 +307,13 @@ def subagent(s, entry, start, end, at, bounds):
     s['_unreadable'] += bad[0]
 
 
-def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end, zone):
+def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     s = {'session': sid, 'cwds': [], 'names': [],
          'derived': [{'via': via, 'id': src} for via, src in sources],
-         'parent': None, 'spawned_by': None, 'first': None, 'last': None,
+         'parent': None, 'first': None, 'last': None,
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
          'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'scheduled_fires': [],
-         'closing': None, 'closing_at': None, '_unreadable': 0, '_links': {}}
+         'closing': None, 'closing_at': None, '_unreadable': 0}
     for via, src in sources:
         if via in EDGE_VIAS:
             s['parent'] = s['parent'] or src
@@ -338,7 +338,7 @@ def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end,
             if kind in NAME_KINDS:
                 name = d.get(NAME_KINDS[kind])
                 entry = {'name': name, 'kind': kind}
-                if when < end and name and (kind, name) not in copied_titles and entry not in s['names']:
+                if when < end and name and entry not in s['names']:
                     s['names'].append(entry)
                 continue
             ts = parse_time(d.get('timestamp'))
@@ -349,11 +349,8 @@ def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end,
             error = api_error(d) if in_range else None
             if kind == 'pr-link':
                 key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
-                if key not in copied_links and t is not None and d.get('prRepository') and d.get('prNumber'):
-                    pr = ('{}#{}'.format(d['prRepository'], d['prNumber']), None)
-                    s['_links'][pr] = min(t, s['_links'].get(pr, t))
-                    if in_range:
-                        s['prs'].add(pr)
+                if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
+                    s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
                 origin = kind_of(d.get('origin'))
@@ -361,9 +358,6 @@ def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end,
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
-                    spawn = SPAWN.search(text)
-                    if spawn:
-                        s['spawned_by'] = next(g for g in spawn.groups() if g).strip()
                     fp = {'at': at(t) if t is not None else None, 'origin': origin}
                     for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
                         if d.get(key) is not None:
@@ -380,7 +374,8 @@ def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end,
                     s['user_turns'].append(candidate(d, text, origin, at(t)))
             elif kind == 'attachment':
                 a = d.get('attachment')
-                if in_range and isinstance(a, dict) and a.get('type') == 'queued_command':
+                if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
+                        and not d.get('isMeta') and not a.get('isMeta')):
                     origin = kind_of(a.get('origin'))
                     text = text_of(a.get('prompt'))
                     if text and text.strip() and origin not in NOT_THE_USER:
@@ -423,8 +418,7 @@ def digest(paths, sid, sources, copied, copied_links, copied_titles, start, end,
     s['calls'] = calls
     if bounds:
         s['first'], s['last'] = at(min(bounds)), at(max(bounds))
-    links = s.pop('_links')
-    s['prs'] = [dict({'pr': pr, 'first_link': at(links[(pr, agent)])}, **({'agent': agent} if agent else {}))
+    s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))
                 for pr, agent in sorted(s['prs'], key=lambda x: (x[0], x[1] or ''))]
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
     return s
@@ -498,7 +492,7 @@ def main(argv):
             try:
                 newest = max(newest, os.stat(path).st_mtime)
             except OSError:
-                pass
+                unreadable += 1
             try:
                 folder = os.path.join(os.path.dirname(path), sid, 'subagents')
                 for e in os.scandir(folder):
@@ -515,17 +509,16 @@ def main(argv):
     sessions = []
     for sid in active:
         sources = indexed[sid][0]
-        copied, copied_links, copied_titles, missing = set(), set(), set(), []
+        copied, copied_links, missing = set(), set(), []
         for via, src in sources:
             got = load(src) if src in paths else None
             if got:
                 copied |= got[1]
                 copied_links |= got[2]
-                copied_titles |= got[3]
             elif via in COPYING_VIAS:
                 missing.append(src)
         try:
-            s = digest(paths[sid], sid, sources, copied, copied_links, copied_titles, start, end, zone)
+            s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue

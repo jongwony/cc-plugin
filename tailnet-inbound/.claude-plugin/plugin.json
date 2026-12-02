@@ -1,12 +1,12 @@
 {
   "name": "tailnet-inbound",
   "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "userConfig": {
     "hostname": {
       "type": "string",
       "title": "Node hostname",
-      "description": "Hostname this Mac takes on the second tailnet, used at login; leave empty for this Mac's LocalHostName with an -inbound suffix",
+      "description": "Hostname this Mac takes on the second tailnet, used at login: a DNS label (letters, digits, hyphens); leave empty for this Mac's LocalHostName with an -inbound suffix",
       "required": false
     }
   },

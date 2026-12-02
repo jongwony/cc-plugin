@@ -5,19 +5,30 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 # tailnet-inbound
 
+## Prerequisites
+
+- macOS, with Tailscale.app (standalone) in `/Applications`; its CLI version is the version the second one is built at.
+- Go (`brew install go`), with the default `GOTOOLCHAIN=auto` and network access: `tailscale.com` may need a newer Go than the one installed, which Go then fetches.
+- python3 (Command Line Tools: `xcode-select --install`).
+
 ## State
 
 - Two tailscaled run on this Mac. Tailscale.app holds its own tailnet and is never switched here. The second one is open-source `tailscale`/`tailscaled` built with `go install` into `~/.local/tailnet-inbound/bin`, off PATH, so it shadows nothing that calls the app's CLI.
 - The second one runs `--tun=userspace-networking --port=0` with its own socket and state in `~/Library/Application Support/tailnet-inbound/`: it adds no route or DNS to macOS, and an inbound connection on its tailnet address reaches this Mac's localhost. It reaches no device on the second tailnet from this Mac.
 - It is a LaunchAgent: it runs only while the user is logged in to macOS. Off removes the agent and keeps the state, so the next on needs no login.
-- There is no background updater. Each on rebuilds first when the built version differs from Tailscale.app's CLI version, or from the latest `tailscale.com` module when the app is absent; the build takes about a minute, and longer on an empty Go cache.
-- Prerequisites, the open-ACL warning and the statusline signature are in the plugin's `README.md`.
+- There is no background updater. Each on rebuilds first when the built version differs from Tailscale.app's CLI version, or from the latest `tailscale.com` module when the app is absent.
+- The open-ACL warning and the statusline signature are in the plugin's `README.md`.
 
 ## Procedure
 
 All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`.
 
-- **Toggle** → `toggle`, run as a background Bash because a rebuild can outlast the Bash tool's timeout; a `building X -> Y` line means one is running. It prints `STARTED` or `STOPPED`, or `on failed: left off`. `on` and `off` set one side; `on` runs in the background the same way. A `needs login` line after `STARTED` → login below. Report the state in one line.
-- **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`), which dials the node's own tailnet address and needs the service to speak first: VNC on 5900 does, HTTP does not. `daemon: off` → it is toggled off. Backend `NeedsLogin` → login below. `check` ok while the device still fails → the device side: its Tailscale on, on the second tailnet's account, and online in `status`'s peer list. After any change, `app tailnet:` must still read as before.
+- **Toggle** → `toggle`, run as a background Bash because a rebuild can outlast the Bash tool's timeout; a `building X -> Y` line means one is running. `on` and `off` set one side; `on` runs in the background the same way. Report the outcome in one line:
+  - `STARTED` or `STOPPED`. A `needs login` line printed just before `STARTED` → login below.
+  - `on failed: left off`, or `off failed: still loaded`: the service did not reach the state asked for.
+  - `on failed: build <version> failed; left as it was`: the rebuild failed (Go missing, or `go install` failing), and nothing was changed.
+  - `busy: another on/off is still running`: a second toggle while one is still building or stopping; wait for the first.
+  - `warning: version check skipped`: no target version was found, so it runs the existing build.
+- **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`), which dials the node's own tailnet address and needs the service to speak first: VNC on 5900 does, HTTP does not. `daemon: off` → it is toggled off. Backend `NeedsLogin` → login below. `check` fails with `backend <state>` → the node is not running on its tailnet (`NeedsLogin` → login below). `check` ok while the device still fails → the device side: its Tailscale on, on the second tailnet's account, online in `status`'s peer list, and allowed by the second tailnet's ACL to reach this Mac on that port. Around any change, read `status` before and after: its `app tailnet:` line must read the same after (there is no such line when Tailscale.app is absent).
 - **Login** (first on, key expiry, `NeedsLogin`) → `TAILNET_INBOUND_HOSTNAME='${user_config.hostname}'` before `login`, run as a background Bash; read the `https://login.tailscale.com/a/…` URL from its output and hand it to the user, whose approval in the browser completes it. Key expiry shows in `status`; disabling it in the admin console is the user's.
 - **Remove** → `uninstall`. The node stays in the tailnet's admin console until the user deletes it there.

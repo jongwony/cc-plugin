@@ -16,7 +16,7 @@ Tailscale.app이 한 tailnet에 붙어 있는 Mac을, 다른 tailnet의 기기�
 ## 사전 준비
 
 - macOS
-- Go (`brew install go`)
+- Go (`brew install go`). 기본값 `GOTOOLCHAIN=auto`와 네트워크가 필요합니다. `tailscale.com`이 설치된 Go보다 새 버전을 요구하면 Go가 그 버전을 내려받습니다.
 - python3 (Command Line Tools: `xcode-select --install`)
 - Tailscale.app standalone 버전, `/Applications/Tailscale.app` (버전 기준으로 씁니다. 없으면 최신 모듈로 빌드합니다)
 - 접속받을 서비스. 화면 공유라면 시스템 설정 → 일반 → 공유 → 화면 공유
@@ -25,10 +25,10 @@ Tailscale.app이 한 tailnet에 붙어 있는 Mac을, 다른 tailnet의 기기�
 ## 설정
 
 ```bash
-claude plugin configure tailnet-inbound@cc-plugin
+echo '{"hostname":"<name>"}' | claude plugin configure tailnet-inbound@cc-plugin --values-stdin
 ```
 
-- `hostname`: 두 번째 tailnet에서 이 Mac이 쓸 이름. 비워 두면 `<LocalHostName>-inbound`입니다. 로그인할 때만 쓰입니다.
+- `hostname`: 두 번째 tailnet에서 이 Mac이 쓸 이름(DNS 레이블: 영문자, 숫자, 하이픈). 비워 두면 `<LocalHostName>-inbound`입니다. 로그인할 때만 쓰이고, 스킬을 거쳐서만 스크립트에 전달됩니다. `claude plugin configure tailnet-inbound@cc-plugin`은 현재 값을 보여 줍니다.
 
 ## 사용
 
@@ -37,7 +37,7 @@ Claude Code에서 `/tailnet-inbound:tailnet-inbound`로 켜고 끄거나, 스크
 ```bash
 S="$HOME/.claude/plugins/cache/cc-plugin/tailnet-inbound/<version>/scripts/tailnet-inbound.sh"
 bash "$S" toggle        # STARTED / STOPPED
-bash "$S" login         # 처음 켤 때: 출력된 URL을 브라우저에서 승인
+bash "$S" login <hostname>  # 처음 켤 때: 출력된 URL을 브라우저에서 승인. 직접 부를 때는 설정한 hostname이 전달되지 않으니 인자로 줍니다
 bash "$S" status
 bash "$S" check 5900    # 자기 tailnet 주소로 5900에 접속해 응답 확인
 bash "$S" uninstall     # 바이너리, LaunchAgent, 로그인 상태 삭제

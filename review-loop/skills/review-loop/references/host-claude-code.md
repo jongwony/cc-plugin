@@ -23,10 +23,8 @@ of a plugin directory alone.
   `code-review` an isolated subagent given the review pointer, intent, and the consult's
   question, since the review skill's report has no place for its answer.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the loop's
-  context, runs in the background, and keeps its tool output out of the driving session. Each
-  apply pass on the fork route (Phase 4) makes one `Agent` call; within the pass, resume that
-  fork with `SendMessage` to its agent name; the next pass makes a new call carrying the loop's
-  context as it then stands.
+  context, runs in the background, and keeps its tool output out of the driving session; within
+  its pass, resume it with `SendMessage` to its agent name.
 - State file (PR scope): `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
   with `trace.md` beside it; `<base-repository-id>` is the stable numeric id of the repository
   the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every

@@ -12,8 +12,8 @@ skills:
 
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
-stands: each gate's question and the exit presentation go to it as a message, and the turn
-ends at a gate. Each reply is read whole for whose answer it carries
+stands: each gate's question, each decision a delegation reaches as it is recorded, and the
+exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
 it stays open. A person who drives the loop directly is addressed directly.
@@ -520,7 +520,7 @@ file with the invariant, fix predicate, site and loop repair commit, and written
 repaired as Phase 4 step 3 says for PR scope; a second link is the root-or-local decision, a
 broken loop addition left in the head blocking the merge. The starting session's answer to it,
 where Rules' delegation reaches it and no answer has yet settled it, is written as
-`Event.answer`, and a writer acts on it only once `store` records it; one `store` does not take
+`Event.answer` and its record in one update, and a writer acts on it only once `store` records it; one `store` does not take
 goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out
 like any answer of theirs. A chain verification shows violated again after its answered repair
 landed is spent: its findings go to the exit's decisions for the user's own answer,
@@ -575,8 +575,9 @@ every repair settled in the round, frozen or not.
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; the user's
    delegation, from their rules or the starting session's brief; for a PR, the state file at
-   the path the host reference names, whose outstanding repairs and answered decisions enter
-   round 1 as findings the recorded answer settles; each `premise/` section a clause
+   the path the host reference names, whose outstanding repairs enter round 1 as findings
+   Phase 2 verifies on the current artifact, and whose answered decisions their recorded answer
+   settles where the basis it cites still holds; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
@@ -643,7 +644,7 @@ Where `SplitConsult` holds of this round, consult across that split before readi
 ask the source still holding findings what in the artifact would turn its verdict to approve,
 and give those findings to the converged source to adjudicate, withholding the loop's
 dispositions from both. A consult is not a review: its answers are material Phase 2 and this
-reading weigh, never a verdict or a vote. A finding that survives it goes to `handling`; where
+reading weigh, never a verdict or a vote. A finding that survives it joins the verified set; where
 its repair direction stays open, it reads as `judgment` and becomes a decision.
 
 Read the verified set for a shared mechanism, competing explanations, unexplained findings,
@@ -673,9 +674,8 @@ ask a settled decision or the declared scope already places outside the contract
 as `settled` reads it, citing that decision; one that shows only something unstated grounds no
 repair and is dropped on that basis. One that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
-judgment, goes to the root-or-local judgment below with removing that
-addition and the machinery grown around it, rather than adding the next case, as its
-recommendation (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
+judgment, goes to the root-or-local judgment Phase 4 step 3 names, removal its recommendation
+(`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the

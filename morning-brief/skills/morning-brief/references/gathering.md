@@ -13,7 +13,7 @@ No turn waits on an answer before the brief is saved: `/inquire`'s questions are
 
 ## Candidates
 
-A candidate is anything that might be the user's open act (`selection.md` §To-do) or an update: news that bears on their projects or on the direction of their work. News and the action it implies are separate candidates, each with its own verdict. An autonomous run that the recent-work reading (`recent-work.md` §Reading) finds errored, or stopped waiting on the user's act, is a candidate; its stop, the stop's cause and what it leaves the user to do are each checked at the record that shows them.
+A candidate is anything that might be the user's open act (`selection.md` §To-do) or an update: news that bears on their projects or on the direction of their work. News and the action it implies are separate candidates, each with its own verdict. In a run of the morning-brief skill, an autonomous run that the recent-work reading (`recent-work.md` §Reading) finds errored, or stopped waiting on the user's act, is a candidate; its stop, the stop's cause and what it leaves the user to do are each checked at the record that shows them.
 
 A candidate's source is the record where its current state lives and where the user would act on it, not the message that pointed there. The area of a candidate, an occasion, or a closing line about one source is the area of `<areas>` (`SKILL.md` §Settings) that its source belongs to. Where the user's instructions do not place that source, this run places it and marks the placement as an estimate (`selection.md` §Statement and estimate).
 

@@ -6,6 +6,7 @@ set -euo pipefail
 
 LABEL=io.github.jongwony.tailnet-inbound
 BIN="$HOME/.local/tailnet-inbound/bin"
+STAGE="$BIN.staging"
 STATE="$HOME/Library/Application Support/tailnet-inbound"
 SOCK="$STATE/tailscaled.sock"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
@@ -28,13 +29,19 @@ target_version() {
 
 built_version() {
   [ -x "$BIN/tailscale" ] || return 0
-  "$BIN/tailscale" version 2>/dev/null | head -1 | cut -d- -f1
+  "$BIN/tailscale" version 2>/dev/null | head -1 | cut -d- -f1 || true
 }
 
 build() {
   command -v go >/dev/null 2>&1 || { echo "go not found: install Go (brew install go)" >&2; exit 2; }
-  mkdir -p "$BIN"
-  GOBIN="$BIN" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1"
+  rm -rf "$STAGE"
+  mkdir -p "$STAGE" "$BIN"
+  GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1" \
+    || { rm -rf "$STAGE"; exit 1; }
+  # tailscale last: built_version reads it, so an interrupted move reads as stale.
+  mv -f "$STAGE/tailscaled" "$BIN/tailscaled"
+  mv -f "$STAGE/tailscale" "$BIN/tailscale"
+  rmdir "$STAGE"
 }
 
 ensure_current() {
@@ -78,7 +85,7 @@ PL
 wait_daemon() {
   local i
   for i in $(seq 1 15); do
-    ts status --json >/dev/null 2>&1 && return 0
+    case "$(backend)" in ''|NoState) ;; *) return 0 ;; esac
     /bin/sleep 1
   done
   echo "daemon did not answer on $SOCK" >&2
@@ -89,12 +96,26 @@ backend() {
   ts status --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true
 }
 
+wait_unloaded() {
+  local i
+  for i in $(seq 1 10); do
+    loaded || return 0
+    /bin/sleep 1
+  done
+}
+
 cmd_on() {
   ensure_current
   write_plist
-  if loaded; then launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true; fi
-  launchctl bootstrap "$DOMAIN" "$PLIST"
-  wait_daemon
+  if loaded; then
+    launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+    wait_unloaded
+  fi
+  if ! launchctl bootstrap "$DOMAIN" "$PLIST" || ! wait_daemon; then
+    cmd_off
+    echo "on failed: left off" >&2
+    exit 1
+  fi
   if [ "$(backend)" = "NeedsLogin" ]; then echo "needs login: $0 login" >&2; fi
 }
 
@@ -142,7 +163,7 @@ for p in (d.get("Peer") or {}).values():
 cmd_check() {
   local port="${1:-5900}" ip banner
   loaded || { echo "fail: daemon off" >&2; exit 1; }
-  ip="$(ts ip -4)"
+  ip="$(ts ip -4 2>/dev/null)" || { echo "fail: no tailnet address (backend $(backend))" >&2; exit 1; }
   banner="$( (/bin/sleep 3) | ts nc "$ip" "$port" 2>/dev/null | head -c 12 || true)"
   if [ -n "$banner" ]; then
     echo "ok: $ip:$port answers ${banner%$'\n'}"
@@ -164,7 +185,7 @@ case "${1:-status}" in
     ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s ;;
   uninstall)
     cmd_off
-    rm -rf "$BIN" "$STATE"
+    rm -rf "$BIN" "$STAGE" "$STATE"
     rmdir "$(dirname "$BIN")" 2>/dev/null || true
     echo "removed; the node stays in the tailnet's admin console until deleted there" ;;
   *)

@@ -11,12 +11,13 @@ Tailscale.app이 한 tailnet에 붙어 있는 Mac을, 다른 tailnet의 기기�
 - **들어오는 접속만** 다룹니다. 이 Mac에서 두 번째 tailnet의 기기로 나가려면 SOCKS5 프록시(`--socks5-server`)를 따로 설정해야 하며, 이 플러그인은 하지 않습니다.
 - LaunchAgent로 돌기 때문에 macOS에 사용자가 로그인해 있을 때만 켜집니다. 재부팅 후 로그인 화면에 머물러 있으면 접속할 수 없습니다.
 - 끄면 LaunchAgent를 지우고 로그인 상태는 남깁니다. 다시 켤 때 로그인이 필요 없습니다.
-- 백그라운드 자동 업데이트는 없습니다. 켤 때마다 빌드된 버전을 Tailscale.app CLI 버전(앱이 없으면 최신 `tailscale.com` 모듈)과 비교하고, 다르면 먼저 다시 빌드합니다. 빌드는 1분 안팎 걸립니다.
+- 백그라운드 자동 업데이트는 없습니다. 켤 때마다 빌드된 버전을 Tailscale.app CLI 버전(앱이 없으면 최신 `tailscale.com` 모듈)과 비교하고, 다르면 먼저 다시 빌드합니다. 빌드는 1분 안팎 걸리고, Go 캐시가 비어 있는 첫 빌드는 더 오래 걸립니다.
 
 ## 사전 준비
 
 - macOS
 - Go (`brew install go`)
+- python3 (Command Line Tools: `xcode-select --install`)
 - Tailscale.app standalone 버전, `/Applications/Tailscale.app` (버전 기준으로 씁니다. 없으면 최신 모듈로 빌드합니다)
 - 접속받을 서비스. 화면 공유라면 시스템 설정 → 일반 → 공유 → 화면 공유
 - 두 번째 tailnet에 로그인할 브라우저

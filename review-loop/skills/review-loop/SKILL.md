@@ -366,29 +366,29 @@ axiom BlocksMerge : Session → Prop
     it. -/
 axiom FollowUps : Session → Prop
 
-/-- The review does not block the merge. Other gates — a failing check, a production deploy — are
+/-- The review qualifies the landing. Other gates — a failing check, a production deploy — are
     the merge rule's; in working-tree scope the landing is the user's commit. -/
-def Mergeable (s : Session) : Prop := ReadyToExit s ∧ FitSupportsExit s ∧ ¬ BlocksMerge s
+def Qualifies (s : Session) : Prop := ReadyToExit s ∧ FitSupportsExit s ∧ ¬ BlocksMerge s
 
-inductive Exit
-  /-- the review does not block the merge, and nothing follows it -/
-  | converged
-  /-- the review does not block the merge, and follow-up work remains -/
-  | settled
-  /-- the review blocks the merge: a merge-blocking decision, a fit pass that does not support
-      the exit, a stop, an interruption, or no designation -/
-  | diverged
+inductive Clearance
+  /-- the review clears the landing, nothing owed after it (a drop-only review included) -/
+  | granted
+  /-- cleared, with a repair or decision owed after the landing -/
+  | grantedWithFollowUps
+  /-- the qualification is absent: a merge-blocking decision, a fit pass that does not support
+      the exit, a stop, an interruption, or no review -/
+  | withheld
 
 open Classical in
 /-- How every exit is reported; what ended the loop is reported beside it. -/
-noncomputable def exitAs (s : Session) : Exit :=
-  if Mergeable s then (if FollowUps s then .settled else .converged) else .diverged
+noncomputable def exitAs (s : Session) : Clearance :=
+  if Qualifies s then (if FollowUps s then .grantedWithFollowUps else .granted) else .withheld
 
 /-! ── STAGES ── -/
 
 /-- The stage of the unit that merges: its head awaiting a round of kind `k`, a settled repair to
     write, the loop's own work done, or an exit. An open decision holds no stage. -/
-inductive Stage | reviewing (k : RoundKind) | writing | ready | exited (e : Exit)
+inductive Stage | reviewing (k : RoundKind) | writing | ready | exited (c : Clearance)
 
 open Classical in
 /-- Where the unit goes once a round's reading, an answer, or a writer's return is in the
@@ -417,8 +417,8 @@ inductive Move : Session → Stage → Session → Stage → Prop
   /-- the exit's fit pass -/
   | fit {s t : Session} : ReadyToExit s → sameRound s t → Move s .ready t (.exited (exitAs t))
   /-- the user's stop, or an outside interruption -/
-  | stop {s t : Session} {k : Stage} : (∀ e, k ≠ .exited e) → ¬ FitSupportsExit t →
-      Move s k t (.exited .diverged)
+  | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
+      Move s k t (.exited .withheld)
 
 end ReviewLoop
 ```
@@ -576,7 +576,7 @@ declared goal was found is there no pass.
 
 Where `SplitConsult` holds of this round, consult across that split before reading the set:
 ask the source still holding findings what in the artifact would turn its verdict to approve,
-and give those findings to the converged source to adjudicate, withholding the loop's
+and give those findings to the clear source to adjudicate, withholding the loop's
 dispositions from both. A consult is not a review: its answers are material Phase 2 and this
 reading weigh, never a verdict or a vote. A finding that survives it joins the verified set; where
 its repair direction stays open, it becomes a decision.
@@ -713,7 +713,7 @@ it reads the exit's merge-blocking decisions before it does.
 
 Unreached axes, missing reach reports, and open deferrals remain residual: they force no
 further round and are never reported as clearance. An external interruption supplies no
-convergence evidence.
+clearance evidence.
 
 ### The exit's fit pass
 
@@ -727,12 +727,12 @@ runs the pass to report only. The sheet folds into the exit:
 
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag, unless it is one that defeats
-  `FitSupportsExit`; one that blocks the merge makes the exit `diverged`;
+  `FitSupportsExit`; one that blocks the merge makes the clearance `withheld`;
 - a mismatch settled as another owner's goes to the exit's residual with its owner, and so
   does each place the pass's reach names as not reached;
 - a settled discard is reported as a settled withdrawal;
-- a premise the sheet shows false, or a withdrawal that defeats the verdict, makes the exit
-  `diverged` and is reported as an exit decision with its consequence; a discard
+- a premise the sheet shows false, or a withdrawal that defeats the verdict, makes the clearance
+  `withheld` and is reported as an exit decision with its consequence; a discard
   the verdict rested on blocks the merge. A pass that did not run, ran only at a stop, or was
   interrupted withholds qualification and creates no exit decision of its own.
 
@@ -770,8 +770,8 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh. For PR scope, each round's trace is also appended to the trace beside the state file.
 
-At every exit, present the exit as `exitAs` reads it — `converged`, `settled` or `diverged` as
-`Exit` defines them — and beside it what ended the loop: its own end, the user's stop, or an
+At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWithFollowUps` or `withheld` as
+`Clearance` defines them — and beside it what ended the loop: its own end, the user's stop, or an
 outside interruption; and, where a review ran: the reviewed head or working-tree state, the
 final round's kind and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh

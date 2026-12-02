@@ -82,15 +82,15 @@ private theorem ready_reviewed {s : Session} {d : Sources} (hi : inForce s = som
   exact ⟨h.2.1, h.2.2.2.2.2⟩
 
 /-- With two or more sources in force, the loop is not ready to exit after an A round, so the
-    exit is `diverged`. -/
+    clearance is `withheld`. -/
 theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
     (hi : inForce s = some d) (_hd : d.dual = true) (hl : latest s = some r)
-    (ha : r.kind = .a) : ¬ ReadyToExit s ∧ exitAs s = .diverged := by
+    (ha : r.kind = .a) : ¬ ReadyToExit s ∧ exitAs s = .withheld := by
   have hnr : ¬ ReadyToExit s := by
     intro h
     have hlb := (ready_reviewed hi h).2.1
     simp [LatestB, hl, ha] at hlb
-  have hm : ¬ Mergeable s := fun hm => hnr hm.1
+  have hm : ¬ Qualifies s := fun hm => hnr hm.1
   exact ⟨hnr, by simp [exitAs, hm]⟩
 
 /-- With two or more sources in force, readiness rests on a B round that is the latest round, on
@@ -115,15 +115,15 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
       simp only [FullyReviewed, AtLatest, hl, Round.full] at hx'
       exact hx'.2
 
-/-- The exits are one axis: `converged` exactly where the review does not block the merge and
-    nothing follows it, `settled` exactly where it does not block the merge and work follows,
-    `diverged` exactly where it blocks the merge. -/
+/-- The clearance is one axis: `granted` exactly where the review qualifies and nothing is owed
+    after the landing, `grantedWithFollowUps` exactly where it qualifies and work is owed,
+    `withheld` exactly where it does not qualify. -/
 theorem exit_by_merge {s : Session} :
-    (exitAs s = .converged ↔ Mergeable s ∧ ¬ FollowUps s) ∧
-    (exitAs s = .settled ↔ Mergeable s ∧ FollowUps s) ∧
-    (exitAs s = .diverged ↔ ¬ Mergeable s) := by
+    (exitAs s = .granted ↔ Qualifies s ∧ ¬ FollowUps s) ∧
+    (exitAs s = .grantedWithFollowUps ↔ Qualifies s ∧ FollowUps s) ∧
+    (exitAs s = .withheld ↔ ¬ Qualifies s) := by
   unfold exitAs
-  by_cases hm : Mergeable s
+  by_cases hm : Qualifies s
   · by_cases hf : FollowUps s
     · simp [hm, hf]
     · simp [hm, hf]
@@ -131,20 +131,20 @@ theorem exit_by_merge {s : Session} :
 
 /-- An exit the merge may follow rests on readiness, on a fit pass that supports it, and on no
     merge-blocking decision. -/
-theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .diverged) : Mergeable s := by
-  by_cases hm : Mergeable s
+theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .withheld) : Qualifies s := by
+  by_cases hm : Qualifies s
   · exact hm
   · exact (h (by simp [exitAs, hm])).elim
 
-/-- The withheld exit: where the fit pass does not support the exit, the exit is `diverged`. -/
-theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .diverged := by
-  have hm : ¬ Mergeable s := fun hm => h hm.2.1
+/-- The withheld exit: where the fit pass does not support the exit, the clearance is `withheld`. -/
+theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .withheld := by
+  have hm : ¬ Qualifies s := fun hm => h hm.2.1
   simp [exitAs, hm]
 
 /-! ── Stages and moves ── -/
 
 /-- `route` never exits: only a move does. -/
-theorem route_live (s : Session) (e : Exit) : route s ≠ .exited e := by
+theorem route_live (s : Session) (e : Clearance) : route s ≠ .exited e := by
   unfold route
   by_cases hw : Writable s
   · simp [hw]
@@ -153,10 +153,10 @@ theorem route_live (s : Session) (e : Exit) : route s ≠ .exited e := by
     · simp [hw, hr]
 
 /-- Only `fit` from `ready` and `stop` reach an exit; `fit` reports `exitAs` after the pass, and
-    `stop` reports `diverged` with the fit pass not supporting the exit. -/
-theorem exit_moves {s t : Session} {k : Stage} {e : Exit} (h : Move s k t (.exited e)) :
+    `stop` reports `withheld` with the fit pass not supporting the exit. -/
+theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (.exited e)) :
     (k = .ready ∧ ReadyToExit s ∧ sameRound s t ∧ e = exitAs t) ∨
-    ((∀ e', k ≠ .exited e') ∧ ¬ FitSupportsExit t ∧ e = .diverged) := by
+    ((∀ e', k ≠ .exited e') ∧ ¬ FitSupportsExit t ∧ e = .withheld) := by
   generalize hu : Stage.exited e = u at h
   cases h with
   | reviewed _ _ _ _ => exact absurd hu.symm (route_live _ _)
@@ -167,15 +167,15 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Exit} (h : Move s k t (.exit
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 
 /-- An exit the merge may follow is reached only by `fit` from `ready`. -/
-theorem qualifying_exit_only_by_fit {s t : Session} {k : Stage} {e : Exit}
-    (h : Move s k t (.exited e)) (he : e ≠ .diverged) :
+theorem qualifying_exit_only_by_fit {s t : Session} {k : Stage} {e : Clearance}
+    (h : Move s k t (.exited e)) (he : e ≠ .withheld) :
     k = .ready ∧ ReadyToExit s ∧ e = exitAs t := by
   rcases exit_moves h with ⟨hk, hr, -, he'⟩ | ⟨-, -, hd⟩
   · exact ⟨hk, hr, he'⟩
   · exact absurd hd he
 
 /-- The stage an exit reaches agrees with `exitAs` on the session after it. -/
-theorem exited_agrees {s t : Session} {k : Stage} {e : Exit} (h : Move s k t (.exited e)) :
+theorem exited_agrees {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (.exited e)) :
     e = exitAs t := by
   rcases exit_moves h with ⟨-, -, -, he⟩ | ⟨-, hf, hd⟩
   · exact he
@@ -187,7 +187,7 @@ inductive Run : Session → Stage → Session → Stage → Prop
   | step {s t u : Session} {k l m : Stage} : Move s k t l → Run t l u m → Run s k u m
 
 /-- No move leaves an exit. -/
-theorem exited_final {s u : Session} {e : Exit} {m : Stage} (h : Run s (.exited e) u m) :
+theorem exited_final {s u : Session} {e : Clearance} {m : Stage} (h : Run s (.exited e) u m) :
     m = .exited e := by
   cases h with
   | refl => rfl
@@ -197,8 +197,8 @@ theorem exited_final {s u : Session} {e : Exit} {m : Stage} (h : Run s (.exited 
 
 /-- A run from a head awaiting review — where `landed` leads, with the landed head — reaches an
     exit the merge may follow only through a round recorded on that head first. -/
-theorem landed_then_reviewed {t u : Session} {k : RoundKind} {e : Exit}
-    (h : Run t (.reviewing k) u (.exited e)) (he : e ≠ .diverged) :
+theorem landed_then_reviewed {t u : Session} {k : RoundKind} {e : Clearance}
+    (h : Run t (.reviewing k) u (.exited e)) (he : e ≠ .withheld) :
     ∃ t' r, trace t' = r :: trace t ∧ r.artifact = head t ∧ head t' = head t ∧
       Run t' (route t') u (.exited e) := by
   cases h with

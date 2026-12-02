@@ -11,8 +11,8 @@ import {
   isMissing,
   isRunning,
   isShortcut,
+  jobState,
   mark,
-  namesSession,
   parseEdge,
   parseRegistry,
   summary,
@@ -51,10 +51,11 @@ async function readText($: EngineInterface, path: string): Promise<string | null
   return typeof text === 'string' ? text : null
 }
 
-// Whether a job directory's state.json names `sessionId`: the fleet lists exactly such jobs.
-async function jobNames($: EngineInterface, dir: string, sessionId: string): Promise<boolean> {
+// A job directory's state.json read for `sessionId`: null unless it names that session (the
+// fleet lists exactly such jobs), else the name the fleet shows the job under, where it has one.
+async function jobOf($: EngineInterface, dir: string, sessionId: string): Promise<{ name?: string } | null> {
   const text = await readText($, `${dir}/state.json`)
-  return text !== null && namesSession(text, sessionId)
+  return text === null ? null : jobState(text, sessionId)
 }
 
 // Proof that a child was removed (`claude rm`, from a session or the fleet): its recorded job
@@ -144,6 +145,7 @@ async function load($: EngineInterface): Promise<LineageView> {
   // state.json names it. A legacy edge, recorded without job directories, is looked up in this
   // account's jobs for display only.
   const visible = new Set<string>([self, ...live.keys()])
+  const jobNames = new Map<string, string>()
   const checked = new Set<string>()
   for (const edge of edges) {
     for (const [id, dir] of [
@@ -155,10 +157,13 @@ async function load($: EngineInterface): Promise<LineageView> {
       const key = `${candidate}\n${id}`
       if (checked.has(key)) continue
       checked.add(key)
-      if (await jobNames($, candidate, id)) visible.add(id)
+      const job = await jobOf($, candidate, id)
+      if (job === null) continue
+      visible.add(id)
+      if (job.name !== undefined) jobNames.set(id, job.name)
     }
   }
-  return buildView(self, edges, live, visible)
+  return buildView(self, edges, live, visible, jobNames)
 }
 
 // Only the latest refresh to start may write the view.

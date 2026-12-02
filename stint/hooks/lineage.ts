@@ -28,14 +28,21 @@ export function isMissing(err: unknown): boolean {
   return / failed: ENOENT$/.test(message)
 }
 
-/** Whether a job's `state.json` text names `sessionId`: what puts that job in the fleet. */
-export function namesSession(stateText: string, sessionId: string): boolean {
+/**
+ * A job's `state.json` text read for `sessionId`: null unless it names that session (what puts
+ * the job in the fleet); else the name the fleet lists the job under, where it has one.
+ */
+export function jobState(stateText: string, sessionId: string): { name?: string } | null {
+  let state: unknown
   try {
-    const state: unknown = JSON.parse(stateText)
-    return typeof state === 'object' && state !== null && (state as Record<string, unknown>).sessionId === sessionId
+    state = JSON.parse(stateText)
   } catch {
-    return false
+    return null
   }
+  if (typeof state !== 'object' || state === null) return null
+  const d = state as Record<string, unknown>
+  if (d.sessionId !== sessionId) return null
+  return typeof d.name === 'string' && d.name !== '' ? { name: d.name } : {}
 }
 
 /** The two ids an edge file's name carries, or null for any other name. */
@@ -86,24 +93,31 @@ export function parseRegistry(text: string): ({ sessionId: string } & Live) | nu
   }
 }
 
-function node(sessionId: string, fallbackName: string, live: ReadonlyMap<string, Live>): LineageNode {
+function node(
+  sessionId: string,
+  fallbackName: string,
+  live: ReadonlyMap<string, Live>,
+  jobNames: ReadonlyMap<string, string>,
+): LineageNode {
   const found = live.get(sessionId)
   return {
     sessionId,
-    name: found?.name ?? fallbackName,
+    name: found?.name ?? jobNames.get(sessionId) ?? fallbackName,
     status: found?.status ?? 'stopped',
   }
 }
 
 /**
  * One level up and down from `self`: the edge naming it as child, and those naming it as parent,
- * each end drawn only while `visible` holds its id.
+ * each end drawn only while `visible` holds its id. An end without a registry row takes the name
+ * its job's `state.json` gives (`jobNames`), as the fleet lists it.
  */
 export function buildView(
   self: string,
   edges: readonly Edge[],
   live: ReadonlyMap<string, Live>,
   visible: ReadonlySet<string>,
+  jobNames: ReadonlyMap<string, string> = new Map(),
 ): LineageView {
   const up = edges
     .filter(e => e.child === self && visible.has(e.parent))
@@ -113,11 +127,11 @@ export function buildView(
   for (const e of edges) {
     if (e.parent !== self || e.child === self || seen.has(e.child) || !visible.has(e.child)) continue
     seen.add(e.child)
-    children.push(node(e.child, e.name, live))
+    children.push(node(e.child, e.name, live, jobNames))
   }
   children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
   return {
-    parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live),
+    parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live, jobNames),
     children,
   }
 }

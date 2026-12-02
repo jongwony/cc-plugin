@@ -130,8 +130,9 @@ view standing.
 **The band shows what the fleet shows.** `claude agents --all` lists exactly the job
 directories holding a `state.json`. A parent or child is drawn while it has a live registry
 row, or, without one, while its recorded job directory's `state.json` names it — a stopped Stint
-the fleet still lists, drawn as stopped (a child under the name its edge recorded, a parent
-under the first eight characters of its session id). Otherwise it is neither drawn nor counted.
+the fleet still lists, drawn as stopped under the name that `state.json` gives it, as the fleet
+lists it (a `/rename` lands there); where it gives none, a child under the name its edge
+recorded and a parent under the first eight characters of its session id. Otherwise it is neither drawn nor counted.
 An edge written before the job-directory fields existed is looked up in this account's
 `jobs/<first 8 of the id>` for display only.
 

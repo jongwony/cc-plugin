@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { cellWidth, fit, isJobDir, isMissing, isShortcut, namesSession } from '../hooks/lineage'
+import { cellWidth, fit, isJobDir, isMissing, isShortcut, jobState } from '../hooks/lineage'
 import { register } from '../hooks/lineage-band'
 
 const HOME = '/home/t'
@@ -392,6 +392,44 @@ test('an end the fleet does not show is not drawn: no registry row and no job di
   expect(await shownLine($)).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
 })
 
+// The fleet lists a stopped job under its state.json name (a /rename lands there); the band
+// draws an end shown through that file the same way, and falls back where it has none.
+test('a stopped end is drawn under the name its job state.json gives, as the fleet lists it', async ($, on) => {
+  mock.clock(on)
+  world(on, {
+    ...edge(PARENT, SELF, 'stint::self', { parentJobDir: jobDir(PARENT) }),
+    [`${jobDir(PARENT)}/state.json`]: JSON.stringify({ sessionId: PARENT, name: 'roo-412-review-loop' }),
+    ...edge(SELF, CHILD_A, 'stint::recorded', { childJobDir: jobDir(CHILD_A) }),
+    [`${jobDir(CHILD_A)}/state.json`]: JSON.stringify({ sessionId: CHILD_A, name: 'stint::renamed', nameSource: 'user' }),
+    ...edge(SELF, CHILD_B, 'stint::no-name', { childJobDir: jobDir(CHILD_B) }),
+    ...job(CHILD_B),
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect((await ui.find({ type: 'Text', text: /↑/ }))?.text).toContain('○ roo-412-review-loop  stopped')
+  expect((await ui.find({ type: 'Text', text: /renamed/ }))?.text).toContain('○ stint::renamed  stopped')
+  expect(await ui.find({ type: 'Text', text: /stint::recorded/ })).toBe(undefined)
+  expect((await ui.find({ type: 'Text', text: /no-name/ }))?.text).toContain('○ stint::no-name  stopped')
+  await ui.unmount()
+})
+
+test('a live end keeps its registry name over its job state.json name', async ($, on) => {
+  mock.clock(on)
+  world(on, {
+    ...edge(SELF, CHILD_A, 'stint::recorded', { childJobDir: jobDir(CHILD_A) }),
+    [`${jobDir(CHILD_A)}/state.json`]: JSON.stringify({ sessionId: CHILD_A, name: 'stint::from-state' }),
+    ...registry(11, CHILD_A, 'idle', 'stint::from-registry'),
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect((await ui.find({ type: 'Text', text: /from-/ }))?.text).toContain('◐ stint::from-registry  idle')
+  await ui.unmount()
+})
+
 test('a parent seen only by its job directory is drawn stopped', async ($, on) => {
   mock.clock(on)
   world(on, { ...edge(PARENT, SELF, 'stint::self', { parentJobDir: jobDir(PARENT) }), ...job(PARENT) })
@@ -568,9 +606,11 @@ test('a recorded job directory that is not absolute or not under jobs/ reads as 
   expect(isJobDir('/home/t/.claude/jobs/3333333')).toBe(false)
   expect(isMissing(new Error('/a/b failed: ENOENT'))).toBe(true)
   expect(isMissing(new Error('/ENOENT/b failed: EACCES'))).toBe(false)
-  expect(namesSession(JSON.stringify({ sessionId: CHILD_A }), CHILD_A)).toBe(true)
-  expect(namesSession('{}', CHILD_A)).toBe(false)
-  expect(namesSession('not json', CHILD_A)).toBe(false)
+  expect(jobState(JSON.stringify({ sessionId: CHILD_A }), CHILD_A)).toEqual({})
+  expect(jobState(JSON.stringify({ sessionId: CHILD_A, name: 'stint::x' }), CHILD_A)).toEqual({ name: 'stint::x' })
+  expect(jobState(JSON.stringify({ sessionId: CHILD_A, name: '' }), CHILD_A)).toEqual({})
+  expect(jobState('{}', CHILD_A)).toBe(null)
+  expect(jobState('not json', CHILD_A)).toBe(null)
 })
 
 test('meta+s alone, unbound, is the shortcut; a bound or other key is not', () => {

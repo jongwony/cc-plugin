@@ -164,7 +164,8 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   | landed _ _ _ => cases hu
   | returned _ => exact absurd hu.symm (route_live _ _)
   | answered _ _ _ => exact absurd hu.symm (route_live _ _)
-  | fit hr _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
+  | fit hr _ _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
+  | moved _ _ _ => cases hu
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 
 /-- An exit the merge may follow is reached only by `fit` from `ready`. -/
@@ -194,19 +195,27 @@ theorem exited_final {s u : Session} {e : Clearance} {m : Stage} (h : Run s (.ex
   | refl => rfl
   | step hm _ =>
     cases hm with
+    | moved hk _ _ => rcases hk with hk | hk <;> cases hk
     | stop hk _ => exact absurd rfl (hk e)
 
-/-- A run from a head awaiting review — where `landed` leads, with the landed head — reaches an
-    exit the merge may follow only through a round recorded on that head first. -/
+/-- A run from a head awaiting review — where `landed` and `moved` lead — reaches an exit the
+    merge may follow only through a round recorded on the head then current; a head that moves
+    before that round is recorded sends the unit back to review on the new head. -/
 theorem landed_then_reviewed {t u : Session} {e : Clearance}
     (h : Run t .reviewing u (.exited e)) (he : e ≠ .withheld) :
-    ∃ t' r, trace t' = r :: trace t ∧ r.artifact = head t ∧ head t' = head t ∧
+    ∃ t₀ t' r, trace t' = r :: trace t₀ ∧ r.artifact = head t₀ ∧ head t' = head t₀ ∧
       Run t' (route t') u (.exited e) := by
-  cases h with
-  | step hm hr =>
+  generalize hk : Stage.reviewing = k at h
+  generalize hm' : Stage.exited e = m at h
+  induction h with
+  | refl => subst hk; cases hm'
+  | step hm hr ih =>
+    subst hk
     cases hm with
-    | reviewed htr _ har hh => exact ⟨_, _, htr, har, hh, hr⟩
+    | reviewed htr _ har hh => subst hm'; exact ⟨_, _, _, htr, har, hh, hr⟩
+    | moved _ _ _ => exact ih rfl hm'
     | stop _ _ =>
+      subst hm'
       have hx := exited_final hr
       cases hx
       exact absurd rfl he

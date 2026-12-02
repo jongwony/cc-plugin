@@ -384,20 +384,16 @@ noncomputable def exitAs (s : Session) : Clearance :=
 
 /-! ── STAGES ── -/
 
-/-- The stage of the unit that merges: its head awaiting a round, a settled repair to write, the
-    loop's own work done, or an exit. An open decision holds no stage. -/
+/-- The stage of the unit that merges. An open decision holds no stage. -/
 inductive Stage | reviewing | writing | ready | exited (c : Clearance)
 
 open Classical in
-/-- Where the unit goes once a round's reading, an answer, or a writer's return is in the
-    session. -/
 noncomputable def route (s : Session) : Stage :=
   if Writable s then .writing else if ReadyToExit s then .ready else .reviewing
 
-/-- `t` keeps `s`'s head and trace; what the session has learned may differ. -/
 def sameRound (s t : Session) : Prop := head t = head s ∧ trace t = trace s
 
-/-- The moves between stages, read on the session before (`s`) and after (`t`). -/
+/-- Moves between stages, `s` before and `t` after. -/
 inductive Move : Session → Stage → Session → Stage → Prop
   /-- a round of the kind `upcoming` gives on the current head is recorded; `t` holds its
       verification, goal reading, the reading of each finding and any answer arriving meanwhile -/
@@ -413,9 +409,12 @@ inductive Move : Session → Stage → Session → Stage → Prop
   /-- at `ready` or during the fit pass, an answer or the pass's sheet moves the unit off `ready` -/
   | answered {s t : Session} : sameRound s t → route t ≠ .ready → ¬ Defeated t →
       Move s .ready t (route t)
-  /-- the exit's fit pass, wherever `answered` does not apply -/
-  | fit {s t : Session} : ReadyToExit s → ¬ (sameRound s t ∧ route t ≠ .ready ∧ ¬ Defeated t) →
-      Move s .ready t (.exited (exitAs t))
+  /-- the exit's fit pass, on the head it read, wherever `answered` does not apply -/
+  | fit {s t : Session} : ReadyToExit s → head t = head s →
+      ¬ (sameRound s t ∧ route t ≠ .ready ∧ ¬ Defeated t) → Move s .ready t (.exited (exitAs t))
+  /-- the head changes outside a writer pass, the trace unchanged: the unit is reviewed again -/
+  | moved {s t : Session} {k : Stage} : k = .reviewing ∨ k = .ready → head t ≠ head s →
+      trace t = trace s → Move s k t .reviewing
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
       Move s k t (.exited .withheld)
@@ -664,7 +663,7 @@ design-decision ledger and touched-surface conventions, before the exit is repor
 states that nothing outside the conversation is within what this run may write — the
 reviewed artifact, its checkout and the PR included. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
-runs the pass to report only. A pass's exit decisions stay open until answered, each later
+runs the pass to report only. A pass's exit decisions stay open until answered or no longer standing, each later
 pass carrying them. The sheet folds into the exit:
 
 - a settled repair it shows writable now is `Writable`, returning the unit through `route`;
@@ -707,10 +706,10 @@ and their reconciliation; carried reasons are records, and later reviews detect 
 fresh.
 
 At every exit, present the clearance `exitAs` gives and, beside it, what ended the loop: its own end, the user's
-stop, a stop the procedure makes, or an outside interruption; and, where a review ran: the reviewed
-head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the open decisions,
+stop, a stop the procedure makes, or an outside interruption; the open decisions,
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
-stands, its consequence and merge-blocking flag; the last pass's sheet, settled
+stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
+head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.

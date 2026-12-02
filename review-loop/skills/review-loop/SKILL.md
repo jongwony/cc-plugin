@@ -347,17 +347,20 @@ inductive Answerer
   /-- the user, or the starting session under the user's delegation -/
   | delegable
 
-/-- **Your reading**: in PR scope, the loop-start `/inquire` found the user's delegation — in their
-    own rules or the starting session's brief — reaching this finding's decision; never in
-    working-tree scope. -/
+/-- **Your reading**: in PR scope, with a starting session separate from the driving session, the
+    loop-start `/inquire` found the user's delegation — in their own rules or the starting
+    session's brief — reaching this finding's decision; never in working-tree scope, and never
+    where no separate starting session exists. -/
 axiom Delegated : Session → Finding → Prop
 
 open Classical in
-/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a link departing
-    from its chain's answer, a spent chain, a batch candidate, and any decision no delegation
-    reaches take the user's own answer; every other decision may be answered under delegation. -/
+/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a decision on
+    an answered chain — a link departing from its answer included — a spent chain, a batch
+    candidate, and any decision no delegation reaches take the user's own answer; every other
+    decision may be answered under delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
-  if UserHeld s f ∨ RiskOpen s f ∨ stage s f = some .departs ∨ stage s f = some .spent ∨
+  if UserHeld s f ∨ RiskOpen s f ∨ stage s f = some .answered ∨ stage s f = some .departs ∨
+    stage s f = some .spent ∨
     BatchCandidate s f ∨ ¬ Delegated s f then .user else .delegable
 
 /-! ── APPLY SITES ── -/
@@ -744,8 +747,8 @@ A chain is one invariant a loop repair promised and the `loopIntroduced` defects
 it; only a `loopIntroduced` finding adds a link, and a defect is counted once. `stage` reads where
 a finding stands on its chain. A first link is repaired by the ordinary `handling`, through Phase
 4 step 3. A second link is the root-or-local decision: remove the first addition with the
-machinery grown around it, or add the next case; it carries its merge consequence, and a broken
-loop addition left in the head blocks the merge. The starting session may answer that decision
+machinery grown around it, or add the next case; it carries its merge consequence
+(`BlocksMerge`). The starting session may answer that decision
 once per chain (`Event.answer`). Once a chain's decision is answered, by the starting session or
 the user, the answer settles a finding within the answered direction — the answered finding
 itself, or a link the direction takes in before the answer's repair lands — and it is repaired
@@ -788,8 +791,7 @@ are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 Phase A works down the frozen set `Round` describes; the frozen set decides only how long A
 runs. An A round handles every finding it verifies as a B round does, and its apply pass writes
 every repair settled in the round: frozen repairs, other findings `handling` applies, and
-answers that arrived since the last pass. A finding verified after the first review never joins
-the frozen set.
+answers that arrived since the last pass.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -882,12 +884,13 @@ verification; each survivor then takes its `provenance`.
 
 A survivor absent at the PR head captured before the first loop repair, which a loop repair
 supplies by breaking the invariant that repair promised, is `loopIntroduced`: name the repair's
-commit, the invariant and the counterexample, and write the link to its chain before handling;
-a defect verified again is the same link. This catches insertions and cross-file regressions as
+commit, the invariant and the counterexample, and, once Phase 3's reading of whether the
+finding is needed keeps it, write the link to its chain before `handling`; a defect verified
+again is the same link. This catches insertions and cross-file regressions as
 well as edits. An independent defect on loop-written text takes the provenance the base gives it,
 pre-existing where it already held at the captured base, and ordinary handling at any severity.
 A finding that shows a chain's invariant violated after an answer's repair has landed spends the
-chain, recorded before handling. A recorded revision is read wherever its object is still
+chain, recorded at that same moment. A recorded revision is read wherever its object is still
 readable, against the recorded landing head under `stacked`; where it is not, the finding's
 provenance is `indeterminate`, and the loss is residual on the trace and at the exit.
 
@@ -945,11 +948,13 @@ Before `handling` classifies a surviving finding, read whether its repair is nee
 A finding whose ask a settled decision or the declared scope already places outside the
 contract is dropped as `settled` reads it, citing that decision; one whose failure an existing
 rule already prevents is refuted, citing the rule; one that shows only something unstated
-grounds no repair and is dropped on that basis. A finding that answers a problem an earlier
-addition created, where a citable ground settles that the addition computed what the contract
-leaves to judgment, is repaired by removing the addition with the machinery grown around it,
-not by adding the next case; where nothing settles that, the choice between the two is the
-plan-level root-or-local judgment. What survives grounds a repair through the consequence it verified: the least text that
+grounds no repair and is dropped on that basis. A finding that is no chain's link and answers a
+problem an earlier addition created, where a citable ground settles that the addition computed
+what the contract leaves to judgment, is repaired by removing the addition with the machinery
+grown around it, not by adding the next case; where nothing settles that, the choice between the
+two is the plan-level root-or-local judgment. A chain's link follows §Chains: its first link is
+re-derived by Phase 4 step 3, which may itself remove the earlier addition, and its second link
+is the root-or-local decision, where removal is a direction the decision may take. What survives grounds a repair through the consequence it verified: the least text that
 resolves that consequence and loses no other obligation — an existing carrier before a new
 one, a removal before an addition — and that reading is a recommendation, not the
 disposition. Before classifying a repair that closes one path, read it across the paths
@@ -987,8 +992,7 @@ For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 
 The driving session settles disposition and hands the apply pass to the writer `route`
 names; the host reference (for Claude Code, [Claude Code](references/host-claude-code.md)
-§ Writer fork) names the fork mechanism. Each pass dispatches its own writer, resumed only
-within that pass.
+§ Writer fork) names the fork mechanism.
 
 A writer returns to the driving session whenever it stops — at a judgment it cannot
 settle, or at the end of the pass — carrying what Trace and Exit requires of the pass
@@ -1026,7 +1030,7 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
    absence paths included; a check offered as a guard shows that it rejects the failure
    it names. Repair a known discrepancy within the settled disposition and re-check the
    affected bundle before hand-forward; a live judgment returns to Phase 3. A check that
-   shows an answered chain's invariant violated before the answer's repair lands is a link
+   shows an answered chain's invariant violated before the answer's repair lands is a violation
    the repair takes in within the answered direction, or, where it needs another direction,
    a live judgment returned to Phase 3. What a pass that returns early leaves uncommitted,
    `EditedSinceReview` and the exit fit pass's snapshot catch. Record unavailable checks

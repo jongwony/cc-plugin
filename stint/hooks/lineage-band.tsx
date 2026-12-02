@@ -169,6 +169,9 @@ async function load($: EngineInterface): Promise<LineageView> {
 // Only the latest refresh to start may write the view.
 let generation = 0
 
+// Whether the terminal's band shows the toggle: ⌥s is taken only then.
+let toggleShown = false
+
 async function refresh($: EngineInterface): Promise<void> {
   const mine = ++generation
   try {
@@ -195,12 +198,13 @@ export const register: Register = on => {
   })
 
   on('ui.key', { component: 'Prompt', key: 's', meta: true }, async ($, e, next) => {
-    if (!isShortcut(e)) return next(e)
+    if (!toggleShown || !isShortcut(e)) return next(e)
     void update($, isExpanded, was => !was)
     return {}
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface === 'terminal') toggleShown = !e.props.hasSurvey && !e.props.isCollapsed
     if (e.props.hasSurvey) return next(e)
 
     const { Box, Text, Button } = $.ui.resolve(e)

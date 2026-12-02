@@ -654,6 +654,45 @@ test('the prompt hook matches meta+s only, and lets a key it declines go on', as
   expect(went).toEqual([bound])
 })
 
+test('⌥s goes on while a survey holds the band or the band is collapsed, and is taken once the toggle shows', async () => {
+  const hooks: { event: string; hook: Function }[] = []
+  register(((event: string, _matcher: unknown, hook: Function) => {
+    hooks.push({ event, hook })
+  }) as unknown as On, {})
+  const keyHook = hooks.find(h => h.event === 'ui.key')!.hook
+  const renderHook = hooks.find(h => h.event === 'ui.render')!.hook
+  // The render hook records whether the toggle shows before it draws; drawing against this bare `$`
+  // then fails, which this test does not read.
+  const render = (props: { hasSurvey: boolean; isCollapsed: boolean }) =>
+    Promise.resolve(renderHook({}, { ...BAND('terminal'), props: { ...BAND('terminal').props, ...props } }, () => null)).catch(
+      () => undefined,
+    )
+
+  const went: unknown[] = []
+  const next = (e: unknown) => (went.push(e), {})
+  const key = { component: 'Prompt', requestId: 'site:prompt', key: 's', meta: true }
+
+  await render({ hasSurvey: true, isCollapsed: false })
+  await keyHook({}, key, next)
+  expect(went).toEqual([key])
+
+  await render({ hasSurvey: false, isCollapsed: true })
+  await keyHook({}, key, next)
+  expect(went).toEqual([key, key])
+
+  await render({ hasSurvey: false, isCollapsed: false })
+  const written: unknown[] = []
+  const state = {
+    get: async () => ({ value: false, version: 1 }),
+    set: async (_ref: unknown, value: unknown) => (written.push(value), { isSet: true, version: 2 }),
+  }
+  expect(await keyHook({ state }, key, next)).toEqual({})
+  expect(went).toEqual([key, key])
+  await Promise.resolve()
+  await Promise.resolve()
+  expect(written).toEqual([{ shape: 'expanded-1', value: true }])
+})
+
 test('the toggle leads the line, chrome-less, and the summary is cut to what is left', async ($, on) => {
   mock.clock(on)
   world(on, { ...edge(PARENT, SELF, 'stint::self'), ...registry(10, PARENT, 'busy', 'a-rather-long-parent-session-name') })

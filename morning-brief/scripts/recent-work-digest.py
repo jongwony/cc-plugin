@@ -24,7 +24,7 @@ carries records with their provenance and judges nothing. Each session:
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    queued (sent mid-turn, with commandMode and humanTurn where recorded); and
                    launch_prompt, the first prompt of a session that has a launch or subprocess
-                   source. It shows where a turn came from, not who wrote it.
+                   source. These are the record's fields; they do not establish who wrote a turn.
   prs              pull requests with a pr-link record in range
   calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
                    the input, never its body, result or outcome

@@ -20,9 +20,9 @@ composed on top of it — code (`scripts/`) at the bottom, procedure (`SKILL.md`
 ## Revising a surface
 
 Changing anything `rules/instruction-surfaces.md` types as memory, skill or
-progressive disclosure — in the file that holds it or in code here that emits
-it, this file included — is a revision of a durable instruction layer, which is
-the moment `premise/instruction-authoring.md` governs — the premise layer the
+progressive disclosure — in the file that holds it or in code here that emits it
+— is a revision of a durable instruction layer, which is the moment
+`premise/instruction-authoring.md` governs — the premise layer the
 epistemic-protocols `route` plugin delivers, not a path in this repository; read
 it before drafting the change.
 

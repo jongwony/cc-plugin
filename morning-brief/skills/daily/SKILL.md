@@ -129,7 +129,7 @@ end MorningBriefDaily
 - `spawn` — a Stint as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `scheduleDeadline` — a one-shot `CronCreate` 40 minutes after the spawn.
 - `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief Stint's session in the Claude app; no brief content.
-- `reportFailure` — a report to the user with the stage the brief Stint reached, the kind of error and the Stint's own state; it carries no text from that Stint's tool results, since the recent-work digest's output there holds other sessions' words, which stay out of replies and downstream.
+- `reportFailure` — a report to the user with the stage the brief Stint reached, the kind of error and the Stint's own state; it carries no text from that Stint's tool results.
 
 ## The brief Stint's initial prompt
 
@@ -137,4 +137,4 @@ The host fills its own address from `ListAgents` (`This session is <name> [<ref>
 
 > You were spawned by `<host's name [ref]>`. On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief. Invoke the skill through the Skill tool (`morning-brief:morning-brief`, no arguments) and follow it fully. COMPLETION: the skill's saved brief file for today exists at `<path>`; send the spawning peer one line with that file's path, the page link, the page failure, or that no page was made, and how long the run took. Then stay open: the user will join this session by Remote Control to talk through today's to-dos; until the user writes, do nothing further. The skill's own boundaries govern the run.
 
-On today's second spawn the host appends `FIRST RUN: <start of today's first spawn, ISO 8601 with offset>`.
+On today's second spawn the host appends `FIRST RUN: <start of today's first spawn, ISO 8601 with offset>`, read from the `startedAt` of today's first `brief::<YYYY-MM-DD>` row in `claude agents --json --all`.

@@ -2,7 +2,8 @@
 """Digest of the Claude Code sessions active in one time range, for the brief's recent-work section.
 
 Usage: recent-work-digest.py <start-iso> <end-iso> [projects-dir]
-  start-iso, end-iso  ISO 8601 with an offset (Z allowed); the range is start-inclusive, end-exclusive.
+  start-iso, end-iso  ISO 8601 with an offset (Z allowed), start before end; the range is
+                      start-inclusive, end-exclusive.
   projects-dir        default: $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects.
 Exit 2 on bad arguments, with this text on stderr; exit 3 when projects-dir cannot be read (no
 transcripts, not "no activity").
@@ -20,8 +21,9 @@ target and no session's end state. Each session:
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
                and other metadata records are not activity
-  first_prompt the provenance of its first prompt, in range or not, with no text: at, origin,
-               promptSource, entrypoint, isMeta, turnOrigin, launch_prompt
+  first_prompt the provenance of its first prompt — its first non-meta user record, whatever its
+               origin — in range or not, with no text: at, origin, promptSource, entrypoint,
+               isMeta, turnOrigin, launch_prompt
   user_turns   candidate turns in range: the text as recorded, head and tail, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
                launch_prompt (the first prompt of a session that has a launch parent or a spawn
@@ -38,12 +40,12 @@ target and no session's end state. Each session:
                session, never a verified fact
 Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.jsonl, that folder's
 top level only) carry agent, the subagent's id; their turns and text are not taken.
-A session id found in several transcript files is read across all of them, oldest file first,
+A session id found in several transcript files is read across all of them in event-time order,
 each record once.
 Records a session copies from a session it derives from are left out of every field; a source
 whose transcript is not found leaves its copies in place and is counted in summary.unreadable.
-summary.unreadable counts transcript files and folders that could not be read, unparsable lines
-and malformed records.
+summary.unreadable counts transcript files and folders, subagent folders included, that could not
+be read, unparsable lines and malformed records.
 Standard library only. Reads; writes nothing.
 """
 import datetime
@@ -153,8 +155,8 @@ def kind_of(origin):
 
 
 def records(paths, bad=None):
-    """Records of one session across its files, oldest file first, each uuid once; unparsable
-    lines are counted in bad[0] where bad is given."""
+    """Records of one session across its files, each uuid once; unparsable lines are counted in
+    bad[0] where bad is given."""
     seen = set()
     for path in paths:
         with open(path, encoding='utf-8', errors='replace') as fh:
@@ -173,6 +175,27 @@ def records(paths, bad=None):
                         continue
                     seen.add(uuid)
                 yield d
+
+
+def in_event_order(recs):
+    """Records ordered by their timestamps; one without a timestamp takes the time of the record
+    before it in its file, or of the first one after it where none comes before."""
+    times = []
+    for d, _ in recs:
+        ts = parse_time(d.get('timestamp'))
+        times.append(ts.timestamp() if ts else None)
+    keys, i = [None] * len(recs), 0
+    while i < len(recs):
+        j = i
+        while j < len(recs) and recs[j][1] == recs[i][1]:
+            j += 1
+        last = next((t for t in times[i:j] if t is not None), float('-inf'))
+        for k in range(i, j):
+            last = times[k] if times[k] is not None else last
+            keys[k] = last
+        i = j
+    order = sorted(range(len(recs)), key=lambda k: (keys[k], k))
+    return [recs[k][0] for k in order]
 
 
 def index(sid, paths):
@@ -231,7 +254,10 @@ def subagents(s, paths, start, end, at, bounds):
         try:
             entries = [e for e in os.scandir(folder)
                        if e.name.startswith('agent-') and e.name.endswith('.jsonl')]
+        except (FileNotFoundError, NotADirectoryError):
+            continue
         except OSError:
+            s['_unreadable'] += 1
             continue
         for entry in entries:
             try:
@@ -282,8 +308,16 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     def at(t):
         return datetime.datetime.fromtimestamp(t, zone).isoformat(timespec='minutes')
 
-    first_prompt_seen, bounds, bad = False, [], [0]
-    for d in records(paths, bad):
+    first_prompt_seen, bounds, bad, recs = False, [], [0], []
+    for path in paths:
+        recs.extend((d, path) for d in records([path], bad))
+    seen = set()
+    for d in in_event_order(recs):
+        uuid = d.get('uuid')
+        if uuid:
+            if uuid in seen:
+                continue
+            seen.add(uuid)
         try:
             if d.get('type') == 'derived-from' or d.get('uuid') in copied:
                 continue
@@ -306,7 +340,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
                 origin = kind_of(d.get('origin'))
-                if text is None or not text.strip() or origin in NOT_THE_USER:
+                if text is None or not text.strip():
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
@@ -320,12 +354,12 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     if spawn or s['parent']:
                         fp['launch_prompt'] = True
                     s['first_prompt'] = fp
-                    if in_range:
+                    if in_range and origin not in NOT_THE_USER:
                         turn = candidate(d, text, origin, at(t))
                         if spawn or s['parent']:
                             turn['launch_prompt'] = True
                         s['user_turns'].append(turn)
-                elif in_range and not d.get('isMeta'):
+                elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
                     s['user_turns'].append(candidate(d, text, origin, at(t)))
             elif kind == 'attachment':
                 a = d.get('attachment')
@@ -402,6 +436,9 @@ def main(argv):
         print('start and end must be ISO 8601 with an offset\n' + __doc__, file=sys.stderr)
         return 2
     start, end = start_dt.timestamp(), end_dt.timestamp()
+    if start >= end:
+        print('start must be before end\n' + __doc__, file=sys.stderr)
+        return 2
     zone = start_dt.tzinfo
     config = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
     root = argv[3] if len(argv) > 3 else os.path.join(config, 'projects')
@@ -470,6 +507,7 @@ def main(argv):
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])
+    sys.stdout.reconfigure(errors='backslashreplace')
     json.dump({'range': [argv[1], argv[2]], 'sessions': sessions,
                'summary': {'projects_dir': root, 'sessions': len(sessions),
                            'user_turns': sum(len(s['user_turns']) for s in sessions),

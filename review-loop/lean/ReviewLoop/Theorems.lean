@@ -28,6 +28,7 @@ instance instNonemptyNoNew : Nonempty (type_of% @NoNew) := ⟨fun _ _ _ => False
 instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False⟩
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyFit : Nonempty (type_of% @fit) := ⟨fun _ => .notRun⟩
+instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
     The frozen set is finite, so Phase A's progress is well-founded; nothing is claimed about the
@@ -189,6 +190,83 @@ theorem withheld_exit {s : Session}
     yields an exit decision that blocks the merge. -/
 theorem changed_blocks_merge {f : Fit} (h : f.changed = true) : true ∈ f.exitDecisions := by
   simp [Fit.exitDecisions, h]
+
+/-! The per-PR state file, read as the fold of its writes. Nothing here says how the file is read
+    from or written to disk. -/
+
+/-- A chain's first link records exactly one link and no delegated answer. -/
+theorem first_link_starts_chain {st : Store} {k : String} (hk : st.chains k = none) :
+    (st.step (.link k)).chains k = some ⟨1, false⟩ := by
+  simp [Store.step, hk, Store.set]
+
+/-- A link on a chain that exists adds exactly one link and keeps its delegated answer. -/
+theorem link_adds_one {st : Store} {k : String} {c : Chain} (hk : st.chains k = some c) :
+    (st.step (.link k)).chains k = some { c with links := c.links + 1 } := by
+  simp [Store.step, hk, Store.set]
+
+/-- A second delegated answer on a chain whose answer is recorded leaves the store unchanged. -/
+theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
+    (hk : st.chains k = some c) (hc : c.answered = true) : st.step (.answer k) = st := by
+  simp [Store.step, hk, hc]
+
+/-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a used delegated
+    answer. -/
+def Store.Keeps (st st' : Store) : Prop :=
+  ∀ k c, st.chains k = some c → ∃ c', st'.chains k = some c' ∧
+    c.links ≤ c'.links ∧ (c.answered = true → c'.answered = true)
+
+theorem Store.Keeps.refl (st : Store) : st.Keeps st :=
+  fun _ c h => ⟨c, h, Nat.le_refl _, id⟩
+
+theorem Store.Keeps.trans {a b c : Store} (h₁ : a.Keeps b) (h₂ : b.Keeps c) : a.Keeps c := by
+  intro k x hx
+  obtain ⟨y, hy, hl, hr⟩ := h₁ k x hx
+  obtain ⟨z, hz, hl', hr'⟩ := h₂ k y hy
+  exact ⟨z, hz, Nat.le_trans hl hl', fun h => hr' (hr h)⟩
+
+private theorem keeps_set {st : Store} {k : String} {c c' : Chain} (hk : st.chains k = some c)
+    (hl : c.links ≤ c'.links) (hr : c.answered = true → c'.answered = true) :
+    st.Keeps (st.set k c') := by
+  intro k' x hx
+  by_cases e : k' = k
+  · subst e
+    rw [hk] at hx
+    cases hx
+    exact ⟨c', by simp [Store.set], hl, hr⟩
+  · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
+
+/-- One write keeps everything the store held. -/
+theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
+  cases e with
+  | link k =>
+    simp only [Store.step]
+    split
+    · next c hk => exact keeps_set hk (Nat.le_succ _) id
+    · next hk =>
+      intro k' x hx
+      by_cases e : k' = k
+      · subst e; rw [hk] at hx; cases hx
+      · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
+  | answer k =>
+    simp only [Store.step]
+    split
+    · next c hk =>
+      split
+      · exact keeps_set hk (Nat.le_refl _) (fun _ => rfl)
+      · exact Store.Keeps.refl _
+    · exact Store.Keeps.refl _
+
+/-- Across any sequence of writes, no chain loses a link or takes back its delegated answer. -/
+theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
+  induction es generalizing st with
+  | nil => exact Store.Keeps.refl _
+  | cons e es ih => exact (Store.keeps_step st e).trans (ih (st.step e))
+
+/-- What any prefix of the recorded writes holds, the whole state file keeps. -/
+theorem store_keeps_prefix {s : Session} {pre es : List Event} (h : written s = pre ++ es) :
+    (pre.foldl Store.step Store.empty).Keeps (store s) := by
+  have hk := Store.keeps_run (pre.foldl Store.step Store.empty) es
+  simpa [store, h, List.foldl_append] using hk
 
 /-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
     comes to depend on `fit`, or on any judgment not listed below. -/

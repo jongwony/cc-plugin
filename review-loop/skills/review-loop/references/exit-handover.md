@@ -7,6 +7,8 @@ with its appropriate home; the user may redirect or decline the offer.
   A decision redirecting PR work belongs with the issues that PR declares it closes.
   For stacked repairs, follow the PR links to the work's issue references. If no layer
   declares a home, say so.
+- **Delegated answers:** each with who answered, its ground and its commits, kept apart from
+  the user's own decisions.
 - **Open decisions:** carry each with its consequence and whether it blocks the merge;
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.

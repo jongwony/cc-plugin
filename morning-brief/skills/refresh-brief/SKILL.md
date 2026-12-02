@@ -80,7 +80,7 @@ axiom arrival : Context → Item → Arrival
     the act would leave no trace in any record (reading a report, say) and the user has not
     reported it, the standing is `noRecord`; what did move around it, such as the report landing,
     is shown beside it. An item whose record is a session transcript, which a refresh does not read,
-    stays `unchanged`. -/
+    stays `unchanged`, and the checkpoint's closing names it as not re-read. -/
 axiom standing : Context → Item → Standing
 
 /-- **Your judgment**: candidates not yet in the brief that could be the user's open act, or an

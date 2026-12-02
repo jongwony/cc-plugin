@@ -215,9 +215,11 @@ inductive Class
   | mechanical
   /-- Constitution: materially different repair trajectories (withholding a whole carrier, where
       another repair keeps part of what it delivers, is one), unresolved design trade-offs,
-      unentrusted scope/risk decisions, a repair that rests on a value only the user holds, or a
-      repair whose Mechanical diagnosis a recurrence after its diagnosed rewrite has discredited,
-      a chain's second or later link no answered direction takes in among them -/
+      unentrusted scope/risk decisions — PR-scope beyond-the-ask work that does not block the
+      merge, once only such work would keep the PR open, among them — a repair that rests on a
+      value only the user holds, or a repair whose Mechanical diagnosis a recurrence after its
+      diagnosed rewrite has discredited, a chain's second or later link among them unless an
+      answered direction takes it in before that answer's repair lands -/
   | judgment
 
 /-- **Your judgment** of a surviving finding that is to be repaired or whose disposition nothing
@@ -227,8 +229,7 @@ axiom classOf : Session → Finding → Class
 
 /-- **Your judgment**: a citable scope license — the user's direction, the purpose, a mandated
     sweep, settled precedent, or in PR scope the user's design delegation the loop-start
-    `/inquire` found, while in-scope work still lands or the defect blocks the merge — takes the
-    repair of this pre-existing-side defect into this unit. -/
+    `/inquire` found — takes the repair of this pre-existing-side defect into this unit. -/
 axiom Licensed : Session → Finding → Prop
 
 /-- What Phase 3 does with one surviving finding. -/
@@ -239,8 +240,9 @@ inductive Handling
       decision -/
   | apply
   /-- a decision, recorded with its consequence and whether it blocks the merge, and left open
-      and unrepaired: no further repair is written, one already landed stays, and the loop goes
-      on with what is settled. Its answer, a scope answer included, sets the disposition. -/
+      and unrepaired: the loop picks no side, writes no further repair, leaves one already landed
+      as it stands, and goes on with what is settled. Its answer, a scope answer included, sets
+      the disposition. -/
   | decide
 
 open Classical in
@@ -431,7 +433,7 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
 axiom NoSettledRepair : Session → Prop
 
 /-- **Your reading**: every surfaced finding is dispositioned or left open as a decision
-    (`Handling.decide`). -/
+    (`Handling.decide`, or in PR scope a Phase 4 step 2 risk decision). -/
 axiom AllHandled : Session → Prop
 
 /-- What every end the loop reaches on its own shares, on the current reviewed artifact. -/
@@ -490,15 +492,17 @@ arriving earlier is carried out on the next apply pass that may write it. A deci
 user's own answer, except in PR scope where the loop-start `/inquire` found a delegation
 reaching it in the user's rules or the starting session's brief, none assumed
 (`premise/recognition-and-authority.md` §Judgment Across Delegation); a repair resting on a
-value only the user holds, like Phase 4 step 2's risk, takes theirs even then. An answer is
-recorded when given, with who answered, its ground and the alternatives it set aside; its
-commits are attached when they land.
+value only the user holds, Phase 4 step 2's risk, and the beyond-the-ask batch take theirs even
+then. An answer is recorded when given, with who answered — the user's own words kept where
+they answered — its ground and the alternatives it set aside; its commits are attached when
+they land.
 
 ### Chains and the state file (PR scope)
 
 A chain is an invariant a loop repair promised and its descendants. Each `loopIntroduced`
 finding Phase 3 keeps is written as a link (`Event.link`) to the chain of the repair that
-supplied it, counted across rounds and invocations. A first link is repaired as Phase 4 step 3
+supplied it, once per defect as the recurrence rule identifies it, counted across rounds and
+invocations. A first link is repaired as Phase 4 step 3
 says for PR scope; a second link is the root-or-local decision, a broken loop addition left in
 the head blocking the merge, which the starting session answers at most once per chain
 (`Event.answer`), where Rules' delegation reaches it. A chain verification shows violated
@@ -518,7 +522,8 @@ to it atomically before any writer acting on them is dispatched.
 A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect
 such a repair supplies, are beyond-the-ask work: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
-non-blocking candidates go unwritten to the exit's decisions; the user's answer picks one batch,
+non-blocking candidates read as `judgment` (an unentrusted scope decision) and go unwritten to
+the exit's decisions; the user's answer picks one batch,
 by default between invocations (an answer during the loop is carried out in it), recorded as
 their decision and not reopened, the rest going to successor work. Merge-blocking
 beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where
@@ -648,9 +653,9 @@ Before `handling` classifies a surviving finding, read whether it is needed at a
 ask a settled decision or the declared scope already places outside the contract is dropped
 as `settled` reads it, citing that decision; one that shows only something unstated grounds no
 repair and is dropped on that basis. One that answers a problem an earlier addition created,
-rather than the original subject, calls for removing that addition with the machinery grown
-around it, not for adding the next case (`premise/specification-and-judgment.md` §Cases in
-Place of a Judgment). What survives grounds a repair through the consequence it verified, read
+rather than the original subject, goes to the root-or-local judgment below with removing that
+addition and the machinery grown around it, rather than adding the next case, as its
+recommendation (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the
@@ -680,7 +685,8 @@ finding count changes neither the criterion nor source scope.
 ### Phase 4 — Apply and check the bundle
 
 An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
-round 1 where `challenge` holds; otherwise the round goes to Phase 5. For PR scope, follow
+round 1 where `challenge` holds, whose settled repairs go through round 2's Phases 2 and 3 and
+are written in its apply pass; otherwise the round goes to Phase 5. For PR scope, follow
 [PR scope](references/pr-scope.md) before the first edit. The driving session settles
 disposition and takes the first route that applies: for a pass holding a risk action the
 driving session keeps, the driving session scans, writes and checks; where the host offers a
@@ -693,8 +699,9 @@ so the driving session records rather than re-derives it.
 
 1. The scanner scans planned change points, adjacent interactions, and repeated
    instances, derives each fix's predicate from the violated invariant and verified cause,
-   and enumerates its sites. It traces the state a repair touches from where it is produced
-   to every recipient it reaches, transitions, interleavings and absence paths included
+   and enumerates its sites. It traces the state a repair touches through its production,
+   transfer, invalidation and consumption to every recipient it reaches, not only the one the
+   finding names, transitions, interleavings and absence paths included
    (`premise/verification-discipline.md` §Verify Before Done), and states the observation
    that would falsify the repair, selecting bounded checks from it. A live judgment about
    consistency or evidence support returns to Phase 3 before its dependent repair. Every
@@ -794,9 +801,10 @@ Fit: the exit's fit pass where one ran — its sheet, and why the exit stands or
 Each verified finding carries base provenance; an applied fix also carries its predicate,
 sweep side effects, check artifact, evidence, unexercised limits, unavailable-check reasons,
 and, where its ground left the shape open, the shape taken and the alternative set aside, all
-apart from the source-reported `Exercised` line. Each finding has one Relay/Gated/Decisions
-home: Gated where a gate asked the user, epistemic risk gates included; Decisions where
-`handling` recorded one, a later Phase 4 gate's answer included. Preserve write discrepancies
+with that repair's entry and apart from the source-reported `Exercised` line. Each finding has
+one Relay/Gated/Decisions home: Gated where a gate asked the user, working-tree risk gates
+included; Decisions where `handling` recorded one, a PR-scope risk decision and a later Phase 4
+gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh. For PR scope, each round's trace is also appended to the trace beside the state file.
 
@@ -806,12 +814,11 @@ working-tree state, the final round's phase and the sources in force; the open d
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh
 on the final reviewed artifact, the fit pass's exit decisions among them; the fit pass's
 sheet, settled withdrawals and why the exit stands or is withheld, or that it did not run,
-with no cause; and the
-accumulated dispositions and residual, standing source limits included. Read
-[exit handover](references/exit-handover.md) before offering durable recording.
+with no cause; and the accumulated dispositions and residual, standing source limits
+included. Read [exit handover](references/exit-handover.md) before offering durable recording.
 
-For PR scope, the starting session, or the user where none is separate, writes the PR's
-reading from the exit: each beyond-the-ask commit with the defect it repairs — written on the
-loop's own reading with the ground that admitted it, or on the user's answer — apart from the
-beyond-the-ask work still open as decisions, and the delegated answers. Dispositions, chain
-state and the state file's other contents stay out of the PR body.
+For PR scope, the exit also hands over the PR's reading, and the starting session, or the user
+where none is separate, writes it into the PR: each beyond-the-ask commit with the defect it
+repairs — written on the loop's own reading with the ground that admitted it, or on the user's
+answer — apart from the beyond-the-ask work still open as decisions, and the delegated answers.
+Dispositions, chain state and the state file's other contents stay out of the PR body.

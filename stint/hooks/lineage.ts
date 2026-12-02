@@ -1,12 +1,49 @@
 import type { LineageNode, LineageView } from '../types'
 
-export type Edge = { parent: string; child: string; name: string }
+export type Edge = {
+  parent: string
+  child: string
+  name: string
+  /** The job directory recorded for each end; null for an end with no job, absent on a legacy edge. */
+  parentJobDir?: string | null
+  childJobDir?: string | null
+}
 export type Live = { status: string; name?: string }
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
 export const EMPTY: LineageView = { parent: null, children: [] }
+
+const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
+
+/** A recorded job directory the band accepts: absolute, and ending in `/jobs/<8 hex>`. */
+export function isJobDir(v: unknown): v is string {
+  return typeof v === 'string' && JOB_DIR.test(v)
+}
+
+/** Whether a rejected `$.fs` call reports a missing path: the host ends that message, and no other, with this marker. */
+export function isMissing(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return / failed: ENOENT$/.test(message)
+}
+
+/**
+ * A job's `state.json` text read for `sessionId`: null unless it names that session (what puts
+ * the job in the fleet); else the name the fleet lists the job under, where it has one.
+ */
+export function jobState(stateText: string, sessionId: string): { name?: string } | null {
+  let state: unknown
+  try {
+    state = JSON.parse(stateText)
+  } catch {
+    return null
+  }
+  if (typeof state !== 'object' || state === null) return null
+  const d = state as Record<string, unknown>
+  if (d.sessionId !== sessionId) return null
+  return typeof d.name === 'string' && d.name !== '' ? { name: d.name } : {}
+}
 
 /** The two ids an edge file's name carries, or null for any other name. */
 export function edgeIds(fileName: string): { parent: string; child: string } | null {
@@ -28,7 +65,14 @@ export function parseEdge(fileName: string, text: string): Edge | null {
   const d = data as Record<string, unknown>
   if (d.parent !== ids.parent || d.child !== ids.child) return null
   const name = typeof d.name === 'string' && d.name !== '' ? d.name : ids.child.slice(0, 8)
-  return { parent: ids.parent, child: ids.child, name }
+  // A field that is not a job directory reads as absent: the edge is then treated as a legacy one.
+  const jobDir = (v: unknown) => (isJobDir(v) ? v : v === null ? null : undefined)
+  const edge: Edge = { parent: ids.parent, child: ids.child, name }
+  const parentJobDir = jobDir(d.parentJobDir)
+  const childJobDir = jobDir(d.childJobDir)
+  if (parentJobDir !== undefined) edge.parentJobDir = parentJobDir
+  if (childJobDir !== undefined) edge.childJobDir = childJobDir
+  return edge
 }
 
 /** A session registry file's id, status and name; null when it is not one. */
@@ -49,35 +93,58 @@ export function parseRegistry(text: string): ({ sessionId: string } & Live) | nu
   }
 }
 
-function node(sessionId: string, fallbackName: string, live: ReadonlyMap<string, Live>): LineageNode {
+function node(
+  sessionId: string,
+  fallbackName: string,
+  live: ReadonlyMap<string, Live>,
+  jobNames: ReadonlyMap<string, string>,
+): LineageNode {
   const found = live.get(sessionId)
   return {
     sessionId,
-    name: found?.name ?? fallbackName,
+    name: found?.name ?? jobNames.get(sessionId) ?? fallbackName,
     status: found?.status ?? 'stopped',
   }
 }
 
-/** One level up and down from `self`: the edge naming it as child, and those naming it as parent. */
-export function buildView(self: string, edges: readonly Edge[], live: ReadonlyMap<string, Live>): LineageView {
+/**
+ * One level up and down from `self`: the edge naming it as child, and those naming it as parent,
+ * each end drawn only while `visible` holds its id. An end without a registry row takes the name
+ * its job's `state.json` gives (`jobNames`), as the fleet lists it.
+ */
+export function buildView(
+  self: string,
+  edges: readonly Edge[],
+  live: ReadonlyMap<string, Live>,
+  visible: ReadonlySet<string>,
+  jobNames: ReadonlyMap<string, string> = new Map(),
+): LineageView {
   const up = edges
-    .filter(e => e.child === self)
+    .filter(e => e.child === self && visible.has(e.parent))
     .sort((a, b) => a.parent.localeCompare(b.parent))[0]
   const seen = new Set<string>()
   const children: LineageNode[] = []
   for (const e of edges) {
-    if (e.parent !== self || e.child === self || seen.has(e.child)) continue
+    if (e.parent !== self || e.child === self || seen.has(e.child) || !visible.has(e.child)) continue
     seen.add(e.child)
-    children.push(node(e.child, e.name, live))
+    children.push(node(e.child, e.name, live, jobNames))
   }
   children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
   return {
-    parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live),
+    parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live, jobNames),
     children,
   }
 }
 
 export const isRunning = (n: LineageNode) => n.status !== 'stopped'
+
+/** The prompt key that folds and unfolds the band: meta+s (left Option+s where Option sends meta). */
+export const SHORTCUT_KEY = 's'
+
+/** Whether a key pressed at the prompt is the band's shortcut, taken only where nothing binds it. */
+export function isShortcut(e: { key: string; meta?: true; ctrl?: true; shift?: true; action?: string }): boolean {
+  return e.key === SHORTCUT_KEY && e.meta === true && e.ctrl !== true && e.shift !== true && e.action === undefined
+}
 
 export function mark(status: string): string {
   if (status === 'stopped') return '○'
@@ -87,15 +154,20 @@ export function mark(status: string): string {
 
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|\p{Extended_Pictographic}|[\u{20000}-\u{3FFFD}]/u
 
+const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
+
+/** The cells `text` takes, counting East Asian wide characters and emoji as two. */
+export function cellWidth(text: string): number {
+  return Array.from(text).reduce((n, ch) => n + cells(ch), 0)
+}
+
 /** Cut `text` to `width` cells, counting East Asian wide characters and emoji as two. */
 export function fit(text: string, width: number): string {
   if (width <= 0) return ''
-  const cells = (ch: string) => (WIDE.test(ch) ? 2 : 1)
   let used = 0
   let out = ''
   const chars = Array.from(text)
-  const total = chars.reduce((n, ch) => n + cells(ch), 0)
-  if (total <= width) return text
+  if (cellWidth(text) <= width) return text
   for (const ch of chars) {
     const w = cells(ch)
     if (used + w > width - 1) break

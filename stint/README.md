@@ -89,32 +89,66 @@ Every Claude Code session with this plugin shows one line above the prompt: the 
 parent and its Stint children. It starts collapsed —
 
 ```
-stint ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)   [펼치기]
+stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
 ```
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
 (`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). A session with no Stint
 relation still shows the line, with `없음` and `0`.
 
+**Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
+folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,
+e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while the band is shown and
+nothing else binds that key; the toggle names it on the terminal only, and reads `stint ▸`
+elsewhere. `ctrl+x ctrl+a` is the engine's own key that collapses the whole band; while it is
+collapsed, or a survey holds the band, `⌥s` goes on as a plain key.
+
 The harness records no parent/child relation between Claude sessions, so the skill records it.
 Once a spawn's handshake completes, it runs `scripts/record-lineage.sh <child-sessionId>
-<child-name>`, which writes one file per edge:
+<child-name> <child-jobId> <child-config-dir>` — the jobId row's `sessionId`, `name` and `id`,
+and the absolute configuration directory the spawn ran under — which writes one file per edge:
 
 ```
 $HOME/.claude/stint/lineage/<parent-sessionId>__<child-sessionId>.json
-{"parent": "…", "child": "…", "name": "stint::…", "recordedAt": "2026-12-01T09:00:00Z"}
+{"parent": "…", "child": "…", "name": "stint::…", "recordedAt": "2026-12-01T09:00:00Z",
+ "parentJobDir": "<$CLAUDE_JOB_DIR>" | null,
+ "childJobDir": "<child-config-dir>/jobs/<child-jobId>"}
 ```
+
+The script writes the edge only when `<child-config-dir>/jobs/<child-jobId>/state.json` names
+the child's session id; otherwise it exits 1 and writes nothing. `parentJobDir` is
+`$CLAUDE_JOB_DIR`, which a background job sets, when its `state.json` names the spawning session;
+`null` for an interactive parent. Both are recorded with the configuration directory resolved to
+its physical path.
 
 The path is fixed under `$HOME/.claude`, not `$CLAUDE_CONFIG_DIR`, so sessions on every account
 share one set of records. The band rereads them at session start, every 30 seconds and after
 each turn, and takes each session's status and name from the session registry
 (`$CLAUDE_CONFIG_DIR/sessions/*.json`, or `$HOME/.claude/sessions/*.json` where it is unset;
-another account's `sessions/` is a link to it); a session without a registry file is drawn as
-stopped — a child under the name its edge recorded, a parent under the first eight characters
-of its session id. A directory that cannot be read leaves the last view standing.
+another account's `sessions/` is a link to it). A directory that cannot be read leaves the last
+view standing.
+
+**The band shows what the fleet shows.** `claude agents --all` lists exactly the job
+directories holding a `state.json`. A parent or child is drawn while it has a live registry
+row, or, without one, while its recorded job directory's `state.json` names it — a stopped Stint
+the fleet still lists, drawn as stopped under the name that `state.json` gives it, as the fleet
+lists it (a `/rename` lands there); where it gives none, a child under the name its edge
+recorded and a parent under the first eight characters of its session id. Otherwise it is neither drawn nor counted.
+An edge written before the job-directory fields existed is looked up in this account's
+`jobs/<first 8 of the id>` for display only.
+
+**A removed child's edge is deleted.** `claude rm` removes the job's `state.json`, whether run
+from a session or from the fleet view. A band deletes an edge file when its child has no
+registry row, the edge records `childJobDir`, the `jobs/` directory holding it stands, and that
+job's `state.json` is missing — and only if the file still has the version the band read. Every
+running band checks every edge whose child has no registry row, not only its own, so a child
+removed after its parent ended is cleaned by the next session that refreshes. An edge without
+`childJobDir` (written by stint 2.2.x and earlier) is never deleted.
+
+`/clear` gives the session a new id, so its relations do not follow it past a `/clear`.
 
 Only local Claude `--bg` Stints spawned through this skill are recorded. A Stint spawned before
-this version, or by Codex, has no record of its own parent — nothing is backfilled — while the
+stint 2.2.0, or by Codex, has no record of its own parent — nothing is backfilled — while the
 Stints it spawns once updated are recorded.
 
 **Prerequisites**: `bash` and `python3` (the writer), and a Claude Code build with function

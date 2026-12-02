@@ -145,8 +145,10 @@ export const register: Register = on => {
     const width = e.props.bodyColumns
     const toggle = () => update($, isExpanded, was => !was)
 
-    // The shortcut rides in the Button's label only where the line still fits whole.
+    // The shortcut rides in the Button's label only on the terminal, where `ui.key` is raised, and
+    // only where the line still fits whole.
     const labelFor = (label: string, text: string) => {
+      if (e.surface !== 'terminal') return label
       const hinted = `${label} ${SHORTCUT_HINT}`
       return cellWidth(text) + buttonCells(hinted) <= width ? hinted : label
     }

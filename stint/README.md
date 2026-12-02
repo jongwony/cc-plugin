@@ -99,7 +99,8 @@ relation still shows the line, with `없음` and `0`.
 **Keys**: `⌥s` (meta+s; on macOS the Option key must send meta, e.g. Ghostty's
 `macos-option-as-alt`) folds and unfolds it from the prompt while nothing else binds that key.
 After `ctrl+x tab` focuses the band, `s` presses the same toggle. `ctrl+x ctrl+a` is the engine's
-own key that hides the whole band. The label names `⌥s` only where the line still fits whole.
+own key that collapses the whole band. The label names `⌥s` on the terminal only, and only where
+the line still fits whole.
 
 The harness records no parent/child relation between Claude sessions, so the skill records it.
 Once a spawn's handshake completes, it runs `scripts/record-lineage.sh <child-sessionId>
@@ -135,7 +136,7 @@ no recorded job directory is drawn only while its registry row is live.
 `/clear` gives the session a new id, so its relations do not follow it past a `/clear`.
 
 Only local Claude `--bg` Stints spawned through this skill are recorded. A Stint spawned before
-this version, or by Codex, has no record of its own parent — nothing is backfilled — while the
+stint 2.2.0, or by Codex, has no record of its own parent — nothing is backfilled — while the
 Stints it spawns once updated are recorded.
 
 **Prerequisites**: `bash` and `python3` (the writer), and a Claude Code build with function

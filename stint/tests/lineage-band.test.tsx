@@ -468,3 +468,15 @@ test('the toggle carries the s hotkey and names the shortcut where the line fits
   expect((await narrow.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('펼치기')
   await narrow.unmount()
 })
+
+test('the shortcut is named on the terminal only, where ui.key is raised; the hotkey stays', async ($, on) => {
+  mock.clock(on)
+  world(on, {})
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  const desktop = await $.ui.mount(BAND('desktop'))
+  const button = await desktop.find({ type: 'Button', key: 'toggle' })
+  expect(button?.props.hotkey).toBe('s')
+  expect(button?.props.label).toBe('펼치기')
+  await desktop.unmount()
+})

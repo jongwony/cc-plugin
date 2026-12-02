@@ -10,35 +10,31 @@ namespace ReviewLoop
     inhabits. Each witness names no judgment's value. -/
 instance instNonemptySession : Nonempty (type_of% @Session) := ⟨Unit⟩
 instance instNonemptyInForce : Nonempty (type_of% @inForce) := ⟨fun _ => none⟩
-instance instNonemptyRefuted : Nonempty (type_of% @Refuted) := ⟨fun _ _ => False⟩
-instance instNonemptyProvenance : Nonempty (type_of% @provenance) := ⟨fun _ _ => .introduced⟩
-instance instNonemptySettledDisp : Nonempty (type_of% @settled) := ⟨fun _ _ => none⟩
-instance instNonemptyClassOf : Nonempty (type_of% @classOf) := ⟨fun _ _ => .mechanical⟩
-instance instNonemptyLicensed : Nonempty (type_of% @Licensed) := ⟨fun _ _ => False⟩
-instance instNonemptyAllDispositioned : Nonempty (type_of% @AllDispositioned) := ⟨fun _ => False⟩
-instance instNonemptyRecurrencePending : Nonempty (type_of% @RecurrencePending) := ⟨fun _ => False⟩
-instance instNonemptyEditedSinceReview : Nonempty (type_of% @EditedSinceReview) := ⟨fun _ => False⟩
-instance instNonemptyGoalRead : Nonempty (type_of% @GoalRead) := ⟨fun _ => False⟩
-instance instNonemptyNoSettledRepair : Nonempty (type_of% @NoSettledRepair) := ⟨fun _ => False⟩
-instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
+instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 instance instNonemptyTrace : Nonempty (type_of% @trace) := ⟨fun _ => []⟩
 instance instNonemptyHead : Nonempty (type_of% @head) := ⟨fun _ => ""⟩
 instance instNonemptyFull : Nonempty (type_of% @Full) := ⟨fun _ _ _ => False⟩
 instance instNonemptyNoNew : Nonempty (type_of% @NoNew) := ⟨fun _ _ _ => False⟩
 instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False⟩
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
+instance instNonemptyRecurrencePending : Nonempty (type_of% @RecurrencePending) := ⟨fun _ => False⟩
+instance instNonemptyEditedSinceReview : Nonempty (type_of% @EditedSinceReview) := ⟨fun _ => False⟩
+instance instNonemptyGoalRead : Nonempty (type_of% @GoalRead) := ⟨fun _ => False⟩
+instance instNonemptyWritable : Nonempty (type_of% @Writable) := ⟨fun _ => False⟩
+instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
 instance instNonemptyFollowUps : Nonempty (type_of% @FollowUps) := ⟨fun _ => False⟩
-instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
+
+/-! ── Rounds ── -/
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
-    The frozen set is finite, so Phase A's progress is well-founded; nothing is claimed about the
-    loop as a whole. -/
+    The frozen set is finite, so the A rounds' progress is well-founded; nothing is claimed about
+    the loop as a whole. -/
 theorem A_shrinks {s : Session} {d : Sources} {r p : Round} {rest : List Round}
-    (hi : inForce s = some d) (ht : trace s = r :: p :: rest) (hr : r.phase = .a)
-    (hp : p.phase = .a) (hu : upcoming s = .a) : r.outstanding < p.outstanding := by
-  simp [upcoming, hi, ht, prevA, hp, hr, nextPhase] at hu
+    (hi : inForce s = some d) (ht : trace s = r :: p :: rest) (hr : r.kind = .a)
+    (hp : p.kind = .a) (hu : upcoming s = .a) : r.outstanding < p.outstanding := by
+  simp [upcoming, hi, ht, prevA, hp, hr, nextKind] at hu
   split at hu
   · split at hu
     · cases hu
@@ -53,46 +49,58 @@ theorem A_shrinks {s : Session} {d : Sources} {r p : Round} {rest : List Round}
 
 /-- Once a round is a B round, the next round is a B round too, a repair included. -/
 theorem one_way_handoff {s : Session} {r : Round} {rest : List Round} (ht : trace s = r :: rest)
-    (hb : r.phase = .b) : upcoming s = .b := by
+    (hb : r.kind = .b) : upcoming s = .b := by
   unfold upcoming
   rw [ht]
   cases hi : inForce s with
   | none => rfl
-  | some d => simp [hb, nextPhase]
+  | some d => simp [hb, nextKind]
 
 /-- With an invariant in dispute or a consequential risk to challenge before the first edit, the
     first round is a B round. -/
 theorem direct_B_entry {s : Session} {d : Sources} (hi : inForce s = some d)
     (hl : latest s = none) (hc : challenge s = true) : upcoming s = .b := by
   have ht : trace s = [] := by simpa [latest] using hl
-  simp [upcoming, hi, ht, hc, startPhase]
+  simp [upcoming, hi, ht, hc, startKind]
 
-/-- Either qualifying exit carries `Ended` and the reviews `Reviewed` reads. -/
-private theorem ended_reviewed {s : Session} {d : Sources} (hi : inForce s = some d)
-    (h : Converged s ∨ Settled s) : Ended s ∧ Reviewed s d := by
-  rcases h with h | h
-  · simp only [Converged, hi] at h
-    exact ⟨h.1, h.2.2.1⟩
-  · simp only [Settled, hi] at h
-    exact ⟨h.1, h.2.2⟩
+/-- The split consult runs only in a B round: an A round schedules one source, so no two distinct
+    scheduled sources can split. -/
+theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r) :
+    r.kind = .b := by
+  cases hp : r.kind with
+  | b => rfl
+  | a =>
+    obtain ⟨-, x, hx, y, hy, hne, -⟩ := h
+    simp only [Round.scheduled, hp, schedule] at hx hy
+    split at hx <;> simp_all
 
-/-- With two or more sources in force, no qualifying exit is read from an A round. -/
+/-! ── Ready and exit ── -/
+
+private theorem ready_reviewed {s : Session} {d : Sources} (hi : inForce s = some d)
+    (h : ReadyToExit s) : ¬ EditedSinceReview s ∧ Reviewed s d := by
+  simp only [ReadyToExit, hi] at h
+  exact ⟨h.2.1, h.2.2.2.2.2⟩
+
+/-- With two or more sources in force, the loop is not ready to exit after an A round, so the
+    exit is `diverged`. -/
 theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
     (hi : inForce s = some d) (_hd : d.dual = true) (hl : latest s = some r)
-    (ha : r.phase = .a) : ¬ Converged s ∧ ¬ Settled s := by
-  have hnb : ¬ LatestB s := by simp [LatestB, hl, ha]
-  exact ⟨fun h => hnb (ended_reviewed hi (Or.inl h)).2.1,
-    fun h => hnb (ended_reviewed hi (Or.inr h)).2.1⟩
+    (ha : r.kind = .a) : ¬ ReadyToExit s ∧ exitAs s = .diverged := by
+  have hnr : ¬ ReadyToExit s := by
+    intro h
+    have hlb := (ready_reviewed hi h).2.1
+    simp [LatestB, hl, ha] at hlb
+  have hm : ¬ Mergeable s := fun hm => hnr hm.1
+  exact ⟨hnr, by simp [exitAs, hm]⟩
 
-/-- With two or more sources in force, a qualifying exit rests on a B round that is the latest
-    round, on the artifact standing now with no edit since, with a full usable return from every
-    source in force in that same round. -/
+/-- With two or more sources in force, readiness rests on a B round that is the latest round, on
+    the artifact standing now with no edit since, with a full usable return from every source in
+    force in that same round. -/
 theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s = some d)
-    (_hd : d.dual = true) (h : Converged s ∨ Settled s) :
-    ∃ r, latest s = some r ∧ r.phase = .b ∧ r.artifact = head s ∧ ¬ EditedSinceReview s ∧
+    (_hd : d.dual = true) (h : ReadyToExit s) :
+    ∃ r, latest s = some r ∧ r.kind = .b ∧ r.artifact = head s ∧ ¬ EditedSinceReview s ∧
       ∀ x ∈ d.toList, x ∈ r.returned ∧ Full s r x := by
-  obtain ⟨hE, hR⟩ := ended_reviewed hi h
-  unfold Ended at hE
+  obtain ⟨hE, hR⟩ := ready_reviewed hi h
   unfold Reviewed at hR
   obtain ⟨hlb, hall⟩ := hR
   cases hl : latest s with
@@ -100,65 +108,107 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
   | some r =>
     have hfirst := hall d.first (by simp [Sources.toList])
     simp only [FullyReviewed, AtLatest, hl, Round.full] at hfirst
-    refine ⟨r, rfl, ?_, hfirst.1, hE.2.1, ?_⟩
+    refine ⟨r, rfl, ?_, hfirst.1, hE, ?_⟩
     · simpa [LatestB, hl] using hlb
     · intro x hx
       have hx' := hall x hx
       simp only [FullyReviewed, AtLatest, hl, Round.full] at hx'
       exact hx'.2
 
-/-- The split consult runs only in a B round: an A round schedules one source, so no two distinct
-    scheduled sources can split. -/
-theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r) :
-    r.phase = .b := by
-  cases hp : r.phase with
-  | b => rfl
-  | a =>
-    obtain ⟨-, x, hx, y, hy, hne, -⟩ := h
-    simp only [Round.scheduled, hp, schedule] at hx hy
-    split at hx <;> simp_all
-
-/-- The exit reads the fit pass only through `FitSupportsExit`: it is `converged` exactly where
-    the pass supports the exit, the rounds read `Converged`, and nothing blocks the merge or is
-    left to follow up; `settled` exactly where the pass supports it, the rounds read `Converged`
-    or `Settled` without that clean reading, and no decision blocks the merge; `diverged` exactly
-    where the pass supports it, the rounds read `Converged` or `Settled`, and a decision blocks
-    the merge. That the pass lies outside the
-    round's findings — `Converged` and `Settled` read no judgment of it — is the build-time check
-    at the end of this module. -/
-theorem fit_outside_round_findings {s : Session} :
-    (exitAs s = .converged ↔
-      FitSupportsExit s ∧ Converged s ∧ ¬ FollowUps s ∧ ¬ BlocksMerge s) ∧
-    (exitAs s = .settled ↔ FitSupportsExit s ∧ (Converged s ∨ Settled s) ∧
-      ¬ (Converged s ∧ ¬ FollowUps s) ∧ ¬ BlocksMerge s) ∧
-    (exitAs s = .diverged ↔ FitSupportsExit s ∧ (Converged s ∨ Settled s) ∧ BlocksMerge s) := by
+/-- The exits are one axis: `converged` exactly where the review does not block the merge and
+    nothing follows it, `settled` exactly where it does not block the merge and work follows,
+    `diverged` exactly where it blocks the merge. -/
+theorem exit_by_merge {s : Session} :
+    (exitAs s = .converged ↔ Mergeable s ∧ ¬ FollowUps s) ∧
+    (exitAs s = .settled ↔ Mergeable s ∧ FollowUps s) ∧
+    (exitAs s = .diverged ↔ ¬ Mergeable s) := by
   unfold exitAs
-  by_cases hc : FitSupportsExit s
-  · by_cases hC : Converged s
-    · by_cases hB : BlocksMerge s
-      · simp [hc, hC, hB]
-      · by_cases hF : FollowUps s
-        · simp [hc, hC, hB, hF]
-        · simp [hc, hC, hB, hF]
-    · by_cases hS : Settled s
-      · by_cases hB : BlocksMerge s
-        · simp [hc, hC, hS, hB]
-        · simp [hc, hC, hS, hB]
-      · simp [hc, hC, hS]
-  · simp [hc]
+  by_cases hm : Mergeable s
+  · by_cases hf : FollowUps s
+    · simp [hm, hf]
+    · simp [hm, hf]
+  · simp [hm]
 
-/-- The fit pass never raises an exit: a qualifying exit rests on a fit pass that supports it and
-    on `Converged` or `Settled` as the rounds read it. -/
-theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .notConverged) :
-    FitSupportsExit s ∧ (Converged s ∨ Settled s) := by
-  unfold exitAs at h
-  by_cases hq : FitSupportsExit s ∧ (Converged s ∨ Settled s)
-  · exact hq
-  · simp [hq] at h
+/-- An exit the merge may follow rests on readiness, on a fit pass that supports it, and on no
+    merge-blocking decision. -/
+theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .diverged) : Mergeable s := by
+  by_cases hm : Mergeable s
+  · exact hm
+  · exact (h (by simp [exitAs, hm])).elim
 
-/-- The withheld exit: where the fit pass does not support the exit, the exit is `notConverged`. -/
-theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .notConverged := by
-  simp [exitAs, h]
+/-- The withheld exit: where the fit pass does not support the exit, the exit is `diverged`. -/
+theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .diverged := by
+  have hm : ¬ Mergeable s := fun hm => h hm.2.1
+  simp [exitAs, hm]
+
+/-! ── Stages and moves ── -/
+
+/-- `route` never exits: only a move does. -/
+theorem route_live (s : Session) (e : Exit) : route s ≠ .exited e := by
+  unfold route
+  by_cases hw : Writable s
+  · simp [hw]
+  · by_cases hr : ReadyToExit s
+    · simp [hw, hr]
+    · simp [hw, hr]
+
+/-- Only `fit` from `ready` and `stop` reach an exit; `fit` reports `exitAs` after the pass, and
+    `stop` reports `diverged` with the fit pass not supporting the exit. -/
+theorem exit_moves {s t : Session} {k : Stage} {e : Exit} (h : Move s k t (.exited e)) :
+    (k = .ready ∧ ReadyToExit s ∧ sameRound s t ∧ e = exitAs t) ∨
+    ((∀ e', k ≠ .exited e') ∧ ¬ FitSupportsExit t ∧ e = .diverged) := by
+  generalize hu : Stage.exited e = u at h
+  cases h with
+  | reviewed _ _ _ _ => exact absurd hu.symm (route_live _ _)
+  | landed _ _ _ => cases hu
+  | returned _ => exact absurd hu.symm (route_live _ _)
+  | answered _ => exact absurd hu.symm (route_live _ _)
+  | fit hr hs => cases hu; exact Or.inl ⟨rfl, hr, hs, rfl⟩
+  | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
+
+/-- An exit the merge may follow is reached only by `fit` from `ready`. -/
+theorem qualifying_exit_only_by_fit {s t : Session} {k : Stage} {e : Exit}
+    (h : Move s k t (.exited e)) (he : e ≠ .diverged) :
+    k = .ready ∧ ReadyToExit s ∧ e = exitAs t := by
+  rcases exit_moves h with ⟨hk, hr, -, he'⟩ | ⟨-, -, hd⟩
+  · exact ⟨hk, hr, he'⟩
+  · exact absurd hd he
+
+/-- The stage an exit reaches agrees with `exitAs` on the session after it. -/
+theorem exited_agrees {s t : Session} {k : Stage} {e : Exit} (h : Move s k t (.exited e)) :
+    e = exitAs t := by
+  rcases exit_moves h with ⟨-, -, -, he⟩ | ⟨-, hf, hd⟩
+  · exact he
+  · rw [hd, withheld_exit hf]
+
+/-- A finite run of moves. -/
+inductive Run : Session → Stage → Session → Stage → Prop
+  | refl (s : Session) (k : Stage) : Run s k s k
+  | step {s t u : Session} {k l m : Stage} : Move s k t l → Run t l u m → Run s k u m
+
+/-- No move leaves an exit. -/
+theorem exited_final {s u : Session} {e : Exit} {m : Stage} (h : Run s (.exited e) u m) :
+    m = .exited e := by
+  cases h with
+  | refl => rfl
+  | step hm _ =>
+    cases hm with
+    | stop hk _ => exact absurd rfl (hk e)
+
+/-- A run from a head awaiting review — where `landed` leads, with the landed head — reaches an
+    exit the merge may follow only through a round recorded on that head first. -/
+theorem landed_then_reviewed {t u : Session} {k : RoundKind} {e : Exit}
+    (h : Run t (.reviewing k) u (.exited e)) (he : e ≠ .diverged) :
+    ∃ t' r, trace t' = r :: trace t ∧ r.artifact = head t ∧ head t' = head t ∧
+      Run t' (route t') u (.exited e) := by
+  cases h with
+  | step hm hr =>
+    cases hm with
+    | reviewed htr _ har hh => exact ⟨_, _, htr, har, hh, hr⟩
+    | stop _ _ =>
+      have hx := exited_final hr
+      cases hx
+      exact absurd rfl he
 
 /-! The per-PR state file, read as the fold of its writes. Nothing here says how the file is read
     from or written to disk. -/
@@ -238,36 +288,22 @@ theorem store_keeps_prefix {s : Session} {pre es : List Event} (h : written s = 
   have hk := Store.keeps_run (pre.foldl Store.step Store.empty) es
   simpa [store, h, List.foldl_append] using hk
 
-/-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
-    comes to depend on `FitSupportsExit`, or on any judgment not listed below. -/
+/-! `ReadyToExit`, which licenses the fit pass, reads no judgment of that pass. The build fails if
+    it comes to depend on `FitSupportsExit`, `BlocksMerge`, `FollowUps`, or on any judgment not
+    listed below. -/
 
 /--
-info: 'ReviewLoop.Converged' depends on axioms: [AllDispositioned,
+info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,
  EditedSinceReview,
  Full,
  GoalRead,
- NoNew,
- NoSettledRepair,
  RecurrencePending,
  Session,
+ Writable,
  head,
  inForce,
  trace]
 -/
-#guard_msgs in #print axioms Converged
-
-/--
-info: 'ReviewLoop.Settled' depends on axioms: [AllHandled,
- EditedSinceReview,
- Full,
- GoalRead,
- NoSettledRepair,
- RecurrencePending,
- Session,
- head,
- inForce,
- trace]
--/
-#guard_msgs in #print axioms Settled
+#guard_msgs in #print axioms ReadyToExit
 
 end ReviewLoop

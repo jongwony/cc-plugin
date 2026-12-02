@@ -15,7 +15,8 @@ asserts no call's outcome or target and no session's end state. Each session:
   session
   cwds         every working directory its main transcript records in range
   names        [{name, kind}] every title and agent name the session carried before the range
-               end, oldest first; kind is custom-title, agent-name or ai-title
+               end, oldest first, a name used again moved to the end; kind is custom-title,
+               agent-name or ai-title
   derived      [{via, id}] every session it derives from (launch, subprocess, fork, compact, ...)
   parent       the launch or subprocess parent its derived-from record gives
   first, last  its earliest and latest activity in range, its subagents' included.
@@ -25,7 +26,8 @@ asserts no call's outcome or target and no session's end state. Each session:
   first_prompt the provenance of its first prompt — its first non-meta user record, or a
                scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
                isMeta, turnOrigin, launch_prompt
-  user_turns   candidate turns in range: the text as recorded, head and tail, with at, origin,
+  user_turns   candidate turns in range whose origin is not peer, task-notification or system:
+               the text as recorded, or its head and tail where it was cut, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
                launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
                humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
@@ -62,7 +64,7 @@ import sys
 import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
-ISSUE = re.compile(r'(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
+ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -104,6 +106,14 @@ def text_of(content):
         return ' '.join(x.get('text', '') for x in content
                         if isinstance(x, dict) and x.get('type') == 'text')
     return None
+
+
+def cut(text):
+    """The text whole, or its head and tail where it is longer than TEXT_LIMIT."""
+    text = text.strip()
+    if len(text) <= TEXT_LIMIT:
+        return {'text': text}
+    return {'head': text[:TEXT_LIMIT // 3], 'tail': text[-(TEXT_LIMIT * 2 // 3):]}
 
 
 def head_tail(text, limit):
@@ -217,10 +227,11 @@ def index(sid, paths, bad):
                 bad[0] += 1
                 continue
             for src in srcs:
-                if not isinstance(src, dict) or not isinstance(src.get('id'), (str, type(None))):
+                if (not isinstance(src, dict) or 'id' not in src
+                        or not isinstance(src['id'], (str, type(None)))):
                     bad[0] += 1
                     continue
-                if (src['id'] and src['id'] != sid
+                if (src.get('id') and src['id'] != sid
                         and src.get('started') in (None, sid)):
                     if (src.get('via'), src['id']) not in sources:
                         sources.append((src.get('via'), src['id']))
@@ -255,7 +266,7 @@ def subagent_uuids(sid, paths):
 
 def candidate(d, text, origin, when):
     """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
-    turn = {'text': head_tail(text, TEXT_LIMIT), 'at': when, 'origin': origin}
+    turn = dict(cut(text), at=when, origin=origin)
     for key in ('promptSource', 'entrypoint', 'turnOrigin'):
         if d.get(key) is not None:
             turn[key] = d[key]
@@ -319,6 +330,8 @@ def subagent(s, entry, start, end, at, bounds, seen):
                     continue
                 seen.add(uuid)
             ts = parse_time(d.get('timestamp'))
+            if ts is None and d.get('timestamp') is not None:
+                s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             kind = d.get('type')
             if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber') and t is not None:
@@ -371,11 +384,13 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             if kind in NAME_KINDS:
                 name = d.get(NAME_KINDS[kind])
                 entry = {'name': name, 'kind': kind}
-                if when < end and name and entry not in s['names']:
+                if when < end and name:
+                    if entry in s['names']:
+                        s['names'].remove(entry)
                     s['names'].append(entry)
                 continue
             ts = parse_time(d.get('timestamp'))
-            if ts is None and kind in ('user', 'assistant') and d.get('timestamp') is not None:
+            if ts is None and d.get('timestamp') is not None:
                 s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             in_range = t is not None and start <= t < end
@@ -414,8 +429,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     origin = kind_of(a.get('origin'))
                     text = text_of(a.get('prompt'))
                     if text and text.strip() and origin not in NOT_THE_USER:
-                        turn = {'text': head_tail(text, TEXT_LIMIT), 'at': at(t), 'origin': origin,
-                                'queued': True}
+                        turn = dict(cut(text), at=at(t), origin=origin, queued=True)
                         for key in ('commandMode', 'humanTurn'):
                             if a.get(key) is not None:
                                 turn[key] = a[key]

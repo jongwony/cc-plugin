@@ -147,7 +147,7 @@ end MorningBriefRefreshBrief
 - Only on the user's request, at a moment they pick — about once or twice a day. Nothing schedules it.
 - Only once today's brief file exists. Before the morning brief, there is nothing to refresh.
 - Each refresh is one checkpoint. Refreshes stack through the day. The next morning's brief is a full new run; its Continuity reads the latest checkpoint only as candidates, and nothing carries over without that day's check.
-- A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block between `<!-- morning-brief:recent-work -->` markers, which yields no arrival or item, and a checkpoint marked superseded is read only as candidates.
+- A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block (`references/recent-work.md` §Saved), which yields no arrival or item, and a checkpoint marked superseded is read only as candidates.
 
 ## Reading
 

@@ -21,7 +21,6 @@ An item is in the brief because this run verified it against its source's curren
 
 - **Aitesis** (`/inquire`) — step 1 is written for it. It runs in the main conversation, and its reads may be delegated.
 - **The masthead picture** (`references/visual.md` §Masthead) — the artifact tool's asset store (the page declares the `assets` capability) to serve any picture, and, for a generated one, a Gemini API key in the environment (`GEMINI_API_KEY`). Without the asset store no picture is shown; without the key only a generated picture is unavailable. Where no picture can be had, the masthead takes the fallback `references/visual.md` §Masthead gives it.
-
 - **The recent-work digest** (`references/recent-work.md`) — `python3` on PATH to run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/recent-work-digest.py <start> <end>` (macOS: `xcode-select --install`; Linux: the distribution's `python3` package). Without it, or without readable session transcripts, the section rests on the code host, Linear and the previous brief, and its index entry and the closing mark its coverage incomplete.
 
 Where a dependency or capability a step names is absent, the run reaches that step's outcome by the means it has, and says so in the closing.

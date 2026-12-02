@@ -25,8 +25,9 @@ records with their provenance, and recent-work.md §Reading judges. Each session
                arguments, with at, origin, promptSource, entrypoint, isMeta, turnOrigin, and the
                marks queued (sent mid-turn), launch_prompt (a launcher or another session wrote it)
                and harness (a wrapper the harness wrote: an interrupt notice, command output, an
-               injected tag block)
-  prs          pull requests from its pr-link records in range (§Rows connecting record)
+               injected tag block, or a generated summary)
+  prs          [{pr, agent?}] pull requests from its pr-link records in range, as repo#number
+               (§Rows connecting record)
   calls        [{tool, ids, at, ok, result_ids}] every tool call in range that carries identifiers,
                reads included — an mcp__ call by its identifier keys (ntfy left out: notifications,
                not records), a `gh pr` command by number, URL and repo; ok is the paired result's
@@ -291,7 +292,7 @@ def candidate(d, text, origin, when):
         turn['isMeta'] = True
     if d.get('promptSource') == 'queued':
         turn['queued'] = True
-    if harness(text):
+    if harness(text) or d.get('isCompactSummary') or d.get('isVisibleInTranscriptOnly'):
         turn['harness'] = True
     return turn
 
@@ -339,28 +340,36 @@ def subagents(s, paths, start, end, at, bounds):
         except OSError:
             continue
         for entry in entries:
-            if entry.stat().st_mtime < start:
-                continue
-            agent, pending = entry.name[len('agent-'):-len('.jsonl')], {}
-            for d in records([entry.path]):
-                ts = parse_time(d.get('timestamp'))
-                t = ts.timestamp() if ts else None
-                if t is None or not start <= t < end:
+            try:
+                if entry.stat().st_mtime < start:
                     continue
-                kind = d.get('type')
-                if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber'):
-                    s['prs'].add('{}#{}'.format(d['prRepository'], d['prNumber']))
-                elif kind == 'user':
-                    take_results(pending, d.get('message', {}).get('content'))
-                elif kind == 'assistant':
-                    for c in d.get('message', {}).get('content', []) or []:
-                        if isinstance(c, dict) and c.get('type') == 'tool_use':
-                            take_calls(pending, s['calls'], c, at(t), agent)
-                error = api_error(d)
-                if error:
-                    s['errors'].append({'kind': error, 'at': at(t), 'agent': agent})
-                if activity(d):
-                    bounds.append(t)
+                subagent(s, entry, start, end, at, bounds)
+            except OSError:
+                s['_unreadable'] += 1
+
+
+def subagent(s, entry, start, end, at, bounds):
+    """One subagent transcript's calls, errors and prs in range, marked with its agent."""
+    agent, pending = entry.name[len('agent-'):-len('.jsonl')], {}
+    for d in records([entry.path]):
+        ts = parse_time(d.get('timestamp'))
+        t = ts.timestamp() if ts else None
+        if t is None or not start <= t < end:
+            continue
+        kind = d.get('type')
+        if kind == 'pr-link' and d.get('prRepository') and d.get('prNumber'):
+            s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), agent))
+        elif kind == 'user':
+            take_results(pending, d.get('message', {}).get('content'))
+        elif kind == 'assistant':
+            for c in d.get('message', {}).get('content', []) or []:
+                if isinstance(c, dict) and c.get('type') == 'tool_use':
+                    take_calls(pending, s['calls'], c, at(t), agent)
+        error = api_error(d)
+        if error:
+            s['errors'].append({'kind': error, 'at': at(t), 'agent': agent})
+        if activity(d):
+            bounds.append(t)
 
 
 def digest(paths, sid, sources, copied, copied_links, start, end, zone):
@@ -369,7 +378,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
          'parent': None, 'forked_from': None, 'spawned_by': None, 'first': None, 'last': None,
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
          'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'ended_with_error': False,
-         'closing': None, 'closing_at': None}
+         'closing': None, 'closing_at': None, '_unreadable': 0}
     for via, src in sources:
         if via in EDGE_VIAS:
             s['parent'] = s['parent'] or src
@@ -399,7 +408,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
         if kind == 'pr-link':
             key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
             if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
-                s['prs'].add('{}#{}'.format(d['prRepository'], d['prNumber']))
+                s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
         elif kind == 'user':
             content = d.get('message', {}).get('content')
             take_results(pending, content)
@@ -471,7 +480,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     if bounds:
         s['first'], s['last'] = at(min(bounds)), at(max(bounds))
     s['ended_with_error'] = bool(last_event and last_event[1])
-    s['prs'] = sorted(s['prs'])
+    s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))
+                for pr, agent in sorted(s['prs'], key=lambda x: (x[0], x[1] or ''))]
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
     return s
 
@@ -542,6 +552,13 @@ def main(argv):
                 newest = max(newest, os.stat(path).st_mtime)
             except OSError:
                 pass
+            try:
+                folder = os.path.join(os.path.dirname(path), sid, 'subagents')
+                for e in os.scandir(folder):
+                    if e.name.startswith('agent-') and e.name.endswith('.jsonl'):
+                        newest = max(newest, e.stat().st_mtime)
+            except OSError:
+                pass
         if newest < start:
             continue
         if load(sid):
@@ -560,6 +577,7 @@ def main(argv):
         except OSError:
             unreadable += 1
             continue
+        unreadable += s.pop('_unreadable')
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])

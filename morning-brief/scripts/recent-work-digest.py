@@ -16,7 +16,7 @@ asserts no call's outcome or target and no session's end state. Each session:
   cwds         every working directory its main transcript records in range
   names        [{name, kind}] every title and agent name the session carried before the range
                end, oldest first, a name used again moved to the end; kind is custom-title,
-               agent-name or ai-title
+               agent-name or ai-title, an agent name that repeats an ai-title being ai-title
   derived      [{via, id}] every session it derives from directly (launch, subprocess, fork,
                compact, ...); a source's own sources it copied are left out, a derivation that
                names the session as the one it started is its own, and a source whose id is unknown
@@ -59,8 +59,8 @@ not found, or was read only in part, leaves its copies in place and is named in 
 missing_sources (fork, compact, resume, branch and background sources, which copy records, and
 sources whose derivation kind is absent or unknown); a
 derivation record that could not be read puts null there, its source unknown.
-summary.unreadable counts transcript files and folders, subagent folders included, that could not
-be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
+summary.unreadable counts transcript files and folders, a session's subagent folders included where
+the session is in range, that could not be read, unparsable lines (a last line still being written excepted) and malformed records (a derivation record, or an event whose time
 does not parse, among them).
 Standard library only. Reads; writes nothing.
 """
@@ -322,11 +322,15 @@ def api_error(d):
 
 def subagents(s, paths, start, end, at, bounds, copied):
     """The calls, errors and prs of the session's subagents in range, each marked with its agent."""
-    seen = set(copied)
+    seen, folders = set(copied), set()
     for path in paths:
+        if os.path.dirname(path) in folders:
+            continue
+        folders.add(os.path.dirname(path))
         try:
             entries = subagent_files(path, s['session'])
         except OSError:
+            s['_unreadable'] += 1
             continue
         for entry in entries:
             try:
@@ -485,6 +489,15 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))
                 for pr, agent in sorted(s['prs'], key=lambda x: (x[0], x[1] or ''))]
     s['mentions'] = {k: sorted(v) for k, v in s['mentions'].items()}
+    ai = {n['name'] for n in s['names'] if n['kind'] == 'ai-title'}
+    names = []
+    for n in s['names']:
+        if n['kind'] == 'agent-name' and n['name'] in ai:
+            n = {'name': n['name'], 'kind': 'ai-title'}
+        if n in names:
+            names.remove(n)
+        names.append(n)
+    s['names'] = names
     return s
 
 
@@ -564,17 +577,17 @@ def main(argv):
             try:
                 newest = max(newest, os.stat(path).st_mtime)
             except OSError:
-                unreadable += 1
+                pass
             try:
                 for f in subagent_files(path, sid):
                     newest = max(newest, os.stat(f).st_mtime)
             except OSError:
-                unreadable += 1
+                pass
         if newest < start:
             continue
         if load(sid):
             active.append(sid)
-    sessions = []
+    sessions, sub_cache = [], {}
     for sid in active:
         inherited = set()
         for _, src, _ in indexed[sid][0]:
@@ -588,7 +601,9 @@ def main(argv):
             copies = via in COPYING_VIAS or via not in EDGE_VIAS + ('clear',)
             got = load(src) if src in paths else None
             if got:
-                sub, ok = subagent_uuids(src, paths[src])
+                if copies and src not in sub_cache:
+                    sub_cache[src] = subagent_uuids(src, paths[src])
+                sub, ok = sub_cache[src] if copies else (set(), True)
                 copied |= got[1] | sub
                 copied_links |= got[2]
                 if (got[3] or not ok) and copies:

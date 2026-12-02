@@ -68,8 +68,7 @@ inductive Standing
   | unchanged
   /-- the act is no longer the user's or no longer owed: reassigned, cancelled, or withdrawn -/
   | noLongerOwed
-  /-- the act's completion would leave no trace in any record, and none speaks to it; or its
-      record is one a refresh does not read -/
+  /-- the act's completion would leave no trace in any record, and none speaks to it -/
   | noRecord
   deriving DecidableEq
 
@@ -81,7 +80,8 @@ axiom arrival : Context → Item → Arrival
     the act would leave no trace in any record (reading a report, say) and the user has not
     reported it, the standing is `noRecord`; what did move around it, such as the report landing,
     is shown beside it. An item whose source record is a session transcript, which a refresh does
-    not read, is `noRecord` too, and the checkpoint's closing names it as not re-read. -/
+    not read, is `unchanged`, as no record a refresh reads shows it moved, and the checkpoint's
+    closing names it as not re-read. -/
 axiom standing : Context → Item → Standing
 
 /-- **Your judgment**: candidates not yet in the brief that could be the user's open act, or an

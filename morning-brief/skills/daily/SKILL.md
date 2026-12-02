@@ -74,7 +74,7 @@ inductive Act
   /-- leave yesterday's Stint running and name it in the report -/
   | keepPrevious
   | spawn
-  /-- a one-shot task 90 minutes on, with this prompt -/
+  /-- a one-shot task, its delay as §Acts states, with this prompt -/
   | scheduleDeadline (prompt : String)
   | pushReady
   | reportFailure

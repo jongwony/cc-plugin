@@ -24,7 +24,7 @@ job_dir() {
   local short="${1:0:8}" d
   for d in ${CLAUDE_CONFIG_DIR:+"$CLAUDE_CONFIG_DIR"} "$HOME"/.claude*; do
     if [ -d "$d/jobs/$short" ]; then
-      (cd "$d/jobs/$short" && pwd -P)
+      (cd "$d/jobs/$short" && pwd -P) || printf '%s\n' "$d/jobs/$short"
       return
     fi
   done

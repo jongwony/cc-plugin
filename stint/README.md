@@ -129,7 +129,8 @@ registry row, or, without one, while its recorded job directory exists — a sto
 parent under the first eight characters of its session id). Otherwise it is neither drawn nor
 counted. `claude rm` removes the job directory, whether from a session or from the fleet view;
 on its next refresh the band then deletes that child's edge file. An edge written before the
-job-directory fields existed is never deleted, and is drawn only while its registry row is live.
+job-directory fields existed, or one whose `childJobDir` is `null`, is never deleted; an end with
+no recorded job directory is drawn only while its registry row is live.
 
 `/clear` gives the session a new id, so its relations do not follow it past a `/clear`.
 

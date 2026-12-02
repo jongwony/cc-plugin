@@ -130,7 +130,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.key', { component: 'Prompt', key: 's' }, async ($, e, next) => {
+  on('ui.key', { component: 'Prompt', key: 's', meta: true }, async ($, e, next) => {
     if (!isShortcut(e)) return next(e)
     void update($, isExpanded, was => !was)
     return {}

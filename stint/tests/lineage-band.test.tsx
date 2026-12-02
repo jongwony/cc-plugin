@@ -3,6 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { fit, isShortcut } from '../hooks/lineage'
+import { register } from '../hooks/lineage-band'
 
 const HOME = '/home/t'
 const SELF = '11111111-1111-4111-8111-111111111111'
@@ -432,6 +433,23 @@ test('pressing the toggle folds and unfolds the band', async ($, on) => {
   await ui.press({ key: 'toggle' })
   expect(await ui.find({ type: 'Text', text: /stint ▸/ })).not.toBe(undefined)
   await ui.unmount()
+})
+
+// The test kit raises no `ui.key`, so the hook is read where it registers: its matcher, and that a
+// key it declines goes on.
+test('the prompt hook matches meta+s only, and lets a key it declines go on', async () => {
+  const hooks: { event: string; matcher: unknown; hook: Function }[] = []
+  register(((event: string, matcher: unknown, hook: Function) => {
+    hooks.push({ event, matcher, hook })
+  }) as unknown as On, {})
+  const keyHooks = hooks.filter(h => h.event === 'ui.key')
+  expect(keyHooks.map(h => h.matcher)).toEqual([{ component: 'Prompt', key: 's', meta: true }])
+
+  const went: unknown[] = []
+  const next = (e: unknown) => (went.push(e), {})
+  const bound = { component: 'Prompt', requestId: 'site:prompt', key: 's', meta: true, action: 'chat:modelPicker' }
+  expect(await keyHooks[0]!.hook({}, bound, next)).toEqual({})
+  expect(went).toEqual([bound])
 })
 
 test('the toggle carries the s hotkey and names the shortcut where the line fits', async ($, on) => {

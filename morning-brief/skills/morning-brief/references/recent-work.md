@@ -24,7 +24,7 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 - A project enters only where the range holds a result, a stop, a remainder at the end, or a session report for it. Sessions that hold none are counted in the closing.
 - The closed row carries the project's name and kind; its Linear status with the time it was read, or its status at the end where a state history shows it; what changed, said in words with identifiers beside them; what remained at the end ("HH:MM 기준"); and the sessions behind it counted by kind — sessions, Stints, one-line test sessions. A remainder today's brief carries as an item is a marked mention of that item.
 - Under the closed row, one trail line from this project's entries of this week, the week from Monday, in earlier trail stores, timed before the range start, each under its own day ("이번 주: 화 … ／ 수 …"); the week's first brief shows the previous week's ("지난주:").
-- The opened row is a paragraph in event order — the user's words that started the work, quoted; its course; the user's later words that turned it, quoted; its results; its remainder — each part only where a record shows it. A causal link stands where a record states it; any other is written as `selection.md` §Statement and estimate allows it for this section.
+- The opened row is a paragraph in event order — the user's words that started the work, quoted; its course; the user's later words that turned it, quoted; its results; its remainder — each part only where a record shows it.
 - After the rows of each area, one line lists that area's Linear projects in progress with no recorded session in the range, each with its latest Linear activity (date, and actor where known).
 
 ## Page

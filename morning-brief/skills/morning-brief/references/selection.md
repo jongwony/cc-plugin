@@ -20,7 +20,7 @@ A to-do is listed only while all three hold at its source's current state:
 
 Every candidate that could be the user's open act gets an independent check, whatever its provisional verdict: a fresh-context subagent tests each condition both ways. Candidates that one record read settles share a check, and the steps of one chain are settled together. The checks run in parallel, and none is skipped to save time.
 
-- **Hand-off**: the three conditions and the read-to-latest-activity criterion; who the user is; the current time; the candidate with its source, its history and any mark the user left on it; the chain it belongs to; and, for a stopped autonomous run, its line from the digest run from its stop to the check's time, whole, as its record.
+- **Hand-off**: the three conditions and the read-to-latest-activity criterion; who the user is; the current time; the candidate with its source, its history and any mark the user left on it; the chain it belongs to; and, for a stopped autonomous run, its line from the digest run from its stop to the check's time, with the lines of the sessions whose `derived` names it, whole, as its record.
 - **Return**: for each condition, held, failed or unreached, with the link of the record read and that record's latest-activity time; and the action confirmed.
 - A return counts only as far as it shows a record read to its latest activity.
 - All three held: a to-do, listed as the action confirmed. A step owed today because a later one is stands only as far as that later one stands.

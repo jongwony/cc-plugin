@@ -567,19 +567,9 @@ A round's phase is its kind, and every round runs Phases 1–5; `upcoming` gives
 round's phase and `schedule` the sources it reviews with. An invocation whose sources in force
 are not `staged` runs Phase B rounds as before. Neither phase has a round cap.
 
-Phase A works down the frozen set `Round` describes, and its apply pass writes only frozen-set
-repairs. Every other finding an A
-round verifies stays pending, unless `settled` drops or carries it, which is relayed in the round
-that verified it; at the handoff, the frozen repairs still unwritten join them. A pending
-finding is recorded with its verification evidence on that round's `Pending` line. The first
-Phase B round verifies it again through Phase 2
-against that round's artifact, beside its own findings, and then gives it ordinary `handling`
-whether or not a B reviewer reports it again; an answer that arrives during Phase A for a
-finding outside the frozen set is carried out on the first Phase B round's apply pass. At any
-exit, each finding still pending takes the reading `handling` gives it on the final artifact: a
-decision goes out as an open decision with its consequence and merge-blocking flag, among the
-exit's merge-blocking decisions where it blocks, and any other finding as successor work with its
-verification evidence.
+The frozen set `Round` describes decides only how long Phase A runs. An A round handles every
+finding it verifies as a B round does, and its apply pass writes every repair settled in the
+round, frozen or not, an answer that arrived during Phase A included.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -682,8 +672,7 @@ rounds, compare new findings with prior fix predicates on the trace: a matching 
 missed calls for completing the enumeration, an instance outside the predicate for
 reconsidering the abstraction; a later-created or newly matching site falsifies no sweep.
 
-`handling` settles each surviving finding the round handles; a Phase A round handles those
-[Phase A and Phase B](#phase-a-and-phase-b) names.
+`handling` settles each surviving finding.
 
 Reopen only a genuinely live competing judgment: a settled direction stays settled whatever
 shape its repair takes (`premise/recognition-and-authority.md` §Decision Tiering).
@@ -825,7 +814,6 @@ Present each round's trace and continue without a gate:
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
 Challenge: `challenge` readings and their basis (round 1, where the sources in force are staged)
 Frozen: outstanding at the previous A round → this round (none before round 1) — next round Phase A (confirmation | shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed) (Phase A rounds only)
-Pending: findings left for the first Phase B round — verified this round, or a frozen repair still unwritten at the handoff — each with its verification evidence (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
@@ -842,8 +830,7 @@ Each verified finding carries base provenance; an applied fix also carries its p
 sweep side effects, check artifact, evidence, unexercised limits and unavailable-check
 reasons, kept apart from the source-reported `Exercised` line. Each finding has exactly one
 Relay/Gated/Decisions home: Gated where a gate asked the user, epistemic risk gates included;
-Decisions where `handling` recorded one, a later Phase 4 gate's answer included. A pending
-finding's home is `Pending` until the first Phase B round handles it. Preserve write
+Decisions where `handling` recorded one, a later Phase 4 gate's answer included. Preserve write
 discrepancies and their reconciliation; carried reasons are records, while subsequent reviews
 detect findings fresh.
 

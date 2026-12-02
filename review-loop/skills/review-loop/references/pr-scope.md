@@ -75,7 +75,7 @@ A chain is an invariant a loop repair promised and its descendants. Which chain 
 `loopIntroduced` finding Phase 3 keeps belongs to, and whether it is a new link, is the driving
 session's reading by the recurrence rule's identity: a failed rewrite on a new head is a new
 link, and two reports of one failure on one head are one. That reading is recorded in the state
-file with the invariant, fix predicate, site and loop repair commit, and written as
+file with the invariant, fix predicate, site and loop repair commit, a new link written as
 `Event.link` under the chain's key; links count across rounds and invocations. A first link
 whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR scope, any other
 is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision, a broken loop addition left in
@@ -85,7 +85,7 @@ counted, its ground, removal and commit under Relay. The starting session's answ
 it and no answer, the user's own included, has yet settled the chain, is written as `Event.answer` and its record in one update,
 and a writer acts on it only once `store` records it; an answer `store` does not take is
 recorded as not taken and goes to the exit's decisions. A chain verification shows violated again after its answered repair
-landed is spent: its findings, a verified root's included, go to the exit's decisions for the
+landed, by any counterexample, is spent: its findings, a verified root's included, go to the exit's decisions for the
 user's own answer, no delegated one written, merge-blocking ones flagged.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
@@ -104,7 +104,7 @@ only as this section says: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
 non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
-by default between invocations, recorded as
+by default between invocations (after a merge, as successor work), recorded as
 their decision and not reopened; the rest, and every non-blocking candidate after it, go to
 successor work. Merge-blocking
 beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where

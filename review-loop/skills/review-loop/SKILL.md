@@ -411,11 +411,11 @@ inductive Move : Session → Stage → Session → Stage → Prop
       Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- at `ready` or during the fit pass, an answer or the pass's sheet makes a repair writable -/
-  | answered {s t : Session} : sameRound s t → Writable t → ¬ Defeated t →
+  /-- at `ready` or during the fit pass, an answer or the pass's sheet moves the unit off `ready` -/
+  | answered {s t : Session} : sameRound s t → route t ≠ .ready → ¬ Defeated t →
       Move s .ready t (route t)
-  /-- the exit's fit pass, nothing made writable or its sheet defeating the verdict -/
-  | fit {s t : Session} : ReadyToExit s → (¬ Writable t ∨ Defeated t) →
+  /-- the exit's fit pass, wherever `answered` does not apply -/
+  | fit {s t : Session} : ReadyToExit s → ¬ (sameRound s t ∧ route t ≠ .ready ∧ ¬ Defeated t) →
       Move s .ready t (.exited (exitAs t))
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
@@ -547,11 +547,11 @@ Each decision carries its consequence — who would act on the wrong answer, how
 could take it back — and whether it blocks the merge: it does where merging with that wrong
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
-Read each verified finding as a drop, a carry or a repair: dropped where Phase 2 refuted it, a
+Read each surviving finding as a drop, a carry or a repair: dropped where a
 settled decision or the declared scope places its ask outside the contract (citing that
 decision), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
-whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
+whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
 other finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
 judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root checked first
@@ -669,16 +669,12 @@ reviewed an artifact, or at an immediate stop; a stop the user makes that leaves
 runs the pass to report only. A pass's exit decisions stay open until answered, each later
 pass carrying them. The sheet folds into the exit:
 
-- an item that makes a repair writable returns the unit through `answered` to Phase 4;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag, unless it defeats the verdict;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported as an exit decision with its
   consequence; a discard the verdict rested on blocks the merge. A pass
   that did not run or finish creates no exit decision of its own.
-
-Re-running, reverting or re-reviewing after a withheld exit is a later invocation's, on the
-user's answer.
 
 ## Trace and Exit
 
@@ -714,7 +710,7 @@ fresh.
 At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWithFollowUps` or
 `withheld` as `Clearance` defines them — and beside it what ended the loop: its own end, the user's
 stop, a stop the procedure makes, or an outside interruption; and, where a review ran: the reviewed
-head or working-tree state, the final round's kind and the sources in force; the open decisions,
+head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh on the
 final reviewed artifact; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the

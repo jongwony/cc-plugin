@@ -45,7 +45,7 @@ In this order:
   - A dated change says when it lands. One ahead that bears on the user's work is a state until it lands.
   - A measured quantity is news only when its change moves the item's standing against the line it is held to.
 - **Today** — the day's occasions from the user's own calendars and records, across every area in one time order, each marked with the area of its source. A conflict among them is stated with the choice it forces.
-- **Recent work** — the projects the user's work touched since the previous morning, as `recent-work.md` states.
+- **Recent work** — as `recent-work.md` states.
 - **Ahead** — the next day's shape; on the week's first brief, the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
 - **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; questions for the user; and what left the previous brief with no place here, or that none was found. A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 

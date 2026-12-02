@@ -222,7 +222,7 @@ inductive Stage
   | second
   /-- the chain's decision is answered and this finding lies within the answered direction — the
       answered finding itself, or a link the direction takes in — the answer's repair not yet
-      tested -/
+      landed -/
   | answered
   /-- the chain's decision is answered, and this link needs a direction other than the answer's -/
   | departs
@@ -234,7 +234,9 @@ inductive Stage
     record of its answers and whether it is spent; a finding that shows a chain's invariant
     violated after an answer's repair landed reads `spent` even where it adds no link; `none` where
     the finding is no chain's link, and always in working-tree scope. Which chain a finding belongs to is matched by the invariant it
-    serves, by the recurrence rule's identity, and only a `loopIntroduced` finding adds a link. -/
+    serves, by the recurrence rule's identity, and only a `loopIntroduced` finding adds a link. A
+    chain is one invariant and its descendants: an invariant a repair on the chain promised in
+    place of the chain's own — its first link's re-derivation among them — is the same chain's. -/
 axiom stage : Session → Finding → Option Stage
 
 /-- The stages whose finding is a decision until an answer settles it. -/
@@ -249,25 +251,15 @@ def Stage.decided : Option Stage → Bool
     or worsens it, and a broken loop addition left in the head blocks it. -/
 axiom BlocksMerge : Session → Finding → Prop
 
-/-- **Your reading**, in PR scope, from how the work was admitted: this finding is beyond-the-ask
-    work — a pre-existing-side defect admitted only under the user's design delegation, not by the
-    user's direction, the PR's purpose or a mandated sweep; or a defect a beyond-the-ask repair
-    supplied. It does not hold in working-tree scope. -/
-axiom BeyondAsk : Session → Finding → Prop
-
-/-- **Your reading**, in PR scope: no in-scope work would keep the PR open; what is left to repair
-    is beyond-the-ask work alone. It does not hold in working-tree scope. -/
-axiom OnlyBeyondLeft : Session → Prop
-
 /-- How a finding ends: a verified repair, a drop with its cited basis, or carried with its
     reason — a successor handover or declared residual. -/
 inductive Disposition | applied | dropped | carried
 
 /-- **Your reading**: the disposition a citable ground already settles for this finding — the
     user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found,
-    citable precedent, or an answer `answerer` admits to the finding's decision — or `none`. A
-    finding whose `stage` is `second`, `departs` or `spent`, and a batch candidate, is settled
-    only by such an answer. A ground that
+    citable precedent, or an answer `answerer` admitted to the finding's decision as that decision
+    stood when the answer was given — or `none`. A finding whose `stage` is `second`, `departs` or
+    `spent`, and a batch candidate, is settled only by such an answer. A ground that
     settles `applied` settles that the finding is repaired; it settles the repair's shape and its
     scope only where it says so, and `classOf` and `Licensed` read what it leaves. -/
 axiom settled : Session → Finding → Option Disposition
@@ -301,10 +293,10 @@ axiom Licensed : Session → Finding → Prop
     answer of the user's has settled. -/
 axiom RiskOpen : Session → Finding → Prop
 
-/-- In PR scope, beyond-the-ask work not blocking the merge while only beyond-the-ask work is left:
-    a batch candidate, a decision for the user. -/
-def BatchCandidate (s : Session) (f : Finding) : Prop :=
-  BeyondAsk s f ∧ ¬ BlocksMerge s f ∧ OnlyBeyondLeft s
+/-- **Your reading**: in PR scope, this finding is beyond-the-ask work that does not block the
+    merge, while only beyond-the-ask work is left, its batch not yet answered by the user. It does
+    not hold in working-tree scope. -/
+axiom BatchCandidate : Session → Finding → Prop
 
 /-- What Phase 3 does with one surviving finding. -/
 inductive Handling
@@ -354,8 +346,8 @@ inductive Answerer
 axiom Delegated : Session → Finding → Prop
 
 open Classical in
-/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a decision on
-    an answered chain — a link departing from its answer included — a spent chain, a batch
+/-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a new decision
+    on an answered chain — a link departing from its answer included — a spent chain, a batch
     candidate, and any decision no delegation reaches take the user's own answer; every other
     decision may be answered under delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
@@ -624,7 +616,7 @@ inductive FitItem
       no longer relied on. `relied`: the qualifying reading rested on the withdrawn result. -/
   | discarded (relied : Bool)
   /-- a premise of the exit shown false — a source reviewed the wrong range, say, or an in-loop
-      repair left unwritten: one the loop's own `handling` or an answer `answerer` admits settled,
+      repair left unwritten: one the loop's own `handling` or an answer `answerer` admitted settled,
       writable now.
       Every other adaptation the pass's evidence settles is a `decision`. -/
   | premiseFalse
@@ -773,11 +765,11 @@ file atomically when it is given, and before any writer that acts on it is dispa
 ### Scope beyond the ask
 
 A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect a
-beyond-the-ask repair supplies, are beyond-the-ask work (`BeyondAsk`); every beyond-the-ask repair,
+beyond-the-ask repair supplies, are beyond-the-ask work; every beyond-the-ask repair,
 a fix for such a defect included, lands in its own commit; a pre-existing defect the user's
 direction, the PR's purpose or a mandated sweep admits is in the ask. Beyond-the-ask repairs
 may ride along while in-scope work is still landing. Once only beyond-the-ask work would keep the PR
-open (`OnlyBeyondLeft`), the loop writes none of it that does not block the merge: those
+open, the loop writes none of it that does not block the merge: those
 candidates are decisions for the user (`BatchCandidate`). The user's answer picks the batch, by
 default between invocations; an answer given while the loop runs is carried out in it.
 Merge-blocking beyond-the-ask work keeps ordinary handling.

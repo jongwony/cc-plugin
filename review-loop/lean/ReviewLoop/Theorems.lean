@@ -31,8 +31,7 @@ instance instNonemptyFit : Nonempty (type_of% @fit) := ⟨fun _ => .notRun⟩
 instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 instance instNonemptyStage : Nonempty (type_of% @stage) := ⟨fun _ _ => none⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ _ => False⟩
-instance instNonemptyBeyondAsk : Nonempty (type_of% @BeyondAsk) := ⟨fun _ _ => False⟩
-instance instNonemptyOnlyBeyondLeft : Nonempty (type_of% @OnlyBeyondLeft) := ⟨fun _ => False⟩
+instance instNonemptyBatchCandidate : Nonempty (type_of% @BatchCandidate) := ⟨fun _ _ => False⟩
 instance instNonemptyUserHeld : Nonempty (type_of% @UserHeld) := ⟨fun _ _ => False⟩
 instance instNonemptyRiskOpen : Nonempty (type_of% @RiskOpen) := ⟨fun _ _ => False⟩
 instance instNonemptyDelegated : Nonempty (type_of% @Delegated) := ⟨fun _ _ => False⟩
@@ -245,24 +244,6 @@ theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     · split
       · simp
       · next hn => exact absurd (Or.inr hu) hn
-
-/-- While only beyond-the-ask work is left, `handling` does not give `.apply` to beyond-the-ask
-    work that does not block the merge and that no answer settled as repaired, and `answerer`
-    gives the user. -/
-theorem batch_candidate_waits_for_user {s : Session} {f : Finding} (hb : BeyondAsk s f)
-    (hm : ¬ BlocksMerge s f) (ho : OnlyBeyondLeft s) (ha : settled s f ≠ some .applied) :
-    handling s f ≠ .apply ∧ answerer s f = .user := by
-  have h : BatchCandidate s f := ⟨hb, hm, ho⟩
-  refine ⟨?_, by simp [answerer, h]⟩
-  unfold handling
-  split
-  · simp
-  · simp
-  · next sd hd hc =>
-    have hsd : settled s f ≠ some .applied := ha
-    split
-    · simp
-    · next hn => exact absurd ⟨by simpa using hsd, Or.inr h⟩ hn
 
 /-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a used delegated
     answer. -/

@@ -50,7 +50,8 @@ out of every field but names, which may also hold a source's titles; a source wh
 not found leaves its copies in place, is named in the session's
 missing_sources (fork, compact, resume, branch and background sources only: those copy records).
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
-be read, unparsable lines and malformed records.
+be read, unparsable lines and malformed records (a derivation record, or an event whose time
+does not parse, among them).
 Standard library only. Reads; writes nothing.
 """
 import datetime
@@ -61,7 +62,7 @@ import sys
 import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
-ISSUE = re.compile(r'\b([A-Z][A-Z0-9]{1,6})-(\d{1,6})\b')
+ISSUE = re.compile(r'(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -70,7 +71,8 @@ NAME_KINDS = {'custom-title': 'customTitle', 'agent-name': 'agentName', 'ai-titl
 NOT_THE_USER = ('peer', 'task-notification', 'system')
 ID_KEYS = ('id', 'identifier', 'issueId', 'projectId', 'documentId', 'parentId', 'project',
            'page_id', 'page_ids', 'parent', 'channel_id', 'thread_ts', 'message_ts', 'thread_id',
-           'threadId', 'draft_id', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId')
+           'threadId', 'draft_id', 'canvas_id', 'slug', 'ref', 'container', 'calendarId', 'eventId',
+           'pull_number', 'issue_number', 'owner', 'repo', 'messageId')
 ACTIVE_SYSTEM = ('api_error', 'local_command', 'compact_boundary', 'scheduled_task_fire')
 HARNESS_PREFIXES = ('[Request interrupted', '<local-command-stdout>', '<local-command-stderr>',
                     '<local-command-caveat>', '<bash-stdout>', '<bash-stderr>',
@@ -204,13 +206,21 @@ def in_event_order(recs):
     return [(recs[k][0], keys[k]) for k in order]
 
 
-def index(sid, paths):
-    """The session's derivation sources, the uuids it holds and its pr-link keys."""
+def index(sid, paths, bad):
+    """The session's derivation sources, the uuids it holds and its pr-link keys; a malformed
+    derivation record is counted in bad[0] and skipped."""
     sources, uuids, links = [], set(), set()
     for d in records(paths):
         if d.get('type') == 'derived-from':
-            for src in d.get('sessions') or []:
-                if (isinstance(src, dict) and src.get('id') and src['id'] != sid
+            srcs = d.get('sessions')
+            if not isinstance(srcs, list):
+                bad[0] += 1
+                continue
+            for src in srcs:
+                if not isinstance(src, dict) or not isinstance(src.get('id'), (str, type(None))):
+                    bad[0] += 1
+                    continue
+                if (src['id'] and src['id'] != sid
                         and src.get('started') in (None, sid)):
                     if (src.get('via'), src['id']) not in sources:
                         sources.append((src.get('via'), src['id']))
@@ -223,18 +233,24 @@ def index(sid, paths):
 
 def subagent_uuids(sid, paths):
     """The record uuids of a session's subagent transcripts, which a session derived from it may copy."""
-    uuids = set()
+    uuids, ok = set(), True
     for path in paths:
         folder = os.path.join(os.path.dirname(path), sid, 'subagents')
         try:
             entries = [e.path for e in os.scandir(folder)
                        if e.name.startswith('agent-') and e.name.endswith('.jsonl')]
-        except OSError:
+        except (FileNotFoundError, NotADirectoryError):
             continue
-        for d in records(entries):
-            if d.get('uuid'):
-                uuids.add(d['uuid'])
-    return uuids
+        except OSError:
+            ok = False
+            continue
+        try:
+            for d in records(entries):
+                if d.get('uuid'):
+                    uuids.add(d['uuid'])
+        except (OSError,) + MALFORMED:
+            ok = False
+    return uuids, ok
 
 
 def candidate(d, text, origin, when):
@@ -359,6 +375,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     s['names'].append(entry)
                 continue
             ts = parse_time(d.get('timestamp'))
+            if ts is None and kind in ('user', 'assistant') and d.get('timestamp') is not None:
+                s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             in_range = t is not None and start <= t < end
             if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
@@ -497,9 +515,11 @@ def main(argv):
                     unreadable += 1
             readable.sort()
             paths[sid] = [path for _, path, _ in readable]
+            bad = [0]
             try:
-                indexed[sid] = index(sid, paths[sid]) if paths[sid] else None
+                indexed[sid] = index(sid, paths[sid], bad) if paths[sid] else None
                 scanned += sum(size for _, _, size in readable)
+                unreadable += bad[0]
             except (OSError,) + MALFORMED:
                 unreadable += 1
                 indexed[sid] = None
@@ -533,8 +553,11 @@ def main(argv):
         for via, src in sources:
             got = load(src) if src in paths else None
             if got:
-                copied |= got[1] | subagent_uuids(src, paths[src])
+                sub, ok = subagent_uuids(src, paths[src])
+                copied |= got[1] | sub
                 copied_links |= got[2]
+                if not ok and via in COPYING_VIAS:
+                    missing.append(src)
             elif via in COPYING_VIAS:
                 missing.append(src)
         try:

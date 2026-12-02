@@ -36,7 +36,7 @@ Read only the driving host's reference before determining availability:
 
 A host not listed supplies its own reference, covering what a listed one covers, read in its
 place. A source it does not cover is unavailable under Phase 0 rule 1, and a writer route it
-does not name is the Lean block's `Delegation.none`. With no driving session named, the loop
+does not name is not offered (Phase 4). With no driving session named, the loop
 runs where it was started and is addressed directly; with no split-consult context named, the
 consult is unavailable and recorded as residual.
 
@@ -73,10 +73,9 @@ open. Every `axiom` is one of those judgments — a black box to the contract, y
 the material in front of you; its doc comment says what you judge there, and nothing in this
 block decides it for you. Every `def`, `inductive`, and `structure` is fixed by the contract.
 The block reads the sources that `entry` and the user's turns establish, and fixes how a
-surviving finding is handled, what the per-PR state file keeps of chains, which writer route an
-apply pass takes, which phase each round takes and which sources it schedules, and when the
-loop ends. The order of the phases, where the loop holds for the user, and how it resumes are
-the rules below.
+surviving finding is handled, what the per-PR state file keeps of chains, which phase each round
+takes and which sources it schedules, and when the loop ends. The order of the phases, where the
+loop holds for the user, and how it resumes are the rules below.
 -/
 
 namespace ReviewLoop
@@ -245,9 +244,8 @@ inductive Handling
   | decide
 
 open Classical in
-/-- A settled drop or carry is relayed. Every other finding is repaired or decided on what is
-    still live in it and on whether its side is in scope, whether or not a ground settled that it
-    is repaired. -/
+/-- Whether or not a ground settled that a finding is repaired, what is still live in it and its
+    side decide between repair and decision. -/
 noncomputable def handling (s : Session) (f : Finding) : Handling :=
   match settled s f with
   | some .dropped => .relay .dropped
@@ -257,37 +255,6 @@ noncomputable def handling (s : Session) (f : Finding) : Handling :=
     | .judgment, _              => .decide
     | .mechanical, .ofChange    => .apply
     | .mechanical, .preExisting => if Licensed s f then .apply else .decide
-
-/-! ── APPLY PASS ── -/
-
-/-- The most the host offers for an apply pass: a full-context fork where it offers one, otherwise
-    a fresh-context delegate, otherwise none. -/
-inductive Delegation | fullContextFork | freshContextDelegate | none
-
-/-- The writer route. `fork`: one full-context fork per apply pass. `brief`: a fresh-context
-    delegate, handed the enumerated predicate and screened sites in a self-contained brief.
-    `inline`: the driving session writes. -/
-inductive Route | fork | brief | inline
-
-/-- `parentHeld`: the pass holds an action the driving session keeps for risk. -/
-def route (d : Delegation) (parentHeld : Bool) : Route :=
-  if parentHeld then .inline else
-    match d with
-    | .fullContextFork      => .fork
-    | .freshContextDelegate => .brief
-    | .none                 => .inline
-
-inductive Actor | drivingSession | delegate
-
-/-- Who scans the planned change points and enumerates the predicate's sites in Phase 4. -/
-def scanHolder : Route → Actor
-  | .fork => .delegate
-  | _     => .drivingSession
-
-/-- Who checks the written sites in Phase 4. -/
-def writer : Route → Actor
-  | .inline => .drivingSession
-  | _       => .delegate
 
 /-! ── ROUNDS ── -/
 
@@ -467,23 +434,18 @@ axiom NoSettledRepair : Session → Prop
     (`Handling.decide`). -/
 axiom AllHandled : Session → Prop
 
-/-- What every end the loop reaches on its own shares, on the current reviewed artifact: no
-    recurrence awaits diagnosis, no edit has landed since the latest review, the goal reading is
-    on the trace, and no settled repair is left to write. -/
+/-- What every end the loop reaches on its own shares, on the current reviewed artifact. -/
 def Ended (s : Session) : Prop :=
   ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ GoalRead s ∧ NoSettledRepair s
 
-/-- Convergence holds only of the current reviewed artifact, and only through the reviews
-    `Reviewed` reads, each of them clear; before any designation exists there is nothing to
-    converge on. -/
+/-- Convergence: every review `Reviewed` reads is clear. -/
 def Converged (s : Session) : Prop :=
   match inForce s with
   | none   => False
   | some d => Ended s ∧ AllDispositioned s ∧ Reviewed s d ∧ ∀ x ∈ d.toList, Clear s x
 
-/-- The loop has done what review can settle: a completed round on the current reviewed artifact,
-    with the reviews `Reviewed` reads, added no further settled repair. What is left is the
-    user's to decide; every source converging is not required. -/
+/-- The loop has done what review can settle: what is left is the user's to decide, and every
+    source converging is not required. -/
 def Settled (s : Session) : Prop :=
   match inForce s with
   | none   => False
@@ -491,80 +453,13 @@ def Settled (s : Session) : Prop :=
 
 /-! ── EXIT ── -/
 
-/-- One item the exit's fit pass hands back, as the exit reads it; none is a finding of any
-    round. What the pass hands back as the user's, and a write it would make but may not,
-    returned through its `reach`, are each a `decision`; a settled discard is `discarded`; an
-    in-loop repair left unwritten is `premiseFalse`, never a decision. A mismatch the pass settles
-    as another owner's goes to the exit's residual with its owner; a flag withdrawn because the
-    result fits, a mismatch kept as it is, and what fits are no item; a write the pass made is the
-    guard's to catch. -/
-inductive FitItem
-  /-- an exit decision, with its consequence and whether it blocks the merge -/
-  | decision (blocksMerge : Bool)
-  /-- a settled discard (the pass's `discard`), carried out as a recorded withdrawal: the result is
-      no longer relied on. `relied`: the qualifying reading rested on the withdrawn result. -/
-  | discarded (relied : Bool)
-  /-- a premise of the exit shown false — a source reviewed the wrong range, say, or an in-loop
-      repair `handling` or an answer settled left unwritten, writable now. Every other adaptation
-      the pass's evidence settles is a `decision`. -/
-  | premiseFalse
-
-/-- A snapshot the fit pass's guard compares: the head SHA, for PR scope the PR's remote head too,
-    and the content of the checkout's staged, unstaged and untracked files. -/
-abbrev Snapshot := String
-
-/-- The exit's fit pass as it stands. Every pass that began carries `before`, `after`: the snapshot
-    captured before it and read again once it returned, stopped or was interrupted. -/
-inductive Fit
-  /-- it never began: no round has reviewed an artifact yet (an exit at `Entry.missing` or at the
-      first sources gate included), an immediate stop, or an outside interruption before the pass
-      began -/
-  | notRun
-  /-- it ran at the loop's own end -/
-  | ran (before after : Snapshot) (items : List FitItem)
-  /-- it ran at a stop the user made that leaves room for it, to report only: its sheet goes into
-      the report, the exit stays `notConverged`, and the loop does not go on -/
-  | atStop (before after : Snapshot) (items : List FitItem)
-  /-- it began and was interrupted before it returned its sheet -/
-  | interrupted (before after : Snapshot)
-
-/-- **Your reading**: the fit pass run at this exit, on the artifact the latest round reviewed. -/
-axiom fit : Session → Fit
-
-/-- This item withholds a qualifying exit. -/
-def FitItem.withholds : FitItem → Bool
-  | .decision _   => false
-  | .discarded r  => r
-  | .premiseFalse => true
-
-/-- The fit pass lets the exit stand: it ran at the loop's own end, the snapshot compares equal
-    before and after it, and nothing it handed back withholds the exit. -/
-def Fit.clean : Fit → Bool
-  | .notRun        => false
-  | .ran b a items => b == a && !(items.any FitItem.withholds)
-  | .atStop ..     => false
-  | .interrupted .. => false
-
-/-- The snapshot changed under a pass that began. -/
-def Fit.changed : Fit → Bool
-  | .notRun            => false
-  | .ran b a _         => b != a
-  | .atStop b a _      => b != a
-  | .interrupted b a   => b != a
-
-/-- What a pass that began handed back; nothing where none returned. -/
-def Fit.items : Fit → List FitItem
-  | .ran _ _ items    => items
-  | .atStop _ _ items => items
-  | _                 => []
-
-/-- The merge-blocking flags of the exit decisions a pass yields: a blocking one for a snapshot
-    change under a pass that began, and each `decision` item's flag. -/
-def Fit.exitDecisions (f : Fit) : List Bool :=
-  (if f.changed then [true] else []) ++
-    f.items.filterMap fun
-      | .decision m => some m
-      | _           => none
+/-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
+    the loop's own end on the artifact the latest round reviewed: it returned its sheet, and the
+    sheet leaves every premise of the round verdict standing; a wrong review range, a settled
+    in-loop repair still writable and unwritten, or the withdrawal of a result the verdict relied
+    on, among others, defeats it. False where the pass did not run, ran only at a stop, or was
+    interrupted. -/
+axiom FitSupportsExit : Session → Prop
 
 inductive Exit
   /-- every source clear; the fit pass's exit decisions still go to the user -/
@@ -576,11 +471,10 @@ inductive Exit
   | notConverged
 
 open Classical in
-/-- How any exit is reported: the user's, a stop, or Phase 5's. A qualifying exit needs the fit
-    pass to have run clean, which never raises the reading the rounds give; an exit before any
-    designation exists is `Exit.notConverged`. -/
+/-- How any exit is reported: the user's, a stop, or Phase 5's. A qualifying exit needs
+    `FitSupportsExit`, which never raises the reading the rounds give. -/
 noncomputable def exitAs (s : Session) : Exit :=
-  if (fit s).clean then
+  if FitSupportsExit s then
     if Converged s then .converged else if Settled s then .settled else .notConverged
   else .notConverged
 
@@ -645,9 +539,8 @@ every repair settled in the round, frozen or not, an answer that arrived during 
    resolved diff base SHA and changed-file list; for working-tree scope, include staged,
    unstaged, and recursively enumerated untracked paths, and keep the captured `HEAD` as
    base even after loop commits. No changes means ask what to review and stop. For a PR, read
-   [PR scope](references/pr-scope.md) **before the first review**, and again before repairs;
-   rule 4's harvest reads its state file, while this invocation's own designation, base and
-   landing govern and its rounds start afresh.
+   [PR scope](references/pr-scope.md) **before the first review**, and again before repairs.
+   This invocation's own designation, base and landing govern, and its rounds start afresh.
 3. For PR repairs, relay an already-settled `head` or `stacked` landing, a stated standing
    practice included, with the reading and its basis. When unsettled, review and dispose
    read-only and ask before the first repair; silence at that gate stops repairs. Hold the
@@ -655,18 +548,17 @@ every repair settled in the round, frozen or not, an answer that arrived during 
    repairs are committed replaces a misread designation; after commits, show what landed
    where and stop for recovery direction. A different landing belongs to a new invocation.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
-   the intent that governs it; its collection is this harvest. A question it hands back as
-   the user's goes to the exit's open decisions with its consequence and merge-blocking
-   flag; what it could not reach goes to the exit's residual. Harvest intent for the changed
-   surface: applicable rules, project-guide rationale, adjacent design comments, and context
-   already at hand; resolve the project's goal and authority order from its own declarations,
-   reporting what the search did not find. Convey repository material as pointers, and
-   loop-constituted design decisions as content with their constitutive basis and the user's
-   words where they establish direction. Only decisions holding independently of current
-   code state enter this design-decision ledger; a revised decision supersedes its
-   predecessor, the retirement on the trace. The harvest also reads each `premise/` section
-   a clause cites, from the epistemic-protocols premise layer its `route` plugin delivers;
-   where that layer is absent, the citing clause's own statement governs. Where the sources
+   the intent that governs it; its collection is this harvest. The loop takes from it the
+   project's goal and authority order from its own declarations, or that none was found; for
+   a PR, the state file at the path the host reference names; each `premise/` section a clause
+   cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
+   clause's own statement governing where that layer is absent; and the design-decision
+   ledger, which only decisions holding independently of current code state enter, a revised
+   decision superseding its predecessor with the retirement on the trace. A question it hands
+   back as the user's goes to the exit's open decisions with its consequence and
+   merge-blocking flag; what it could not reach goes to the exit's residual. Convey repository
+   material as pointers, and loop-constituted design decisions as content with their
+   constitutive basis and the user's words where they establish direction. Where the sources
    in force are `staged`, read `challenge`.
 5. **Preserve reviewer independence.** Convey design intent, allowing the reviewer to
    challenge defects that intent causes. Keep fix-status claims, dispositions, do-not-reflag
@@ -790,12 +682,16 @@ finding count changes neither the criterion nor source scope.
 An apply pass runs where the settled dispositions leave a repair to write, except in a Phase A
 round 1 where `challenge` holds; otherwise the round goes to Phase 5. For PR scope, follow
 [PR scope](references/pr-scope.md) before the first edit. The driving session settles
-disposition and hands the pass to the writer `route` names; the host reference names the fork
-mechanism. A writer returns whenever it stops — at a gate it cannot settle, or at the end of
-the pass — carrying what Trace and Exit requires of the pass so far, so the driving session
-records rather than re-derives it.
+disposition and takes the first route that applies: for a pass holding a risk action the
+driving session keeps, the driving session scans, writes and checks; where the host offers a
+full-context fork, one fork per pass does all three (the host reference names the mechanism);
+where it offers a fresh-context delegate, the driving session scans and hands the predicate and
+screened sites over in a self-contained brief, and the delegate writes and checks; otherwise
+the driving session does all three. A writer returns whenever it stops — at a gate it cannot
+settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
+so the driving session records rather than re-derives it.
 
-1. The scan holder scans planned change points, adjacent interactions, and repeated
+1. The scanner scans planned change points, adjacent interactions, and repeated
    instances, derives each fix's predicate from the violated invariant and verified cause,
    and enumerates its sites. It traces the state a repair touches from where it is produced
    to every recipient it reaches, transitions, interleavings and absence paths included
@@ -855,16 +751,24 @@ convergence evidence.
 
 Where `Converged` or `Settled` holds, the driving session invokes `/contextualize` — the
 skill call itself — once, at the exit, on the artifact the latest round reviewed, against the
-design-decision ledger and touched-surface conventions, before the exit is reported; a stop
-the user makes runs it to report only where the stop leaves room for it (`Fit`). The call
+design-decision ledger and touched-surface conventions, before the exit is reported. The call
 states that nothing outside the conversation is within what this run may write — the
-reviewed artifact, its checkout and the PR included. Capture `Snapshot` before the call and
-again once the pass returns, stops or is interrupted. Read its sheet into `FitItem`, and the
-places its reach names as not reached into the exit's residual. Every flag `Fit.exitDecisions`
-yields joins the exit's decisions, a `Converged` exit included; a premise shown false, or a
-discard the exit rested on, is an exit decision with its consequence, the discard blocking
-the merge; any other settled discard is reported as a settled withdrawal. A withheld exit
-ends the invocation: re-running, reverting or re-reviewing is a later invocation's.
+reviewed artifact, its checkout and the PR included. No pass runs before any round has
+reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
+runs the pass to report only. The sheet folds into the exit:
+
+- an item it hands back as the user's, or a write it would make but may not, is an exit
+  decision with its consequence and merge-blocking flag, unless it is one that defeats
+  `FitSupportsExit`; it leaves `Converged` standing even when it blocks the merge;
+- a mismatch settled as another owner's goes to the exit's residual with its owner, and so
+  does each place the pass's reach names as not reached;
+- a settled discard is reported as a settled withdrawal;
+- a premise the sheet shows false, or a withdrawal that defeats the verdict, ends the
+  invocation `notConverged` and is reported as an exit decision with its consequence; a discard
+  the verdict rested on blocks the merge. A pass that did not run, ran only at a stop, or was
+  interrupted withholds qualification and creates no exit decision of its own.
+
+Re-running, reverting or re-reviewing after a withheld exit is a later invocation's.
 
 ## Trace and Exit
 
@@ -882,9 +786,9 @@ Relay: autonomously dispositioned findings → applied | dropped: basis | carrie
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded for the user → consequence, blocks the merge or not; answered → who answered, applied | dropped: basis | carried: reason
 Chains: chains a link was written to → links, delegated answer, spent or not (PR scope)
-Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
+Apply: writer route (fork | delegate | driving session) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
-Fit: the exit's fit pass where one ran — its sheet, snapshot before → after, clean or withheld and why
+Fit: the exit's fit pass where one ran — its sheet, and why the exit stands or is withheld
 ```
 
 Each verified finding carries base provenance; an applied fix also carries its predicate,
@@ -901,7 +805,8 @@ the user's stop, or an outside interruption — and, where a review ran: the rev
 working-tree state, the final round's phase and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh
 on the final reviewed artifact, the fit pass's exit decisions among them; the fit pass's
-settled withdrawals and snapshot before and after, or that it did not run, with no cause; and the
+sheet, settled withdrawals and why the exit stands or is withheld, or that it did not run,
+with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read
 [exit handover](references/exit-handover.md) before offering durable recording.
 

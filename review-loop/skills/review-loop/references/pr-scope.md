@@ -24,10 +24,9 @@ is an example binding.
    re-review, link it following `gh stack link --help` so existing members and a
    non-default bottom base are preserved, then verify the resulting PR bases and stack
    membership; a base chain alone does not establish linkage.
-6. Before re-review, each fit pass and the exit's report, fetch the landing's remote head (a
-   cut layer's, else the reviewed PR's) and fast-forward the landing to it, a divergence a
-   recovery-direction gate; that head is `head` and the re-review pointer, an outside commit
-   in it `moved`.
+6. Before re-review, resolve the selected destination's new local head.
+   On a stack, re-reading the lower PR's `headRefOid` would omit the repairs: use the
+   layer's head. A head the loop reads that no loop writer made is `moved`.
 
 The resulting verdict covers the reviewed range, the repair layer included when stacked. A
 later invocation on the upper PR resolves its own incremental base. The repair layer records

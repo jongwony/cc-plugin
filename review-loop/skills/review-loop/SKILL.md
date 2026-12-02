@@ -344,7 +344,7 @@ def ReadyToExit (s : Session) : Prop :=
 /-! ── EXIT ── -/
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
-    `ready` on the artifact the latest round reviewed: it returned its sheet after the latest answer, and the sheet leaves
+    `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
     every premise of the round verdict standing. False where the pass did not run or finish, or a stop ended
     the invocation (`Move.stop`); a recovery gate the loop resumed from is none. -/
 axiom FitSupportsExit : Session → Prop
@@ -352,6 +352,10 @@ axiom FitSupportsExit : Session → Prop
 /-- **Your reading**: the fit pass at this `ready` returned a sheet that defeats the round
     verdict. -/
 axiom Defeated : Session → Prop
+
+/-- **Your reading**: an answer or sheet item arrived at this `ready` or its pass, not yet
+    routed. -/
+axiom Reentered : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
     question the loop-start `/inquire` handed back — blocks the merge as Phase 3 judges it. Every
@@ -406,12 +410,12 @@ inductive Move : Session → Stage → Session → Stage → Prop
       Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- at `ready` or during the fit pass, an answer or the pass's sheet moves the unit off `ready` -/
-  | answered {s t : Session} : sameRound s t → route t ≠ .ready → ¬ Defeated t →
+  /-- an answer or sheet item re-enters through `route`; a new arrival at `ready` runs a new pass -/
+  | answered {s t : Session} : sameRound s t → Reentered t → ¬ Defeated t →
       Move s .ready t (route t)
   /-- the exit's fit pass, on the head it read, wherever `answered` does not apply -/
   | fit {s t : Session} : ReadyToExit s → head t = head s →
-      ¬ (sameRound s t ∧ route t ≠ .ready ∧ ¬ Defeated t) → Move s .ready t (.exited (exitAs t))
+      ¬ (sameRound s t ∧ Reentered t ∧ ¬ Defeated t) → Move s .ready t (.exited (exitAs t))
   /-- the head changes outside a writer pass, the trace unchanged: the unit is reviewed again -/
   | moved {s t : Session} {k : Stage} : k = .reviewing ∨ k = .ready → head t ≠ head s →
       trace t = trace s → Move s k t .reviewing
@@ -655,7 +659,7 @@ reported beside the clearance and never as reviewed: they force no round and set
 
 ### The exit's fit pass
 
-At each arrival at `ready`, and after an answer leaving the unit there, the driving session invokes `/contextualize` — the skill call
+At each arrival at `ready` the driving session invokes `/contextualize` — the skill call
 itself — on the artifact the latest round reviewed, against the
 design-decision ledger and touched-surface conventions, before the exit is reported. The call
 states that nothing outside the conversation is within what this run may write. No pass runs before any round has

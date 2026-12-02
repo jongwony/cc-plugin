@@ -24,6 +24,7 @@ instance instNonemptyWritable : Nonempty (type_of% @Writable) := ⟨fun _ => Fal
 instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
 instance instNonemptyDefeated : Nonempty (type_of% @Defeated) := ⟨fun _ => False⟩
+instance instNonemptyReentered : Nonempty (type_of% @Reentered) := ⟨fun _ => False⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
 instance instNonemptyFollowUps : Nonempty (type_of% @FollowUps) := ⟨fun _ => False⟩
 

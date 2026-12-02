@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: "Review-resolve loop over a change and its governing surfaces. Verifies each finding against the codebase and the base it is measured from, applies the repairs whose direction is settled, and re-reviews until a round adds none, handing what only the user can decide back as decisions."
+description: "Review-resolve loop over a change and its governing surfaces. Verifies each finding against the codebase and the base it is measured from, applies the repairs whose direction is settled, and re-reviews until the review grants or withholds the landing, handing what only the user can decide back as decisions."
 skills:
   - aitesis:inquire
   - epharmoge:contextualize
@@ -328,14 +328,14 @@ def LatestB (s : Session) : Prop :=
 def Reviewed (s : Session) (d : Sources) : Prop :=
   LatestB s ∧ ∀ x ∈ d.toList, FullyReviewed s x
 
-/-- **Your reading**: on the current artifact a repair is settled and writable on this pass, by
-    the reading of its finding or by an answer, and not yet written. A repair whose shape is still
-    open, whose sites wait on an open decision, or that `challenge` holds back from round 1's
-    apply pass, is not writable on that pass. -/
+/-- **Your reading**: on the current artifact a repair is settled and writable on this pass, and
+    not yet written. A repair whose shape is still open, whose sites wait on an open decision, or
+    that `challenge` holds back from round 1's apply pass, is not writable on that pass. -/
 axiom Writable : Session → Prop
 
-/-- **Your reading**: every verified finding is read — dropped, carried, repaired, or left open
-    as a decision, a PR-scope Phase 4 step 2 risk decision included. -/
+/-- **Your reading**: every surfaced finding is read — dropped, carried, repaired, or left open
+    as a decision, a PR-scope Phase 4 step 2 risk decision included; one the loop cannot verify
+    stays a decision or residual. -/
 axiom AllHandled : Session → Prop
 
 /-- The loop's own work on the current artifact is done, and the exit's fit pass may run. It reads
@@ -350,8 +350,7 @@ def ReadyToExit (s : Session) : Prop :=
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
     `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
-    every premise of the round verdict standing; a wrong review range, a settled in-loop repair
-    still writable and unwritten that the rounds' reading missed, or the withdrawal of a result
+    every premise of the round verdict standing; a wrong review range or the withdrawal of a result
     the verdict relied on, among others, defeats it. False where the pass did not run, ran only at
     a stop, or was interrupted. -/
 axiom FitSupportsExit : Session → Prop
@@ -386,36 +385,36 @@ noncomputable def exitAs (s : Session) : Clearance :=
 
 /-! ── STAGES ── -/
 
-/-- The stage of the unit that merges: its head awaiting a round of kind `k`, a settled repair to
-    write, the loop's own work done, or an exit. An open decision holds no stage. -/
-inductive Stage | reviewing (k : RoundKind) | writing | ready | exited (c : Clearance)
+/-- The stage of the unit that merges: its head awaiting a round, a settled repair to write, the
+    loop's own work done, or an exit. An open decision holds no stage. -/
+inductive Stage | reviewing | writing | ready | exited (c : Clearance)
 
 open Classical in
 /-- Where the unit goes once a round's reading, an answer, or a writer's return is in the
     session. -/
 noncomputable def route (s : Session) : Stage :=
-  if Writable s then .writing else if ReadyToExit s then .ready else .reviewing (upcoming s)
+  if Writable s then .writing else if ReadyToExit s then .ready else .reviewing
 
 /-- `t` keeps `s`'s head and trace; what the session has learned may differ. -/
 def sameRound (s t : Session) : Prop := head t = head s ∧ trace t = trace s
 
 /-- The moves between stages, read on the session before (`s`) and after (`t`). -/
 inductive Move : Session → Stage → Session → Stage → Prop
-  /-- a round of kind `k` on the current head is recorded; `t` holds its verification, goal
-      reading and the reading of each finding -/
-  | reviewed {s t : Session} {r : Round} {k : RoundKind} :
-      trace t = r :: trace s → r.kind = k → r.artifact = head s → head t = head s →
-      Move s (.reviewing k) t (route t)
+  /-- a round of the kind `upcoming` gives on the current head is recorded; `t` holds its
+      verification, goal reading and the reading of each finding -/
+  | reviewed {s t : Session} {r : Round} :
+      trace t = r :: trace s → r.kind = upcoming s → r.artifact = head s → head t = head s →
+      Move s .reviewing t (route t)
   /-- the writer's commits land a new head -/
   | landed {s t : Session} :
       head t ≠ head s → trace t = trace s → EditedSinceReview t →
-      Move s .writing t (.reviewing (upcoming t))
+      Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- an answer arrives before the fit pass -/
+  /-- at `ready` or during the fit pass, an answer or the pass's sheet makes a repair writable -/
   | answered {s t : Session} : sameRound s t → Move s .ready t (route t)
-  /-- the exit's fit pass -/
-  | fit {s t : Session} : ReadyToExit s → Move s .ready t (.exited (exitAs t))
+  /-- the exit's fit pass, no answer having made a repair writable -/
+  | fit {s t : Session} : ReadyToExit s → ¬ Writable t → Move s .ready t (.exited (exitAs t))
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
       Move s k t (.exited .withheld)
@@ -505,8 +504,11 @@ in the round, frozen or not.
    and authority order from its own declarations, or that none was found; the user's
    delegation, from their rules or the starting session's brief; for a PR, the state file at
    the path the host reference names, whose outstanding repairs enter round 1 as findings
-   Phase 2 verifies on the current artifact, and whose answered decisions, a delegated reply arriving after an
-   earlier exit included (written then as §Chains says), their recorded answer settles where the basis it cites still holds; each `premise/` section a clause
+   Phase 2 verifies on the current artifact, and whose answered decisions their recorded answer
+   settles where the basis it cites still holds — a delegated reply that arrived after an earlier
+   exit is written at this harvest, a chain's as §Chains writes `Event.answer`, any other as Rules
+   record an answer, and one `store` does not take, or that needs the user's own answer, goes
+   to this invocation's exit decisions; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
@@ -623,7 +625,9 @@ ground settles the root or where that judgment goes, the choice between root and
 plan-level Judgment item.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
-not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering), and
+not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
+within a direction the user answered or entrusted, the report naming the shape chosen and the
+alternative set aside, and
 writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, settled precedent, or in PR scope the
 design delegation the loop-start `/inquire` found. Any other repair is a Judgment: a decision

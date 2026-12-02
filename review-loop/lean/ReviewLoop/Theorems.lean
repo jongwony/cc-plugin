@@ -163,7 +163,7 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   | landed _ _ _ => cases hu
   | returned _ => exact absurd hu.symm (route_live _ _)
   | answered _ => exact absurd hu.symm (route_live _ _)
-  | fit hr => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
+  | fit hr _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 
 /-- An exit the merge may follow is reached only by `fit` from `ready`. -/
@@ -197,8 +197,8 @@ theorem exited_final {s u : Session} {e : Clearance} {m : Stage} (h : Run s (.ex
 
 /-- A run from a head awaiting review — where `landed` leads, with the landed head — reaches an
     exit the merge may follow only through a round recorded on that head first. -/
-theorem landed_then_reviewed {t u : Session} {k : RoundKind} {e : Clearance}
-    (h : Run t (.reviewing k) u (.exited e)) (he : e ≠ .withheld) :
+theorem landed_then_reviewed {t u : Session} {e : Clearance}
+    (h : Run t .reviewing u (.exited e)) (he : e ≠ .withheld) :
     ∃ t' r, trace t' = r :: trace t ∧ r.artifact = head t ∧ head t' = head t ∧
       Run t' (route t') u (.exited e) := by
   cases h with

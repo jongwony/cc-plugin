@@ -137,7 +137,8 @@ axiom inForce : Session → Option Sources
 /-! ── FINDINGS ── -/
 
 /-- **Your judgment**, from verifying the finding against the current artifact: the artifact
-    refutes it. A refuted finding is dropped with its cited basis and takes no provenance. -/
+    refutes it, an existing rule that already prevents its failure included, that rule its basis.
+    A refuted finding is dropped with its cited basis and takes no provenance. -/
 axiom Refuted : Session → Finding → Prop
 
 /-- Where a surviving finding's issue stood at the captured base. -/
@@ -690,17 +691,22 @@ and what could take it back — and whether it blocks the merge: it does where m
 that wrong answer would carry it to the running service, its users, or the sessions that
 load a changed rule or skill.
 
-Read every repair as an ablation before classifying it. A finding grounds a repair through
-the consequence it verified; one that shows only something unstated grounds none and is
-dropped on that basis. The repair is the least text that resolves that consequence and loses
-no other obligation — an existing carrier before a new one, a removal before an addition
+Before `handling` classifies a surviving finding, read whether it is needed at all. One whose
+ask a settled decision or the declared scope already places outside the contract is dropped
+as `settled` reads it, citing that decision; one that shows only something unstated grounds no
+repair and is dropped on that basis. One that answers a problem an earlier addition created,
+rather than the original subject, calls for removing that addition with the machinery grown
+around it, not for adding the next case (`premise/specification-and-judgment.md` §Cases in
+Place of a Judgment). What survives grounds a repair through the consequence it verified, read
+as an ablation: the least text that resolves that consequence and loses no other obligation —
+an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the
 disposition. A repair that adds a case, conjunct or guard so that a judgment holds on one path,
 where the same judgment must hold on every path reaching the same end, is instead that judgment
 placed once where every path passes, the cases standing in for it removed, or the declared
-input domain or premises narrowed so the cause falls outside the contract
-(`premise/specification-and-judgment.md` §Cases in Place of a Judgment); unless a citable
-ground settles where that judgment goes, either way it is a plan-level Judgment item.
+input domain or premises narrowed so the cause falls outside the contract. Unless a citable
+ground settles the root or where that judgment goes, the choice between root and local is a
+plan-level Judgment item.
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line. An
 initial uninformed return is absorbed by settled policy; instance-specific dismissals and

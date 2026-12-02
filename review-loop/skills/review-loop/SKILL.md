@@ -221,7 +221,8 @@ inductive Stage
   /-- its second link or later, the chain's decision unanswered -/
   | second
   /-- the chain's decision is answered and this finding lies within the answered direction — the
-      answered finding itself, or a link the direction takes in — its repair not yet tested -/
+      answered finding itself, or a link the direction takes in — the answer's repair not yet
+      tested -/
   | answered
   /-- the chain's decision is answered, and this link needs a direction other than the answer's -/
   | departs
@@ -291,9 +292,9 @@ inductive Class
 axiom classOf : Session → Finding → Class
 
 /-- **Your judgment**: a citable scope license — the user's direction, the purpose, a mandated
-    sweep, settled precedent, or, where the loop-start `/inquire` found it, the user's design
-    delegation for a repair in its own commit — takes the repair of this pre-existing-side defect
-    into this unit. -/
+    sweep, settled precedent, or, in PR scope where the loop-start `/inquire` found it, the user's
+    design delegation for a repair in its own commit — takes the repair of this pre-existing-side
+    defect into this unit. -/
 axiom Licensed : Session → Finding → Prop
 
 /-- **Your judgment**: Phase 4 step 2 found an epistemic risk in this finding's repair that no
@@ -322,11 +323,10 @@ inductive Handling
 open Classical in
 /-- A settled drop or carry is relayed. A chain's second link, a link departing from its chain's
     answer, a spent chain's finding, and a batch candidate are decided until an answer settles
-    them. An open risk and a repair resting on a value only the user holds are decided.
-    A finding within its chain's answered direction, or a decided stage an answer settled as
-    repaired, is written. Every other finding is repaired or
-    decided on what is still live in it and on whether its side is in scope, whether or not a
-    ground settled that it is repaired. -/
+    them. An open risk and a repair resting on a value only the user holds are decided. Every
+    other finding — one an answer settled, a link within its chain's answered direction among
+    them — is repaired or decided on what is still live in it and on whether its side is in scope,
+    whether or not a ground settled that it is repaired. -/
 noncomputable def handling (s : Session) (f : Finding) : Handling :=
   match settled s f with
   | some .dropped => .relay .dropped
@@ -334,7 +334,6 @@ noncomputable def handling (s : Session) (f : Finding) : Handling :=
   | sd =>
     if sd ≠ some .applied ∧ (Stage.decided (stage s f) = true ∨ BatchCandidate s f) then .decide
     else if RiskOpen s f ∨ UserHeld s f then .decide
-    else if stage s f = some .answered ∨ Stage.decided (stage s f) = true then .apply
     else
       match classOf s f, (provenance s f).side with
       | .judgment, _              => .decide
@@ -348,13 +347,18 @@ inductive Answerer
   /-- the user, or the starting session under the user's delegation -/
   | delegable
 
+/-- **Your reading**: in PR scope, the loop-start `/inquire` found the user's delegation — in their
+    own rules or the starting session's brief — reaching this finding's decision; never in
+    working-tree scope. -/
+axiom Delegated : Session → Finding → Prop
+
 open Classical in
 /-- A repair resting on a value only the user holds, an open Phase 4 step 2 risk, a link departing
-    from its chain's answer, a spent chain, and a batch candidate take the user's own answer; every
-    other decision may be answered under delegation. -/
+    from its chain's answer, a spent chain, a batch candidate, and any decision no delegation
+    reaches take the user's own answer; every other decision may be answered under delegation. -/
 noncomputable def answerer (s : Session) (f : Finding) : Answerer :=
   if UserHeld s f ∨ RiskOpen s f ∨ stage s f = some .departs ∨ stage s f = some .spent ∨
-    BatchCandidate s f then .user else .delegable
+    BatchCandidate s f ∨ ¬ Delegated s f then .user else .delegable
 
 /-! ── APPLY SITES ── -/
 
@@ -714,7 +718,8 @@ user's own included, is carried out on the next apply pass that may write it.
 
 `answerer` names who may answer a decision. Where it gives `Answerer.delegable`, the starting
 session may answer under the user's delegation, as far as the loop-start `/inquire` found that
-delegation to reach in the user's own rules and the starting session's brief; where it gives
+delegation to reach in the user's own rules and the starting session's brief (`Delegated`, PR
+scope only); where it gives
 `Answerer.user`, or no delegation reaches the decision, only the user's own words settle it, and
 the repairs that do not depend on it go on meanwhile. A person driving the loop directly answers
 as the user. When the loop
@@ -742,8 +747,9 @@ a finding stands on its chain. A first link is repaired by the ordinary `handlin
 machinery grown around it, or add the next case; it carries its merge consequence, and a broken
 loop addition left in the head blocks the merge. The starting session may answer that decision
 once per chain (`Event.answer`). Once a chain's decision is answered, by the starting session or
-the user, a finding within the answered direction — the answered finding itself, or a link the
-direction takes in before the answer's repair lands — is written as that repair; a link that needs
+the user, the answer settles a finding within the answered direction — the answered finding
+itself, or a link the direction takes in before the answer's repair lands — and it is repaired
+within that direction; a link that needs
 another direction is a decision for the user's own answer. Once verification shows the chain's
 invariant violated, still or again, after an answer's repair has landed, the chain is spent: no
 further delegated answer reaches it, and its findings go to the exit's decisions for the user's own
@@ -757,9 +763,9 @@ repair's scope and commit, ride-alongs included; each chain by the invariant it 
 links, its answers and whether it is spent; the user's decisions in their own words and the
 delegated answers with their provenance; the open decisions and outstanding repairs; and a pointer
 to each finding's evidence and provenance. A later invocation reads it through Phase 0's `/inquire`
-harvest, which also finds other sessions on the PR and state left behind. A chain's delegated
-answer, whatever its disposition, is written to the file atomically when it is given, and before
-any writer that acts on it is dispatched.
+harvest, which also finds other sessions on the PR and state left behind. The starting
+session's answer to a chain's second-link decision, whatever its disposition, is written to the
+file atomically when it is given, and before any writer that acts on it is dispatched.
 
 ### Scope beyond the ask
 
@@ -796,8 +802,8 @@ the frozen set.
    first review** for checkout and base preparation, and again before repairs for landing.
    For a PR, rule 4's harvest reads its state file and the round trace beside it as the
    record of earlier invocations. This invocation's own designation, captured base and
-   landing govern, and its rounds start afresh.
-   Loop repairs no state file records are not recovered; report that as residual.
+   landing govern, and its rounds start afresh; `loopIntroduced` reads the PR head before the
+   first loop repair as the state file records it.
 3. For PR repairs, relay an already-settled `head` or `stacked` landing, including a
    stated standing practice. State the reading and its basis. When unsettled, proceed
    with read-only review and finding disposition; ask before the first repair.

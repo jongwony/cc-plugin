@@ -35,6 +35,7 @@ instance instNonemptyBeyondAsk : Nonempty (type_of% @BeyondAsk) := ⟨fun _ _ =>
 instance instNonemptyOnlyBeyondLeft : Nonempty (type_of% @OnlyBeyondLeft) := ⟨fun _ => False⟩
 instance instNonemptyUserHeld : Nonempty (type_of% @UserHeld) := ⟨fun _ _ => False⟩
 instance instNonemptyRiskOpen : Nonempty (type_of% @RiskOpen) := ⟨fun _ _ => False⟩
+instance instNonemptyDelegated : Nonempty (type_of% @Delegated) := ⟨fun _ _ => False⟩
 
 /-- A continued A round has strictly fewer outstanding frozen repairs than the A round before it.
     The frozen set is finite, so Phase A's progress is well-founded; nothing is claimed about the
@@ -206,19 +207,16 @@ theorem decided_stage_decides {s : Session} {f : Finding}
     (hn : settled s f = none) : handling s f = .decide := by
   rcases hs with h | h | h <;> simp [handling, hn, h, Stage.decided]
 
-/-- A chain's second link, a link departing from its chain's answer, or a spent chain's finding
-    that an answer settled as repaired reaches `.apply`, where no open risk or user-held value
-    holds it. -/
-theorem settled_decision_applies {s : Session} {f : Finding}
-    (hd : Stage.decided (stage s f) = true) (ha : settled s f = some .applied)
-    (hr : ¬ RiskOpen s f) (hu : ¬ UserHeld s f) : handling s f = .apply := by
-  simp [handling, ha, hd, hr, hu]
-
 /-- A spent chain's finding, and a link departing from its chain's answer, take the user's own
     answer. -/
 theorem spent_or_departing_takes_user {s : Session} {f : Finding}
     (h : stage s f = some .spent ∨ stage s f = some .departs) : answerer s f = .user := by
   rcases h with h | h <;> simp [answerer, h]
+
+/-- A decision no delegation reaches takes the user's own answer. -/
+theorem undelegated_takes_user {s : Session} {f : Finding} (h : ¬ Delegated s f) :
+    answerer s f = .user := by
+  simp [answerer, h]
 
 /-- `handling` does not give `.apply` to a finding with an open risk. -/
 theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :

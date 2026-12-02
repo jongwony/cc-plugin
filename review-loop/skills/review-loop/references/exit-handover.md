@@ -11,7 +11,8 @@ with its appropriate home; the user may redirect or decline the offer.
   recorded as `SKILL.md` §Rules says, kept apart from the user's constituted decisions in
   either scope.
 - **Open decisions:** carry each with its consequence, whether it blocks the merge, and who
-  may answer it (`answerer`);
+  may answer it: `answerer` for a finding's decision, the user for any other (a fit-pass item, a
+  question `/inquire` handed back);
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.
 - **Settled withdrawals:** what the exit's fit pass withdrew, and whether the exit rested on it.

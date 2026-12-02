@@ -36,8 +36,9 @@ not the model name or the presence of a plugin directory alone.
   `<base-repository-id>` is the stable numeric id of the repository the PR merges into, which
   survives renames and is the same from every clone: for `github.com`,
   `gh api repos/<owner>/<repo> --jq .id`; another forge supplies its own. Any session running as the same OS user reaches the file from
-  any worktree or clone. `mkdir -p` the PR directory before the first write; write a temporary
-  file in the same directory and `mv` it over `state.json`. `trace.md` is appended to (`>>`).
+  any worktree or clone. `mkdir -p` the PR directory before the first write; a write applies its
+  one event to the file's current contents, never a file rebuilt from a summary, as a temporary
+  file in the same directory that is `mv`'d over `state.json`. `trace.md` is appended to (`>>`).
 
 After designation, load only the adapter of each selected source:
 [Claude review output](source-adapter-code-review.md) or

@@ -227,7 +227,7 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
         · simp
         · simp [hr]
 
-/-- A repair resting on a value only the user holds stays unwritten until an answer settles it. -/
+/-- A repair resting on a value only the user holds is not written. -/
 theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     handling s f ≠ .apply := by
   unfold handling
@@ -254,10 +254,13 @@ theorem after_batch_not_written {s : Session} {f : Finding} (h : AfterBatch s f)
     · simp
     · simp
 
-/-- While only beyond-the-ask work is left and no batch is recorded, that work is not written,
-    and the decision on it takes the user's own answer. -/
-theorem batch_candidate_waits_for_user {s : Session} {f : Finding} (h : BatchCandidate s f) :
+/-- While only beyond-the-ask work is left and no batch is recorded, beyond-the-ask work that does
+    not block the merge is not written, whatever ground would settle its repair, and the decision
+    on it takes the user's own answer. -/
+theorem batch_candidate_waits_for_user {s : Session} {f : Finding} (hb : BeyondAsk s f)
+    (hm : ¬ BlocksMerge s f) (hn : (store s).batch = false) (ho : OnlyBeyondLeft s) :
     handling s f ≠ .apply ∧ answerer s f = .user := by
+  have h : BatchCandidate s f := ⟨hb, hm, hn, ho⟩
   refine ⟨?_, by simp [answerer, h]⟩
   unfold handling
   split
@@ -330,12 +333,13 @@ theorem store_keeps_prefix {s : Session} {pre es : List Event} (hw : written s =
   have h := Store.keeps_run (pre.foldl Store.step Store.empty) es
   simpa [store, hw, List.foldl_append] using h
 
-/-- A chain whose delegated answer is used takes no second delegated answer. -/
+/-- A second `Event.answer` on a chain whose delegated answer is recorded leaves the store
+    unchanged. -/
 theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
     (hk : st.chains k = some c) (hc : c.answered = true) : st.step (.answer k) = st := by
   simp [Store.step, hk, hc]
 
-/-! `Converged` and `Settled` read no judgment of the exit's fit pass.
+/-! `Converged` and `Settled` read no judgment of the exit's fit pass. The build fails if either
     comes to depend on `fit`, or on any judgment not listed below. -/
 
 /--

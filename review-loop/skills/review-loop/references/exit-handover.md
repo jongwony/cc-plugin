@@ -10,7 +10,8 @@ with its appropriate home; the user may redirect or decline the offer.
 - **Delegated answers:** each answer the starting session gave under the user's delegation,
   with who gave it, the ground it cites, the alternatives it set aside and its commits, kept
   apart from the user's constituted decisions in either scope.
-- **Open decisions:** carry each with its consequence and whether it blocks the merge;
+- **Open decisions:** carry each with its consequence, whether it blocks the merge, and who
+  may answer it (`answerer`);
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.
 - **Settled withdrawals:** what the exit's fit pass withdrew, and whether the exit rested on it.

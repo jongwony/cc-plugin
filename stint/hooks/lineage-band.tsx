@@ -4,7 +4,6 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { LineageView } from '../types'
 import {
   EMPTY,
-  SHORTCUT_KEY,
   buildView,
   cellWidth,
   edgeIds,
@@ -27,8 +26,6 @@ const isExpanded = atom({ plugin: 'stint', key: 'isExpanded' } as const, false, 
 
 const REFRESH_MS = 30_000
 const SHORTCUT_HINT = '⌥s'
-// Cells a Button takes beside the text before it: a space, then `[ label ]`.
-const buttonCells = (label: string) => cellWidth(label) + 5
 
 // A missing path reads as `missing`; any other failed read rejects.
 async function unlessMissing<T>($: EngineInterface, path: string, read: () => Promise<T>, missing: T): Promise<T> {
@@ -207,32 +204,26 @@ export const register: Register = on => {
     const width = e.props.bodyColumns
     const toggle = () => update($, isExpanded, was => !was)
 
-    // The shortcut rides in the Button's label only on the terminal, where `ui.key` is raised, and
-    // only where the line still fits whole.
-    const labelFor = (label: string, text: string) => {
-      if (e.surface !== 'terminal') return label
-      const hinted = `${label} ${SHORTCUT_HINT}`
-      return cellWidth(text) + buttonCells(hinted) <= width ? hinted : label
-    }
+    // The toggle leads the line, chrome-less; it names the shortcut only on the terminal, where
+    // `ui.key` is raised.
+    const toggleLabel = (arrow: string) => (e.surface === 'terminal' ? `stint ${SHORTCUT_HINT} ${arrow}` : `stint ${arrow}`)
 
     if (!open) {
-      const text = `stint ▸ ${summary(v)}`
-      const label = labelFor('펼치기', text)
+      const label = toggleLabel('▸')
       return (
         <Box>
-          <Text dimColor>{fit(text, width - buttonCells(label))} </Text>
-          <Button key="toggle" label={label} hotkey={SHORTCUT_KEY} onPress={toggle} />
+          <Button key="toggle" plain label={label} onPress={toggle} />
+          <Text dimColor> {fit(summary(v), width - cellWidth(label) - 1)}</Text>
         </Box>
       )
     }
 
     const line = (prefix: string, text: string) => fit(`${prefix}${text}`, width)
-    const head = 'stint ▾ 세션 관계'
     return (
       <Box flexDirection="column">
         <Box>
-          <Text dimColor>{head} </Text>
-          <Button key="toggle" label={labelFor('접기', head)} hotkey={SHORTCUT_KEY} onPress={toggle} />
+          <Button key="toggle" plain label={toggleLabel('▾')} onPress={toggle} />
+          <Text dimColor> 세션 관계</Text>
         </Box>
         <Text dimColor={v.parent !== null && !isRunning(v.parent)}>
           {v.parent === null

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { fit, isJobDir, isMissing, isShortcut, namesSession } from '../hooks/lineage'
+import { cellWidth, fit, isJobDir, isMissing, isShortcut, namesSession } from '../hooks/lineage'
 import { register } from '../hooks/lineage-band'
 
 const HOME = '/home/t'
@@ -120,7 +120,7 @@ test('collapsed by default: one line with the parent and the children count', as
 
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount(BAND(surface))
-    const line = await ui.find({ type: 'Text', text: /stint ▸/ })
+    const line = await ui.find({ type: 'Text', text: /↓ children/ })
     expect(line?.text).toContain('↑ parent roo-412-review-loop · ↓ children 2 (실행 1)')
     expect(await ui.find({ type: 'Text', text: /docs-sweep/ })).toBe(undefined)
     await ui.unmount()
@@ -156,7 +156,7 @@ test('a session with no records still shows the band', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
   await ui.unmount()
 })
 
@@ -166,14 +166,14 @@ test('an edge recorded after session start shows on the next refresh', async ($,
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const before = await $.ui.mount(BAND('terminal'))
-  expect((await before.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↑ parent 없음')
+  expect((await before.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 없음')
   await before.unmount()
 
   Object.assign(files, edge(PARENT, SELF, 'stint::self'), registry(10, PARENT, 'busy', 'spawner'))
   await clock.advance(30_000)
 
   const after = await $.ui.mount(BAND('terminal'))
-  expect((await after.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↑ parent spawner')
+  expect((await after.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent spawner')
   await after.unmount()
 })
 
@@ -187,7 +187,7 @@ test('a garbled or mismatched edge file is skipped', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 0')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↓ children 0')
   await ui.unmount()
 })
 
@@ -214,7 +214,7 @@ test('a listing that fails keeps the last view; a missing directory reads as no 
 
   const shown = async () => {
     const ui = await $.ui.mount(BAND('terminal'))
-    const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+    const text = (await ui.find({ type: 'Text', text: /↓ children/ }))?.text
     await ui.unmount()
     return text
   }
@@ -263,7 +263,7 @@ test('a file that cannot be read keeps the last view; one gone by read time is d
 
   const shown = async () => {
     const ui = await $.ui.mount(BAND('terminal'))
-    const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+    const text = (await ui.find({ type: 'Text', text: /↓ children/ }))?.text
     await ui.unmount()
     return text
   }
@@ -315,7 +315,7 @@ test('an older refresh that finishes last does not replace a newer view', async 
   await clock.settle()
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↓ children 1 (실행 1)')
   await ui.unmount()
 })
 
@@ -344,7 +344,7 @@ test('an older write that misses its version does not land over a newer view', a
   await clock.settle()
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↓ children 1 (실행 1)')
   await ui.unmount()
 })
 
@@ -362,7 +362,7 @@ test('the registry is read from CLAUDE_CONFIG_DIR when it is set', async ($, on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /stint ▸/ }))?.text).toContain('↓ children 1 (실행 1)')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↓ children 1 (실행 1)')
   await ui.unmount()
 })
 
@@ -375,7 +375,7 @@ test('fit counts an emoji as two cells', () => {
 
 const shownLine = async ($: Engine) => {
   const ui = await $.ui.mount(BAND('terminal'))
-  const text = (await ui.find({ type: 'Text', text: /stint ▸/ }))?.text
+  const text = (await ui.find({ type: 'Text', text: /↓ children/ }))?.text
   await ui.unmount()
   return text
 }
@@ -589,9 +589,11 @@ test('pressing the toggle folds and unfolds the band', async ($, on) => {
 
   const ui = await $.ui.mount(BAND('terminal'))
   await ui.press({ key: 'toggle' })
-  expect(await ui.find({ type: 'Text', text: /stint ▾/ })).not.toBe(undefined)
+  expect((await ui.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('stint ⌥s ▾')
+  expect(await ui.find({ type: 'Text', text: /세션 관계/ })).not.toBe(undefined)
   await ui.press({ key: 'toggle' })
-  expect(await ui.find({ type: 'Text', text: /stint ▸/ })).not.toBe(undefined)
+  expect((await ui.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('stint ⌥s ▸')
+  expect(await ui.find({ type: 'Text', text: /↓ children/ })).not.toBe(undefined)
   await ui.unmount()
 })
 
@@ -612,32 +614,40 @@ test('the prompt hook matches meta+s only, and lets a key it declines go on', as
   expect(went).toEqual([bound])
 })
 
-test('the toggle carries the s hotkey and names the shortcut where the line fits', async ($, on) => {
+test('the toggle leads the line, chrome-less, and the summary is cut to what is left', async ($, on) => {
   mock.clock(on)
-  world(on, {})
+  world(on, { ...edge(PARENT, SELF, 'stint::self'), ...registry(10, PARENT, 'busy', 'a-rather-long-parent-session-name') })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const wide = await $.ui.mount(BAND('terminal'))
   const button = await wide.find({ type: 'Button', key: 'toggle' })
-  expect(button?.props.hotkey).toBe('s')
-  expect(button?.props.label).toBe('펼치기 ⌥s')
+  expect(button?.props.label).toBe('stint ⌥s ▸')
+  expect(button?.props.plain).toBe(true)
+  expect(button?.props.hotkey).toBe(undefined)
+  expect((await wide.find({ type: 'Text', text: /↓ children/ }))?.text).toBe(
+    ' ↑ parent a-rather-long-parent-session-name · ↓ children 0 (실행 0)',
+  )
   await wide.unmount()
 
   const base = BAND('terminal')
   const narrow = await $.ui.mount({ ...base, props: { ...base.props, bodyColumns: 30 } })
-  expect((await narrow.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('펼치기')
+  expect((await narrow.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('stint ⌥s ▸')
+  const cut = (await narrow.find({ type: 'Text', text: /↑ parent/ }))?.text
+  expect(cut).toBe(` ${fit('↑ parent a-rather-long-parent-session-name · ↓ children 0 (실행 0)', 30 - cellWidth('stint ⌥s ▸') - 1)}`)
+  expect(cellWidth('stint ⌥s ▸') + cellWidth(cut!)).toBeLessThanOrEqual(30)
   await narrow.unmount()
 })
 
-test('the shortcut is named on the terminal only, where ui.key is raised; the hotkey stays', async ($, on) => {
+test('the shortcut is named on the terminal only, where ui.key is raised', async ($, on) => {
   mock.clock(on)
   world(on, {})
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const desktop = await $.ui.mount(BAND('desktop'))
   const button = await desktop.find({ type: 'Button', key: 'toggle' })
-  expect(button?.props.hotkey).toBe('s')
-  expect(button?.props.label).toBe('펼치기')
+  expect(button?.props.label).toBe('stint ▸')
+  await desktop.press({ key: 'toggle' })
+  expect((await desktop.find({ type: 'Button', key: 'toggle' }))?.props.label).toBe('stint ▾')
   await desktop.unmount()
 })
 

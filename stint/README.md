@@ -89,18 +89,18 @@ Every Claude Code session with this plugin shows one line above the prompt: the 
 parent and its Stint children. It starts collapsed —
 
 ```
-stint ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)   [펼치기 ⌥s]
+stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
 ```
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
 (`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). A session with no Stint
 relation still shows the line, with `없음` and `0`.
 
-**Keys**: `⌥s` (meta+s; on macOS the Option key must send meta, e.g. Ghostty's
-`macos-option-as-alt`) folds and unfolds it from the prompt while nothing else binds that key.
-After `ctrl+x tab` focuses the band, `s` presses the same toggle. `ctrl+x ctrl+a` is the engine's
-own key that collapses the whole band. The label names `⌥s` on the terminal only, and only where
-the line still fits whole.
+**Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
+folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,
+e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while nothing else binds that
+key; the toggle names it on the terminal only, and reads `stint ▸` elsewhere. `ctrl+x ctrl+a` is
+the engine's own key that collapses the whole band.
 
 The harness records no parent/child relation between Claude sessions, so the skill records it.
 Once a spawn's handshake completes, it runs `scripts/record-lineage.sh <child-sessionId>

@@ -2,7 +2,7 @@
 
 Read at every exit, before offering durable recording. Carry each item with its appropriate
 home; the user may redirect or decline the offer. The PR's reading is not part of this offer:
-`SKILL.md` §Trace and Exit governs it.
+[PR scope](pr-scope.md) §The PR's reading governs it.
 
 - **Constituted design decisions:** preserve the user's words and constitutive basis.
   A decision redirecting PR work belongs with the issues that PR declares it closes.

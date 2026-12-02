@@ -34,11 +34,10 @@ follows the work's issue links as [exit handover](exit-handover.md) says.
 
 ## Delegation
 
-A decision takes the user's own answer, except where a starting session apart from the driving session
-holds a delegation Phase 0 rule 4's harvest found reaching it, none assumed
-(`premise/recognition-and-authority.md` §Judgment Across Delegation); a repair resting on a
-value only the user holds, Phase 4 step 2's risk, and the beyond-the-ask batch take theirs even
-then. An answer is recorded when
+Where a starting session apart from the driving session holds a delegation Phase 0 rule 4's
+harvest found reaching a decision, none assumed (`premise/recognition-and-authority.md`
+§Judgment Across Delegation), its answer settles it; a repair resting on a value only the user
+holds, Phase 4 step 2's risk, and the beyond-the-ask batch take the user's own even then. An answer is recorded when
 given, with who answered, its ground and the alternatives it set aside, its commits attached
 when they land.
 
@@ -56,7 +55,7 @@ where and stop for recovery direction. A different landing belongs to a new invo
 The loop-start harvest takes the state file at
 the path the host reference names, whose outstanding repairs enter round 1 as findings
 Phase 2 verifies on the current artifact, whose decisions the user's own answer, or a delegated
-one (a chain's where `store` took it), settles where the basis it cites still holds, and whose
+one (a chain's where `store` took it), settles where the basis it cites still holds (the beyond-the-ask batch regardless), and whose
 other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
 consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
 written at this harvest, a chain's as §Chains writes `Event.answer`, any other as §Delegation records
@@ -82,13 +81,12 @@ whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR sc
 is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision, a broken loop addition left in
 the head blocking the merge, unless an answered direction takes it in before that answer's
 repair lands, or its root is verified: that root is removed as Phase 3 settles, the link still
-counted, its ground, removal and commit under Relay and in the PR's reading. The starting session's answer to the decision, where §Delegation reaches
+counted, its ground, removal and commit under Relay. The starting session's answer to the decision, where §Delegation reaches
 it and no answer has yet settled it, is written as `Event.answer` and its record in one update,
 and a writer acts on it only once `store` records it; an answer `store` does not take is
-recorded as not taken and goes to the exit's decisions. The user's own answer, a spent chain's included, is carried out
-like any answer of theirs. A chain verification shows violated again after its answered repair
-landed is spent: its findings go to the exit's decisions for the user's own answer,
-merge-blocking ones flagged.
+recorded as not taken and goes to the exit's decisions. A chain verification shows violated again after its answered repair
+landed is spent: its findings, a verified root's included, go to the exit's decisions for the
+user's own answer, no delegated one written, merge-blocking ones flagged.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
 and the PR head before the first loop repair; the landing and the current head; the sources
@@ -116,8 +114,9 @@ this change exposes or worsens it.
 
 The exit also hands over the PR's reading, and the starting session, or the driving
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
-linked from the reviewed PR): each beyond-the-ask commit with the defect
+linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed
+with its ground and commit, as inferred; each beyond-the-ask commit with the defect
 it repairs — written on the loop's own reading with the ground that admitted it, or on the user's
 answer — apart from the beyond-the-ask work still open as decisions, and the delegated answers
 with §Delegation's answer record.
-Dispositions, chain state and the state file's other contents stay out of the PR body.
+Dispositions, other chain state and the state file's other contents stay out of the PR body.

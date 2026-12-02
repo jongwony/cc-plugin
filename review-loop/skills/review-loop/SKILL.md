@@ -38,7 +38,7 @@ A host not listed supplies its own reference, covering what a listed one covers,
 place. A source it does not cover is unavailable under Phase 0 rule 1, and a writer route it
 does not name is not offered (Phase 4). With no driving session named, the loop
 runs where it was started and is addressed directly; with no split-consult context named, the
-consult is unavailable and recorded as residual.
+consult is unavailable.
 
 ## Source Interface
 
@@ -127,8 +127,8 @@ axiom inForce : Session → Option Sources
 /-! ── CHAINS (PR scope) ── -/
 
 /-- A chain the state file keeps, under the key the driving session's chain reading records
-    (`references/pr-scope.md` §Chains). `links`: the links written to it; `answered`: the starting session's delegated
-    answer to a decision from its second link on is used. -/
+    (`references/pr-scope.md` §Chains). `links`: the links written to it; `answered`: its one
+    delegated answer is used. -/
 structure Chain where
   links    : Nat
   answered : Bool
@@ -137,8 +137,7 @@ structure Chain where
 structure Store where
   chains : String → Option Chain
 
-/-- A write: a link on chain `k`, or the starting session's delegated answer to a decision on
-    chain `k` from its second link on. -/
+/-- A write: a link on chain `k`, or the starting session's delegated answer to its decision. -/
 inductive Event | link (k : String) | answer (k : String)
 
 def Store.set (st : Store) (k : String) (c : Chain) : Store :=
@@ -347,10 +346,13 @@ def ReadyToExit (s : Session) : Prop :=
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
     `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
-    every premise of the round verdict standing; a wrong review range or the withdrawal of a result
-    the verdict relied on, among others, defeats it. False where the pass did not run, ran only at
-    a stop, or was interrupted. -/
+    every premise of the round verdict standing. False where the pass did not run or finish, a stop
+    came at or after it, or `Defeated` holds. -/
 axiom FitSupportsExit : Session → Prop
+
+/-- **Your reading**: the fit pass at this `ready` returned a sheet that defeats the round
+    verdict, such as a wrong review range or a withdrawn result it relied on. -/
+axiom Defeated : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
     question the loop-start `/inquire` handed back — blocks the merge as Phase 3 judges it. Every
@@ -409,9 +411,9 @@ inductive Move : Session → Stage → Session → Stage → Prop
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
   /-- at `ready` or during the fit pass, an answer or the pass's sheet makes a repair writable -/
-  | answered {s t : Session} : sameRound s t → Move s .ready t (route t)
+  | answered {s t : Session} : sameRound s t → ¬ Defeated t → Move s .ready t (route t)
   /-- the exit's fit pass, nothing made writable or its sheet defeating the verdict -/
-  | fit {s t : Session} : ReadyToExit s → (¬ Writable t ∨ ¬ FitSupportsExit t) →
+  | fit {s t : Session} : ReadyToExit s → (¬ Writable t ∨ Defeated t) →
       Move s .ready t (.exited (exitAs t))
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
@@ -557,8 +559,9 @@ judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root chec
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the
-disposition. A repair adding a case so that a judgment holds on one path is instead that
-judgment placed once where every path passes, or the input domain narrowed. Unless a citable
+disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
+must hold on every path reaching the same end under the same cause, is instead that judgment
+placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its
 removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item.
 
@@ -651,7 +654,8 @@ direction go straight to Phase 2. The loop never merges; the session that starte
 it reads the exit's merge-blocking decisions before it does.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
-consult, and a mismatch settled as another owner's (with that owner) remain residual,
+consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
+owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.
 
 ### The exit's fit pass
@@ -665,18 +669,14 @@ reviewed an artifact, or at an immediate stop; a stop the user makes that leaves
 runs the pass to report only. A pass's exit decisions stay open until answered, each later
 pass carrying them. The sheet folds into the exit:
 
-- an item that makes a repair writable returns the unit through `answered` to Phase 4, unless
-  the sheet defeats the verdict;
+- an item that makes a repair writable returns the unit through `answered` to Phase 4;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
-  decision with its consequence and merge-blocking flag, unless it is one that defeats
-  `FitSupportsExit`; one that blocks the merge makes the clearance `withheld`;
-- a mismatch settled as another owner's, and each place the pass's reach names as not reached,
-  is residual;
+  decision with its consequence and merge-blocking flag, unless it defeats the verdict; one that
+  blocks the merge makes the clearance `withheld`;
 - a settled discard is reported as a settled withdrawal;
-- a premise the sheet shows false, or a withdrawal that defeats the verdict, makes the clearance
-  `withheld` and is reported as an exit decision with its consequence; a discard
-  the verdict rested on blocks the merge. A pass that did not run, ran only at a stop, or was
-  interrupted withholds qualification and creates no exit decision of its own.
+- a sheet that defeats the verdict (`Defeated`) makes the clearance `withheld` and is reported as
+  an exit decision with its consequence; a discard the verdict rested on blocks the merge. A pass
+  that did not run or finish creates no exit decision of its own.
 
 Re-running, reverting or re-reviewing after a withheld exit is a later invocation's, on the
 user's answer.
@@ -717,7 +717,7 @@ At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWith
 stop, a stop the procedure makes, or an outside interruption; and, where a review ran: the reviewed
 head or working-tree state, the final round's kind and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh on the
-final reviewed artifact, every fit pass's exit decisions among them; the last pass's sheet, settled
+final reviewed artifact; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.

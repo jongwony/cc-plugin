@@ -23,6 +23,7 @@ instance instNonemptyGoalRead : Nonempty (type_of% @GoalRead) := ⟨fun _ => Fal
 instance instNonemptyWritable : Nonempty (type_of% @Writable) := ⟨fun _ => False⟩
 instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
+instance instNonemptyDefeated : Nonempty (type_of% @Defeated) := ⟨fun _ => False⟩
 instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
 instance instNonemptyFollowUps : Nonempty (type_of% @FollowUps) := ⟨fun _ => False⟩
 
@@ -162,7 +163,7 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   | reviewed _ _ _ _ => exact absurd hu.symm (route_live _ _)
   | landed _ _ _ => cases hu
   | returned _ => exact absurd hu.symm (route_live _ _)
-  | answered _ => exact absurd hu.symm (route_live _ _)
+  | answered _ _ => exact absurd hu.symm (route_live _ _)
   | fit hr _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
   | stop hk hf => cases hu; exact Or.inr ⟨hk, hf, rfl⟩
 

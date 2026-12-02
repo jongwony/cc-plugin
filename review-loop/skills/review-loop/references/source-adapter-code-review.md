@@ -5,7 +5,8 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
 
 - At selection, reuse an available contract record matching the executable/version, selected
   skill implementation/version, and relevant configuration, keeping its exact command,
-  accepted scope, output format, reach channel, and evidence pointer on the trace. Reuse
+  accepted scope, output format, reach channel, and evidence pointer on the trace for later
+  invocations. Reuse
   capability evidence only; each call establishes its own authentication, reviewed scope, and
   completed result.
 - When a record is absent or its identity changes, start with the host's read-only review

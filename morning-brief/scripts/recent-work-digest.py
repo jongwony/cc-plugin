@@ -83,7 +83,8 @@ def parse_time(value):
     if not isinstance(value, str):
         return None
     try:
-        dt = datetime.datetime.fromisoformat(value.replace('Z', '+00:00'))
+        value = re.sub(r'([+-]\d\d)(\d\d)$', r'\1:\2', value.replace('Z', '+00:00'))
+        dt = datetime.datetime.fromisoformat(value)
     except ValueError:
         return None
     return dt if dt.tzinfo else None

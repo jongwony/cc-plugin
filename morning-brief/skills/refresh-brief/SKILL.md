@@ -36,8 +36,8 @@ noncomputable section
 axiom Context : Type
 
 /-- An item: an entry under the morning brief's To-dos, Push forward, Open, not today, or Updates,
-    or an arrival an earlier checkpoint of this skill added. The opening, Today, Ahead and Closing
-    are not items; their lines follow the items they restate. -/
+    or an arrival an earlier checkpoint of this skill added. The opening, Today, Recent work, Ahead
+    and Closing are not items; their lines follow the items they restate or mention. -/
 axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
@@ -164,7 +164,7 @@ Where the host has an artifact tool and the page at `<dir>/artifact-url` declare
   - The calendar lane shows the day's occasions as §Reading's re-read now shows them, each as `references/visual.md` §Sections gives Today's schedule, with its area as text where the brief has area parts. It links to the morning's Today's schedule only where a matching occasion is rendered there and is still current.
   - Below the axis, a summary bar with one cell per item in its standing, grouped by area in the day's area sequence, what is still owed leading in each area, beside a legend that names each standing with its glyph; every item where `recedes` holds, of every area, is listed under one collapsed "끝난 일 N개" (in the brief's language).
 - **Items.** Each item stays where the morning put it, in its morning wording. Where `recedes` holds, the item shrinks to its struck-through title and one standing line, at low weight, so a finished item is never shown at full weight twice; any other item keeps its weight, with its current standing written in its standing slot as one group: the label, the time, who acted, and what remains. An arrival is marked with its arrival time beside its current standing; one an earlier checkpoint added stays where that checkpoint put it. "Now a to-do" is a separate axis, like the arrival tag: it shows beside the item's standing, never in place of it.
-- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening, Ahead or Closing line marked as restating an item takes that item's strike or standing; a line marked as mentioning one keeps its text, and the item's standing shows where `references/visual.md` §The page's contract with refresh places it; where a closing line names an item without a mark, the correction goes in this checkpoint's closing lines. A line saying a part or section is empty is reworded once an arrival lands there, and a line saying an area's To-dos are empty once an item of that area becomes a to-do.
+- **Wording.** The morning text is kept as it was, because a reader who meets their morning words again recalls where they left the work. Only where `misleads` holds is a line reworded, on the page alone. An opening, Ahead or Closing line marked as restating an item takes that item's strike or standing; a line marked as mentioning one, Recent work's lines among them, keeps its text, and the item's standing shows where `references/visual.md` §The page's contract with refresh places it; where a closing line names an item without a mark, the correction goes in this checkpoint's closing lines. A line saying a part or section is empty is reworded once an arrival lands there, and a line saying an area's To-dos are empty once an item of that area becomes a to-do.
 
 ## The saved file
 

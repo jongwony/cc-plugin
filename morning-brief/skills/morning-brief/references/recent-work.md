@@ -1,0 +1,38 @@
+# Recent work
+
+The section "지난 작업" (in `<language>`): the projects the user's work touched in the range, what changed on each, and how the sessions behind it connect. Read at steps 0, 1, 4, 5 and 7 of the procedure.
+
+## Range
+
+- The range ("대상 구간") runs from the previous day file's first-run start to this run's start, its end ("기준 시각"). A fact dated after the end belongs to the next range.
+- Each day file opens with the marker `<!-- morning-brief:first-run <ISO 8601 time with offset> -->`, the start of that day's first run. A run that finds the marker in today's file keeps it.
+- Reading the previous day file: its marker; without one, its as-of time; with no previous day file, the start of the previous working day in the reader's zone. Under either fallback the heading states where the range starts and the closing says the start was not recorded.
+- The heading carries the range with dates and times, e.g. "지난 작업 · 12/1(화) 07:02 – 12/2(수) 07:02".
+
+## Reading
+
+- Sessions: run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/recent-work-digest.py <start> <end>`. Its output is a carrier: it points to records and states nothing as fact.
+- A quotation of the user is chosen from the digest's `user_turns` where the text and its context show it is the user's own turn; a launch prompt another session wrote, or a note another agent injected, is not quoted. A slash command is quoted by its arguments.
+- Results are read at their owners, as `selection.md` §Verified states: the code host, Linear (each area's workspace), and the documents, threads and canvases a session acted on. Repositories come from the sessions' working directories, else from repository links in the previous brief and connected records; each is listed per repository, and the closing names the repositories covered. Another author's pull request counts for a project only where a record connects it: a session acted on it, or the user reviewed, commented on or merged it.
+- A claim only a session's own `closing` makes is written as "세션 보고 HH:MM". A reachable owner left unread is named in the closing.
+- An act of the user's own in a project's record, with no session behind it, makes the project touched.
+
+## Rows
+
+- A row is one project touched in the range: a Linear project; else a Linear issue; else a repository line; else a thread; a session none of these reach is "미배정".
+- A session joins a project only on a connecting record: the issue, pull request, document or thread it acted on, a chart it opened, its spawn line's parent, or its fork header. A shared repository or a passing mention calls for a lookup, never a grouping. A session spawned by a resident session at the user's request is rooted at that request's turn.
+- A project enters only where the range holds a result, a stop, a remainder at the end, or a session report for it. Sessions that hold none are counted in the closing.
+- The closed row carries the project's name and kind; its Linear status with the time it was read, or its status at the end where a state history shows it; what changed, said in words with identifiers beside them; what remained at the end ("HH:MM 기준"); and the sessions behind it counted by kind — sessions, Stints, brief reruns, one-line test sessions. A remainder today's brief carries as an item is a marked mention of that item.
+- Under the closed row, one trail line for the week's earlier days, read from the trail stores ("이번 주: 화 … ／ 수 …"): each day's results and quotations with their times. On the week's first brief it covers the previous week ("지난주:").
+- The opened row is a paragraph in event order — the user's words that started the work, quoted; its course; the user's later words that turned it, quoted; its results; its remainder — each part only where a record shows it. A causal link stands where a record states it; any other is written as `selection.md` §Statement and estimate allows it for this section.
+- After the rows of each area, one line lists that area's Linear projects in progress with no recorded session in the range, each with its latest Linear activity (date, and actor where known) and its last recorded session, or that none is recorded.
+
+## Page
+
+- One section across the areas, its rows grouped under area words in the day's area sequence, placed as `selection.md` §Shape orders it.
+- The opened row's figure is the project's session tree: an edge means "spawned", taken from the spawned session's spawn line, else unknown; a node shows its first and last observed events in the range, never a duration; a result attaches to a node only where a record connects them ("작업한 PR #N · 병합 HH:MM"); a Stint whose work was another project's is a dim stub under its parent, counted under its own project. Nodes wrap, with a gloss in `<language>` in the body face, times in monospace, and the session name dimmed.
+- A result, a stop ("멈춤") and a session report each carry their own glyph and word.
+
+## Trail store
+
+- Step 7 writes `<dir>/<YYYY-MM-DD>.work.json`: for each row, the project's reference, name and area, its results with times, and the quotations with times. Later runs read it only for trail lines.

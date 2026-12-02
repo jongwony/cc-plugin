@@ -13,16 +13,16 @@ carries records with their provenance for the reader to judge, and asserts no ca
 target and no session's end state. Each session:
   session
   cwds         every working directory its main transcript records in range
-  names        every title and agent name the session carried, oldest first
+  names        every title and agent name the session carried before the range end, oldest first
   derived      [{via, id}] every session it derives from (launch, subprocess, fork, compact, ...)
   parent       the launch or subprocess parent its derived-from record gives
-  spawned_by   the parent name the spawn header at its first prompt's start gives
+  spawned_by   the parent name a spawn header opening a line of its first prompt gives
   first, last  its earliest and latest activity in range, its subagents' included.
                Activity is a user or assistant record, a queued message, or a system record of
                subtype api_error, local_command, compact_boundary or scheduled_task_fire; pr-link
                and other metadata records are not activity
-  first_prompt the provenance of its first prompt — its first non-meta user record, whatever its
-               origin — in range or not, with no text: at, origin, promptSource, entrypoint,
+  first_prompt the provenance of its first prompt — its first non-meta user record, or a
+               scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
                isMeta, turnOrigin, launch_prompt
   user_turns   candidate turns in range: the text as recorded, head and tail, with at, origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
@@ -30,10 +30,11 @@ target and no session's end state. Each session:
                header) and harness (a known harness opener: an interrupt notice, command output,
                an injected block, or a generated summary)
   prs          [{pr, agent?}] pull requests from its pr-link records in range, as repo#number
-  calls        [{tool, ids, at, agent?}] mcp__ calls in range whose input carries identifier keys,
-               reads included (ntfy left out: notifications, not records); each tool and record
-               once, at its first time. Input identifier values only: never a call's body, its
-               result, or its outcome
+  calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
+               notifications, not records), with the identifier keys their input carries; each
+               tool and record once, at its first time. Input identifier values only: never a
+               call's body, its result, or its outcome
+  scheduled_fires  the times of its scheduled-task fires in range
   mentions     prs and issues named in its assistant text in range: pointers for a lookup
   errors       [{kind, at, agent?}] API error records in range
   closing      its own last assistant text in range, head and tail, with closing_at: a claim of the
@@ -43,7 +44,8 @@ top level only) carry agent, the subagent's id; their turns and text are not tak
 A session id found in several transcript files is read across all of them in event-time order,
 each record once.
 Records a session copies from a session it derives from are left out of every field; a source
-whose transcript is not found leaves its copies in place and is counted in summary.unreadable.
+whose transcript is not found leaves its copies in place, is named in the session's
+missing_sources and is counted in summary.unreadable.
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
 be read, unparsable lines and malformed records.
 Standard library only. Reads; writes nothing.
@@ -57,7 +59,7 @@ import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 ISSUE = re.compile(r'\b([A-Z][A-Z0-9]{1,6})-(\d{1,6})\b')
-SPAWN = re.compile(r'\A\s*You were spawned by (?:`([^`\n]+)`|([^\n`]*?\[\w+\])|([^\n`]+?)\.(?:\s|$))')
+SPAWN = re.compile(r'^[ \t]*You were spawned by (?:`([^`\n]+)`|([^\n`]*?\[\w+\])|([^\n`]+?)\.(?:\s|$))', re.M)
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -142,12 +144,12 @@ def id_keys(obj):
 
 
 def tool_call(c):
-    """An mcp__ call as {tool, ids} where its input carries identifiers; nothing else of it is read."""
+    """An mcp__ call as {tool, ids?}, ids where its input carries them; nothing else of it is read."""
     name, args = c.get('name') or '', c.get('input')
     if not name.startswith('mcp__') or 'ntfy' in name:
         return None
     ids = id_keys(args)
-    return {'tool': name, 'ids': ids} if ids else None
+    return {'tool': name, 'ids': ids} if ids else {'tool': name}
 
 
 def kind_of(origin):
@@ -195,7 +197,7 @@ def in_event_order(recs):
             keys[k] = last
         i = j
     order = sorted(range(len(recs)), key=lambda k: (keys[k], k))
-    return [recs[k][0] for k in order]
+    return [(recs[k][0], keys[k]) for k in order]
 
 
 def index(sid, paths):
@@ -299,7 +301,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
          'derived': [{'via': via, 'id': src} for via, src in sources],
          'parent': None, 'spawned_by': None, 'first': None, 'last': None,
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
-         'mentions': {'prs': set(), 'issues': set()}, 'errors': [],
+         'mentions': {'prs': set(), 'issues': set()}, 'errors': [], 'scheduled_fires': [],
          'closing': None, 'closing_at': None, '_unreadable': 0}
     for via, src in sources:
         if via in EDGE_VIAS:
@@ -312,7 +314,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     for path in paths:
         recs.extend((d, path) for d in records([path], bad))
     seen = set()
-    for d in in_event_order(recs):
+    for d, when in in_event_order(recs):
         uuid = d.get('uuid')
         if uuid:
             if uuid in seen:
@@ -323,6 +325,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                 continue
             kind = d.get('type')
             if kind in ('custom-title', 'agent-name', 'ai-title'):
+                if when >= end:
+                    continue
                 name = d.get('customTitle') or d.get('agentName') or d.get('aiTitle')
                 if name and name not in s['names']:
                     s['names'].append(name)
@@ -344,7 +348,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
-                    spawn = SPAWN.match(text)
+                    spawn = SPAWN.search(text)
                     if spawn:
                         s['spawned_by'] = next(g for g in spawn.groups() if g).strip()
                     fp = {'at': at(t) if t is not None else None, 'origin': origin}
@@ -386,6 +390,8 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                         take_calls(s['calls'], c, at(t))
             if error:
                 s['errors'].append({'kind': error, 'at': at(t)})
+            if in_range and kind == 'system' and d.get('subtype') == 'scheduled_task_fire':
+                s['scheduled_fires'].append(at(t))
             if in_range and activity(d):
                 bounds.append(t)
         except MALFORMED:
@@ -394,7 +400,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
     subagents(s, paths, start, end, at, bounds)
     calls, seen = [], set()
     for call in s['calls']:
-        key = (call['tool'], json.dumps(call['ids'], sort_keys=True), call.get('agent'))
+        key = (call['tool'], json.dumps(call.get('ids'), sort_keys=True), call.get('agent'))
         if key not in seen:
             seen.add(key)
             calls.append(call)
@@ -440,7 +446,7 @@ def main(argv):
         print('start must be before end\n' + __doc__, file=sys.stderr)
         return 2
     zone = start_dt.tzinfo
-    config = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.expanduser('~/.claude')
+    config = os.path.expanduser(os.environ.get('CLAUDE_CONFIG_DIR') or '~/.claude')
     root = argv[3] if len(argv) > 3 else os.path.join(config, 'projects')
     if not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
         print('projects dir not readable: ' + root, file=sys.stderr)
@@ -490,20 +496,24 @@ def main(argv):
     sessions = []
     for sid in active:
         sources = indexed[sid][0]
-        copied, copied_links = set(), set()
+        copied, copied_links, missing = set(), set(), []
         for via, src in sources:
             got = load(src) if src in paths else None
             if got:
                 copied |= got[1]
                 copied_links |= got[2]
-            elif via not in EDGE_VIAS and src not in paths:
-                unreadable += 1
+            elif via not in EDGE_VIAS:
+                missing.append(src)
+                if src not in paths:
+                    unreadable += 1
         try:
             s = digest(paths[sid], sid, sources, copied, copied_links, start, end, zone)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue
         unreadable += s.pop('_unreadable')
+        if missing:
+            s['missing_sources'] = missing
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])

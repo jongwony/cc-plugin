@@ -12,7 +12,7 @@ skills:
 
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
-stands: each gate's question, each decision as it is recorded, and the
+stands: each gate's question, in PR scope each decision as it is recorded, and the
 exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
@@ -344,7 +344,7 @@ def ReadyToExit (s : Session) : Prop :=
 /-! ── EXIT ── -/
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
-    `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
+    `ready` on the artifact the latest round reviewed: it returned its sheet after the latest answer, and the sheet leaves
     every premise of the round verdict standing. False where the pass did not run or finish, or a stop came
     anywhere in the invocation, before, at or after it. -/
 axiom FitSupportsExit : Session → Prop
@@ -500,7 +500,7 @@ for declaring the source failed; a capable source omitting reach leaves that gap
 A return that matches an earlier disposition by claim and failure scenario, where no fix
 was visible and no constituted decision conveyed since, keeps that disposition and is
 relayed with a pointer to its earlier evidence once the driving session confirms that
-the basis it cites still holds on the
+the basis it cites — the callers, rules and decisions it rests on — still holds on the
 current artifact. Every other finding — one whose basis has moved, one bringing a new
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. A finding the artifact refutes — an
@@ -521,8 +521,7 @@ Where `SplitConsult` holds of this round, consult across that split before readi
 ask the source still holding findings what in the artifact would turn its verdict to approve,
 and give those findings to the clear source to adjudicate, withholding the loop's
 dispositions from both. A consult is not a review: its answers are material Phase 2 and this
-reading weigh, never a verdict or a vote. A finding that survives it joins the verified set; where
-its repair direction stays open, it becomes a decision.
+reading weigh, never a verdict or a vote. A finding that survives it joins the verified set.
 
 Read the verified set for a shared mechanism, competing explanations, unexplained findings,
 and a falsifier. A source direction is one candidate, reconsidered after verification;
@@ -668,6 +667,7 @@ reviewed an artifact, or at an immediate stop; a stop the user makes that leaves
 runs the pass to report only. A pass's exit decisions stay open until answered, each later
 pass carrying them. The sheet folds into the exit:
 
+- a settled repair it shows writable now is `Writable`, returning the unit through `route`;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag, unless it defeats the verdict;
 - a settled discard is reported as a settled withdrawal;
@@ -706,12 +706,11 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh.
 
-At every exit, present the exit as `exitAs` reads it — `granted`, `grantedWithFollowUps` or
-`withheld` as `Clearance` defines them — and beside it what ended the loop: its own end, the user's
+At every exit, present the clearance `exitAs` gives and, beside it, what ended the loop: its own end, the user's
 stop, a stop the procedure makes, or an outside interruption; and, where a review ran: the reviewed
 head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the open decisions,
-heaviest consequence first, each with its consequence and merge-blocking flag judged afresh on the
-final reviewed artifact; the last pass's sheet, settled
+heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
+stands, its consequence and merge-blocking flag; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.

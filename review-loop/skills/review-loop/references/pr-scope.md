@@ -103,9 +103,9 @@ only as this section says: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
 non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
-by default between invocations (after a merge, in the successor PR's state file), recorded as
-their decision and not reopened; the rest, and every non-blocking candidate after it, go to
-successor work. Merge-blocking
+by default between invocations, recorded as
+their decision and not reopened; the rest, every non-blocking candidate after it, and any left
+at the merge go to successor work. Merge-blocking
 beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where
 this change exposes or worsens it.
 

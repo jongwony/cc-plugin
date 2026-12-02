@@ -48,7 +48,7 @@ verdict on the requested surface, and read **all** stderr on every outcome, stat
 empty. On every outcome, locate the rollout file from stderr's `session id: <uuid>` line with
 `find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds the
 full event record where the outcome is unclear. Put on the round's `Call:` line the
-`payload.multi_agent_version` of its last line whose `type` is `"turn_context"`, or "unread"; it does not bear
+`payload.multi_agent_version` of its last line whose `type` is `"turn_context"`, or "unread" wherever that value cannot be read; it does not bear
 on the verdict. Capture the results before removing the temporary directory; the rollout file
 stays in codex's session store, the user's to remove. A terminal failure follows Phase 1's
 no-review path.

@@ -119,7 +119,7 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
 /-- The clearance is one axis: `granted` exactly where the review qualifies and nothing is owed
     after the landing, `grantedWithFollowUps` exactly where it qualifies and work is owed,
     `withheld` exactly where it does not qualify. -/
-theorem exit_by_merge {s : Session} :
+theorem clearance_by_qualifies {s : Session} :
     (exitAs s = .granted ↔ Qualifies s ∧ ¬ FollowUps s) ∧
     (exitAs s = .grantedWithFollowUps ↔ Qualifies s ∧ FollowUps s) ∧
     (exitAs s = .withheld ↔ ¬ Qualifies s) := by

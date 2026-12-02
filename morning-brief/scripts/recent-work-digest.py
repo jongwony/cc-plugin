@@ -5,12 +5,13 @@ Usage: recent-work-digest.py <start-iso> <end-iso> [projects-dir]
   start-iso, end-iso  ISO 8601 with an offset (Z allowed), start before end; the range is
                       start-inclusive, end-exclusive.
   projects-dir        default: $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects.
-Exit 2 on bad arguments, with this text on stderr; exit 3 when projects-dir cannot be read (no
-transcripts, not "no activity").
+Exit 2 on bad arguments, with this text on stderr; exit 3 when projects-dir cannot be read or holds
+no transcripts (no transcripts, not "no activity").
 
-Prints one compact JSON object: {"range", "sessions", "summary"}. The digest judges nothing: it
-carries records with their provenance for the reader to judge, and asserts no call's outcome or
-target and no session's end state. Each session:
+Prints JSON Lines: the first line {"range", "summary"}, then one compact object per session, in
+order of its first activity. Times are ISO 8601 to the second, in the start argument's offset.
+The digest judges nothing: it carries records with their provenance for the reader to judge, and
+asserts no call's outcome or target and no session's end state. Each session:
   session
   cwds         every working directory its main transcript records in range
   names        [{name, kind}] every title and agent name the session carried before the range
@@ -44,9 +45,9 @@ Calls, errors and prs from the session's subagents (<sid>/subagents/agent-*.json
 top level only) carry agent, the subagent's id; their turns and text are not taken.
 A session id found in several transcript files is read across all of them in event-time order,
 each record once.
-Records a session copies from a session it derives from are left out of every field but names,
-which may also hold a source's titles; a source
-whose transcript is not found leaves its copies in place, is named in the session's
+Records a session copies from a session it derives from, its subagents' records included, are left
+out of every field but names, which may also hold a source's titles; a source whose transcript is
+not found leaves its copies in place, is named in the session's
 missing_sources (fork, compact, resume, branch and background sources only: those copy records).
 summary.unreadable counts transcript files and folders, subagent folders included, that could not
 be read, unparsable lines and malformed records.
@@ -220,6 +221,22 @@ def index(sid, paths):
     return sources, uuids, links
 
 
+def subagent_uuids(sid, paths):
+    """The record uuids of a session's subagent transcripts, which a session derived from it may copy."""
+    uuids = set()
+    for path in paths:
+        folder = os.path.join(os.path.dirname(path), sid, 'subagents')
+        try:
+            entries = [e.path for e in os.scandir(folder)
+                       if e.name.startswith('agent-') and e.name.endswith('.jsonl')]
+        except OSError:
+            continue
+        for d in records(entries):
+            if d.get('uuid'):
+                uuids.add(d['uuid'])
+    return uuids
+
+
 def candidate(d, text, origin, when):
     """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
     turn = {'text': head_tail(text, TEXT_LIMIT), 'at': when, 'origin': origin}
@@ -252,9 +269,9 @@ def api_error(d):
     return None
 
 
-def subagents(s, paths, start, end, at, bounds):
+def subagents(s, paths, start, end, at, bounds, copied):
     """The calls, errors and prs of the session's subagents in range, each marked with its agent."""
-    seen = set()
+    seen = set(copied)
     for path in paths:
         folder = os.path.join(os.path.dirname(path), s['session'], 'subagents')
         try:
@@ -319,7 +336,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             s['parent'] = s['parent'] or src
 
     def at(t):
-        return datetime.datetime.fromtimestamp(t, zone).isoformat(timespec='minutes')
+        return datetime.datetime.fromtimestamp(t, zone).isoformat(timespec='seconds')
 
     first_prompt_seen, bounds, bad, recs = False, [], [0], []
     for path in paths:
@@ -408,7 +425,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
         except MALFORMED:
             s['_unreadable'] += 1
     s['_unreadable'] += bad[0]
-    subagents(s, paths, start, end, at, bounds)
+    subagents(s, paths, start, end, at, bounds, copied)
     calls, seen = [], set()
     for call in s['calls']:
         key = (call['tool'], json.dumps(call.get('ids'), sort_keys=True), call.get('agent'))
@@ -463,6 +480,9 @@ def main(argv):
         print('projects dir not readable: ' + root, file=sys.stderr)
         return 3
     paths, unreadable = transcripts(root)
+    if not paths:
+        print('no transcripts under projects dir: ' + root, file=sys.stderr)
+        return 3
     indexed, scanned = {}, 0
 
     def load(sid):
@@ -513,7 +533,7 @@ def main(argv):
         for via, src in sources:
             got = load(src) if src in paths else None
             if got:
-                copied |= got[1]
+                copied |= got[1] | subagent_uuids(src, paths[src])
                 copied_links |= got[2]
             elif via in COPYING_VIAS:
                 missing.append(src)
@@ -528,14 +548,15 @@ def main(argv):
         if s['first']:
             sessions.append(s)
     sessions.sort(key=lambda s: s['first'])
-    out = json.dumps({'range': [argv[1], argv[2]], 'sessions': sessions,
-               'summary': {'projects_dir': root, 'sessions': len(sessions),
-                           'user_turns': sum(len(s['user_turns']) for s in sessions),
-                           'calls': sum(len(s['calls']) for s in sessions),
-                           'bytes_scanned': scanned, 'unreadable': unreadable,
-                           'seconds': round(time.time() - started, 1)}},
-                     ensure_ascii=False, separators=(',', ':'))
-    sys.stdout.buffer.write(out.encode('utf-8', 'replace'))
+    head = {'range': [argv[1], argv[2]],
+            'summary': {'projects_dir': root, 'sessions': len(sessions),
+                        'user_turns': sum(len(s['user_turns']) for s in sessions),
+                        'calls': sum(len(s['calls']) for s in sessions),
+                        'bytes_scanned': scanned, 'unreadable': unreadable,
+                        'seconds': round(time.time() - started, 1)}}
+    for item in [head] + sessions:
+        line = json.dumps(item, ensure_ascii=False, separators=(',', ':')) + '\n'
+        sys.stdout.buffer.write(line.encode('utf-8', 'replace'))
     sys.stdout.buffer.flush()
     return 0
 

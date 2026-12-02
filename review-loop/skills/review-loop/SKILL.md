@@ -413,8 +413,9 @@ inductive Move : Session → Stage → Session → Stage → Prop
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
   /-- at `ready` or during the fit pass, an answer or the pass's sheet makes a repair writable -/
   | answered {s t : Session} : sameRound s t → Move s .ready t (route t)
-  /-- the exit's fit pass, no answer having made a repair writable -/
-  | fit {s t : Session} : ReadyToExit s → ¬ Writable t → Move s .ready t (.exited (exitAs t))
+  /-- the exit's fit pass, nothing made writable or its sheet defeating the verdict -/
+  | fit {s t : Session} : ReadyToExit s → (¬ Writable t ∨ ¬ FitSupportsExit t) →
+      Move s .ready t (.exited (exitAs t))
   /-- a stop: the user's, the procedure's own, or an outside interruption -/
   | stop {s t : Session} {k : Stage} : (∀ c, k ≠ .exited c) → ¬ FitSupportsExit t →
       Move s k t (.exited .withheld)
@@ -424,7 +425,7 @@ end ReviewLoop
 
 ## Rules
 
-The phases run in order. A gate presents its question and ends the turn: silence settles
+The phases run in order. A gate, a stop for recovery direction included, presents its question and ends the turn: silence settles
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work where
 it held. A decision is not a gate: the exit hands it over, and an answer arriving earlier
 re-enters through `route` (`reviewed` carries one arriving during the round, `returned` one
@@ -446,7 +447,7 @@ link, and two reports of one failure on one head are one. That reading is record
 file with the invariant, fix predicate, site and loop repair commit, and written as
 `Event.link` under the chain's key; links count across rounds and invocations. A first link
 whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR scope, any other
-is a decision; from the second link on, a link is the root-or-local decision unless an answered
+is a decision Rules govern, with no `Event.answer`; from the second link on, a link is the root-or-local decision unless an answered
 direction takes it in before that answer's repair lands, a broken loop addition left in the
 head blocking the merge. The starting session's answer to it, where Rules' delegation reaches
 it and no answer has yet settled it, is written as `Event.answer` and its record in one update,
@@ -467,7 +468,8 @@ on it is dispatched.
 ### Scope beyond the ask (PR scope)
 
 A pre-existing-side repair licensed under the user's design delegation, and a defect
-any beyond-the-ask repair supplies, are beyond-the-ask work: each lands in its own commit, riding along
+any beyond-the-ask repair supplies (its chain link still written), are beyond-the-ask work, written
+only as this section says: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
 non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
@@ -507,8 +509,8 @@ in the round, frozen or not.
    delegation, from their rules or the starting session's brief; for a PR, the state file at
    the path the host reference names, whose outstanding repairs enter round 1 as findings
    Phase 2 verifies on the current artifact, whose decisions the user's own answer, or a delegated
-   one `store` took, settles where the basis it cites still holds, and whose unanswered open
-   decisions enter this invocation's exit decisions, re-judged on the current artifact for
+   one (a chain's where `store` took it), settles where the basis it cites still holds, and whose
+   other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
    consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
    written at this harvest, a chain's as §Chains writes `Event.answer`, any other as Rules record
    an answer; each `premise/` section a clause
@@ -566,7 +568,7 @@ existing rule that already prevents its failure included, that rule its basis �
 that basis and takes no provenance. A survivor's provenance is read at the captured base,
 following moves and renames: `preExisting` where the issue already held; `introduced` where the
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
-condition is jointly necessary; in PR scope `loopIntroduced`, on the change's side, where it was
+condition is jointly necessary; in PR scope `loopIntroduced`, on the change's side and ahead of the others, where it was
 absent at the PR head before the first loop repair and a loop repair supplies it. A `loopIntroduced` survivor names the
 loop repair's commit, the invariant it promised and the counterexample, insertions and
 cross-file regressions included; a defect that would hold under any wording of loop-written
@@ -615,23 +617,19 @@ ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link follows §Chains. Any
 other finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
-judgment, goes to the root-or-local judgment Phase 4 step 3 names, removal its recommendation
+judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root checked first
 (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the
-disposition. A repair that adds a case, conjunct or guard so that a judgment holds on one path,
-where the same judgment must hold on every path reaching the same end, is instead that judgment
-placed once where every path passes, the cases standing in for it removed, or the declared
-input domain or premises narrowed so the cause falls outside the contract. Unless a citable
-ground settles the root or where that judgment goes, the choice between root and local is a
-plan-level Judgment item.
+disposition. A repair adding a case so that a judgment holds on one path is instead that
+judgment placed once where every path passes, or the input domain narrowed. Unless a citable
+ground settles the root or where that judgment goes (in PR scope a verified root does, its
+removal the repair), the choice between root and local is a plan-level Judgment item.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
-within a direction the user answered or entrusted, the report naming the shape chosen and the
-alternative set aside, and
-writable where it is Mechanical and on the change's side or a citable scope license takes it
+within a direction the user answered or entrusted, and writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, settled precedent, or in PR scope the
 design delegation the loop-start `/inquire` found. Any other repair is a Judgment: a decision
 left open and unrepaired, the loop writing no further repair, leaving a landed one as it stands
@@ -717,7 +715,8 @@ moved. These reviews are the next round's: Phase 1's rules apply to them, and th
 direction go straight to Phase 2. The loop never merges; the session that started
 it reads the exit's merge-blocking decisions before it does.
 
-Unreached axes, missing reach reports, and what `/inquire` could not reach remain residual,
+Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
+consult, and a mismatch settled as another owner's (with that owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.
 
 ### The exit's fit pass
@@ -730,12 +729,13 @@ reviewed artifact, its checkout and the PR included. No pass runs before any rou
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
 runs the pass to report only. The sheet folds into the exit:
 
-- an item that makes a repair writable returns the unit through `answered` to Phase 4;
+- an item that makes a repair writable returns the unit through `answered` to Phase 4, unless
+  the sheet defeats the verdict;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag, unless it is one that defeats
   `FitSupportsExit`; one that blocks the merge makes the clearance `withheld`;
-- a mismatch settled as another owner's goes to the exit's residual with its owner, and so
-  does each place the pass's reach names as not reached;
+- a mismatch settled as another owner's, and each place the pass's reach names as not reached,
+  is residual;
 - a settled discard is reported as a settled withdrawal;
 - a premise the sheet shows false, or a withdrawal that defeats the verdict, makes the clearance
   `withheld` and is reported as an exit decision with its consequence; a discard

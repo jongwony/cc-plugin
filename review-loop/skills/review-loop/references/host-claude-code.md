@@ -31,9 +31,10 @@ of a plugin directory alone.
   session of the same OS user from any worktree or clone. `<number>` is the PR named at
   invocation (the scope argument or the current-branch PR), never a layer cut during it, so
   chains do not cross a stacked landing; the
-  reviewed PR's file is an earlier record the loop-start `/inquire` reads. `mkdir -p` the
+  reviewed PR's file is an earlier record the loop-start `/inquire` reads, its open decisions and
+  outstanding repairs on the layer entering as this file's would. `mkdir -p` the
   directory before the first write; each
-  write applies its one update — an event, kept in the order written, or a field — to the
+  write applies its one update — events, kept in the order written, with their fields — to the
   file's current contents in a temporary file there, `mv`'d over `state.json`; `trace.md` is
   appended to.
 

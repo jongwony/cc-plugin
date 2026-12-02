@@ -21,8 +21,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   working-tree scope, the working-tree pointer, with each review shown to have examined that
   local surface before it is normalized. The intent file, in a unique `mktemp -d` directory,
   holds everything else the loop sends every source: Phase 0's design-intent bundle, the Source
-  Interface's asks with Phase 0 rule 5's severity calibration, and on a re-review Phase 5's
-  ledger statement.
+  Interface's asks with Phase 0 rule 5's severity calibration.
 - Before normalizing a completed call, confirm from the child's transcript, which the host
   reference locates, and record on the trace:
   - the reviewed surface, for PR scope: the review examined the designated surface — the

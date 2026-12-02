@@ -466,11 +466,18 @@ def Settled (s : Session) : Prop :=
     interrupted. -/
 axiom FitSupportsExit : Session → Prop
 
+/-- **Your reading**: an open decision records a recurrence after its diagnosed rewrite — the
+    loop's repairs on one site or chain oscillated — and no answer arrived by the loop's end. -/
+axiom Diverging : Session → Prop
+
 inductive Exit
   /-- every source clear; the fit pass's exit decisions still go to the user -/
   | converged
   /-- not convergence: the loop ends with its decisions handed to the user -/
   | settled
+  /-- the loop's own end with a `Diverging` decision unanswered — not convergence; the next
+      invocation is where the user's answer, or a fused repair, can settle it -/
+  | diverged
   /-- non-convergence, reported with the latest reviewed artifact, later edits, unfinished
       repairs, residuals, and retained decisions -/
   | notConverged
@@ -480,7 +487,9 @@ open Classical in
     `FitSupportsExit`, which never raises the reading the rounds give. -/
 noncomputable def exitAs (s : Session) : Exit :=
   if FitSupportsExit s then
-    if Converged s then .converged else if Settled s then .settled else .notConverged
+    if Converged s then .converged
+    else if Settled s then (if Diverging s then .diverged else .settled)
+    else .notConverged
   else .notConverged
 
 end ReviewLoop
@@ -683,7 +692,8 @@ requires diagnosis before the loop ends. A still-self-evident incomplete repair 
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
-with it in place, and the loop writes no further fix. A contested design decision becomes a
+with it in place, and the loop writes no further fix but goes on with what is settled; left
+unanswered at the loop's end, it makes the exit `diverged`. A contested design decision becomes a
 decision with the recurrence history. History carries from Phase A into Phase B; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through
 repair or constituted direction, not reviewer suppression.
@@ -750,10 +760,7 @@ When the processed round has not reached an end below, a settled repair it handl
 unwritten goes to Phase 4 first, where Phase 4 runs an apply pass; then refresh changed files and design intent and obtain a
 **full** re-review from each source the next round schedules, after dispositions that landed
 no edit too. For PR scope, use the re-review pointer [PR scope](references/pr-scope.md)
-supplies, or the reviewed pointer where the head has not moved. Where the ledger convention
-puts a repair's derivation in its commit message, that message is a fix-status claim under
-Phase 0 rule 5: point the re-review at the ledger through the pre-repair range only, and state
-that the repair commits are judged from their content in the diff of the whole range.
+supplies, or the reviewed pointer where the head has not moved.
 
 These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. Where `Converged` or `Settled` holds, the loop ends through
@@ -819,7 +826,8 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh. For PR scope, each round's trace is also appended to the trace beside the state file.
 
-At every exit, present the exit as `exitAs` reads it and what ended it — the loop's own end,
+At every exit, present the exit as `exitAs` reads it — `converged`, `settled`, `diverged` or
+`notConverged` — and what ended it — the loop's own end,
 the user's stop, or an outside interruption — and, where a review ran: the reviewed head or
 working-tree state, the final round's phase and the sources in force; the open decisions,
 heaviest consequence first, each with its consequence and merge-blocking flag judged afresh

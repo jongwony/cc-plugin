@@ -20,14 +20,13 @@ of a plugin directory alone.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex session
   through codex-plus with `--no-subagents -s read-only -C` the reviewed checkout, or for
   `code-review` an isolated subagent given the review pointer, intent, and the consult's
-  question, since the review skill's report has no place for its answer.
+  question.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the loop's
   context, runs in the background, and keeps its tool output out of the driving session; within
   its pass, resume it with `SendMessage` to its agent name.
 - State file (PR scope): `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
   with `trace.md` beside it; `<base-repository-id>` is the stable numeric id of the repository
-  the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every
-  session of the same OS user from any worktree or clone. `<number>` is the PR named at
+  the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`). `<number>` is the PR named at
   invocation (the scope argument or the current-branch PR), never a layer cut during it, so
   chains do not cross a stacked landing; on a layer PR, the
   reviewed PR's file is an earlier record the loop-start `/inquire` reads, its open decisions and

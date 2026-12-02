@@ -545,7 +545,7 @@ could take it back — and whether it blocks the merge: it does where merging wi
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision, or the declared scope where §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
+settled decision, or the declared scope (in PR scope, only where its §Scope beyond the ask takes nothing in), places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
@@ -645,8 +645,7 @@ Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 
 [the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to the stage `route` gives; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
 dispositions that landed no edit too. For PR scope, use the re-review pointer
-[PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not
-moved. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
+[PR scope](references/pr-scope.md) supplies. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
@@ -709,7 +708,7 @@ stop, a stop the procedure makes, or an outside interruption; the open decisions
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
 head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
-withdrawals and why the exit stands or is withheld, or that it did not run, with no cause; and the
+withdrawals and why the exit stands or is withheld, or that it did not run or did not finish, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.
 

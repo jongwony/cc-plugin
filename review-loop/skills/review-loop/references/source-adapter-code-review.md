@@ -25,6 +25,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   Interface's asks with Phase 0 rule 5's severity calibration.
 - Before normalizing a completed call, confirm from the child's transcript, which the host
   reference locates, and record on the trace:
+  - the isolation: it opens with the skill expansion and none of the driving conversation;
   - the reviewed surface, for PR scope: the review examined the designated surface — the
     diff commands it ran resolve, rather than by an expression's spelling, to the
     designated base and head SHAs and cover the whole current changed-file list with no

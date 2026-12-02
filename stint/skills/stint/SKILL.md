@@ -193,8 +193,8 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **Once the handshake completes for a local Claude `--bg` Stint, record the edge**:
   `"${CLAUDE_PLUGIN_ROOT}/scripts/record-lineage.sh" <sessionId> <name> <id> <config-dir>`: the
   first three from that jobId's row, the last the configuration directory the spawn line ran
-  under as an absolute path — the `CLAUDE_CONFIG_DIR` it set, or `$HOME/.claude` where it set none
-  or unset it. The script needs `python3`; where it is missing, the user installs it
+  under as an absolute path — the `CLAUDE_CONFIG_DIR` it set; where it set none, this session's
+  `<config>`; where it unset it, `$HOME/.claude`. The script needs `python3`; where it is missing, the user installs it
   (`xcode-select --install` on macOS, the distribution's `python3` package on Linux).
 
 ### Talking to it

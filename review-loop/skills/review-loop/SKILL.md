@@ -213,8 +213,8 @@ def Store.step (st : Store) : Event → Store
 /-- A store with no chain and no batch recorded. -/
 def Store.empty : Store := ⟨fun _ => none, false⟩
 
-/-- **Your reading**: the writes the per-PR state file records, in order; none for working-tree
-    scope, which keeps no file. -/
+/-- **Your reading**: the writes the per-PR state file records, in order. Working-tree scope keeps
+    no file and picks no batch: its writes read as one `Event.batch` with nothing chosen. -/
 axiom written : Session → List Event
 
 /-- The state file as its writes leave it. -/
@@ -307,9 +307,9 @@ axiom RiskOpen : Session → Finding → Prop
 def AfterBatch (s : Session) (f : Finding) : Prop :=
   BeyondAsk s f ∧ ¬ BlocksMerge s f ∧ settled s f ≠ some .applied ∧ (store s).batch = true
 
-/-- Beyond-the-ask work not blocking the merge, while only beyond-the-ask work is left and no
-    batch is recorded: a batch candidate, handed to the exit's decisions whatever ground would
-    settle its repair. -/
+/-- In PR scope, beyond-the-ask work not blocking the merge, while only beyond-the-ask work is
+    left and no batch is recorded: a batch candidate, handed to the exit's decisions whatever
+    ground would settle its repair. -/
 def BatchCandidate (s : Session) (f : Finding) : Prop :=
   BeyondAsk s f ∧ ¬ BlocksMerge s f ∧ (store s).batch = false ∧ OnlyBeyondLeft s
 
@@ -740,9 +740,9 @@ are attached when they land, and an answer that carries an item may have none.
 
 ### Chains and the state file
 
-D7 chains and the recorded batch apply in PR scope only: a working-tree invocation runs without
-chains, its trace says so once, and its beyond-the-ask work, once only that work is left, goes to
-the exit's decisions as below.
+D7 chains and the batch apply in PR scope only: a working-tree invocation runs without chains,
+its trace says so once, and it writes no beyond-the-ask work an answer has not settled — that work
+goes to successor work (`AfterBatch`), never to a batch decision.
 
 A chain is one invariant a loop repair promised and the `loopIntroduced` defects descending from
 it; only a `loopIntroduced` finding adds a link, and a defect is counted once. `stage` reads where
@@ -776,8 +776,8 @@ written to the file atomically before the writer that acts on them is dispatched
 A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect a
 beyond-the-ask repair supplies, are beyond-the-ask work (`BeyondAsk`); every beyond-the-ask repair,
 a fix for such a defect included, lands in its own commit; a pre-existing defect the user's
-direction, the PR's purpose or a mandated sweep admits is in the ask. Beyond-the-ask repairs may
-ride along while in-scope work is still landing. Once only beyond-the-ask work would keep the PR
+direction, the PR's purpose or a mandated sweep admits is in the ask. In PR scope, beyond-the-ask repairs
+may ride along while in-scope work is still landing. Once only beyond-the-ask work would keep the PR
 open (`OnlyBeyondLeft`), the loop writes none of it: the candidates go to the exit's decisions,
 and the user picks the batch between invocations. A later invocation's driving session writes the
 batch the user chose, as its `/inquire` harvest finds it, to the state file (`Event.batch`), and

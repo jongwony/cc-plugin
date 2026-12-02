@@ -353,8 +353,8 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: an answer or sheet item arrived at this `ready` or its pass, not yet
-    routed. -/
+/-- **Your reading**: since this `ready`'s pass began, an answer arrived or a sheet item made a
+    repair writable. -/
 axiom Reentered : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
@@ -410,7 +410,7 @@ inductive Move : Session → Stage → Session → Stage → Prop
       Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- an answer or sheet item re-enters through `route`; a new arrival at `ready` runs a new pass -/
+  /-- a `Reentered` answer or item goes through `route` -/
   | answered {s t : Session} : sameRound s t → Reentered t → ¬ Defeated t →
       Move s .ready t (route t)
   /-- the exit's fit pass, on the head it read, wherever `answered` does not apply -/
@@ -649,7 +649,7 @@ Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 
 [the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit to the stage `route` gives; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
 dispositions that landed no edit too. For PR scope, use the re-review pointer
-[PR scope](references/pr-scope.md) supplies. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
+[PR scope](references/pr-scope.md) supplies, or the reviewed pointer where no repair has landed. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
 Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split

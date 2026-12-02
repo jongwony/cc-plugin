@@ -26,7 +26,7 @@ is an example binding.
    membership; a base chain alone does not establish linkage.
 6. Before re-review, resolve the selected destination's new local head.
    On a stack, re-reading the lower PR's `headRefOid` would omit the repairs: use the
-   layer's head. A head the loop reads that no loop writer made is `moved`.
+   layer's head. A head changed since the latest round by no loop writer is `moved`.
 
 The resulting verdict covers the reviewed range, the repair layer included when stacked. A
 later invocation on the upper PR resolves its own incremental base. The repair layer records

@@ -492,13 +492,13 @@ The phases run in order. A gate presents its question and ends the turn: silence
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work where
 it held. A decision (`Handling.decide`) is not a gate: the exit hands it over, and an answer
 arriving earlier is carried out on the next apply pass that may write it. A decision takes the
-user's own answer, except in PR scope where the loop-start `/inquire` found a delegation
-reaching it in the user's rules or the starting session's brief, none assumed
+user's own answer, except in PR scope where a starting session apart from the driving session
+holds a delegation Phase 0 rule 4's harvest found reaching it, none assumed
 (`premise/recognition-and-authority.md` §Judgment Across Delegation); a repair resting on a
 value only the user holds, Phase 4 step 2's risk, and the beyond-the-ask batch take theirs even
-then. An answer is recorded when given, with who answered — the user's own words kept where
-they answered — its ground and the alternatives it set aside; its commits are attached when
-they land.
+then. The user's own words are kept where they answer; in PR scope an answer is recorded when
+given, with who answered, its ground and the alternatives it set aside, its commits attached
+when they land.
 
 ### Chains and the state file (PR scope)
 
@@ -543,7 +543,7 @@ A round's phase is its kind, and every round runs Phases 1–5; `upcoming` gives
 round's phase and `schedule` its sources. Sources in force that are not `staged` run B rounds
 only; neither phase has a round cap. The frozen set `Round` describes decides only how long A
 runs: an A round handles every finding it verifies as a B round does, and its apply pass writes
-every repair settled in the round, frozen or not, an answer that arrived during A included.
+every repair settled in the round, frozen or not.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -563,8 +563,10 @@ every repair settled in the round, frozen or not, an answer that arrived during 
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
    the intent that governs it; its collection is this harvest. The loop takes from it the
    applicable rules and adjacent design rationale for the changed surface; the project's goal
-   and authority order from its own declarations, or that none was found; for
-   a PR, the state file at the path the host reference names; each `premise/` section a clause
+   and authority order from its own declarations, or that none was found; the user's
+   delegation, from their rules or the starting session's brief; for a PR, the state file at
+   the path the host reference names, whose outstanding repairs and answered decisions enter
+   round 1 as findings the recorded answer settles; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its `route` plugin delivers, the citing
    clause's own statement governing where that layer is absent; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
@@ -616,11 +618,10 @@ the basis it cites — the callers, rules and decisions it rests on — still ho
 current artifact. Every other finding — one whose basis has moved, one bringing a new
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. `Refuted` is read from that
-verification; each survivor then takes its `provenance`. In PR scope, a survivor is
-`loopIntroduced` where a loop repair's change causes it, whichever invariant it breaks — insertions and cross-file
-regressions included — and names that repair's commit, the invariant it promised and the
-counterexample; a defect that would hold under any wording of loop-written text takes the
-provenance the base gives it.
+verification; each survivor then takes its `provenance`. A `loopIntroduced` survivor names the
+loop repair's commit, the invariant it promised and the counterexample, insertions and
+cross-file regressions included; a defect that would hold under any wording of loop-written
+text takes the base's provenance.
 
 ### Phase 3 — Read the cause and settle disposition
 
@@ -638,9 +639,7 @@ its repair direction stays open, it reads as `judgment` and becomes a decision.
 
 Read the verified set for a shared mechanism, competing explanations, unexplained findings,
 and a falsifier. A source direction is one candidate, reconsidered after verification;
-agreement with the loop's reading is not independent corroboration. Materially different root
-and local repairs are a plan-level judgment even when each isolated fix looks mechanical. A
-shared-cause reading directs repair only while its falsifier holds off; it neither drops
+agreement with the loop's reading is not independent corroboration. A shared-cause reading directs repair only while its falsifier holds off; it neither drops
 findings nor becomes constituted design intent. Recheck the falsifier when the surviving set
 changes or a repair lands; retire a defeated reading and reclassify unlanded work. Across
 rounds, compare new findings with prior fix predicates on the trace: a matching site a sweep
@@ -679,8 +678,7 @@ ground settles the root or where that judgment goes, the choice between root and
 plan-level Judgment item. `handling` then settles each surviving finding.
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
-policy absorbs an initial uninformed return; instance-specific dismissals and deferrals stay
-out of reviewer context. A return after a fix was visible or a constituted decision conveyed
+policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
 requires diagnosis before the loop ends. A still-self-evident incomplete repair stays
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
@@ -787,7 +785,8 @@ runs the pass to report only. The sheet folds into the exit:
   the verdict rested on blocks the merge. A pass that did not run, ran only at a stop, or was
   interrupted withholds qualification and creates no exit decision of its own.
 
-Re-running, reverting or re-reviewing after a withheld exit is a later invocation's.
+Re-running, reverting or re-reviewing after a withheld exit is a later invocation's, on the
+user's answer.
 
 ## Trace and Exit
 
@@ -795,7 +794,7 @@ Present each round's trace and continue without a gate:
 
 ```
 Round k — Phase A | B — host / sources in force / scheduled sources → usable returns / route — reviewed base → head or working-tree state — verdict
-Challenge: `challenge` readings and their basis (round 1, where the sources in force are staged)
+Challenge: `challenge` readings and their basis, and the repairs held for round 2 (round 1, where the sources in force are staged)
 Frozen: outstanding at the previous A round → this round (none before round 1) — next round Phase A (confirmation | shrinking) | Phase B (discharged | stalled | recurred | other judgment | challenge | sources changed) (Phase A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
 Call: observed settings or diagnostics, when present

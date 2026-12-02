@@ -27,7 +27,8 @@ asserts no call's outcome or target and no session's end state. Each session:
                scheduled one marked meta, whatever its origin — in range or not, with no text: at, origin, promptSource, entrypoint,
                isMeta, turnOrigin, launch_prompt
   user_turns   candidate turns in range whose origin is not peer, task-notification or system:
-               the text as recorded, or its head and tail where it was cut, with at, origin,
+               the text as recorded, or its head and tail where it was cut, with at (its send
+               time where the record carries one), origin,
                promptSource, entrypoint, isMeta, turnOrigin, and the marks queued (sent mid-turn),
                launch_prompt (the first prompt of a session that has a launch or subprocess parent), commandMode and
                humanTurn (a queued message's), and harness (a known harness opener: an interrupt notice, command output,
@@ -35,9 +36,9 @@ asserts no call's outcome or target and no session's end state. Each session:
   prs          [{pr, agent?}] pull requests with a pr-link record in range, as repo#number:
                pointers; a link does not tell what the session did with the pull request
   calls        [{tool, ids?, at, agent?}] mcp__ calls in range, reads included (ntfy left out:
-               notifications, not records), with the identifier keys their input carries; each
-               tool and record once, at its first time. Input identifier values only: never a
-               call's body, its result, or its outcome
+               notifications, not records), each call at its own time, with the identifier keys its
+               input carries. Input identifier values only: never a call's body, its result, or
+               its outcome
   scheduled_fires  the times of its scheduled-task fires in range
   mentions     prs and issues named in its assistant text in range: pointers for a lookup
   errors       [{kind, at, agent?}] API error records in range
@@ -90,6 +91,7 @@ def parse_time(value):
         return None
     try:
         value = re.sub(r'([+-]\d\d)(\d\d)$', r'\1:\2', value.replace('Z', '+00:00'))
+        value = re.sub(r'\.(\d+)', lambda m: '.' + (m.group(1) + '000000')[:6], value)
         dt = datetime.datetime.fromisoformat(value)
     except ValueError:
         return None
@@ -316,7 +318,6 @@ def subagents(s, paths, start, end, at, bounds, copied):
         try:
             entries = subagent_files(path, s['session'])
         except OSError:
-            s['_unreadable'] += 1
             continue
         for entry in entries:
             try:
@@ -403,6 +404,9 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                 s['_unreadable'] += 1
             t = ts.timestamp() if ts else None
             in_range = t is not None and start <= t < end
+            sent = d.get('sentAtMs')
+            sent = sent / 1000 if isinstance(sent, (int, float)) and not isinstance(sent, bool) else t
+            sent_in_range = sent is not None and start <= sent < end
             if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
                 s['cwds'].append(d['cwd'])
             error = api_error(d) if in_range else None
@@ -417,20 +421,20 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True
-                    fp = {'at': at(t) if t is not None else None, 'origin': origin}
+                    fp = {'at': at(sent) if sent is not None else None, 'origin': origin}
                     for key in ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin'):
                         if d.get(key) is not None:
                             fp[key] = d[key]
                     if s['parent']:
                         fp['launch_prompt'] = True
                     s['first_prompt'] = fp
-                    if in_range and origin not in NOT_THE_USER:
-                        turn = candidate(d, text, origin, at(t))
+                    if sent_in_range and origin not in NOT_THE_USER:
+                        turn = candidate(d, text, origin, at(sent))
                         if s['parent']:
                             turn['launch_prompt'] = True
                         s['user_turns'].append(turn)
-                elif in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
-                    s['user_turns'].append(candidate(d, text, origin, at(t)))
+                elif sent_in_range and not d.get('isMeta') and origin not in NOT_THE_USER:
+                    s['user_turns'].append(candidate(d, text, origin, at(sent)))
             elif kind == 'attachment':
                 a = d.get('attachment')
                 if (in_range and isinstance(a, dict) and a.get('type') == 'queued_command'
@@ -467,13 +471,6 @@ def digest(paths, sid, sources, copied, copied_links, start, end, zone):
             s['_unreadable'] += 1
     s['_unreadable'] += bad[0]
     subagents(s, paths, start, end, at, bounds, copied)
-    calls, seen = [], set()
-    for call in s['calls']:
-        key = (call['tool'], json.dumps(call.get('ids'), sort_keys=True), call.get('agent'))
-        if key not in seen:
-            seen.add(key)
-            calls.append(call)
-    s['calls'] = calls
     if bounds:
         s['first'], s['last'] = at(min(bounds)), at(max(bounds))
     s['prs'] = [dict({'pr': pr}, **({'agent': agent} if agent else {}))

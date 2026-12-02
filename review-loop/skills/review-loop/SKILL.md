@@ -14,10 +14,10 @@ The loop runs in a session of its own, apart from the session that started it, w
 reads the driving host's reference before starting it; that reference names how the session
 is started. That session is the driving session. The
 session that started it stands where the user stands: each
-gate's question and the exit presentation go to it as a message, the turn ends at a gate,
-and its reply is read as the user's answer; where a decision or a gate takes the user's own
-answer, that reply carries their words. A person who drives the loop directly is
-addressed directly.
+gate's question and the exit presentation go to it as a message, and the turn ends at a gate.
+Its reply states whose answer it is — the user's words, or its own judgment; a reply that does
+not say is its own judgment, never the user's, and settles no decision that takes the user's
+own answer. A person who drives the loop directly is addressed directly.
 
 ## Caller Signature
 
@@ -191,7 +191,7 @@ inductive Event
   | link (k : String)
   /-- the starting session answered chain `k`'s second-link decision under delegation -/
   | answer (k : String)
-  /-- the user's chosen beyond-the-ask batch -/
+  /-- the user gave their beyond-the-ask batch -/
   | batch
 
 def Store.set (st : Store) (k : String) (c : Chain) : Store :=
@@ -213,8 +213,8 @@ def Store.step (st : Store) : Event → Store
 /-- A store with no chain and no batch recorded. -/
 def Store.empty : Store := ⟨fun _ => none, false⟩
 
-/-- **Your reading**: the writes the per-PR state file records, in order. Working-tree scope keeps
-    no file and picks no batch: its writes read as one `Event.batch` with nothing chosen. -/
+/-- **Your reading**: the writes the per-PR state file records, in order; none in working-tree
+    scope, which keeps no file. -/
 axiom written : Session → List Event
 
 /-- The state file as its writes leave it. -/
@@ -237,7 +237,7 @@ inductive Stage
 /-- **Your reading**: the stage of the chain this surviving finding is a link of, read with the
     store's record of the chain's links and delegated answer in hand, and with the state file's
     record of its answers and whether it is spent; `none` where
-    the finding is no chain's link. Which chain a finding belongs to is matched by the invariant it
+    the finding is no chain's link, and always in working-tree scope. Which chain a finding belongs to is matched by the invariant it
     serves, by the recurrence rule's identity, and only a `loopIntroduced` finding adds a link. -/
 axiom stage : Session → Finding → Option Stage
 
@@ -253,13 +253,14 @@ def Stage.decided : Option Stage → Bool
     or worsens it, and a broken loop addition left in the head blocks it. -/
 axiom BlocksMerge : Session → Finding → Prop
 
-/-- **Your reading**, from how the work was admitted: this finding is beyond-the-ask work — a
-    pre-existing-side defect admitted only under the user's design delegation, not by the user's
-    direction, the PR's purpose or a mandated sweep; or a defect a beyond-the-ask repair supplied. -/
+/-- **Your reading**, in PR scope, from how the work was admitted: this finding is beyond-the-ask
+    work — a pre-existing-side defect admitted only under the user's design delegation, not by the
+    user's direction, the PR's purpose or a mandated sweep; or a defect a beyond-the-ask repair
+    supplied. It does not hold in working-tree scope. -/
 axiom BeyondAsk : Session → Finding → Prop
 
-/-- **Your reading**: no in-scope work would keep the PR open; what is left to repair is
-    beyond-the-ask work alone. -/
+/-- **Your reading**, in PR scope: no in-scope work would keep the PR open; what is left to repair
+    is beyond-the-ask work alone. It does not hold in working-tree scope. -/
 axiom OnlyBeyondLeft : Session → Prop
 
 /-- How a finding ends: a verified repair, a drop with its cited basis, or carried with its
@@ -294,16 +295,17 @@ inductive Class
 axiom classOf : Session → Finding → Class
 
 /-- **Your judgment**: a citable scope license — the user's direction, the purpose, a mandated
-    sweep, settled precedent, or the user's design delegation for a repair in its own commit —
-    takes the repair of this pre-existing-side defect into this unit. -/
+    sweep, settled precedent, or, where the loop-start `/inquire` found it, the user's design
+    delegation for a repair in its own commit — takes the repair of this pre-existing-side defect
+    into this unit. -/
 axiom Licensed : Session → Finding → Prop
 
 /-- **Your judgment**: Phase 4 step 2 found an epistemic risk in this finding's repair that no
     answer of the user's has settled. -/
 axiom RiskOpen : Session → Finding → Prop
 
-/-- Beyond-the-ask work, not blocking the merge and not settled as repaired, once the user's batch
-    is recorded: it goes to successor work. -/
+/-- In PR scope, beyond-the-ask work, not blocking the merge and not settled as repaired, once the
+    user's batch is recorded: it goes to successor work. -/
 def AfterBatch (s : Session) (f : Finding) : Prop :=
   BeyondAsk s f ∧ ¬ BlocksMerge s f ∧ settled s f ≠ some .applied ∧ (store s).batch = true
 
@@ -721,13 +723,15 @@ end ReviewLoop
 The phases run in order. A gate presents its question and ends the turn: silence settles
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work
 where it held. A decision (`Handling.decide`) is not a gate: it is recorded, the round goes
-on with what is settled, and the exit hands it over; an answer that arrives earlier is
-carried out on the next apply pass that may write it.
+on with what is settled, and the exit hands it over; an answer that arrives earlier, the
+user's own included, is carried out on the next apply pass that may write it.
 
 `answerer` names who may answer a decision. Where it gives `Answerer.delegable`, the starting
-session may answer under the user's delegation; where it gives `Answerer.user`, only the user's
-own words settle it, and the repairs that do not depend on it go on meanwhile. Each reply says
-whose answer it is, and a person driving the loop directly answers as the user. When the loop
+session may answer under the user's delegation, as far as the loop-start `/inquire` found that
+delegation to reach in the user's own rules and the starting session's brief; where it gives
+`Answerer.user`, or no delegation reaches the decision, only the user's own words settle it, and
+the repairs that do not depend on it go on meanwhile. A person driving the loop directly answers
+as the user. When the loop
 records a decision `answerer` makes delegable, the driving session sends it to the starting
 session as a message and goes on without a gate; the answer is carried out on the next apply pass
 that may write it. Where no separate
@@ -740,9 +744,10 @@ are attached when they land, and an answer that carries an item may have none.
 
 ### Chains and the state file
 
-D7 chains and the batch apply in PR scope only: a working-tree invocation runs without chains,
-its trace says so once, and it writes no beyond-the-ask work an answer has not settled — that work
-goes to successor work (`AfterBatch`), never to a batch decision.
+This section and §Scope beyond the ask apply in PR scope only. A working-tree invocation runs
+without chains, a state file or a batch, and its trace says so once; Phase 4 step 3's
+working-tree clause guards its repairs, and a pre-existing-side finding there takes `classOf` and
+`Licensed` as in any other scope.
 
 A chain is one invariant a loop repair promised and the `loopIntroduced` defects descending from
 it; only a `loopIntroduced` finding adds a link, and a defect is counted once. `stage` reads where
@@ -776,13 +781,14 @@ written to the file atomically before the writer that acts on them is dispatched
 A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect a
 beyond-the-ask repair supplies, are beyond-the-ask work (`BeyondAsk`); every beyond-the-ask repair,
 a fix for such a defect included, lands in its own commit; a pre-existing defect the user's
-direction, the PR's purpose or a mandated sweep admits is in the ask. In PR scope, beyond-the-ask repairs
+direction, the PR's purpose or a mandated sweep admits is in the ask. Beyond-the-ask repairs
 may ride along while in-scope work is still landing. Once only beyond-the-ask work would keep the PR
-open (`OnlyBeyondLeft`), the loop writes none of it: the candidates go to the exit's decisions,
-and the user picks the batch between invocations. A later invocation's driving session writes the
-batch the user chose, as its `/inquire` harvest finds it, to the state file (`Event.batch`), and
-holds it as the user's decision that is not reopened; beyond-the-ask work outside it that does
-not block the merge goes to successor work (`AfterBatch`).
+open (`OnlyBeyondLeft`), the loop writes none of it that does not block the merge: those
+candidates are decisions for the user, who picks the batch, by default between invocations. The
+batch is written to the state file (`Event.batch`) when the user gives it, as one of the user's
+decisions in their own words, and is not reopened; beyond-the-ask work outside it that does not
+block the merge goes to successor work (`AfterBatch`). Merge-blocking beyond-the-ask work keeps
+ordinary handling.
 
 ### Phase A and Phase B
 
@@ -1014,9 +1020,16 @@ only the sites that depend on it (`Site.writable`); the pass writes every other 
    on applying, deferring or dropping it, for the user's own answer. That repair waits
    unwritten; the other sites are written as the preamble's `Site.writable` says.
    A defer or drop answer blocks the edit if it is not yet written.
-3. A chain's first link is repaired by re-deriving the clause once from the original
-   obligation the chain's invariant serves, with the chain's history in the writer's hand,
-   rather than by patching the link alone.
+3. In PR scope, a chain's first link is repaired by re-deriving the clause once from the
+   original obligation the chain's invariant serves, with the chain's history in the writer's
+   hand, rather than by patching the link alone. In working-tree scope, repeated fix-induced
+   follow-ups across consecutive rounds move judgment, not writing: the next apply pass returns
+   its enumerated predicate and sites to Phase 3 before writing. Phase 3 reads whether those
+   repairs have become a chain in which each answers a problem the previous addition created
+   rather than the original finding's subject. Such a chain suggests the first addition
+   computed what the contract leaves to judgment; removing that surrogate with the machinery
+   grown around it, against adding the next case, is the plan-level root-or-local judgment.
+   Return to autonomous apply after a review without that pattern.
 4. Read every written and swept site against its disposition and exercise the repaired
    invariant through the transitions, orderings and recipients identified by the scan,
    absence paths included; a check offered as a guard shows that it rejects the failure

@@ -212,7 +212,7 @@ theorem spent_or_departing_takes_user {s : Session} {f : Finding}
     (h : stage s f = some .spent ∨ stage s f = some .departs) : answerer s f = .user := by
   rcases h with h | h <;> simp [answerer, h]
 
-/-- An open risk leaves its repair unwritten. -/
+/-- `handling` does not give `.apply` to a finding with an open risk. -/
 theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
     handling s f ≠ .apply := by
   unfold handling
@@ -227,7 +227,8 @@ theorem open_risk_waits {s : Session} {f : Finding} (hr : RiskOpen s f) :
         · simp
         · simp [hr]
 
-/-- A repair resting on a value only the user holds is not written. -/
+/-- `handling` does not give `.apply` to a finding whose repair rests on a value only the user
+    holds. -/
 theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
     handling s f ≠ .apply := by
   unfold handling
@@ -242,8 +243,8 @@ theorem user_held_waits {s : Session} {f : Finding} (hu : UserHeld s f) :
         · simp
         · simp [hu]
 
-/-- Once the user's batch is recorded, beyond-the-ask work that does not block the merge and that
-    no answer settled as repaired is not written. -/
+/-- Once the user's batch is recorded, `handling` does not give `.apply` to beyond-the-ask work
+    that does not block the merge and that no answer settled as repaired. -/
 theorem after_batch_not_written {s : Session} {f : Finding} (h : AfterBatch s f) :
     handling s f ≠ .apply := by
   unfold handling
@@ -254,9 +255,9 @@ theorem after_batch_not_written {s : Session} {f : Finding} (h : AfterBatch s f)
     · simp
     · simp
 
-/-- While only beyond-the-ask work is left and no batch is recorded, beyond-the-ask work that does
-    not block the merge is not written, whatever ground would settle its repair, and the decision
-    on it takes the user's own answer. -/
+/-- While only beyond-the-ask work is left and no batch is recorded, `handling` does not give
+    `.apply` to beyond-the-ask work that does not block the merge, whatever ground would settle its
+    repair, and `answerer` gives the user. -/
 theorem batch_candidate_waits_for_user {s : Session} {f : Finding} (hb : BeyondAsk s f)
     (hm : ¬ BlocksMerge s f) (hn : (store s).batch = false) (ho : OnlyBeyondLeft s) :
     handling s f ≠ .apply ∧ answerer s f = .user := by
@@ -320,8 +321,8 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
     · exact Store.Keeps.refl _
   | batch => exact ⟨fun _ => rfl, fun _ c h => ⟨c, h, Nat.le_refl _, id⟩⟩
 
-/-- Across any sequence of writes, a recorded batch stays recorded — the user's batch is not
-    reopened — and no chain loses a link or takes back its delegated answer. -/
+/-- Across any sequence of writes, the recorded-batch flag stays set, and no chain loses a link or
+    takes back its delegated answer. -/
 theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
   induction es generalizing st with
   | nil => exact Store.Keeps.refl _

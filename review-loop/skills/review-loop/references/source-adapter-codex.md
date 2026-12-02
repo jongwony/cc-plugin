@@ -22,6 +22,7 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
   pointer or the recorded absence of a declared goal.
 - The Source Interface's asks and output, with the labels `VERDICT: approve |
   needs-attention`, `EXERCISED:`, and `DIRECTION:`, and the mission-based severity calibration.
+- The instruction to read neither the PR's description nor its comments (Phase 0 rule 5).
 
 ## Execution and collection
 

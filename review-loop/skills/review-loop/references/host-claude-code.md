@@ -8,8 +8,9 @@ of a plugin directory alone.
   evidence under [Claude review output](source-adapter-code-review.md), and confirm scope and
   reporting limits through the first read-only review call. Invoke the skill directly from the
   driving session: a `context: fork` skill runs as a background child whose transcript opens
-  with the skill expansion and none of the driving session's conversation, in its working
-  directory — the checkout `pr-scope.md` step 2 prepares. A call that returns the recipe into
+  with the skill expansion and none of the driving session's conversation, in the driving
+  session's working directory, so the driving session works from the checkout `pr-scope.md`
+  step 2 prepares. A call that returns the recipe into
   the driving session has no isolated route; report this source unavailable.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and local
   configuration its wrapper runs — an external CLI review, whichever model drives Claude Code.
@@ -23,15 +24,17 @@ of a plugin directory alone.
   question, since the review skill's report has no place for its answer.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the loop's
   context, runs in the background, and keeps its tool output out of the driving session. Each
-  apply pass on the fork route (Phase 4) makes one `Agent` call; within the pass, resume that fork with `SendMessage` to its
-  agent name; the next pass makes a new call carrying the loop's context as it then stands.
+  apply pass on the fork route (Phase 4) makes one `Agent` call; within the pass, resume that
+  fork with `SendMessage` to its agent name; the next pass makes a new call carrying the loop's
+  context as it then stands.
 - State file (PR scope): `~/.local/state/review-loop/<forge-host>/<base-repository-id>/pr-<number>/state.json`,
   with `trace.md` beside it; `<base-repository-id>` is the stable numeric id of the repository
   the PR merges into (for `github.com`, `gh api repos/<owner>/<repo> --jq .id`), reached by every
   session of the same OS user from any worktree or clone; a `stacked` layer's invocation reads
-  and writes the reviewed PR's file. `mkdir -p` the directory before the
-  first write; each write applies its one update — an event or a field — to the file's current contents in a temporary
-  file there, `mv`'d over `state.json`; `trace.md` is appended to.
+  and writes the reviewed PR's file. `mkdir -p` the directory before the first write; each
+  write applies its one update — an event, kept in the order written, or a field — to the
+  file's current contents in a temporary file there, `mv`'d over `state.json`; `trace.md` is
+  appended to.
 
 After designation, load only the adapter of each selected source:
 [Claude review output](source-adapter-code-review.md) or [Codex CLI](source-adapter-codex.md).

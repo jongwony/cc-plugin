@@ -155,24 +155,24 @@ theorem withheld_exit {s : Session} (h : ¬ FitSupportsExit s) : exitAs s = .not
 /-! The per-PR state file, read as the fold of its writes. Nothing here says how the file is read
     from or written to disk. -/
 
-/-- A chain's first link records exactly one link and no answer. -/
+/-- A chain's first link records exactly one link and no delegated answer. -/
 theorem first_link_starts_chain {st : Store} {k : String} (hk : st.chains k = none) :
     (st.step (.link k)).chains k = some ⟨1, false⟩ := by
   simp [Store.step, hk, Store.set]
 
-/-- A link on a chain that exists adds exactly one link and keeps its answer. -/
+/-- A link on a chain that exists adds exactly one link and keeps its delegated answer. -/
 theorem link_adds_one {st : Store} {k : String} {c : Chain} (hk : st.chains k = some c) :
     (st.step (.link k)).chains k = some { c with links := c.links + 1 } := by
   simp [Store.step, hk, Store.set]
 
-/-- A second answer on a chain whose answer is recorded leaves the store unchanged, so the
-    starting session's delegated answer is taken at most once per chain. -/
+/-- A second delegated answer on a chain whose delegated answer is recorded leaves the store
+    unchanged: the starting session's delegated answer is taken at most once per chain. -/
 theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
     (hk : st.chains k = some c) (hc : c.answered = true) : st.step (.answer k) = st := by
   simp [Store.step, hk, hc]
 
 /-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a recorded
-    answer. -/
+    delegated answer. -/
 def Store.Keeps (st st' : Store) : Prop :=
   ∀ k c, st.chains k = some c → ∃ c', st'.chains k = some c' ∧
     c.links ≤ c'.links ∧ (c.answered = true → c'.answered = true)
@@ -218,7 +218,7 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
       · exact Store.Keeps.refl _
     · exact Store.Keeps.refl _
 
-/-- Across any sequence of writes, no chain loses a link or takes back its answer. -/
+/-- Across any sequence of writes, no chain loses a link or takes back its delegated answer. -/
 theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
   induction es generalizing st with
   | nil => exact Store.Keeps.refl _

@@ -139,7 +139,8 @@ axiom inForce : Session → Option Sources
     A refuted finding is dropped with its cited basis and takes no provenance. -/
 axiom Refuted : Session → Finding → Prop
 
-/-- Where a surviving finding's issue stood at the captured base. -/
+/-- Where a surviving finding's issue stood at the captured base, or for `loopIntroduced` at the
+    PR head before the first loop repair. -/
 inductive Provenance
   /-- the issue already held -/
   | preExisting
@@ -151,7 +152,8 @@ inductive Provenance
       repair -/
   | loopIntroduced
 
-/-- **Your reading** of the captured base for a surviving finding, following moves and renames. -/
+/-- **Your reading** of where a surviving finding stood, as `Provenance` says, following moves and
+    renames. -/
 axiom provenance : Session → Finding → Provenance
 
 /-- The side a finding takes when scope is decided. -/
@@ -164,8 +166,8 @@ def Provenance.side : Provenance → Side
   | .loopIntroduced => .ofChange
 
 /-- PR scope: a chain the state file keeps, under the key the driving session's chain reading
-    records (§Chains). `links`: the links written to it; `answered`: its second-link decision is
-    answered. -/
+    records (§Chains). `links`: the links written to it; `answered`: the starting session's
+    delegated answer to its second-link decision is used. -/
 structure Chain where
   links    : Nat
   answered : Bool
@@ -174,13 +176,14 @@ structure Chain where
 structure Store where
   chains : String → Option Chain
 
-/-- A write: a link on chain `k`, or the answer to chain `k`'s second-link decision. -/
+/-- A write: a link on chain `k`, or the starting session's delegated answer to chain `k`'s
+    second-link decision. -/
 inductive Event | link (k : String) | answer (k : String)
 
 def Store.set (st : Store) (k : String) (c : Chain) : Store :=
   { st with chains := fun k' => if k' = k then some c else st.chains k' }
 
-/-- A chain's decision is answered once, and only from its second link on. -/
+/-- A delegated answer is taken once per chain, and only from its second link on. -/
 def Store.step (st : Store) : Event → Store
   | .link k =>
     match st.chains k with
@@ -506,10 +509,10 @@ link, and two reports of one failure on one head are one. That reading is record
 file with the invariant, fix predicate, site and loop repair commit, and written as
 `Event.link` under the chain's key; links count across rounds and invocations. A first link is
 repaired as Phase 4 step 3 says for PR scope; a second link is the root-or-local decision, a
-broken loop addition left in the head blocking the merge. Its answer — the user's, or the
-starting session's where Rules' delegation reaches it — is written as `Event.answer`, and a
-writer acts on it only once `store` records it; one `store` does not take goes to the exit's
-decisions. A chain verification shows violated again after its answered repair landed is
+broken loop addition left in the head blocking the merge. The starting session's answer to it,
+where Rules' delegation reaches it, is written as `Event.answer`, and a writer acts on it only
+once `store` records it; one `store` does not take goes to the exit's decisions. The user's own
+answer, a spent chain's included, is carried out like any answer of theirs. A chain verification shows violated again after its answered repair landed is
 spent: its findings go to the exit's decisions for the user's own answer, merge-blocking ones
 flagged.
 
@@ -524,7 +527,7 @@ on it is dispatched.
 ### Scope beyond the ask (PR scope)
 
 A pre-existing-side repair `Licensed` admits under the user's design delegation, and a defect
-such a repair supplies, are beyond-the-ask work: each lands in its own commit, riding along
+any beyond-the-ask repair supplies, are beyond-the-ask work: each lands in its own commit, riding along
 while in-scope work still lands. Once only beyond-the-ask work would keep the PR open, its
 non-blocking candidates read as `judgment` (an unentrusted scope decision) and go unwritten to
 the exit's decisions; the user's answer picks one batch,
@@ -589,8 +592,8 @@ The sources the round schedules (`Round.scheduled`) review the captured pointer 
 current intent bundle through the selected host route and adapter, in parallel, each in its
 own context, except where the host reference orders a source; the round's findings are their
 union, each keeping its source. Each source's first call confirms its command and contract
-through startup, any skill expansion, and returned output; a mismatch is diagnosed, and one
-left unresolved contributes no verdict and follows the incomplete-call rule.
+through startup, any skill expansion, and returned output; a source or scope mismatch is
+diagnosed, and one left unresolved contributes no verdict and follows the incomplete-call rule.
 
 Review is read-only. Where the host reference says a source's runtime cannot hold a review
 read-only, it names the check that a call wrote nothing, the capture to restore from, and how
@@ -613,8 +616,8 @@ the basis it cites — the callers, rules and decisions it rests on — still ho
 current artifact. Every other finding — one whose basis has moved, one bringing a new
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. `Refuted` is read from that
-verification; each survivor then takes its `provenance`. A survivor is `loopIntroduced` where a
-loop repair's change causes it, whichever invariant it breaks — insertions and cross-file
+verification; each survivor then takes its `provenance`. In PR scope, a survivor is
+`loopIntroduced` where a loop repair's change causes it, whichever invariant it breaks — insertions and cross-file
 regressions included — and names that repair's commit, the invariant it promised and the
 counterexample; a defect that would hold under any wording of loop-written text takes the
 provenance the base gives it.
@@ -661,7 +664,8 @@ Before `handling` classifies a surviving finding, read whether it is needed at a
 ask a settled decision or the declared scope already places outside the contract is dropped
 as `settled` reads it, citing that decision; one that shows only something unstated grounds no
 repair and is dropped on that basis. One that answers a problem an earlier addition created,
-rather than the original subject, goes to the root-or-local judgment below with removing that
+rather than the original subject, where that addition computed what the contract leaves to
+judgment, goes to the root-or-local judgment below with removing that
 addition and the machinery grown around it, rather than adding the next case, as its
 recommendation (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
 as an ablation: the least text that resolves that consequence and loses no other obligation —

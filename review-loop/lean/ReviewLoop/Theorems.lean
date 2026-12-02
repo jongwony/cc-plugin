@@ -303,6 +303,11 @@ theorem store_keeps_prefix {s : Session} {pre es : List Event} (hw : written s =
   have h := Store.keeps_run (pre.foldl Store.step Store.empty) es
   simpa [store, hw, List.foldl_append] using h
 
+/-- A chain's first link records exactly one link and no delegated answer. -/
+theorem first_link_starts_chain {st : Store} {k : String} (hk : st.chains k = none) :
+    (st.step (.link k)).chains k = some ⟨1, false⟩ := by
+  simp [Store.step, hk, Store.set]
+
 /-- A second `Event.answer` on a chain whose delegated answer is recorded leaves the store
     unchanged. -/
 theorem delegated_answer_once {st : Store} {k : String} {c : Chain}

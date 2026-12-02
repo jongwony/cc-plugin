@@ -187,7 +187,7 @@ structure Store where
 
 /-- What the driving session writes to the state file. -/
 inductive Event
-  /-- Phase 2 verified a loop-introduced link on chain `k` -/
+  /-- a loop-introduced finding Phase 3's reading kept, written to chain `k` as a link -/
   | link (k : String)
   /-- the starting session answered chain `k`'s second-link decision under delegation -/
   | answer (k : String)
@@ -255,7 +255,8 @@ inductive Disposition | applied | dropped | carried
 /-- **Your reading**: the disposition a citable ground already settles for this finding — the
     user's prior direction, the PR's purpose, a governing rule the Phase 0 harvest found,
     citable precedent, or an answer `answerer` admitted to the finding's decision as that decision
-    stood when the answer was given — or `none`. A finding whose `stage` is `second`, `departs` or
+    stood when the answer was given; the user's batch answer settles beyond-the-ask work outside
+    the batch that does not block the merge as `carried` — or `none`. A finding whose `stage` is `second`, `departs` or
     `spent`, and a batch candidate, is settled only by such an answer. A ground that
     settles `applied` settles that the finding is repaired; it settles the repair's shape and its
     scope only where it says so, and `classOf` and `Licensed` read what it leaves. -/
@@ -716,10 +717,7 @@ scope only); where it gives
 the repairs that do not depend on it go on meanwhile. A person driving the loop directly answers
 as the user. When the loop
 records a decision `answerer` makes delegable, the driving session sends it to the starting
-session as a message and goes on without a gate. Where no separate
-starting session exists — the driving session is the session the user invoked the loop in, or
-the user drives it directly — there is no one to delegate to: the decision is the user's and goes
-to the exit's decisions, and the driving session never answers its own delegable decision. An
+session as a message and goes on without a gate. An
 answer is recorded when it is given, with who answered — the user's words, or the starting session's
 judgment — the ground it cites and the alternatives it set aside; the commits that carry it out
 are attached when they land, and an answer that carries an item may have none.
@@ -753,8 +751,9 @@ the landing and the current head; the sources and the scope; each admitted beyon
 repair's scope and commit, ride-alongs included; each chain by the invariant it serves, with its
 links, its answers and whether it is spent; the user's decisions in their own words and the
 delegated answers with their provenance; the open decisions and outstanding repairs; and a pointer
-to each finding's evidence and provenance. A later invocation reads it through Phase 0's `/inquire`
-harvest, which also finds other sessions on the PR and state left behind. The starting
+to each finding's evidence and provenance. The first invocation on a PR records the PR head it
+captured (`pr-scope.md` step 1) as the PR head before the first loop repair; a later invocation
+reads the file through Phase 0's `/inquire` harvest. The starting
 session's answer to a chain's second-link decision, whatever its disposition, and the user's batch
 are written to the file atomically when given, and before any writer that acts on them is
 dispatched; a batch answered between invocations is written by the next invocation's driving
@@ -770,8 +769,8 @@ may ride along while in-scope work is still landing. Once only beyond-the-ask wo
 open, the loop writes none of it that does not block the merge: those
 candidates are decisions for the user (`BatchCandidate`). The user's answer picks the batch, by
 default between invocations; an answer given while the loop runs is carried out in it. Once the
-batch is answered, beyond-the-ask work outside it that does not block the merge is verified and
-carried to successor work. Merge-blocking beyond-the-ask work keeps ordinary handling.
+batch is answered, `settled` reads that answer as carrying the beyond-the-ask work outside it
+that does not block the merge, verified, to successor work. Merge-blocking beyond-the-ask work keeps ordinary handling.
 
 ### Phase A and Phase B
 
@@ -943,7 +942,8 @@ grounds no repair and is dropped on that basis. A finding that is no chain's lin
 problem an earlier addition created, where a citable ground settles that the addition computed
 what the contract leaves to judgment, is repaired by removing the addition with the machinery
 grown around it, not by adding the next case — beyond-the-ask work admitted through `Licensed`,
-in its own commit, where the addition is on the pre-existing side; where nothing settles that, the choice between the
+in its own commit, where the addition is on the pre-existing side and no direction of the
+user's asks for its removal; where nothing settles that, the choice between the
 two is the plan-level root-or-local judgment. A chain's link follows §Chains: its first link is
 re-derived by Phase 4 step 3, which may itself remove the earlier addition, and its second link
 is the root-or-local decision, where removal is a direction the decision may take. What survives grounds a repair through the consequence it verified: the least text that
@@ -972,7 +972,8 @@ artifact add evidence for it, not a failed repair.
 End recurrence through repair or constituted direction, not reviewer suppression.
 
 Read trajectory from recurrence, causes, and base provenance, not finding-count
-trends. Separate introduced, loop-introduced, and pre-existing-side work when deciding
+trends. Separate introduced, loop-introduced (PR scope) or fix-induced (working-tree scope), and
+pre-existing-side work when deciding
 what this unit carries. A rising count changes neither the criterion nor source scope.
 
 ### Phase 4 — Apply and check the bundle
@@ -1104,7 +1105,7 @@ Exercised: source-reported reach and gaps (omit for a standing no-channel source
 Call: observed settings or diagnostics, when present
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
-Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
+Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason; in a Phase A round 1 where `challenge` holds, its settled repairs marked carried to round 2
 Decisions: findings recorded as decisions → consequence, blocks the merge or not, `answerer`; answered → who answered, applied | dropped: basis | carried: reason; on this invocation's first round, also the questions Phase 0's `/inquire` handed back as the user's
 Chains: chains a link was written to this round → links, delegated answer, spent or not (PR scope)
 Apply: writer route (fork | brief | inline) → commits or new head, or tree state (omit if no pass ran)
@@ -1133,8 +1134,8 @@ the snapshot before and after it, or that the pass did not run — and the accum
 dispositions and residual, including standing source limits. Read [exit handover](references/exit-handover.md) before
 offering durable recording.
 
-For PR scope, the exit hands the starting session, or the user where none is separate,
-what the user reads in the PR's reading: the beyond-the-ask commits, each with the defect it
-repairs, and those delegated answers. Finding dispositions, chain state, counts and the state
+For PR scope, the starting session, or the user where none is separate, writes the PR's reading
+at the exit from what the exit hands it: the beyond-the-ask commits, each with the defect it
+repairs, and the delegated answers. Finding dispositions, chain state, counts and the state
 file's other contents stay out of the PR body and PR comments; what reaches the reviewer is
 Phase 0 rule 4's.

@@ -1,6 +1,6 @@
 # delphi
 
-`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator also asks it to read the round before each hand-over, and checks its points the same way. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection.
+`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. Where the host offers a reviewer outside the panel when the consult begins, such as Claude Code's `advisor` tool, the facilitator also asks it to read the round before each hand-over, checks its points on the draft the same way, and reopens its own step where a point disputes that step. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection.
 
 The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
 
@@ -24,16 +24,16 @@ flowchart LR
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> G{Host offers a reviewer?}
+  A --> G{Host offered a reviewer when the consult began?}
   X --> G
   K --> G
   U --> G
   G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure"]
   G -->|no| H
-  W -->|points, from a review or from a failed return| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute it still holds to the user, not blocking"]
+  W -->|points, from a review or from a failed return| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute the recheck still holds to the user without blocking closing"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
-  W -->|retry also failed, disclosed in the hand-over| H
+  W -->|retry also failed, disclosed in the hand-over, any points it carried still routed| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number] --> P

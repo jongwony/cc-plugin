@@ -7,6 +7,6 @@ claude plugin install terminal-mac@cc-plugin   # not part of the bulk installer:
 ```
 
 - `scripts/vm-up.sh <vm> [--show]` — resume or start, wait until the guest helper answers, mark the guest used; `--show` brings the window to the front. A resume takes about 0.3 s, a boot about 15 s.
-- `scripts/vm-stop.sh <vm> [--if-unchanged <mtime>]` — request the stop and confirm the guest's shutdown dialog with Return.
+- `scripts/vm-stop.sh <vm> [--if-unchanged <mtime>]` — request the stop, click the guest's shutdown dialog, and power the VM off if it has not stopped within the wait; at most 253 s. Exit 3 means the guest was in use and was left as it was.
 - `scripts/wake-hook.sh` — the PreToolUse hook on `mcp__terminal-mac__*`.
 - `last-use/<vm>` under the terminal-mac data directory — the last-use time an idle watcher reads. A watcher outside Claude Code calls the scripts from the marketplace checkout, `~/.claude/plugins/marketplaces/cc-plugin/terminal-mac/scripts/`.

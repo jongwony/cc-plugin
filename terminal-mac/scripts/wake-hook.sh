@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse hook for the terminal-mac MCP tools. Finds the VM the calling session's MCP server
 # drives (a `terminal-mac mcp [<vm>]` child of that session's Claude process), wakes it through
-# vm-up.sh when it is paused, stopped or not answering, and marks it used when it answers. `status`
+# vm-up.sh when it is paused, stopped or stopping, and marks it used when it is running. `status`
 # only reads, so it neither wakes nor marks. With several terminal-mac servers it cannot tell which
 # one the call goes to, and does nothing. Never blocks the tool call: every path exits 0.
 set -u
@@ -40,15 +40,11 @@ bin=$(ps -o comm= -p "$kid" 2>/dev/null)
 case "$bin" in /*) export PATH="$(dirname "$bin"):$PATH" ;; esac
 export PATH="$PATH:$HOME/.local/bin"
 bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-state=$(bounded 5 terminal-mac status "$vm" 2>/dev/null | tr -d '\n' | sed -n 's/.*"state" *: *"\([^"]*\)".*/\1/p')
+state=$(bounded 5 terminal-mac status "$vm" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null)
 case "$state" in
-  running|stopping)
-    if bounded 5 terminal-mac action "$vm" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; then
-      STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
-      mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$vm"
-    else
-      "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1
-    fi ;;
-  paused|stopped) "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1 ;;
+  running)   # a helper that does not answer (a login screen) is not woken by waiting: mark and go on
+    STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
+    mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$vm" ;;
+  paused|stopped|stopping) "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1 ;;
 esac
 exit 0

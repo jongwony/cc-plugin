@@ -15,7 +15,7 @@ const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
 export const EMPTY: LineageView = { self: null, main: false, parent: null, children: [] }
 
-/** The name prefix the stint skill gives every Stint: a session named with it is a child from its start. */
+/** The name prefix the stint skill gives every Stint; a session named with it never reads as main. */
 const STINT_PREFIX = 'stint::'
 
 const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/

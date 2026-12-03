@@ -29,8 +29,7 @@ generation is not repeated here.
 - **Where intent is unclear, the 6.2 models may propose a next step and wait for
   confirmation.** OpenAI's guidance is to adjust the prompt to the autonomy level
   the application needs.
-- Runs from this skill are headless: `codex exec` has no approval step and no one
-  to answer mid-run. A question therefore lands in the final message, and the
+- Runs from this skill are headless: no one answers mid-run. A question therefore lands in the final message, and the
   answer costs a `-S` resume.
 - So every prompt states how far to go without checking back, what "done"
   is, and that the work is checked against that "done" before the final

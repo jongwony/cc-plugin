@@ -182,14 +182,13 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 # the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
-# Set before the branch, for both halves of it. sandbox_mode goes in every
-# mode: `codex exec resume` has no --sandbox. Among this wrapper's own -c
-# overrides, default_permissions wins over sandbox_mode, so a read-only run
-# keeps its profile. The mode and the network are separate switches, and each
-# mode keeps its own: workspace-write in the sandbox_workspace_write table,
-# read-only only in a permission profile extending :read-only — so no -s
-# quietly means "but still no network". approval_policy=never on read-only: under a codex config's
-# on-request, the model can ask to run a command outside the sandbox.
+# sandbox_mode goes in every mode: `codex exec resume` has no --sandbox. Among
+# this wrapper's own -c overrides, default_permissions wins over sandbox_mode,
+# so a read-only run keeps its profile. The mode and the network are separate
+# switches, and each mode keeps its own: workspace-write in the
+# sandbox_workspace_write table, read-only only in a permission profile
+# extending :read-only. approval_policy=never on read-only: under a codex
+# config's on-request, the model can ask to run a command outside the sandbox.
 CODEX_ARGS+=(--config "sandbox_mode=\"$SANDBOX\"")
 case "$SANDBOX" in
   workspace-write) CODEX_ARGS+=(--config "sandbox_workspace_write.network_access=true") ;;

@@ -158,6 +158,11 @@
       "description": "Links to the Anthropic, OpenAI and Gemini API cost and usage dashboards"
     },
     {
+      "name": "tailnet-inbound",
+      "source": "./tailnet-inbound",
+      "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate"
+    },
+    {
       "name": "terminal-mac",
       "source": "./terminal-mac",
       "description": "Lifecycle for terminal-mac guest VMs: wake on MCP use, pause when done, scripted shutdown"

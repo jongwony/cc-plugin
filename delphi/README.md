@@ -25,14 +25,14 @@ flowchart LR
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
   D -->|no objection| G
-  A --> G{Consult has a reviewer, settled at its first Review step?}
+  A --> G{Consult has a reviewer?}
   X --> G
   K --> G
   U --> G
-  G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure, a second failure disclosed in the hand-over"]
+  G -->|yes| W[Hand-over text written, the reviewer called]
   G -->|no| H
-  W -->|points, from a review or from a failed return| RP["Reviewer objections, one a recheck uncovers included, verified and disposed, a questioned step of the facilitator's rechecked, a dispute the recheck still holds to the user without blocking closing"]
-  RP -->|an applied one changes the draft and makes a new brief, as Apply does| H[Revised draft and items, to the user]
+  W -->|points| RP[Reviewer objections verified and disposed, challenges rechecked]
+  RP --> H[Revised draft and items, to the user]
   W -->|no points| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
@@ -51,7 +51,7 @@ The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one roun
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints, except one only about the facilitator's account to the user. The facts that those decisions lean on stay open to objection.
 - **The exit.** The exit hands over the items that are still open, as the procedure carries them. Where such items remain, it also gives each advisor's raw-answer pointer, the answer files and the session id, and the reviewer's raw files where any were kept, so that the user can open the raw answers when they need them. The hand-over and the exit do not show the raw answers themselves. The consult claims that this panel raised no new grounded objection to the current brief in this material only when it stopped. When the user ends it earlier, the exit says that the consult ended before a stopping round.
 
-Across rounds, the paragraph in `skills/delphi/SKILL.md` that opens "The Lean block holds within one round" governs: what is carried from round to round, and when carrying ends.
+Across rounds, the paragraph labelled **Across rounds** in `skills/delphi/SKILL.md` governs: what is carried from round to round, and when carrying ends.
 
 The guarantees are proved in `lean/Delphi/Theorems.lean`. These proofs are made against a module that is generated from the block in the SKILL.md. To check them, install elan, which reads its toolchain from `lean/lean-toolchain`:
 
@@ -73,7 +73,7 @@ The procedure keeps three properties of the classical method: separate first ans
 
 The reviewer outside the panel has no seat in the classical method, and the skill does not give it one. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice", which reports to those who run the study ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). The skill uses it for two things that the literature names:
 
-- **A check on the monitor.** Linstone and Turoff list "imposing monitor views and preconceptions" and "poor techniques of summarizing" among the common reasons a Delphi fails ([Linstone & Turoff, 1975, Introduction](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf)). CREDES advises an independent coordinator where the research team has a conflict of interest ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685), item 5). Here the facilitator writes the draft and also disposes of the points against it, so a reviewer that sees all of that work is the best-grounded use of one; when it reads is the SKILL.md Review step's.
+- **A check on the monitor.** Linstone and Turoff list "imposing monitor views and preconceptions" and "poor techniques of summarizing" among the common reasons a Delphi fails ([Linstone & Turoff, 1975, Introduction](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf)). CREDES advises an independent coordinator where the research team has a conflict of interest ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685), item 5). Here the facilitator writes the draft and also disposes of the points against it, so a reviewer that sees all of that work is the best-grounded use of one. It reads the facilitator's own context, so it is not independent of that work: only its objections count, and its agreement or silence is no check. When it reads is the SKILL.md Review step's.
 - **A review before the result goes out.** CREDES recommends that an external board review and approve the final draft before dissemination (item 7). The skill adopts it in part: the reviewer reads each round's hand-over and approves nothing, and the exit is not separately reviewed.
 
 A limit keeps it outside the panel: its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).

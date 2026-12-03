@@ -2,8 +2,8 @@
 # Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, and boots again one
 # that is shutting down once it has stopped. Ready means the state reads running and the guest
 # helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
-# Exit 2 also when a stop is pending (still "stopping" after 10 s with the helper answering): its
-# shutdown dialog is up, and finishing or cancelling it is the caller's call.
+# Exit 2 also when the guest is still "stopping" after 10 s: a stop is pending (its dialog up, or a
+# dialog cancelled, which the runtime still reads as stopping), and vm-stop.sh is what finishes it.
 # --show brings the native VM window to the front as soon as the VM runs, before the guest is ready
 # (a login screen is the person's to pass).
 # Usage: vm-up.sh <vm> [--show] [timeout-seconds, default 180]
@@ -39,8 +39,8 @@ while :; do
     paused)   stopping_since=""; bounded 30 terminal-mac resume "$VM" > /dev/null ;;
     stopped)  stopping_since=""; bounded 30 terminal-mac start "$VM" > /dev/null ;;
     stopping) [ -n "$stopping_since" ] || stopping_since=$(date +%s)
-              if [ $(( $(date +%s) - stopping_since )) -ge 10 ] && helper_up; then
-                echo "VM '$VM' has a stop pending (its shutdown dialog is up): finish it with vm-stop.sh, or cancel the dialog" >&2; exit 2
+              if [ $(( $(date +%s) - stopping_since )) -ge 10 ]; then
+                echo "VM '$VM' has a stop pending: finish it with vm-stop.sh, then wake it again" >&2; exit 2
               fi ;;
   esac
   left 1 > /dev/null || late

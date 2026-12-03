@@ -1,12 +1,18 @@
 #!/bin/bash
 # PreToolUse hook for the terminal-mac MCP tools. Finds the VM the calling session's MCP server
-# drives (a `terminal-mac mcp [<vm>]` child of that session's Claude process), wakes it through
-# vm-up.sh when it is paused, stopped or stopping, and marks it used. `status` only reads, so it
-# neither wakes nor marks. Never blocks the tool call: every path exits 0.
+# drives (a `terminal-mac mcp [<vm>]` child of that session's Claude process, reached through the
+# shells that run this hook), marks it used and wakes it through vm-up.sh. What it could not do
+# reaches the session as additionalContext. `status` only reads: it neither wakes nor marks.
+# A guest that reads "stopping" is neither marked nor woken: its shutdown was already confirmed,
+# or its stop is pending, which vm-stop.sh finishes. Never blocks the tool call: exits 0.
 set -u
 tool=$(plutil -extract tool_name raw -o - - 2>/dev/null)
-[ "$tool" = mcp__terminal-mac__status ] && exit 0
 DIR="$(cd "$(dirname "$0")" && pwd)"
+say() {   # additionalContext for the session; quotes and backslashes dropped to keep the JSON valid
+  local m; m=$(printf '%s' "$1" | tr -d '"\\' | tr '\n' ' ')
+  printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"terminal-mac: %s"}}\n' "$m"
+  exit 0
+}
 servers() {
   for c in $(pgrep -P "$1" 2>/dev/null); do
     case "$(ps -o comm= -p "$c" 2>/dev/null)" in
@@ -42,19 +48,26 @@ for _ in 1 2 3 4; do
 done
 vms=$(printf '%s' "$vms" | sort -u)
 [ -n "$vms" ] || exit 0
-STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
-mkdir -p "$STAMP_DIR"
-# Mark use first, before any probe: with several servers, every guest they name counts as used,
-# and none is woken, since the call's own guest cannot be told apart.
-for v in $vms; do touch "$STAMP_DIR/$v"; done
-[ "$(printf '%s\n' "$vms" | grep -c .)" -eq 1 ] || exit 0
-vm=$vms
 bin=$(ps -o comm= -p "$kid" 2>/dev/null)
 case "$bin" in /*) export PATH="$(dirname "$bin"):$PATH" ;; esac
 export PATH="$PATH:$HOME/.local/bin"
-bounded() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
-state=$(bounded 5 terminal-mac status "$vm" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null)
+STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
+mkdir -p "$STAMP_DIR"
+if [ "$(printf '%s\n' "$vms" | grep -c .)" -gt 1 ]; then
+  [ "$tool" = mcp__terminal-mac__status ] && exit 0
+  for v in $vms; do touch "$STAMP_DIR/$v"; done
+  say "several terminal-mac servers ($(echo $vms)); marked them used but woke none: run the plugin's vm-up.sh for the guest this call needs"
+fi
+vm=$vms
+state=$(perl -e 'alarm shift; exec @ARGV or exit 127' 5 terminal-mac status "$vm" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null)
+if [ "$tool" = mcp__terminal-mac__status ]; then
+  case "$state" in running|"") exit 0 ;; esac
+  say "VM $vm is $state; any other terminal-mac tool wakes it"
+fi
 case "$state" in
-  paused|stopped|stopping) "$DIR/vm-up.sh" "$vm" 90 > /dev/null 2>&1 ;;
+  running) touch "$STAMP_DIR/$vm" ;;
+  stopping) say "VM $vm is stopping: a shutdown in progress, or a stop pending with its dialog up. This call may land on that dialog; finish the stop with the plugin's vm-stop.sh $vm, and the next call boots the guest" ;;
+  *) touch "$STAMP_DIR/$vm"
+     out=$("$DIR/vm-up.sh" "$vm" 90 2>&1) || say "could not wake VM $vm: $out" ;;
 esac
 exit 0

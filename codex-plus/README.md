@@ -6,7 +6,7 @@ Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, the effort levels and the service tiers that each model takes.
 
-## Behavior change in 3.2.6: `-s read-only` has network access
+## Behavior change in 3.2.7: `-s read-only` has network access
 
 `codex-run.sh -s read-only` now runs with network access, through a codex permission profile (`codex_plus_read_only`, extending `:read-only`), and with `approval_policy` never. The default sandbox stays `workspace-write` with network access.
 

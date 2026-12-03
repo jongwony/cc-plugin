@@ -94,7 +94,8 @@ stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
 (`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). This session's row carries the
-name its registry row gives (`이 세션` without one), followed by `(main)` where it has no parent.
+name its registry row gives (`이 세션` without one), followed by `(main)` where no Stint edge
+makes it a child.
 A session with no Stint relation still shows the line, with `0` for each side.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it

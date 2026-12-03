@@ -124,11 +124,9 @@ async function load($: EngineInterface): Promise<LineageView> {
     const { sessionId, ...rest } = entry
     live.set(sessionId, rest)
   }
-  const alone: LineageView = { ...EMPTY, self: live.get(self)?.name ?? null }
 
   const lineageDir = `${home}/.claude/stint/lineage`
   const names = (await listNames($, lineageDir)).filter(name => edgeIds(name) !== null)
-  if (names.length === 0) return alone
 
   // Every edge whose child has no registry row is read, this session's or not, so a removed
   // child's edge is cleaned by any session's band; only this session's own edges build the view.
@@ -142,7 +140,6 @@ async function load($: EngineInterface): Promise<LineageView> {
     const edge = isOwn ? await kept : await kept.catch(() => null)
     if (isOwn && edge !== null) edges.push(edge)
   }
-  if (edges.length === 0) return alone
 
   // An end is shown while the fleet shows it: a live registry row, or a job directory whose
   // state.json names it. A legacy edge, recorded without job directories, is looked up in this

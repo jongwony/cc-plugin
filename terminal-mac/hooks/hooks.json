@@ -1,0 +1,17 @@
+{
+  "description": "terminal-mac: wake the guest VM and mark it used before each terminal-mac MCP call.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__terminal-mac__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/wake-hook.sh\"",
+            "timeout": 200
+          }
+        ]
+      }
+    ]
+  }
+}

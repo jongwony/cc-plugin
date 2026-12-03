@@ -1,7 +1,7 @@
 {
   "name": "tailnet-inbound",
   "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "userConfig": {
     "hostname": {
       "type": "string",

@@ -201,11 +201,12 @@ test('a session with no registry row and no edge is drawn as 이 세션, main', 
   await ui.unmount()
 })
 
+// Named off the stint:: convention, so only the edge keeps it from main.
 test('a child whose parent the fleet no longer shows reads parent 0 and is still not main', async ($, on) => {
   mock.clock(on)
   world(on, {
-    ...edge(PARENT, SELF, 'stint::self', { parentJobDir: null }),
-    ...registry(9, SELF, 'busy', 'stint::self'),
+    ...edge(PARENT, SELF, 'orphan', { parentJobDir: null }),
+    ...registry(9, SELF, 'busy', 'orphan'),
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
@@ -213,7 +214,21 @@ test('a child whose parent the fleet no longer shows reads parent 0 and is still
   await ui.press({ key: 'toggle' })
   expect((await ui.find({ type: 'Text', text: /↑/ }))?.text).toContain('↑ parent 0')
   const row = (await ui.find({ type: 'Text', text: /◆/ }))?.text
-  expect(row).toContain('◆ stint::self')
+  expect(row).toContain('◆ orphan')
+  expect(row).not.toContain('(main)')
+  await ui.unmount()
+})
+
+test('a Stint named stint:: is not main before its edge is recorded', async ($, on) => {
+  mock.clock(on)
+  world(on, { ...registry(9, SELF, 'busy', 'stint::fresh') })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect((await ui.find({ type: 'Text', text: /↑/ }))?.text).toContain('↑ parent 0')
+  const row = (await ui.find({ type: 'Text', text: /◆/ }))?.text
+  expect(row).toContain('◆ stint::fresh')
   expect(row).not.toContain('(main)')
   await ui.unmount()
 })

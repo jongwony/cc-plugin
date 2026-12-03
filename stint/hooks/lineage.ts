@@ -15,6 +15,9 @@ const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
 export const EMPTY: LineageView = { self: null, main: false, parent: null, children: [] }
 
+/** The name prefix the stint skill gives every Stint: a session named with it is a child from its start. */
+const STINT_PREFIX = 'stint::'
+
 const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
 
 /** A recorded job directory the band accepts: absolute, and ending in `/jobs/<8 hex>`. */
@@ -130,15 +133,16 @@ export function buildView(
     children.push(node(e.child, e.name, live, jobNames))
   }
   children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
+  const name = live.get(self)?.name ?? null
   return {
-    self: live.get(self)?.name ?? null,
-    main: !edges.some(e => e.child === self),
+    self: name,
+    main: !edges.some(e => e.child === self) && !(name?.startsWith(STINT_PREFIX) ?? false),
     parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live, jobNames),
     children,
   }
 }
 
-/** This session's row: its registry name, or `이 세션` without one; `(main)` follows where no edge makes it a child. */
+/** This session's row: its registry name, or `이 세션` without one; `(main)` follows where the view marks it main. */
 export function selfLabel(view: LineageView): string {
   const name = view.self ?? '이 세션'
   return view.main ? `${name} (main)` : name

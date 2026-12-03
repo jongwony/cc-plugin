@@ -12,6 +12,7 @@ Prints JSON Lines: the first line {"range", "summary"}, then one object per sess
 its first activity. Times are ISO 8601 to the second, in this machine's local zone. The digest
 carries records with their provenance and judges nothing. Each session:
   session, cwds    its id and the working directories its transcript records in range
+  branches         the git branches (gitBranch) its transcript records in range, as recorded
   names            [{name, kind}] its titles and agent names before the range end, as recorded
   derived          [{via, id}] the sessions it derives from directly (launch, subprocess, fork,
                    compact, ...); parent is its launch or subprocess source
@@ -50,7 +51,7 @@ import time
 
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 PR_REF = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)#(\d+)(?![0-9])')
-ISSUE = re.compile(r'(?<![A-Za-z0-9_])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
+ISSUE = re.compile(r'(?<![A-Za-z0-9_-])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
 TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
@@ -358,7 +359,7 @@ def subagent(s, path, start, end, at, bounds, seen):
 
 
 def digest(paths, sid, sources, copied, copied_links, start, end):
-    s = {'session': sid, 'cwds': [], 'names': [],
+    s = {'session': sid, 'cwds': [], 'branches': [], 'names': [],
          'derived': [{'via': via, 'id': src} for via, src in sources],
          'parent': None, 'first': None, 'last': None,
          'first_prompt': None, 'user_turns': [], 'prs': set(), 'calls': [],
@@ -402,6 +403,9 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
             in_range = t is not None and start <= t < end
             if in_range and d.get('cwd') and d['cwd'] not in s['cwds']:
                 s['cwds'].append(d['cwd'])
+            branch = d.get('gitBranch')
+            if in_range and isinstance(branch, str) and branch and branch not in s['branches']:
+                s['branches'].append(branch)
             error = api_error(d) if in_range else None
             if kind == 'pr-link':
                 key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))

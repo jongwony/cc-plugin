@@ -176,8 +176,8 @@ test('a session with no parent is drawn under its registry name as main, with 0 
 test('a session with a parent is drawn under its registry name, not as main', async ($, on) => {
   mock.clock(on)
   world(on, {
-    ...edge(PARENT, SELF, 'stint::self'),
-    ...registry(9, SELF, 'busy', 'stint::self'),
+    ...edge(PARENT, SELF, 'child'),
+    ...registry(9, SELF, 'busy', 'child'),
     ...registry(10, PARENT, 'busy', 'spawner'),
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -185,7 +185,7 @@ test('a session with a parent is drawn under its registry name, not as main', as
   const ui = await $.ui.mount(BAND('terminal'))
   await ui.press({ key: 'toggle' })
   const row = (await ui.find({ type: 'Text', text: /◆/ }))?.text
-  expect(row).toContain('◆ stint::self')
+  expect(row).toContain('◆ child')
   expect(row).not.toContain('(main)')
   await ui.unmount()
 })

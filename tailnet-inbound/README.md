@@ -48,7 +48,7 @@ bash "$S" check 5900    # 자기 tailnet 주소로 5900에 접속해 응답 확�
 bash "$S" uninstall
 ```
 
-접속은 `status`에 나오는 MagicDNS 이름(`<hostname>.<tailnet>.ts.net`)으로 합니다.
+접속은 `status`에 나오는 MagicDNS 이름(`<hostname>.<tailnet>.ts.net`)으로 하고, MagicDNS가 꺼져 있으면 `status`에 나오는 100.x 주소로 합니다.
 
 ## 보안
 

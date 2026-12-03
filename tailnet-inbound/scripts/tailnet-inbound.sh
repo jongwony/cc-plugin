@@ -131,7 +131,7 @@ cmd_status() {
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
-    echo "built:       ${have:-none}   target: $want   (rebuilt at next on)"
+    echo "built:       ${have:-none}   target: $want   (rebuilt when turned on from off)"
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi
@@ -181,8 +181,7 @@ case "${1:-status}" in
   check)  cmd_check "${2:-}" ;;
   login)
     loaded || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
-    reauth=""; [ "$(backend)" = Running ] && reauth="--force-reauth"
-    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s $reauth ;;
+    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s --force-reauth ;;
   uninstall)
     cmd_off
     rm -rf "$BIN" "$STAGE" "$STATE"

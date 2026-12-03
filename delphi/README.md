@@ -24,16 +24,16 @@ flowchart LR
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> G{Host offered a reviewer when the consult began?}
+  D -->|no objection| G
+  A --> G{Consult has a reviewer, settled at its first Review step?}
   X --> G
   K --> G
   U --> G
-  G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure"]
+  G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure, a second failure disclosed in the hand-over"]
   G -->|no| H
-  W -->|points, from a review or from a failed return| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute the recheck still holds to the user without blocking closing"]
+  W -->|points, from a review or from a failed return| RP["Points on the draft, one a recheck uncovers included, verified and disposed, a questioned step of the facilitator's rechecked, a dispute the recheck still holds to the user without blocking closing"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
-  W -->|retry also failed, disclosed in the hand-over, any points it carried still routed| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number] --> P
@@ -48,7 +48,7 @@ The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one roun
 - **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; no contract field records whether a review ran or succeeded; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a source-free view of the round: its brief, whether both seats answered, and its points.
 - **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the sources an objection lists, the reviewer included. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed sources.
-- **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
+- **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints, except one only about the facilitator's account to the user. The facts that those decisions lean on stay open to objection.
 - **The exit.** The exit hands over the items that are still open, as the procedure carries them. Where such items remain, it also gives each advisor's raw-answer pointer, the answer files and the session id, and the reviewer's raw files where any were kept, so that the user can open the raw answers when they need them. The hand-over and the exit do not show the raw answers themselves. The consult claims that this panel raised no new grounded objection to the current brief in this material only when it stopped. When the user ends it earlier, the exit says that the consult ended before a stopping round.
 
 Across rounds, the paragraph in `skills/delphi/SKILL.md` that opens "The Lean block holds within one round" governs: what is carried from round to round, and when carrying ends.

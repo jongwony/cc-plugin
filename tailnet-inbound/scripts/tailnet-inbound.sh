@@ -62,7 +62,7 @@ ensure_current() {
   fi
   if [ "$have" != "$want" ]; then
     echo "building ${have:-none} -> $want" >&2
-    build "$want" || { echo "on failed: build $want failed; left as it was" >&2; exit 1; }
+    build "$want" || { echo "on failed: build $want failed" >&2; exit 1; }
     BUILT=1
   fi
 }
@@ -74,6 +74,7 @@ stop() {
     running || return 0
     /bin/sleep 1
   done
+  pkill -KILL -f "$BIN/tailscaled" 2>/dev/null || true
 }
 
 cmd_on() {

@@ -183,7 +183,7 @@ case "${1:-status}" in
   check)  cmd_check "${2:-}" ;;
   login)
     loaded || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
-    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s --force-reauth ;;
+    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s ;;
   uninstall)
     cmd_off
     rm -rf "$BIN" "$STAGE" "$STATE"

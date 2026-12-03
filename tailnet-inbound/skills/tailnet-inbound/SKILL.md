@@ -7,7 +7,7 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 ## Prerequisites
 
-- macOS. Tailscale.app (standalone) in `/Applications`, when present, is the version source: its CLI version is the version the second one is built at; without it, `on` builds the latest `tailscale.com` module.
+- macOS. Tailscale.app (standalone) in `/Applications`, optional.
 - Go (`brew install go`), with the default `GOTOOLCHAIN=auto` and network access: `tailscale.com` may need a newer Go than the one installed, which Go then fetches.
 - python3 (Command Line Tools: `xcode-select --install`).
 
@@ -24,7 +24,7 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`.
 
 - **Toggle** → `toggle`, run as a background Bash because a rebuild can outlast the Bash tool's timeout; a `building X -> Y` line means one is running. `on` and `off` set one side; `on` runs in the background the same way. Report the outcome in one line:
-  - `STARTED` or `STOPPED`. After `STARTED`, read `status`: backend `NeedsLogin` → login below. `backend: unreachable` → read `status` once more after a few seconds. `daemon: off`, or still `unreachable` → it did not start: report that, with the tail of `~/Library/Application Support/tailnet-inbound/tailscaled.log`.
+  - `STARTED` or `STOPPED`. After `STARTED`, read `status`: backend `NeedsLogin` → login below; `NeedsMachineAuth` → the device needs approval in the second tailnet's admin console, which is the user's; any backend other than `Running` (`NoState`, `Starting`, or `backend: unreachable`) → read `status` once more after a few seconds. `daemon: off`, or still not `Running` → it did not start: report that, with the tail of `~/Library/Application Support/tailnet-inbound/tailscaled.log`.
   - `on failed: build <version> failed`: the rebuild failed (Go missing, or `go install` failing).
   - `warning: version check skipped`: no target version was found, so it runs the existing build.
   - `no version to build`: neither Tailscale.app nor Go gives a version, and nothing is built yet.

@@ -12,7 +12,8 @@ APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 BUILT=0
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-running() { pgrep -f "$BIN/tailscaled" >/dev/null 2>&1; }
+DAEMON="^$BIN/tailscaled( |$)"
+running() { pgrep -f "$DAEMON" >/dev/null 2>&1; }
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {
@@ -23,12 +24,13 @@ norm_version() {
   printf '%s' "$v"
 }
 
-# The app's CLI version, else the latest tailscale.com module.
+# The app's CLI version; the latest tailscale.com module only when the app is absent.
 target_version() {
   local v=""
-  if [ -x "$APP_CLI" ]; then v="$(norm_version "$("$APP_CLI" version 2>/dev/null || true)")"; fi
-  if [ -z "$v" ] && command -v go >/dev/null 2>&1; then
-    v="$(norm_version "$(go list -m -f '{{.Version}}' tailscale.com@latest 2>/dev/null || true)")"
+  if [ -x "$APP_CLI" ]; then
+    v="$(norm_version "$("$APP_CLI" version 2>/dev/null || true)")"
+  elif command -v go >/dev/null 2>&1; then
+    v="$(norm_version "$( (cd / && GOFLAGS= go list -m -f '{{.Version}}' tailscale.com@latest) 2>/dev/null || true)")"
   fi
   printf '%s' "$v"
 }
@@ -41,7 +43,7 @@ built_version() {
 build() {
   command -v go >/dev/null 2>&1 || { echo "go not found: install Go (brew install go)" >&2; return 1; }
   rm -rf "$STAGE" && mkdir -p "$STAGE" "$BIN" || return 1
-  GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1" \
+  (cd / && GOFLAGS= GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
     || { rm -rf "$STAGE"; return 1; }
   # tailscale last: built_version reads it, so an interrupted move reads as stale.
   mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" && rmdir "$STAGE"
@@ -69,12 +71,12 @@ ensure_current() {
 
 stop() {
   local i
-  pkill -f "$BIN/tailscaled" 2>/dev/null || true
+  pkill -f "$DAEMON" 2>/dev/null || true
   for i in 1 2 3 4 5; do
     running || return 0
     /bin/sleep 1
   done
-  pkill -KILL -f "$BIN/tailscaled" 2>/dev/null || true
+  pkill -KILL -f "$DAEMON" 2>/dev/null || true
   for i in 1 2 3; do
     running || return 0
     /bin/sleep 1
@@ -98,10 +100,11 @@ backend() {
 }
 
 # An option the host left unsubstituted arrives as the literal ${user_config...}.
+# The fallback stays within the 63-character DNS label `tailscale up` requires.
 node_hostname() {
   local h="${1:-}"
   case "$h" in
-    ''|'${'*) h="$(scutil --get LocalHostName 2>/dev/null || hostname -s)-inbound" ;;
+    ''|'${'*) h="$(scutil --get LocalHostName 2>/dev/null || hostname -s)"; h="${h:0:55}-inbound" ;;
   esac
   printf '%s' "$h"
 }

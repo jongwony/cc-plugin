@@ -23,7 +23,8 @@ case "$state" in
   *'"paused"'*)  terminal-mac resume "$VM" > /dev/null ;;
   *'"stopped"'*) terminal-mac start "$VM" > /dev/null ;;
 esac
-until terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
+# Each probe gets 5 s: a guest that is not ready may never answer one.
+until perl -e 'alarm shift; exec @ARGV' 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
   (( $(date +%s) - t0 >= TIMEOUT )) && { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
   sleep 1
 done

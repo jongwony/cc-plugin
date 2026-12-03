@@ -3,42 +3,56 @@
 The host reference supplies isolation and invocation. This adapter maps the available
 Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
 
-- At selection, reuse an available contract record matching the executable/version,
-  selected skill implementation/version, and relevant configuration. Keep its exact
-  command, accepted scope, output format, reach channel, and evidence
-  pointer on the trace for later invocations. Reuse capability evidence only; each
-  call establishes its own authentication, reviewed scope, and completed result.
-- When a record is absent or its identity changes, start with the host's read-only
-  review invocation and determine the contract from its skill expansion and output.
-  Mark unknown limits until observed; refresh the affected record fields when runtime
-  evidence differs. A contract that cannot be established remains an explicit gap.
-- Pass a designated effort level, with `--max-findings all`, in the form the implementation
-  parses, and read the level actually used from its expansion or output onto the trace. A
-  call that ran at another level than designated, such as a remembered fallback, is a source
+- At selection, reuse an available contract record matching the executable/version, selected
+  skill implementation/version, and relevant configuration, keeping its exact command,
+  accepted scope, output format, reach channel, and evidence pointer on the trace for later
+  invocations. Reuse
+  capability evidence only; each call establishes its own authentication, reviewed scope, and
+  completed result.
+- When a record is absent or its identity changes, start with the host's read-only review
+  invocation and determine the contract from its skill expansion and output, marking unknown
+  limits until observed and refreshing fields runtime evidence contradicts; a contract that
+  cannot be established remains an explicit gap.
+- Range and intent reach the reviewer only through the skill's args, one string:
+  `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
+  `<effort>` is the invocation's designation, or where none is designated, from
+  `delegate-model.md` where the driving session's rules carry it, otherwise from the change's
+  size and risk; the chosen level is what the effort check compares against. The pointer is
+  `{base_sha}...{head_sha}`, the captured base and the current repair landing; for
+  working-tree scope, the working-tree pointer, with each review shown to have examined that
+  local surface before it is normalized. The intent file, in a unique `mktemp -d` directory,
+  holds everything else the loop sends every source: Phase 0's design-intent bundle, the Source
+  Interface's asks with Phase 0 rule 5's severity calibration.
+- Before normalizing a completed call, confirm from the child's transcript, which the host
+  reference locates, and record on the trace:
+  - the isolation: it opens with the skill expansion and none of the driving conversation;
+  - the reviewed surface, for PR scope: the review examined the designated surface — the
+    diff commands it ran resolve, rather than by an expression's spelling, to the
+    designated base and head SHAs and cover the whole current changed-file list with no
+    path filter narrowing it, and the files it read come from a checkout at head;
+  - the effort: the level its model requests carry, not its expansion's banner;
+  - the intent read: its tool record reads the intent file.
+
+  Each that differs from the designation, or that the transcript cannot confirm, is a source
   mismatch under Phase 1.
-- Establish that each review examined the requested local surface before normalizing
-  it. A raw PR number alone addresses remote PR state and can omit local or stacked
-  repairs.
 
 Preserve the native result, then normalize only a completed review:
 
-- A findings-array implementation: an explicit valid `[]` yields `approve`; a
-  nonempty array yields `needs-attention`. Map file, line, summary, and failure
-  scenario to findings, using behavioral consequence for severity rather than rank.
-- A narrative implementation: extract its actual findings and explicit assessment.
-  An explicit no-issues conclusion on the requested scope may yield `approve`.
-- Skipped PRs, unavailable scope, blocked tools, malformed output, or no actual
-  assessment contribute no completed review, even if no findings were returned.
+- A findings-array implementation: an explicit valid `[]` yields `approve`, a nonempty array
+  `needs-attention`; map file, line, summary, and failure scenario to findings, severity by
+  behavioral consequence rather than rank.
+- A narrative implementation: extract its findings and explicit assessment; an explicit
+  no-issues conclusion on the requested scope may yield `approve`.
+- Skipped PRs, unavailable scope, blocked tools, malformed output, or no actual assessment
+  contribute no completed review, even with no findings returned.
 
-Keep any scope exclusions in the source trade-off at entry
-and residual at exit. In particular, Anthropic's public
-[code-review plugin](https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md)
-may have PR eligibility checks and an introduced-issues scope; it is not a universal
-contract for every built-in bearing the name. If the implementation cannot honor
-this invocation's local pointer, report the incompatibility instead of changing the
-review target. Its posting options are separate from returning a review to this loop.
+Keep any scope exclusions in the source trade-off at entry and residual at exit: Anthropic's
+public [code-review plugin](https://github.com/anthropics/claude-code/blob/main/plugins/code-review/commands/code-review.md),
+for one, may have PR eligibility checks and an introduced-issues scope, and is not the contract
+of every built-in bearing the name. An implementation that cannot honor this invocation's
+local pointer is reported incompatible; the review target stays as designated. Its posting
+options are separate from returning a review to this loop.
 
-Request reach and direction where the implementation permits them. A fixed findings
-array with no reporting fields has no such channel: declare that limit once at entry
-and exit. Populate either slot only from what the reviewer actually returned; a
-normalizer's guess is not source evidence. Leave direction empty when absent.
+Request reach and direction where the implementation permits them; a fixed findings array
+with no reporting fields has no such channel, a limit declared once at entry and exit. Either
+slot holds only what the reviewer returned, and direction stays empty when absent.

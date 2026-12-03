@@ -1,12 +1,13 @@
 # Codex CLI Adapter
 
-Use after `source=codex` is designated. Start a fresh codex session in the reviewed
-checkout through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`,
-following that skill's delegation rules; check `codex-run.sh -h` for the options it takes.
-Unless the user specifies otherwise, retain the review recipe's `gpt-6.2-astra` model
-and select effort by the diff: `high` for small mechanical work, `xhigh` for substantive
-work, `max` for the most demanding reviews. Record the actual setting. A child using
-the driving model remains a separate context, not a different-model comparison.
+Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
+through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`, following that
+skill's delegation rules (`codex-run.sh -h` lists its options). The model and effort the
+invocation does not designate come from `delegate-model.md` where the driving session's rules
+carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
+model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,
+`max` for the most demanding reviews. Record the actual setting. A child using the driving
+model is a separate context, not a different-model comparison.
 
 ## Request
 
@@ -16,12 +17,11 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
   resolved diff cut and head is the current repair landing.
 - Working-tree pointer: `git diff {captured_base}` plus each untracked file from
   `git status --porcelain --untracked-files=all`; ask the reviewer to read those files.
-- Changed-file list and the current design-intent bundle from Phase 0: repository
-  pointers, constituted decisions and their basis, declared authority order or its
-  absence, and mission pointer or the recorded absence of a declared goal.
-- The Source Interface's asks, and its output using findings and the labels
-  `VERDICT: approve | needs-attention`, `EXERCISED:`, and `DIRECTION:`.
-  Convey the mission-based severity calibration.
+- Changed-file list and Phase 0's current design-intent bundle: repository pointers,
+  constituted decisions and their basis, declared authority order or its absence, and mission
+  pointer or the recorded absence of a declared goal.
+- The Source Interface's asks and output, with the labels `VERDICT: approve |
+  needs-attention`, `EXERCISED:`, and `DIRECTION:`, and the mission-based severity calibration.
 
 ## Execution and collection
 
@@ -29,29 +29,29 @@ Run through the host's supervised/background execution facility and wait for its
 completion signal. This command is the ordinary prompt-based route:
 
 ```bash
-codex-run.sh -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
+codex-run.sh --no-subagents -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
   -o "$review_dir/review.txt" "$review_dir/prompt.txt" \
   > "$review_dir/stdout.txt" 2> "$review_dir/stderr.txt"
 review_status=$?
 printf '%s\n' "$review_status" > "$review_dir/status.txt"
 ```
 
-Set `review_model` and `review_effort` as above before launch. If the installed
-CLI/model does not support that selection, report the limitation rather than
-silently substituting. Keep the captured revisions locally available.
-A child unable to read a revision
-or the required files has not completed the requested review.
+Set `review_model` and `review_effort` as above before launch; where the installed CLI or
+model does not support that selection, report the limitation rather than substitute. Keep
+the captured revisions locally available: a child unable to read a revision or the required
+files has not completed the requested review.
 
-The review is the session's final message, which the wrapper writes to `review.txt`;
-the wrapper propagates codex's exit status. Read the child exit code from `status.txt`:
-a nonzero exit or a missing or empty `review.txt` is not a successful review. Read the
-review verbatim as an LLM, checking that it actually contains a review verdict on the
-requested surface. Read **all** stderr on every outcome, including success; state when
-it was empty. Where the outcome is unclear, the session's rollout file — located by the
-`session id: <uuid>` line on stderr as `${CODEX_HOME:-~/.codex}/sessions/**/rollout-*-<uuid>.jsonl` — holds
-its full event record. Capture the results before removing the temporary directory;
-the rollout file stays in codex's own session store, which is the user's to remove. A
-terminal failure follows Phase 1's no-review path.
+The wrapper writes the session's final message, the review, to `review.txt` and propagates
+codex's exit status: a nonzero exit in `status.txt`, or a missing or empty `review.txt`, is
+not a successful review. Read the review verbatim as an LLM, checking that it contains a
+verdict on the requested surface, and read **all** stderr on every outcome, stating when it was
+empty. On every outcome, locate the rollout file from stderr's `session id: <uuid>` line with
+`find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds the
+full event record where the outcome is unclear. Put on the round's `Call:` line the
+`payload.multi_agent_version` of its last line whose `type` is `"turn_context"`, or "unread" wherever that value cannot be read; it does not bear
+on the verdict. Capture the results before removing the temporary directory; the rollout file
+stays in codex's session store, the user's to remove. A terminal failure follows Phase 1's
+no-review path.
 
 When the user requests a curated review skill, read
 [Codex review options](codex-review-options.md). It changes the child review recipe,

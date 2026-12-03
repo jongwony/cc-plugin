@@ -13,15 +13,16 @@ continuity.**
 A plugin marketplace, layered by how often each layer changes: the one that
 changes least sits at the bottom and each more frequently changed one is
 composed on top of it — code (`scripts/`) at the bottom, procedure (`SKILL.md`,
-`agents/*.md`) above it, and data (`references/`, the manifests) on top:
+`agents/*.md`, `references/`) above it, and data (the manifests) on top:
 
 - `.claude-plugin/marketplace.json` — plugin list + source paths
 
 ## Revising a surface
 
-A `SKILL.md`, an `agents/*.md`, and this file are LLM-facing instruction
-surfaces. Changing one is a revision of a durable instruction layer, which is
-the moment `premise/instruction-authoring.md` governs — the premise layer the
+Changing anything `rules/instruction-surfaces.md` types as memory, skill or
+progressive disclosure — in the file that holds it or in code here that emits it
+— is a revision of a durable instruction layer, which is the moment
+`premise/instruction-authoring.md` governs — the premise layer the
 epistemic-protocols `route` plugin delivers, not a path in this repository; read
 it before drafting the change.
 

@@ -1,7 +1,8 @@
 {
   "name": "stint",
   "description": "A bounded delegation that needs a session of its own, or one you ask for: spawn a Stint, or stand up a monitor that wakes on an event, a clock, or its own rounds",
-  "version": "2.0.32",
+  "version": "2.6.4",
+  "types": "./types/index.d.ts",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

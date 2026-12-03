@@ -18,7 +18,7 @@ MANIFEST_URL="https://raw.githubusercontent.com/$REPO/main/.claude-plugin/market
 # Opt-in plugins the default installer leaves out: each drives a macOS-only
 # facility (pmset, Apple Notes, the macOS uninstall surface, an iOS/Android
 # device attach, a whisper.cpp paste daemon, a Ghostty split via osascript,
-# a second tailscaled LaunchAgent).
+# a second tailscaled).
 # Install one deliberately:
 #   claude plugin install <name>@cc-plugin
 # The plugin list itself comes from the manifest; this is the one

@@ -4,19 +4,15 @@
 # tailnet connections reach this Mac's localhost.
 set -euo pipefail
 
-LABEL=io.github.jongwony.tailnet-inbound
 BIN="$HOME/.local/tailnet-inbound/bin"
 STAGE="$BIN.staging"
 STATE="$HOME/Library/Application Support/tailnet-inbound"
 SOCK="$STATE/tailscaled.sock"
-PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
-DOMAIN="gui/$(id -u)"
-LOCK="${TMPDIR:-/tmp}/tailnet-inbound-$(id -u).lock"
 BUILT=0
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+running() { pgrep -f "$BIN/tailscaled" >/dev/null 2>&1; }
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {
@@ -71,99 +67,29 @@ ensure_current() {
   fi
 }
 
-busy() { echo "busy: another on/off is still running" >&2; exit 1; }
-
-# One on/off at a time. A lock whose PID is gone (or that got none within a minute) is stale.
-take_lock() {
-  local pid
-  if ! mkdir "$LOCK" 2>/dev/null; then
-    pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
-    if [ -n "$pid" ]; then
-      ! kill -0 "$pid" 2>/dev/null || busy
-    else
-      [ -n "$(find "$LOCK" -maxdepth 0 -mmin +1 2>/dev/null)" ] || busy
-    fi
-    rm -rf "$LOCK"
-    mkdir "$LOCK" 2>/dev/null || busy
-  fi
-  echo $$ > "$LOCK/pid"
-  trap 'rm -rf "$LOCK"' EXIT
-}
-
-write_plist() {
-  mkdir -p "$STATE" "$(dirname "$PLIST")"
-  cat > "$PLIST" <<PL
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>Label</key><string>$LABEL</string>
-  <key>ProgramArguments</key><array>
-    <string>$BIN/tailscaled</string>
-    <string>--tun=userspace-networking</string>
-    <string>--statedir=$STATE</string>
-    <string>--socket=$SOCK</string>
-    <string>--port=0</string>
-  </array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$STATE/tailscaled.log</string>
-  <key>StandardErrorPath</key><string>$STATE/tailscaled.log</string>
-</dict></plist>
-PL
-  plutil -lint "$PLIST" >/dev/null
-}
-
-wait_daemon() {
+stop() {
   local i
-  for i in $(seq 1 15); do
-    case "$(backend)" in ''|NoState) ;; *) return 0 ;; esac
+  pkill -f "$BIN/tailscaled" 2>/dev/null || true
+  for i in 1 2 3 4 5; do
+    running || return 0
     /bin/sleep 1
   done
-  echo "daemon did not answer on $SOCK" >&2
-  return 1
-}
-
-backend() {
-  ts status --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true
-}
-
-wait_unloaded() {
-  local i
-  for i in $(seq 1 10); do
-    loaded || return 0
-    /bin/sleep 1
-  done
-  return 1
-}
-
-# Off as the outcome of a failed on; off's own failure line stands when it cannot.
-fail_on() {
-  ( cmd_off ) && echo "on failed: left off" >&2
-  exit 1
 }
 
 cmd_on() {
   ensure_current
-  if loaded && [ "$BUILT" = 0 ]; then
-    wait_daemon || fail_on
-  else
-    write_plist
-    if loaded; then
-      launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-      wait_unloaded || fail_on
-    fi
-    if ! launchctl bootstrap "$DOMAIN" "$PLIST" || ! wait_daemon; then fail_on; fi
+  if running; then
+    [ "$BUILT" = 1 ] || return 0
+    stop
   fi
-  if [ "$(backend)" = "NeedsLogin" ]; then echo "needs login: bash \"$0\" login [hostname]" >&2; fi
+  mkdir -p "$STATE"
+  nohup "$BIN/tailscaled" --tun=userspace-networking --statedir="$STATE" --socket="$SOCK" --port=0 \
+    </dev/null >>"$STATE/tailscaled.log" 2>&1 &
+  disown
 }
 
-# Off holds across logins (plist removed); state stays, so the next on needs no login.
-cmd_off() {
-  if loaded; then
-    launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-    wait_unloaded || { rm -f "$PLIST"; echo "off failed: still loaded" >&2; exit 1; }
-  fi
-  rm -f "$PLIST"
+backend() {
+  ts status --json 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true
 }
 
 # An option the host left unsubstituted arrives as the literal ${user_config...}.
@@ -177,13 +103,7 @@ node_hostname() {
 
 cmd_status() {
   local have want
-  local st
-  if loaded; then
-    st="$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk -F' = ' '$1 ~ /^[[:space:]]*state$/ {print $2; exit}' || true)"
-    if [ "$st" = running ]; then echo "daemon:      running"; else echo "daemon:      loaded, not running (${st:-unknown})"; fi
-  else
-    echo "daemon:      off"
-  fi
+  echo "daemon:      $(running && echo running || echo off)"
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
@@ -191,7 +111,7 @@ cmd_status() {
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi
-  if loaded; then
+  if running; then
     ts status --json 2>/dev/null | python3 -c '
 import json, sys
 d = json.load(sys.stdin); s = d.get("Self") or {}
@@ -209,7 +129,7 @@ for p in (d.get("Peer") or {}).values():
 
 cmd_check() {
   local port="${1:-5900}" ip banner st
-  loaded || { echo "fail: daemon off" >&2; exit 1; }
+  running || { echo "fail: daemon off" >&2; exit 1; }
   st="$(backend)"
   [ "$st" = Running ] || { echo "fail: backend ${st:-unreachable}" >&2; exit 1; }
   ip="$(ts ip -4 2>/dev/null)" || { echo "fail: no tailnet address (backend $(backend))" >&2; exit 1; }
@@ -224,18 +144,16 @@ cmd_check() {
 
 case "${1:-status}" in
   toggle)
-    take_lock
-    if loaded; then cmd_off; echo STOPPED; else cmd_on; echo STARTED; fi ;;
-  on)     take_lock; cmd_on; echo STARTED ;;
-  off)    take_lock; cmd_off; echo STOPPED ;;
+    if running; then stop; echo STOPPED; else cmd_on; echo STARTED; fi ;;
+  on)     cmd_on; echo STARTED ;;
+  off)    stop; echo STOPPED ;;
   status) cmd_status ;;
   check)  cmd_check "${2:-}" ;;
   login)
-    loaded || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
+    running || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
     ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s ;;
   uninstall)
-    take_lock
-    cmd_off
+    stop
     rm -rf "$BIN" "$STAGE" "$STATE"
     rmdir "$(dirname "$BIN")" 2>/dev/null || true
     echo "removed; the node stays in the tailnet's admin console until deleted there" ;;

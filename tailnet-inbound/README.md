@@ -9,8 +9,8 @@ Tailscale.app이 한 tailnet에 붙어 있는 Mac을, 다른 tailnet의 기기�
 - 두 번째 `tailscaled`는 `go install`로 `~/.local/tailnet-inbound/bin`에 빌드합니다. PATH에 넣지 않으므로 앱의 `tailscale` CLI를 가리지 않습니다.
 - `--tun=userspace-networking`으로 돕니다. macOS에 라우트나 DNS를 더하지 않고, 앱 쪽 tailnet과 충돌하지 않습니다. 두 번째 tailnet 주소로 들어온 연결은 이 Mac의 localhost로 이어집니다.
 - **들어오는 접속만** 다룹니다. 이 Mac에서 두 번째 tailnet의 기기로 나가려면 SOCKS5 프록시(`--socks5-server`)를 따로 설정해야 하며, 이 플러그인은 하지 않습니다.
-- LaunchAgent로 돌기 때문에 macOS에 사용자가 로그인해 있을 때만 켜집니다. 재부팅 후 로그인 화면에 머물러 있으면 접속할 수 없습니다.
-- 끄면 LaunchAgent를 지우고 로그인 상태는 남깁니다. 다시 켤 때 로그인이 필요 없습니다.
+- `on`이 띄우는 백그라운드 프로세스로 돕니다. 로그아웃하거나 재부팅하면 멈추고, 스스로 다시 켜지지 않습니다. 상태줄 표시로 켜짐 여부를 보고 꺼져 있으면 토글로 켭니다.
+- 끄면 프로세스만 멈추고 로그인 상태는 남깁니다. 다시 켤 때 로그인이 필요 없습니다.
 - 백그라운드 자동 업데이트는 없습니다. 켤 때마다 빌드된 버전을 Tailscale.app CLI 버전(앱이 없으면 최신 `tailscale.com` 모듈)과 비교하고, 다르면 먼저 다시 빌드합니다. 빌드는 1분 안팎 걸리고, Go 캐시가 비어 있는 첫 빌드는 더 오래 걸립니다.
 
 ## 사전 준비
@@ -40,7 +40,7 @@ bash "$S" toggle        # STARTED / STOPPED
 bash "$S" login <hostname>  # 처음 켤 때: 출력된 URL을 브라우저에서 승인. 직접 부를 때는 설정한 hostname이 전달되지 않으니 인자로 줍니다
 bash "$S" status
 bash "$S" check 5900    # 자기 tailnet 주소로 5900에 접속해 응답 확인
-bash "$S" uninstall     # 바이너리, LaunchAgent, 로그인 상태 삭제
+bash "$S" uninstall     # 프로세스를 멈추고 바이너리와 로그인 상태 삭제
 ```
 
 접속은 `status`에 나오는 MagicDNS 이름(`<hostname>.<tailnet>.ts.net`)으로 합니다.

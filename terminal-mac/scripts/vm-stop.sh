@@ -4,8 +4,9 @@
 # when it comes up without focus), then `stop --force` if the guest has not stopped within 40 s.
 # Every call and wait is bounded: worst case 253 s.
 # Exit 0: stopped, or already stopped. Exit 2: not stopped. Exit 3: the guest was used while this
-# ran (last-use/<vm> changed), so it was not stopped; checked before the request, before the click
-# and before the force. exchange/ is not a use signal here: every `terminal-mac action`, this
+# ran (last-use/<vm> changed), so the remaining shutdown steps were skipped; checked before the
+# request, before the click and before the force. After the request that can leave the stop
+# pending, its dialog up and the state "stopping"; vm-up.sh and a later vm-stop.sh finish it. exchange/ is not a use signal here: every `terminal-mac action`, this
 # script's own probes included, changes it.
 # Usage: vm-stop.sh <vm> [--if-unchanged <mtime>]
 #   --if-unchanged: the last-use/<vm> mtime (epoch seconds) the caller judged idle.
@@ -38,7 +39,8 @@ s=$(state)
 case "$s" in
   stopped) echo "VM '$VM' is already stopped"; exit 0 ;;
   running|paused|stopping) ;;
-  *) echo "VM '$VM' state unreadable" >&2; exit 2 ;;
+  "") echo "VM '$VM' state unreadable" >&2; exit 2 ;;
+  *) echo "VM '$VM' is $s; not stopped" >&2; exit 2 ;;
 esac
 in_use && used
 if [ "$s" = paused ]; then

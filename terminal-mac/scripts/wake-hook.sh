@@ -42,9 +42,10 @@ export PATH="$PATH:$HOME/.local/bin"
 bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 state=$(bounded 5 terminal-mac status "$vm" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null)
 case "$state" in
-  running)   # a helper that does not answer (a login screen) is not woken by waiting: mark and go on
+  paused|stopped|stopping) "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1 ;;
+  ?*)   # running, or a state in passing: mark it used; a helper that does not answer (a login
+        # screen) is not woken by waiting
     STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
     mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$vm" ;;
-  paused|stopped|stopping) "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1 ;;
 esac
 exit 0

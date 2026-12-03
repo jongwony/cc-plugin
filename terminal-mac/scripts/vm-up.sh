@@ -1,11 +1,14 @@
 #!/bin/bash
-# Brings a terminal-mac guest up and waits until its guest helper answers: resumes a paused VM,
-# starts a stopped one (one that is stopping, once it has stopped), and polls `action status` until
-# Accessibility reads true. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
-# --show also brings the native VM window to the front once the guest is ready.
+# Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, boots again one that
+# is shutting down once it has stopped, and finishes through vm-stop.sh a stop left pending (state
+# "stopping" while the guest still answers) before booting it. Ready means the state reads running
+# and the guest helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
+# --show brings the native VM window to the front as soon as the VM runs, before the guest is ready
+# (a login screen is the person's to pass).
 # Usage: vm-up.sh <vm> [--show] [timeout-seconds, default 180]
 set -u
 export PATH="$PATH:$HOME/.local/bin"
+DIR="$(cd "$(dirname "$0")" && pwd)"
 usage() { echo "usage: vm-up.sh <vm> [--show] [timeout-seconds]" >&2; exit 64; }
 VM="${1:-}"; case "$VM" in ""|-*) usage ;; esac; shift
 SHOW=0; TIMEOUT=180
@@ -16,21 +19,30 @@ for a in "$@"; do
     *) TIMEOUT="$a" ;;
   esac
 done
-bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+t0=$(date +%s); deadline=$(( t0 + TIMEOUT ))
+left() { local l=$(( deadline - $(date +%s) )); [ "$l" -gt "${1:-5}" ] && l=${1:-5}; [ "$l" -gt 0 ] && echo "$l"; }
+late() { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
+bounded() { local s; s=$(left "$1") || late; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
 state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null; }
+helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; }
 STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
-t0=$(date +%s)
 [ -n "$(state)" ] || { echo "VM '$VM' state unreadable (missing VM, or the CLI did not answer)" >&2; exit 2; }
 { mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"; } || { echo "cannot write $STAMP_DIR/$VM" >&2; exit 2; }
-# Each probe gets 5 s: a guest that is not ready may never answer one. A second start or resume of
-# a guest already coming up returns without a second VM process.
-until bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
-  case "$(state)" in
-    paused)  bounded 30 terminal-mac resume "$VM" > /dev/null ;;
-    stopped) bounded 30 terminal-mac start "$VM" > /dev/null ;;
+shown=0; stopping_since=""
+# A second start or resume of a guest already coming up returns without a second VM process.
+while :; do
+  s=$(state)
+  case "$s" in
+    running)  [ "$SHOW" = 1 ] && [ "$shown" = 0 ] && { bounded 30 terminal-mac show "$VM" > /dev/null || { echo "could not show the window" >&2; exit 2; }; shown=1; }
+              helper_up && break ;;
+    paused)   bounded 30 terminal-mac resume "$VM" > /dev/null ;;
+    stopped)  bounded 30 terminal-mac start "$VM" > /dev/null ;;
+    stopping) [ -n "$stopping_since" ] || stopping_since=$(date +%s)
+              if [ $(( $(date +%s) - stopping_since )) -ge 10 ] && helper_up; then
+                bounded 260 "$DIR/vm-stop.sh" "$VM" > /dev/null 2>&1   # finish the pending stop, then boot
+              fi ;;
   esac
-  (( $(date +%s) - t0 >= TIMEOUT )) && { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
+  left 1 > /dev/null || late
   sleep 1
 done
-if (( SHOW )); then bounded 30 terminal-mac show "$VM" > /dev/null || { echo "could not show the window" >&2; exit 2; }; fi
 echo "VM '$VM' ready after $(( $(date +%s) - t0 ))s"

@@ -1,9 +1,7 @@
 #!/bin/bash
-# Shuts a terminal-mac guest down without a person: stop request; a click on the shutdown dialog's
-# default button, only on a 1280x800 guest and only for a dialog this run raised; then
-# `stop --force` if the guest has not stopped within 40 s. Worst case 275 s.
-# Exit 0: stopped. Exit 2: not stopped. Exit 3: last-use/<vm> changed while this ran, so the
-# remaining steps were skipped; after the request that leaves the stop pending (state "stopping").
+# Exit 0: stopped. Exit 2: not stopped (a guest this run resumed is paused again). Exit 3:
+# last-use/<vm> changed while this ran, so the remaining steps were skipped; its message says
+# whether the stop was left pending with the dialog up, or the shutdown was already under way.
 # Usage: vm-stop.sh <vm> [--if-unchanged <mtime>]   (mtime: the epoch seconds the caller judged idle)
 set -u
 export PATH="$PATH:$HOME/.local/bin"
@@ -23,20 +21,27 @@ bounded() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null; }
 state3() { local s i; for i in 1 2 3; do s=$(state); [ -n "$s" ] && break; done; echo "$s"; }
 helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; }
-default_display() {
-  local ls i n
+default_display() {   # the dialog's position below assumes the default 1280x800 display
+  local ls i=0 n
   ls=$(bounded 5 terminal-mac ls 2>/dev/null) || return 1
-  for i in 0 1 2 3 4 5 6 7; do
+  while :; do
     n=$(printf '%s' "$ls" | plutil -extract "$i.name" raw -o - - 2>/dev/null) || return 1
+    i=$((i + 1))
+    i0=$((i - 1))
     [ "$n" = "$VM" ] || continue
-    [ "$(printf '%s' "$ls" | plutil -extract "$i.width" raw -o - - 2>/dev/null)" = 1280 ] &&
-      [ "$(printf '%s' "$ls" | plutil -extract "$i.height" raw -o - - 2>/dev/null)" = 800 ]
+    [ "$(printf '%s' "$ls" | plutil -extract "$i0.width" raw -o - - 2>/dev/null)" = 1280 ] &&
+      [ "$(printf '%s' "$ls" | plutil -extract "$i0.height" raw -o - - 2>/dev/null)" = 800 ]
     return
   done
-  return 1
 }
 in_use() { [ "$(mtime)" != "$m0" ]; }
-used() { echo "VM '$VM' was used; not stopped (state: $(state))" >&2; exit 3; }
+phase="before the stop request"
+used() { echo "VM '$VM' was used $phase; not stopped (state: $(state))" >&2; exit 3; }
+was_paused=0
+fail() {   # exit 2, pausing again a guest this run resumed and left running
+  [ "$was_paused" = 1 ] && [ "$(state)" = running ] && bounded 30 terminal-mac pause "$VM" > /dev/null
+  echo "$1" >&2; exit 2
+}
 done_() { echo "VM '$VM' stopped after $(( $(date +%s) - t0 ))s$1"; exit 0; }
 wait_stopped() {   # up to $1 seconds
   local end=$(( $(date +%s) + $1 ))
@@ -50,8 +55,10 @@ case "$s" in
   "") echo "VM '$VM' state unreadable" >&2; exit 2 ;;
   *) echo "VM '$VM' is $s; not stopped" >&2; exit 2 ;;
 esac
+[ "$s" = stopping ] && phase="while its stop was pending (dialog up, or the shutdown under way)"
 in_use && used
 if [ "$s" = paused ]; then
+  was_paused=1
   bounded 30 terminal-mac resume "$VM" > /dev/null
   end=$(( $(date +%s) + 30 ))
   until helper_up || [ "$(date +%s)" -ge "$end" ]; do sleep 1; done
@@ -61,21 +68,25 @@ requested=0; request_failed=0
 if [ "$s" != stopping ]; then   # a stop already pending is not requested again, nor clicked
   in_use && used
   if bounded 30 terminal-mac stop "$VM" > /dev/null; then requested=1; else request_failed=1; fi
+  phase="after the stop request, which stays pending with its dialog up"
   sleep 2.5
 fi
 if [ "$requested" = 1 ] && [ "$(state)" = stopping ] && helper_up && default_display; then
   in_use && used
   bounded 5 terminal-mac action "$VM" click 640 307 > /dev/null   # the shutdown dialog's default button
+  phase="after the shutdown was confirmed; it goes on"
 fi
 wait_stopped 40 && done_ ""
 s2=$(state3)
 case "$s2" in
+  stopped) done_ "" ;;
   stopping) ;;
-  running) [ "$request_failed" = 1 ] || { echo "VM '$VM' is running again; not forced" >&2; exit 2; } ;;
-  *) echo "VM '$VM' is ${s2:-unreadable}; not forced" >&2; exit 2 ;;
+  running) [ "$request_failed" = 1 ] || fail "VM '$VM' is running again; not forced" ;;
+  *) fail "VM '$VM' is ${s2:-unreadable}; not forced" ;;
 esac
 in_use && used
 bounded 30 terminal-mac stop "$VM" --force > /dev/null
 wait_stopped 30 && done_ " (forced)"
-echo "VM '$VM' still $(state); inspect with: terminal-mac action $VM screenshot" >&2
+s3=$(state3); [ "$s3" = stopped ] && done_ " (forced)"
+echo "VM '$VM' still ${s3:-unreadable}; inspect with: terminal-mac action $VM screenshot" >&2
 exit 2

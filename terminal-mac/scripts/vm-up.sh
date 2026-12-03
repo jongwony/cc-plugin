@@ -2,8 +2,8 @@
 # Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, and boots again one
 # that is shutting down once it has stopped. Ready means the state reads running and the guest
 # helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
-# Exit 2 also when the guest is still "stopping" after 10 s: a stop is pending (its dialog up, or a
-# dialog cancelled, which the runtime still reads as stopping), and vm-stop.sh is what finishes it.
+# Exit 2 also when the guest is still "stopping" after 45 s, longer than a confirmed shutdown takes:
+# a stop is pending (its dialog up, or cancelled, which the runtime still reads as stopping).
 # --show brings the native VM window to the front as soon as the VM runs, before the guest is ready
 # (a login screen is the person's to pass).
 # Usage: vm-up.sh <vm> [--show] [timeout-seconds, default 180]
@@ -22,7 +22,7 @@ done
 t0=$(date +%s); deadline=$(( t0 + TIMEOUT ))
 left() { local l=$(( deadline - $(date +%s) )); [ "$l" -gt "${1:-5}" ] && l=${1:-5}; [ "$l" -gt 0 ] && echo "$l"; }
 late() { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
-bounded() { local s; s=$(left "$1") || late; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$s" "$@"; }
+bounded() { local s; s=$(left "$1") || return 124; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$s" "$@"; }
 state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null; }
 helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; }
 STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
@@ -39,8 +39,8 @@ while :; do
     paused)   stopping_since=""; bounded 30 terminal-mac resume "$VM" > /dev/null ;;
     stopped)  stopping_since=""; bounded 30 terminal-mac start "$VM" > /dev/null ;;
     stopping) [ -n "$stopping_since" ] || stopping_since=$(date +%s)
-              if [ $(( $(date +%s) - stopping_since )) -ge 10 ]; then
-                echo "VM '$VM' has a stop pending: finish it with vm-stop.sh, then wake it again" >&2; exit 2
+              if [ $(( $(date +%s) - stopping_since )) -ge 45 ]; then
+                echo "VM '$VM' has a stop pending (still stopping after 45 s)" >&2; exit 2
               fi ;;
   esac
   left 1 > /dev/null || late

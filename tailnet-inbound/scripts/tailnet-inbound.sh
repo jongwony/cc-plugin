@@ -75,6 +75,10 @@ stop() {
     /bin/sleep 1
   done
   pkill -KILL -f "$BIN/tailscaled" 2>/dev/null || true
+  for i in 1 2 3; do
+    running || return 0
+    /bin/sleep 1
+  done
 }
 
 cmd_on() {
@@ -95,7 +99,7 @@ backend() {
 
 # An option the host left unsubstituted arrives as the literal ${user_config...}.
 node_hostname() {
-  local h="${1:-${TAILNET_INBOUND_HOSTNAME:-}}"
+  local h="${1:-}"
   case "$h" in
     ''|'${'*) h="$(scutil --get LocalHostName 2>/dev/null || hostname -s)-inbound" ;;
   esac

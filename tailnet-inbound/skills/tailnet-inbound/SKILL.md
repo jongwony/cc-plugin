@@ -7,7 +7,7 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 ## Prerequisites
 
-- macOS, with Tailscale.app (standalone) in `/Applications`; its CLI version is the version the second one is built at.
+- macOS. Tailscale.app (standalone) in `/Applications`, when present, is the version source: its CLI version is the version the second one is built at; without it, `on` builds the latest `tailscale.com` module.
 - Go (`brew install go`), with the default `GOTOOLCHAIN=auto` and network access: `tailscale.com` may need a newer Go than the one installed, which Go then fetches.
 - python3 (Command Line Tools: `xcode-select --install`).
 
@@ -29,5 +29,5 @@ All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`.
   - `warning: version check skipped`: no target version was found, so it runs the existing build.
   - `no version to build`: neither Tailscale.app nor Go gives a version, and nothing is built yet.
 - **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`), which dials the node's own tailnet address and needs the service to speak first: VNC on 5900 does, HTTP does not. `daemon: off` when no `on` was just run → it is toggled off. Backend `NeedsLogin` → login below. `check` fails with `backend <state>` → the node is not running on its tailnet (`NeedsLogin` → login below). `check` ok while the device still fails → the device side: its Tailscale on, on the second tailnet's account, online in `status`'s peer list, and allowed by the second tailnet's ACL to reach this Mac on that port. Around any change, read `status` before and after: its `app tailnet:` line must read the same after (there is no such line when Tailscale.app is absent).
-- **Login** (first on, key expiry, `NeedsLogin`) → `TAILNET_INBOUND_HOSTNAME='${user_config.hostname}'` before `login`, run as a background Bash; read the `https://login.tailscale.com/a/…` URL from its output and hand it to the user, whose approval in the browser completes it. Key expiry shows in `status`; disabling it in the admin console is the user's.
+- **Login** (first on, key expiry, `NeedsLogin`) → `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh" login '${user_config.hostname}'`, run as a background Bash; read the `https://login.tailscale.com/a/…` URL from its output and hand it to the user, whose approval in the browser completes it. Key expiry shows in `status`; disabling it in the admin console is the user's.
 - **Remove** → `uninstall`. The node stays in the tailnet's admin console until the user deletes it there.

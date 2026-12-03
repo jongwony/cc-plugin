@@ -97,6 +97,7 @@ cmd_on() {
   loaded && return 0
   ensure_current
   mkdir -p "$STATE"
+  mv -f "$STATE/tailscaled.log" "$STATE/tailscaled.log.1" 2>/dev/null || true
   write_job_plist
   launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || { echo "on failed: launchctl bootstrap" >&2; exit 1; }
 }
@@ -141,8 +142,9 @@ import json, sys
 d = json.load(sys.stdin); s = d.get("Self") or {}
 print("backend:    ", d.get("BackendState"))
 print("tailnet:    ", (d.get("CurrentTailnet") or {}).get("Name"))
-if s.get("DNSName"):
-    print("self:       ", s["DNSName"].rstrip("."), (s.get("TailscaleIPs") or [""])[0], "keyExpiry", s.get("KeyExpiry"))
+ips = s.get("TailscaleIPs") or []
+if s.get("DNSName") or ips:
+    print("self:       ", (s.get("DNSName") or "").rstrip(".") or "-", ips[0] if ips else "-", "keyExpiry", s.get("KeyExpiry"))
 for p in (d.get("Peer") or {}).values():
     print("  peer:     ", p["DNSName"].rstrip("."), (p.get("TailscaleIPs") or [""])[0], "online" if p.get("Online") else "offline")
 ' 2>/dev/null || echo "backend:     unreachable"

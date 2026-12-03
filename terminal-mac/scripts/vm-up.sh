@@ -15,16 +15,17 @@ for a in "$@"; do
     *) TIMEOUT="$a" ;;
   esac
 done
-STAMP_DIR="$HOME/Library/Application Support/terminal-mac/last-use"
+STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
 mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"
+bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 t0=$(date +%s)
-state=$(terminal-mac status "$VM" 2>/dev/null)
-case "$state" in
-  *'"paused"'*)  terminal-mac resume "$VM" > /dev/null ;;
-  *'"stopped"'*) terminal-mac start "$VM" > /dev/null ;;
+# A second start or resume of a guest already coming up returns without a second VM process.
+case "$(bounded 5 terminal-mac status "$VM" 2>/dev/null)" in
+  *'"paused"'*)  bounded 30 terminal-mac resume "$VM" > /dev/null ;;
+  *'"stopped"'*) bounded 30 terminal-mac start "$VM" > /dev/null ;;
 esac
 # Each probe gets 5 s: a guest that is not ready may never answer one.
-until perl -e 'alarm shift; exec @ARGV' 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
+until bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
   (( $(date +%s) - t0 >= TIMEOUT )) && { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
   sleep 1
 done

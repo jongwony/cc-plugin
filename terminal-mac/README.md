@@ -1,17 +1,12 @@
 # terminal-mac
 
-Lifecycle for [terminal-mac](https://github.com/govijr/terminal-mac) guest VMs in Claude Code.
+Lifecycle for [terminal-mac](https://github.com/govijr/terminal-mac) guest VMs in Claude Code: a guest wakes when a session's MCP tools use it, the session pauses it when done, and `vm-stop.sh` shuts it down without a person.
 
-```
-MCP call ──▶ PreToolUse hook ──▶ paused/stopped? ──▶ vm-up.sh (resume 0.3 s · boot ~15 s)
-                              └─▶ marks last-use/<vm>
-work ends ──▶ terminal-mac pause <vm>
-idle long ──▶ (an idle watcher) vm-stop.sh <vm>
+```bash
+claude plugin install terminal-mac@cc-plugin   # not part of the bulk installer: needs the terminal-mac CLI
 ```
 
-- `scripts/vm-up.sh <vm> [--show]` — resume or start, wait until the guest helper answers, optionally bring the window to the front.
-- `scripts/vm-stop.sh <vm>` — shut the guest down through its Apple menu, without a person.
-- `scripts/wake-hook.sh` — the hook: finds the VM from the session's `terminal-mac mcp <vm>` process.
-- `~/Library/Application Support/terminal-mac/last-use/<vm>` — last-use time, for an idle watcher.
-
-Requires the `terminal-mac` CLI and its MCP server registered as `terminal-mac`. `vm-stop.sh` clicks fixed points on the default 1280x800 guest display.
+- `scripts/vm-up.sh <vm> [--show]` — resume or start, wait until the guest helper answers, mark the guest used; `--show` brings the window to the front. A resume takes about 0.3 s, a boot about 15 s.
+- `scripts/vm-stop.sh <vm> [--if-unchanged <mtime>]` — request the stop and confirm the guest's shutdown dialog with Return.
+- `scripts/wake-hook.sh` — the PreToolUse hook on `mcp__terminal-mac__*`.
+- `last-use/<vm>` under the terminal-mac data directory — the last-use time an idle watcher reads. A watcher outside Claude Code calls the scripts from the marketplace checkout, `~/.claude/plugins/marketplaces/cc-plugin/terminal-mac/scripts/`.

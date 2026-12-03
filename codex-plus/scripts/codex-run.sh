@@ -65,10 +65,7 @@ Options:
                          it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
                          (default: workspace-write, which this wrapper always
-                         runs with network access enabled, and which already
-                         applies edits unattended — `codex exec` is headless, so
-                         there is no approval step to opt out of and no
-                         --ask-for-approval to set). read-only runs with network
+                         runs with network access enabled). read-only runs with network
                          access through the permission profile
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network

@@ -25,9 +25,8 @@ readonly DEFAULT_MODEL="gpt-6.2-astra"
 # `none` rung — passing one is codex's error to report, not this script's to
 # pre-empt.
 readonly DEFAULT_EFFORT="medium"
-# Every sandbox short of danger-full-access runs with the network on: see
-# network_args below. A run whose prompt declares a reading role asks for
-# read-only (skills/codex/SKILL.md); every other run gets this default.
+# Every sandbox short of danger-full-access runs with the network on: see the
+# sandbox_mode block below.
 readonly DEFAULT_SANDBOX="workspace-write"
 # The permission profile a read-only run goes through. read-only's network
 # switch is a profile's, not a sandbox_mode table's.
@@ -69,11 +68,11 @@ Options:
                          runs with network access enabled, and which already
                          applies edits unattended — `codex exec` is headless, so
                          there is no approval step to opt out of and no
-                         --ask-for-approval to set). read-only blocks every write
-                         and also runs with network access, through the
-                         permission profile codex_plus_read_only; codex's
-                         stderr line `sandbox: read-only (network access
-                         enabled)` confirms it
+                         --ask-for-approval to set). read-only runs with network
+                         access through the permission profile
+                         codex_plus_read_only, with approval_policy never;
+                         codex's stderr line `sandbox: read-only (network
+                         access enabled)` shows it
   -C, --cwd DIR          Working directory for codex. Pass it again when
                          resuming: `codex exec resume` has no --cd of its own,
                          so this script cd's there before handing off
@@ -84,7 +83,7 @@ Options:
                          turn runs on this script's fallback (gpt-6.2-astra,
                          medium). Pass -s again too: a resumed turn runs under
                          the -s given now (default workspace-write, as for a new
-                         session), never the sandbox_mode of the codex config
+                         session), passed as the sandbox_mode config key
   -o, --output-last-message FILE
                          Also write codex's final message to FILE (deterministic
                          capture, decoupled from stdout banner noise)
@@ -186,17 +185,22 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 # the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
-# The mode and the network are separate switches, and each mode keeps its own:
-# workspace-write in the sandbox_workspace_write table, read-only only in a
-# permission profile extending :read-only. Both halves of the branch below
-# pass these, so no -s quietly means "but still no network".
-network_args=()
+# Set before the branch, for both halves of it. sandbox_mode goes in every
+# mode: `codex exec resume` has no --sandbox, and a codex CLI without permission
+# profiles falls back to it on a read-only run; it leaves the read-only profile
+# in force. The mode and the network are separate switches, and each mode keeps
+# its own: workspace-write in the sandbox_workspace_write table, read-only only
+# in a permission profile extending :read-only — so no -s quietly means "but
+# still no network". approval_policy=never on read-only: under a codex config's
+# on-request, the model can ask to run a command outside the sandbox.
+CODEX_ARGS+=(--config "sandbox_mode=\"$SANDBOX\"")
 case "$SANDBOX" in
-  workspace-write) network_args=(--config "sandbox_workspace_write.network_access=true") ;;
-  read-only) network_args=(
+  workspace-write) CODEX_ARGS+=(--config "sandbox_workspace_write.network_access=true") ;;
+  read-only) CODEX_ARGS+=(
       --config "default_permissions=\"$READ_ONLY_PROFILE\""
       --config "permissions.$READ_ONLY_PROFILE.extends=\":read-only\""
-      --config "permissions.$READ_ONLY_PROFILE.network.enabled=true") ;;
+      --config "permissions.$READ_ONLY_PROFILE.network.enabled=true"
+      --config "approval_policy=\"never\"") ;;
 esac
 if [[ -n "$SESSION_ID" ]]; then
   # A resumed turn does NOT inherit the session's model or effort. codex reads
@@ -210,12 +214,6 @@ if [[ -n "$SESSION_ID" ]]; then
   # The caller must pass -m/-r again to stay on the same model, exactly as with
   # -C below; this script keeps no memory of a session it did not start.
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
-  # `codex exec resume` has no --sandbox (it exits 2 on it), but it takes the
-  # sandbox_mode config key like the two above. Without it the resumed turn runs
-  # under the codex config's sandbox_mode, whatever -s was given. The key
-  # leaves the read-only profile in force.
-  CODEX_ARGS+=(--config "sandbox_mode=\"$SANDBOX\"")
-  CODEX_ARGS+=(${network_args[@]+"${network_args[@]}"})
   # -C is ignored for a different reason: `codex exec resume` has no --cd, so a
   # resumed turn runs in whatever cwd it inherits — not the session's original
   # directory. Restore the scope here; otherwise every pointer in the prompt
@@ -227,9 +225,8 @@ if [[ -n "$SESSION_ID" ]]; then
 else
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
   # --sandbox overrides default_permissions, so read-only reaches codex through
-  # its profile alone.
+  # its profile and the sandbox_mode key alone.
   [[ "$SANDBOX" != "read-only" ]] && CODEX_ARGS+=(--sandbox "$SANDBOX")
-  CODEX_ARGS+=(${network_args[@]+"${network_args[@]}"})
   [[ -n "$CWD" ]] && CODEX_ARGS+=(-C "$CWD")
 fi
 

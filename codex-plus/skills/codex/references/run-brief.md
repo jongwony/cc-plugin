@@ -15,9 +15,9 @@ a decision, an execution, an end-to-end check — and holds what the prompt owes
 - Every prompt names the role codex acts in, taken from what the request actually
   asks for. A request for a judgment on a decision names a **reviewing** role:
   codex says what it thinks of the decision and does not implement it.
-- Write the role down rather than leaving it to be inferred from the prompt's
-  shape: it also sets the sandbox. A role that only reads — a reviewing role
-  among them — runs with `-s read-only` (the codex skill's Running a Task).
+- The default sandbox permits writes, so the declared role is what keeps a
+  reviewing run from editing. Write the role down rather than leaving it to be
+  inferred from the prompt's shape.
 
 ## Carry the decision when the run judges one
 

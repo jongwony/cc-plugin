@@ -65,8 +65,8 @@ Options:
                          it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
                          (default: workspace-write, which this wrapper always
-                         runs with network access enabled). read-only runs with network
-                         access through the permission profile
+                         runs with network access enabled). read-only runs
+                         with network access through the permission profile
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network
                          access enabled)` shows it
@@ -183,12 +183,12 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 # Set before the branch, for both halves of it. sandbox_mode goes in every
-# mode: `codex exec resume` has no --sandbox. `-c sandbox_mode` does not
-# override default_permissions, so a read-only run keeps its profile. The mode
-# and the network are separate switches, and each mode keeps
-# its own: workspace-write in the sandbox_workspace_write table, read-only only
-# in a permission profile extending :read-only — so no -s quietly means "but
-# still no network". approval_policy=never on read-only: under a codex config's
+# mode: `codex exec resume` has no --sandbox. Among this wrapper's own -c
+# overrides, default_permissions wins over sandbox_mode, so a read-only run
+# keeps its profile. The mode and the network are separate switches, and each
+# mode keeps its own: workspace-write in the sandbox_workspace_write table,
+# read-only only in a permission profile extending :read-only — so no -s
+# quietly means "but still no network". approval_policy=never on read-only: under a codex config's
 # on-request, the model can ask to run a command outside the sandbox.
 CODEX_ARGS+=(--config "sandbox_mode=\"$SANDBOX\"")
 case "$SANDBOX" in

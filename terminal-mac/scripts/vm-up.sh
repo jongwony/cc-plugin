@@ -1,7 +1,7 @@
 #!/bin/bash
 # Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, boots again one that
-# is shutting down once it has stopped, and finishes through vm-stop.sh a stop left pending (state
-# "stopping" while the guest still answers) before booting it. Ready means the state reads running
+# is shutting down once it has stopped, and finishes through vm-stop.sh a stop left pending (still
+# "stopping" after 10 s) before booting it, so a use arriving mid-shutdown costs a reboot. Ready means the state reads running
 # and the guest helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
 # --show brings the native VM window to the front as soon as the VM runs, before the guest is ready
 # (a login screen is the person's to pass).
@@ -22,13 +22,13 @@ done
 t0=$(date +%s); deadline=$(( t0 + TIMEOUT ))
 left() { local l=$(( deadline - $(date +%s) )); [ "$l" -gt "${1:-5}" ] && l=${1:-5}; [ "$l" -gt 0 ] && echo "$l"; }
 late() { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }
-bounded() { local s; s=$(left "$1") || late; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
+bounded() { local s; s=$(left "$1") || late; shift; perl -e 'alarm shift; exec @ARGV or exit 127' "$s" "$@"; }
 state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null; }
 helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; }
 STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
 [ -n "$(state)" ] || { echo "VM '$VM' state unreadable (missing VM, or the CLI did not answer)" >&2; exit 2; }
 { mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"; } || { echo "cannot write $STAMP_DIR/$VM" >&2; exit 2; }
-shown=0; stopping_since=""
+shown=0; stopping_since=""; finished=0
 # A second start or resume of a guest already coming up returns without a second VM process.
 while :; do
   s=$(state)
@@ -38,8 +38,11 @@ while :; do
     paused)   bounded 30 terminal-mac resume "$VM" > /dev/null ;;
     stopped)  bounded 30 terminal-mac start "$VM" > /dev/null ;;
     stopping) [ -n "$stopping_since" ] || stopping_since=$(date +%s)
-              if [ $(( $(date +%s) - stopping_since )) -ge 10 ] && helper_up; then
-                bounded 260 "$DIR/vm-stop.sh" "$VM" > /dev/null 2>&1   # finish the pending stop, then boot
+              # Still stopping after 10 s: a stop left pending. Finish it once (click, or force
+              # without a helper), then boot.
+              if [ "$finished" = 0 ] && [ $(( $(date +%s) - stopping_since )) -ge 10 ]; then
+                finished=1
+                bounded 260 "$DIR/vm-stop.sh" "$VM" > /dev/null 2>&1
               fi ;;
   esac
   left 1 > /dev/null || late

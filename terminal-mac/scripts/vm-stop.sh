@@ -24,7 +24,7 @@ case $# in
   *) usage ;;
 esac
 t0=$(date +%s)
-bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+bounded() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null; }
 helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; }
 in_use() { [ "$(mtime "$STAMP")" != "$m0" ]; }
@@ -51,6 +51,7 @@ if [ "$s" = paused ]; then
   s=$(state)
 fi
 if [ "$s" != stopping ]; then   # a stop already pending (its dialog still up) is not requested again
+  in_use && used
   bounded 30 terminal-mac stop "$VM" > /dev/null || echo "[vm-stop] stop request failed; going on to the force" >&2
   sleep 2.5
 fi

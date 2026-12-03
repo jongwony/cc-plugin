@@ -38,7 +38,8 @@ in_use() { [ "$(mtime)" != "$m0" ]; }
 phase="before the stop request"
 used() { echo "VM '$VM' was used $phase; not stopped (state: $(state))" >&2; exit 3; }
 was_paused=0
-fail() {   # exit 2, pausing again a guest this run resumed and left running
+fail() {   # exit 2, pausing again a guest this run resumed and left running, unless it is in use
+  in_use && used
   [ "$was_paused" = 1 ] && [ "$(state)" = running ] && bounded 30 terminal-mac pause "$VM" > /dev/null
   echo "$1" >&2; exit 2
 }
@@ -67,14 +68,17 @@ fi
 requested=0; request_failed=0
 if [ "$s" != stopping ]; then   # a stop already pending is not requested again, nor clicked
   in_use && used
-  if bounded 30 terminal-mac stop "$VM" > /dev/null; then requested=1; else request_failed=1; fi
-  phase="after the stop request, which stays pending with its dialog up"
+  if bounded 30 terminal-mac stop "$VM" > /dev/null; then
+    requested=1; phase="after the stop request, which stays pending with its dialog up"
+  else
+    request_failed=1; phase="after a stop request that failed"
+  fi
   sleep 2.5
 fi
 if [ "$requested" = 1 ] && [ "$(state)" = stopping ] && helper_up && default_display; then
   in_use && used
-  bounded 5 terminal-mac action "$VM" click 640 307 > /dev/null   # the shutdown dialog's default button
-  phase="after the shutdown was confirmed; it goes on"
+  bounded 5 terminal-mac action "$VM" click 640 307 > /dev/null &&   # the shutdown dialog's default button
+    phase="after its shutdown dialog was clicked; the shutdown may go on"
 fi
 wait_stopped 40 && done_ ""
 s2=$(state3)
@@ -88,5 +92,4 @@ in_use && used
 bounded 30 terminal-mac stop "$VM" --force > /dev/null
 wait_stopped 30 && done_ " (forced)"
 s3=$(state3); [ "$s3" = stopped ] && done_ " (forced)"
-echo "VM '$VM' still ${s3:-unreadable}; inspect with: terminal-mac action $VM screenshot" >&2
-exit 2
+fail "VM '$VM' still ${s3:-unreadable}; inspect with: terminal-mac action $VM screenshot"

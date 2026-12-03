@@ -32,7 +32,7 @@ vm_of() {   # the argument after the `mcp` subcommand, or the CLI's default
 }
 pid=$PPID; vms=""; kid=""
 for _ in 1 2 3 4; do
-  [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null || exit 0
+  [ -n "$pid" ] && [ "$pid" -gt 1 ] 2>/dev/null || break
   for c in $(servers "$pid"); do
     v=$(vm_of "$c"); [ -n "$v" ] && { vms="$vms$v"$'\n'; kid=$c; }
   done
@@ -42,12 +42,15 @@ for _ in 1 2 3 4; do
   comm=$(ps -o comm= -p "$pid" 2>/dev/null)
   case "${comm##*/}" in
     sh|bash|zsh|dash|env|-sh|-bash|-zsh) ;;
-    *) exit 0 ;;
+    *) break ;;
   esac
   pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
 done
 vms=$(printf '%s' "$vms" | sort -u)
-[ -n "$vms" ] || exit 0
+if [ -z "$vms" ]; then
+  [ "$tool" = mcp__terminal-mac__status ] && exit 0
+  say "no terminal-mac MCP server found under this session (one started through a wrapper is not recognised); the guest was neither woken nor marked used: run the plugin's vm-up.sh for it"
+fi
 bin=$(ps -o comm= -p "$kid" 2>/dev/null)
 case "$bin" in /*) export PATH="$(dirname "$bin"):$PATH" ;; esac
 export PATH="$PATH:$HOME/.local/bin"
@@ -59,6 +62,7 @@ if [ "$(printf '%s\n' "$vms" | grep -c .)" -gt 1 ]; then
   say "several terminal-mac servers ($(echo $vms)); marked them used${failed:+ except$failed (stamp not writable)} but woke none: run the plugin's vm-up.sh for the guest this call needs"
 fi
 vm=$vms
+[ "$tool" = mcp__terminal-mac__status ] || touch "$STAMP_DIR/$vm" 2>/dev/null || nostamp=1   # before any probe
 state=$(perl -e 'alarm shift; exec @ARGV or exit 127' 5 terminal-mac status "$vm" 2>/dev/null | plutil -extract state raw -o - - 2>/dev/null)
 STOPPING="VM $vm is stopping: a shutdown is under way, or a stop is pending with its shutdown dialog up, and this call may land on that dialog. Tell the user; run the plugin's vm-stop.sh $vm only when the user asked for the guest to be stopped"
 if [ "$tool" = mcp__terminal-mac__status ]; then
@@ -68,10 +72,10 @@ if [ "$tool" = mcp__terminal-mac__status ]; then
     *) say "VM $vm is $state; any other terminal-mac tool wakes it" ;;
   esac
 fi
-touch "$STAMP_DIR/$vm" 2>/dev/null || nostamp=1
+NOSTAMP="could not write $STAMP_DIR/$vm: an idle watcher will not see this use"
 case "$state" in
-  running)  [ -z "${nostamp:-}" ] || say "could not write $STAMP_DIR/$vm: an idle watcher will not see this use" ;;
-  stopping) say "$STOPPING" ;;
+  running)  [ -z "${nostamp:-}" ] || say "$NOSTAMP" ;;
+  stopping) say "$STOPPING${nostamp:+. Also: $NOSTAMP}" ;;
   *) out=$("$DIR/vm-up.sh" "$vm" 90 2>&1) || say "could not wake VM $vm: $out" ;;
 esac
 exit 0

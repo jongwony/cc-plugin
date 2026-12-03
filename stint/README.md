@@ -93,8 +93,9 @@ stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
 ```
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
-(`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). A session with no Stint
-relation still shows the line, with `없음` and `0`.
+(`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). This session's row carries the
+name its registry row gives (`이 세션` without one), followed by `(main)` where it has no parent.
+A session with no Stint relation still shows the line, with `0` for each side.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
 folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,

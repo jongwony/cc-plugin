@@ -156,7 +156,37 @@ test('a session with no records still shows the band', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const ui = await $.ui.mount(BAND('terminal'))
-  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
+  expect((await ui.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 0 · ↓ children 0 (실행 0)')
+  await ui.unmount()
+})
+
+test('a session with no parent is drawn under its registry name as main, with 0 on each side', async ($, on) => {
+  mock.clock(on)
+  world(on, { ...registry(9, SELF, 'busy', 'session-main-none-to-zero') })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  expect((await ui.find({ type: 'Text', text: /↑/ }))?.text).toContain('↑ parent 0')
+  expect((await ui.find({ type: 'Text', text: /◆/ }))?.text).toContain('◆ session-main-none-to-zero (main)')
+  expect((await ui.find({ type: 'Text', text: /children/ }))?.text).toContain('children 0')
+  await ui.unmount()
+})
+
+test('a session with a parent is drawn under its registry name, not as main', async ($, on) => {
+  mock.clock(on)
+  world(on, {
+    ...edge(PARENT, SELF, 'stint::self'),
+    ...registry(9, SELF, 'busy', 'stint::self'),
+    ...registry(10, PARENT, 'busy', 'spawner'),
+  })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(BAND('terminal'))
+  await ui.press({ key: 'toggle' })
+  const row = (await ui.find({ type: 'Text', text: /◆/ }))?.text
+  expect(row).toContain('◆ stint::self')
+  expect(row).not.toContain('(main)')
   await ui.unmount()
 })
 
@@ -166,7 +196,7 @@ test('an edge recorded after session start shows on the next refresh', async ($,
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
   const before = await $.ui.mount(BAND('terminal'))
-  expect((await before.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 없음')
+  expect((await before.find({ type: 'Text', text: /↓ children/ }))?.text).toContain('↑ parent 0')
   await before.unmount()
 
   Object.assign(files, edge(PARENT, SELF, 'stint::self'), registry(10, PARENT, 'busy', 'spawner'))
@@ -389,7 +419,7 @@ test('an end the fleet does not show is not drawn: no registry row and no job di
   })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  expect(await shownLine($)).toContain('↑ parent 없음 · ↓ children 0 (실행 0)')
+  expect(await shownLine($)).toContain('↑ parent 0 · ↓ children 0 (실행 0)')
 })
 
 // The fleet lists a stopped job under its state.json name (a /rename lands there); the band
@@ -584,7 +614,7 @@ test('any band sweeps an edge whose child was removed, even between two other se
   expect(`${LINEAGE}/${PARENT}__${CHILD_A}.json` in files).toBe(false)
   expect(`${LINEAGE}/${PARENT}__${CHILD_B}.json` in files).toBe(true)
   expect(`${LINEAGE}/${PARENT}__${CHILD_C}.json` in files).toBe(true)
-  expect(await shownLine($)).toContain('↑ parent 없음 · ↓ children 0')
+  expect(await shownLine($)).toContain('↑ parent 0 · ↓ children 0')
 })
 
 test('a legacy edge is shown while its account job names the child, and never deleted', async ($, on) => {

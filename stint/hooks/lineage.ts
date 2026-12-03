@@ -13,7 +13,7 @@ export type Live = { status: string; name?: string }
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
-export const EMPTY: LineageView = { parent: null, children: [] }
+export const EMPTY: LineageView = { self: null, parent: null, children: [] }
 
 const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
 
@@ -131,9 +131,16 @@ export function buildView(
   }
   children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
   return {
+    self: live.get(self)?.name ?? null,
     parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live, jobNames),
     children,
   }
+}
+
+/** This session's row: its registry name, or `이 세션` without one; `(main)` follows where it has no parent. */
+export function selfLabel(view: LineageView): string {
+  const name = view.self ?? '이 세션'
+  return view.parent === null ? `${name} (main)` : name
 }
 
 export const isRunning = (n: LineageNode) => n.status !== 'stopped'
@@ -178,7 +185,7 @@ export function fit(text: string, width: number): string {
 }
 
 export function summary(view: LineageView): string {
-  const up = view.parent === null ? '없음' : view.parent.name
+  const up = view.parent === null ? '0' : view.parent.name
   const running = view.children.filter(isRunning).length
   return `↑ parent ${up} · ↓ children ${view.children.length} (실행 ${running})`
 }

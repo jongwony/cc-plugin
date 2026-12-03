@@ -34,9 +34,9 @@ The two seats run through the `codex-plus` (3.2.8 or later) and `agy-plus` plugi
   - a refuted premise, whichever answers lean on it and however many, is routed by what it changes: where it changes only an assessment — an endorsement's reason is refuted while the draft is right — the assessment is corrected; where the draft is wrong and the fix is factual, the draft is repaired; where the fix turns on the user's choice, it goes to the user as a choice that blocks closing, and the round is not `roundClear`;
   - a premise that cannot be verified goes to the user with the choice it bears on, without blocking closing;
   - a split that survives verification — two grounded positions recommending opposite options — gives the user the alternatives and the trade-off; the facilitator picks neither.
-- **Reviewer.** A point the reviewer raises on the decision draft or on a decision the user made is an objection whose source is the reviewer, and goes through Verify and Dispose as a seat's would. A point on a step the facilitator itself performed reopens that step, and the recheck's result replaces what the step produced. The reviewer reads the facilitator's context, so its agreement or silence is no check.
+- **Reviewer.** A point the reviewer raises on the decision draft or on a decision the user made is an objection whose source is the reviewer, and goes through Verify and Dispose as a seat's would. A point on a step the facilitator itself performed reopens that step, and what follows it runs again on the recheck's result. The reviewer reads the facilitator's context, so its agreement or silence is no check.
 - **Hand over.** Present the revised draft, what was applied and on what ground, and each item routed to the user with its reason and what verification found of its premises — the items, not the seats' raw answers; and any read a seat made beyond the files the brief allows, with what it reached and the kept output file that shows it; where a seat's runtime keeps no record of its reads, say so once for that seat in each hand over; and where the copy check finds that a copy which matched its source at dispatch no longer does, though neither the source nor the facilitator changed it, say that a seat changed it; and the reviewer, named beside each point it raised — a mark the exit keeps on each item it hands over. Where an item is routed to the user, stop for their answer. The user's decisions become the next brief's `Decision`s.
-- **Stop.** End where `stop` holds on the current brief, or where the user ends it, and hand over the `exit`. Each of these makes a new current brief at the moment it is decided, before `stop` is read, so the round that produced it does not stop on the old brief: an applied disposition that changes the draft's text, a factual repair, a copy changed after a brief that supplied it was dispatched, a user decision at Hand over, and new context bearing on the decision. The advisors then answer the draft as it now stands. Where the exit leaves items the user has not decided, it also gives each seat's raw-answer pointer — its raw files and its session id — for the user to open on demand.
+- **Stop.** End where `stop` holds on the current brief, or where the user ends it, and hand over the `exit`. Each of these makes a new current brief at the moment it is decided, before `stop` is read, so the round that produced it does not stop on the old brief: an applied disposition that changes the draft's text, a factual repair, a copy changed after a brief that supplied it was dispatched, a user decision at Hand over, and new context bearing on the decision. The advisors then answer the draft as it now stands. Where the exit leaves items the user has not decided, it also gives each seat's raw-answer pointer — its raw files and its session id, or that it has none yet — for the user to open on demand.
 - **Delta round.** Where `stop` does not hold, resume the same two sessions with a `DeltaBrief`.
 
 The Lean block holds within one round; what spans rounds reaches it as parameters and judgments. Across rounds the prose holds, and each item's latest disposition governs: an item routed to the user is carried into every later hand over, into each `DeltaBrief`'s open points and into the `exit` until the user settles it, a later verification refutes it, or a later verification confirms it and any repair it calls for is applied — a referral so settled is retired, not carried; a decided point goes to the seats as a `Decision`, not again as an open point.
@@ -132,7 +132,8 @@ axiom dispose : Session → Point → Disposition
     this round's verification of objection and endorsement premises. -/
 axiom keepsOpen : Session → Point → Bool
 
-/-- One round on one brief: the brief's number, each seat's answer, and the objections raised. -/
+/-- One round on one brief: the brief's number, each seat's answer, and the objections raised
+    while that brief is current, the reviewer's included. -/
 structure Round where
   brief      : Nat
   answers    : Seat → Option Answer
@@ -196,7 +197,8 @@ structure Exit where
   claim  : String
 
 /-- `openItems`: the items still open, as the prose carries them across rounds. `rawAt`: where
-    each seat's raw answers are kept — its raw files and its session id. The panel's claim is
+    each seat's raw answers are kept — its raw files and its session id, or that it has none yet.
+    The panel's claim is
     made only where the consult stopped; an exit the user called earlier says so instead. -/
 noncomputable def exit (s : Session) (current : Nat) (r : Round) (openItems : List ExitItem)
     (rawAt : Seat → String) : Exit :=

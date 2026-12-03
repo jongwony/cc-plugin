@@ -8,7 +8,13 @@ set -u
 export PATH="$HOME/.local/bin:$PATH"
 VM="${1:?vm name}"; shift
 SHOW=0; TIMEOUT=180
-for a in "$@"; do case "$a" in --show) SHOW=1 ;; *) TIMEOUT="$a" ;; esac; done
+for a in "$@"; do
+  case "$a" in
+    --show) SHOW=1 ;;
+    *[!0-9]*|"") echo "usage: vm-up.sh <vm> [--show] [timeout-seconds]" >&2; exit 64 ;;
+    *) TIMEOUT="$a" ;;
+  esac
+done
 STAMP_DIR="$HOME/Library/Application Support/terminal-mac/last-use"
 mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"
 t0=$(date +%s)

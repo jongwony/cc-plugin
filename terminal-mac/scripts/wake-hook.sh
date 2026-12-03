@@ -21,8 +21,8 @@ printf '%s' "$servers" | awk '{for (i = 1; i < NF; i++) if ($i == "mcp") { print
 while read -r bin vm; do
   export PATH="$(dirname "$bin"):$HOME/.local/bin:$PATH"
   case "$(terminal-mac status "$vm" 2>/dev/null)" in
-    *'"paused"'*|*'"stopped"'*) "$DIR/vm-up.sh" "$vm" > /dev/null 2>&1 ;;
-    *) touch "$STAMP_DIR/$vm" ;;
+    *'"paused"'*|*'"stopped"'*) "$DIR/vm-up.sh" "$vm" 60 > /dev/null 2>&1 ;;
+    *'"running"'*|*'"stopping"'*) touch "$STAMP_DIR/$vm" ;;
   esac
 done
 exit 0

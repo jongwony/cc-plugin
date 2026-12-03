@@ -1,7 +1,7 @@
 {
   "name": "terminal-mac",
   "description": "Lifecycle for terminal-mac guest VMs: the MCP tools wake a paused or stopped guest on use, the session pauses it when done, and a shutdown script turns it off",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

@@ -156,6 +156,11 @@
       "name": "api-cost",
       "source": "./api-cost",
       "description": "Links to the Anthropic, OpenAI and Gemini API cost and usage dashboards"
+    },
+    {
+      "name": "tailnet-inbound",
+      "source": "./tailnet-inbound",
+      "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate"
     }
   ]
 }

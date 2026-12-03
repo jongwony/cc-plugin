@@ -46,10 +46,11 @@ build() {
   (cd / && GOFLAGS= GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
     || { rm -rf "$STAGE"; return 1; }
   # tailscale last: built_version reads it, so an interrupted move reads as stale.
-  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" && rmdir "$STAGE"
+  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" || return 1
+  rmdir "$STAGE" 2>/dev/null || true
 }
 
-# Sets BUILT=1 when it rebuilt. A failed build leaves binaries and daemon as they were.
+# Sets BUILT=1 when it rebuilt. A failed build leaves the running daemon as it was.
 ensure_current() {
   local want have
   want="$(target_version)"
@@ -59,7 +60,7 @@ ensure_current() {
       echo "warning: version check skipped (no Tailscale.app version, no module lookup); running $have" >&2
       return 0
     fi
-    echo "no version to build: install Tailscale.app or Go" >&2
+    echo "no version to build: Tailscale.app's version unreadable, and no module lookup (app present, or offline, or Go missing)" >&2
     exit 2
   fi
   if [ "$have" != "$want" ]; then

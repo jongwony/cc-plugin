@@ -35,7 +35,7 @@ echo '{"hostname":"<name>"}' | claude plugin configure tailnet-inbound@cc-plugin
 Claude Code에서 `/tailnet-inbound:tailnet-inbound`로 켜고 끄거나, 스크립트를 직접 부릅니다.
 
 ```bash
-S="$HOME/.claude/plugins/cache/cc-plugin/tailnet-inbound/<version>/scripts/tailnet-inbound.sh"
+S="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/cc-plugin/tailnet-inbound/<version>/scripts/tailnet-inbound.sh"
 bash "$S" toggle        # STARTED / STOPPED
 bash "$S" login <hostname>  # 처음 켤 때: 출력된 URL을 브라우저에서 승인. 직접 부를 때는 설정한 hostname이 전달되지 않으니 인자로 줍니다
 bash "$S" status

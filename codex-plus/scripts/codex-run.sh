@@ -25,8 +25,8 @@ readonly DEFAULT_MODEL="gpt-6.2-astra"
 # `none` rung — passing one is codex's error to report, not this script's to
 # pre-empt.
 readonly DEFAULT_EFFORT="medium"
-# Every sandbox short of danger-full-access runs with the network on: see the
-# sandbox_mode block below.
+# Every sandbox runs with the network on: read-only and workspace-write through
+# the sandbox_mode block below.
 readonly DEFAULT_SANDBOX="workspace-write"
 # The permission profile a read-only run goes through. read-only's network
 # switch is a profile's, not a sandbox_mode table's.

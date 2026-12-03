@@ -186,8 +186,9 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 # Set before the branch, for both halves of it. sandbox_mode goes in every
-# mode: `codex exec resume` has no --sandbox. It leaves the read-only profile
-# in force. The mode and the network are separate switches, and each mode keeps
+# mode: `codex exec resume` has no --sandbox. `-c sandbox_mode` does not
+# override default_permissions, so a read-only run keeps its profile. The mode
+# and the network are separate switches, and each mode keeps
 # its own: workspace-write in the sandbox_workspace_write table, read-only only
 # in a permission profile extending :read-only — so no -s quietly means "but
 # still no network". approval_policy=never on read-only: under a codex config's

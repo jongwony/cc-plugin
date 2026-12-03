@@ -1,12 +1,8 @@
 #!/bin/bash
-# Shuts a terminal-mac guest down without a person: stop request, a click on the guest's shutdown
-# dialog (its default button at the centre of the 1280x800 display; Return does not reach the dialog
-# when it comes up without focus), then `stop --force` if the guest has not stopped within 40 s.
-# Every call and wait is bounded: worst case 253 s.
-# Exit 0: stopped, or already stopped. Exit 2: not stopped. Exit 3: the guest was used while this
-# ran (last-use/<vm> changed), so the remaining shutdown steps were skipped; checked before the
-# request, before the click and before the force. After the request that can leave the stop
-# pending, its dialog up and the state "stopping"; vm-up.sh and a later vm-stop.sh finish it. exchange/ is not a use signal here: every `terminal-mac action`, this
+# Shuts a terminal-mac guest (1280x800 display) down without a person: stop request, a click on the
+# shutdown dialog's default button, then `stop --force` if it has not stopped within 40 s. Worst case
+# 253 s. Exit 0: stopped. Exit 2: not stopped. Exit 3: last-use/<vm> changed, so the remaining steps
+# were skipped; after the request that leaves the stop pending. exchange/ is not a use signal here: every `terminal-mac action`, this
 # script's own probes included, changes it.
 # Usage: vm-stop.sh <vm> [--if-unchanged <mtime>]
 #   --if-unchanged: the last-use/<vm> mtime (epoch seconds) the caller judged idle.
@@ -55,12 +51,14 @@ if [ "$s" != stopping ]; then   # a stop already pending (its dialog still up) i
   bounded 30 terminal-mac stop "$VM" > /dev/null || echo "[vm-stop] stop request failed; going on to the force" >&2
   sleep 2.5
 fi
-if [ "$(state)" = stopping ] && helper_up; then
+if [ "$s" != stopping ] && [ "$(state)" = stopping ] && helper_up; then   # only a dialog this run raised
   in_use && used
   bounded 5 terminal-mac action "$VM" click 640 307 > /dev/null   # the shutdown dialog's default button
 fi
 wait_stopped 40 && done_ ""
 in_use && used
+s2=$(state)
+[ "$s2" = stopping ] || { echo "VM '$VM' is $s2, no longer stopping; not forced" >&2; exit 2; }
 bounded 30 terminal-mac stop "$VM" --force > /dev/null
 wait_stopped 30 && done_ " (forced)"
 echo "VM '$VM' still $(state); inspect with: terminal-mac action $VM screenshot" >&2

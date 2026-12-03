@@ -1,14 +1,14 @@
 #!/bin/bash
-# Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, boots again one that
-# is shutting down once it has stopped, and finishes through vm-stop.sh a stop left pending (still
-# "stopping" after 10 s) before booting it, so a use arriving mid-shutdown costs a reboot. Ready means the state reads running
-# and the guest helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
+# Brings a terminal-mac guest up: resumes a paused VM, starts a stopped one, and boots again one
+# that is shutting down once it has stopped. Ready means the state reads running and the guest
+# helper answers. Marks the VM used (last-use/<vm>), the clock an idle watcher reads.
+# Exit 2 also when a stop is pending (still "stopping" after 10 s with the helper answering): its
+# shutdown dialog is up, and finishing or cancelling it is the caller's call.
 # --show brings the native VM window to the front as soon as the VM runs, before the guest is ready
 # (a login screen is the person's to pass).
 # Usage: vm-up.sh <vm> [--show] [timeout-seconds, default 180]
 set -u
 export PATH="$PATH:$HOME/.local/bin"
-DIR="$(cd "$(dirname "$0")" && pwd)"
 usage() { echo "usage: vm-up.sh <vm> [--show] [timeout-seconds]" >&2; exit 64; }
 VM="${1:-}"; case "$VM" in ""|-*) usage ;; esac; shift
 SHOW=0; TIMEOUT=180
@@ -28,21 +28,19 @@ helper_up() { bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '
 STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
 [ -n "$(state)" ] || { echo "VM '$VM' state unreadable (missing VM, or the CLI did not answer)" >&2; exit 2; }
 { mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"; } || { echo "cannot write $STAMP_DIR/$VM" >&2; exit 2; }
-shown=0; stopping_since=""; finished=0
+shown=0; stopping_since=""
 # A second start or resume of a guest already coming up returns without a second VM process.
 while :; do
   s=$(state)
   case "$s" in
-    running)  [ "$SHOW" = 1 ] && [ "$shown" = 0 ] && { bounded 30 terminal-mac show "$VM" > /dev/null || { echo "could not show the window" >&2; exit 2; }; shown=1; }
+    running)  stopping_since=""
+              [ "$SHOW" = 1 ] && [ "$shown" = 0 ] && { bounded 30 terminal-mac show "$VM" > /dev/null || { echo "could not show the window" >&2; exit 2; }; shown=1; }
               helper_up && break ;;
-    paused)   bounded 30 terminal-mac resume "$VM" > /dev/null ;;
-    stopped)  bounded 30 terminal-mac start "$VM" > /dev/null ;;
+    paused)   stopping_since=""; bounded 30 terminal-mac resume "$VM" > /dev/null ;;
+    stopped)  stopping_since=""; bounded 30 terminal-mac start "$VM" > /dev/null ;;
     stopping) [ -n "$stopping_since" ] || stopping_since=$(date +%s)
-              # Still stopping after 10 s: a stop left pending. Finish it once (click, or force
-              # without a helper), then boot.
-              if [ "$finished" = 0 ] && [ $(( $(date +%s) - stopping_since )) -ge 10 ]; then
-                finished=1
-                bounded 260 "$DIR/vm-stop.sh" "$VM" > /dev/null 2>&1
+              if [ $(( $(date +%s) - stopping_since )) -ge 10 ] && helper_up; then
+                echo "VM '$VM' has a stop pending (its shutdown dialog is up): finish it with vm-stop.sh, or cancel the dialog" >&2; exit 2
               fi ;;
   esac
   left 1 > /dev/null || late

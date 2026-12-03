@@ -9,16 +9,13 @@ STAGE="$BIN.staging"
 STATE="$HOME/Library/Application Support/tailnet-inbound"
 SOCK="$STATE/tailscaled.sock"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+LABEL=io.github.jongwony.tailnet-inbound
+DOMAIN="gui/$(id -u)"
+# Kept in the state folder, never in ~/Library/LaunchAgents: nothing loads it at login.
+JOB_PLIST="$STATE/$LABEL.plist"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-DAEMON="^$BIN/tailscaled( |$)"
-# pgrep exits 1 on no match; 2 or more means the process list could not be read.
-running() {
-  local rc=0
-  pgrep -f "$DAEMON" >/dev/null 2>&1 || rc=$?
-  [ "$rc" -le 1 ] || { echo "cannot read the process list" >&2; exit 3; }
-  return "$rc"
-}
+loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {
@@ -73,28 +70,40 @@ ensure_current() {
   fi
 }
 
-stop() {
-  local i
-  pkill -f "$DAEMON" 2>/dev/null || true
-  for i in 1 2 3 4 5; do
-    running || return 0
-    /bin/sleep 1
-  done
-  pkill -KILL -f "$DAEMON" 2>/dev/null || true
-  for i in 1 2 3; do
-    running || return 0
-    /bin/sleep 1
-  done
+write_job_plist() {
+  cat > "$JOB_PLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array>
+    <string>$BIN/tailscaled</string>
+    <string>--tun=userspace-networking</string>
+    <string>--statedir=$STATE</string>
+    <string>--socket=$SOCK</string>
+    <string>--port=0</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>$STATE/tailscaled.log</string>
+  <key>StandardErrorPath</key><string>$STATE/tailscaled.log</string>
+</dict></plist>
+PL
+  plutil -lint "$JOB_PLIST" >/dev/null
 }
 
-# A running daemon is left as it is: updates happen when turning on from off.
+# A loaded job is left as it is: updates happen when turning on from off.
 cmd_on() {
-  running && return 0
+  loaded && return 0
   ensure_current
   mkdir -p "$STATE"
-  nohup "$BIN/tailscaled" --tun=userspace-networking --statedir="$STATE" --socket="$SOCK" --port=0 \
-    </dev/null >>"$STATE/tailscaled.log" 2>&1 &
-  disown
+  write_job_plist
+  launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || { echo "on failed: launchctl bootstrap" >&2; exit 1; }
+}
+
+# launchd stops the process and does not restart it; the state stays.
+cmd_off() {
+  if loaded; then launchctl bootout "$DOMAIN/$LABEL"; fi
 }
 
 backend() {
@@ -112,8 +121,13 @@ node_hostname() {
 }
 
 cmd_status() {
-  local have want
-  if running; then echo "daemon:      running"; else echo "daemon:      off"; fi
+  local have want st
+  if loaded; then
+    st="$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk -F' = ' '$1 ~ /^[[:space:]]*state$/ {print $2; exit}' || true)"
+    if [ "$st" = running ]; then echo "daemon:      running"; else echo "daemon:      loaded, not running (${st:-unknown})"; fi
+  else
+    echo "daemon:      off"
+  fi
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
@@ -121,7 +135,7 @@ cmd_status() {
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi
-  if running; then
+  if loaded; then
     ts status --json 2>/dev/null | python3 -c '
 import json, sys
 d = json.load(sys.stdin); s = d.get("Self") or {}
@@ -144,7 +158,7 @@ cmd_check() {
     ''|*[!0-9]*) echo "usage: bash \"$0\" check [port 1-65535]" >&2; exit 2 ;;
   esac
   [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || { echo "usage: bash \"$0\" check [port 1-65535]" >&2; exit 2; }
-  running || { echo "fail: daemon off" >&2; exit 1; }
+  loaded || { echo "fail: daemon off" >&2; exit 1; }
   st="$(backend)"
   [ "$st" = Running ] || { echo "fail: backend ${st:-unreachable}" >&2; exit 1; }
   ip="$(ts ip -4 2>/dev/null)" || { echo "fail: no tailnet address (backend $(backend))" >&2; exit 1; }
@@ -160,17 +174,17 @@ cmd_check() {
 
 case "${1:-status}" in
   toggle)
-    if running; then stop; echo STOPPED; else cmd_on; echo STARTED; fi ;;
+    if loaded; then cmd_off; echo STOPPED; else cmd_on; echo STARTED; fi ;;
   on)     cmd_on; echo STARTED ;;
-  off)    stop; echo STOPPED ;;
+  off)    cmd_off; echo STOPPED ;;
   status) cmd_status ;;
   check)  cmd_check "${2:-}" ;;
   login)
-    running || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
+    loaded || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
     reauth=""; [ "$(backend)" = Running ] && reauth="--force-reauth"
     ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s $reauth ;;
   uninstall)
-    stop
+    cmd_off
     rm -rf "$BIN" "$STAGE" "$STATE"
     rmdir "$(dirname "$BIN")" 2>/dev/null || true
     echo "removed; the node stays in the tailnet's admin console until deleted there" ;;

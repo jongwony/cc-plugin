@@ -40,7 +40,12 @@ bash "$S" toggle        # STARTED / STOPPED
 bash "$S" login <hostname>  # 처음 켤 때: 출력된 URL을 브라우저에서 승인. 직접 부를 때는 설정한 hostname이 전달되지 않으니 인자로 줍니다
 bash "$S" status
 bash "$S" check 5900    # 자기 tailnet 주소로 5900에 접속해 응답 확인
-bash "$S" uninstall     # 프로세스를 멈추고 바이너리와 로그인 상태 삭제
+```
+
+플러그인을 지울 때만 따로 실행합니다. 프로세스를 멈추고 바이너리와 로그인 상태를 지웁니다.
+
+```bash
+bash "$S" uninstall
 ```
 
 접속은 `status`에 나오는 MagicDNS 이름(`<hostname>.<tailnet>.ts.net`)으로 합니다.

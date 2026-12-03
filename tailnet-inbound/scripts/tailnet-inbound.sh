@@ -13,7 +13,13 @@ BUILT=0
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
 DAEMON="^$BIN/tailscaled( |$)"
-running() { pgrep -f "$DAEMON" >/dev/null 2>&1; }
+# pgrep exits 1 on no match; 2 or more means the process list could not be read.
+running() {
+  local rc=0
+  pgrep -f "$DAEMON" >/dev/null 2>&1 || rc=$?
+  [ "$rc" -le 1 ] || { echo "cannot read the process list" >&2; exit 3; }
+  return "$rc"
+}
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {
@@ -30,7 +36,7 @@ target_version() {
   if [ -x "$APP_CLI" ]; then
     v="$(norm_version "$("$APP_CLI" version 2>/dev/null || true)")"
   elif command -v go >/dev/null 2>&1; then
-    v="$(norm_version "$( (cd / && GOFLAGS= go list -m -f '{{.Version}}' tailscale.com@latest) 2>/dev/null || true)")"
+    v="$(norm_version "$( (cd / && GOFLAGS=-mod=mod go list -m -f '{{.Version}}' tailscale.com@latest) 2>/dev/null || true)")"
   fi
   printf '%s' "$v"
 }
@@ -43,7 +49,7 @@ built_version() {
 build() {
   command -v go >/dev/null 2>&1 || { echo "go not found: install Go (brew install go)" >&2; return 1; }
   rm -rf "$STAGE" && mkdir -p "$STAGE" "$BIN" || return 1
-  (cd / && GOFLAGS= GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
+  (cd / && GOFLAGS=-mod=mod GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
     || { rm -rf "$STAGE"; return 1; }
   # tailscale last: built_version reads it, so an interrupted move reads as stale.
   mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" || return 1
@@ -112,7 +118,7 @@ node_hostname() {
 
 cmd_status() {
   local have want
-  echo "daemon:      $(running && echo running || echo off)"
+  if running; then echo "daemon:      running"; else echo "daemon:      off"; fi
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
@@ -125,6 +131,7 @@ cmd_status() {
 import json, sys
 d = json.load(sys.stdin); s = d.get("Self") or {}
 print("backend:    ", d.get("BackendState"))
+print("tailnet:    ", (d.get("CurrentTailnet") or {}).get("Name"))
 if s.get("DNSName"):
     print("self:       ", s["DNSName"].rstrip("."), (s.get("TailscaleIPs") or [""])[0], "keyExpiry", s.get("KeyExpiry"))
 for p in (d.get("Peer") or {}).values():
@@ -137,14 +144,19 @@ for p in (d.get("Peer") or {}).values():
 }
 
 cmd_check() {
-  local port="${1:-5900}" ip banner st
+  local port="${1:-5900}" ip out rc st
+  case "$port" in
+    ''|*[!0-9]*) echo "usage: bash \"$0\" check [port 1-65535]" >&2; exit 2 ;;
+  esac
+  [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || { echo "usage: bash \"$0\" check [port 1-65535]" >&2; exit 2; }
   running || { echo "fail: daemon off" >&2; exit 1; }
   st="$(backend)"
   [ "$st" = Running ] || { echo "fail: backend ${st:-unreachable}" >&2; exit 1; }
   ip="$(ts ip -4 2>/dev/null)" || { echo "fail: no tailnet address (backend $(backend))" >&2; exit 1; }
-  banner="$( (/bin/sleep 3) | ts nc "$ip" "$port" 2>/dev/null | head -c 12 || true)"
-  if [ -n "$banner" ]; then
-    echo "ok: $ip:$port answers ${banner%$'\n'}"
+  out="$( (/bin/sleep 3) | ts nc "$ip" "$port" 2>/dev/null )" && rc=0 || rc=$?
+  if [ "$rc" = 0 ] && [ -n "$out" ]; then
+    out="${out:0:12}"
+    echo "ok: $ip:$port answers ${out%$'\n'}"
   else
     echo "fail: no answer from $ip:$port" >&2
     exit 1

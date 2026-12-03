@@ -79,8 +79,9 @@ theorem stop_nothing_open {s : Session} {cur : Nat} {r : Round} (h : stop s cur 
   have := h.1.2 o ho
   simpa using this
 
-/-- Whether a round stops depends only on its seat-free view: two rounds with the same brief,
-    the same completeness and the same points stop alike, whichever seats raised the points. -/
+/-- Whether a round stops depends only on its source-free view: two rounds with the same brief,
+    the same completeness and the same points stop alike, whichever sources — seats or the
+    reviewer — raised the points. -/
 theorem stop_depends_on_view (s : Session) (cur : Nat) {r₁ r₂ : Round}
     (h : r₁.view = r₂.view) : stop s cur r₁ = stop s cur r₂ := by
   simp only [stop, h]
@@ -97,32 +98,32 @@ theorem keepsOpen_ignores_sources (s : Session) {o₁ o₂ : Objection}
   rw [h]
 
 /-- Where the consult stopped, the exit makes the panel's claim. -/
-theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
+theorem exit_claim_stop {s : Session} {cur : Nat} {r : Round} {items : List ExitItem}
     {rawAt : Seat → String} (h : stop s cur r = true) :
     (exit s cur r items rawAt).claim =
       "this panel raised no new grounded objection to the current brief in this material" := by
   simp [exit, h]
 
 /-- Where the consult did not stop, the exit says that it ended before a stopping round. -/
-theorem exit_claim_early {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
+theorem exit_claim_early {s : Session} {cur : Nat} {r : Round} {items : List ExitItem}
     {rawAt : Seat → String} (h : stop s cur r = false) :
     (exit s cur r items rawAt).claim =
       "the consult ended before a round on the current brief stopped it" := by
   simp [exit, h]
 
 /-- A round that is not `roundClear` never issues the panel's claim. -/
-theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
+theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round} {items : List ExitItem}
     {rawAt : Seat → String} (h : roundClear s r.view = false) :
     (exit s cur r items rawAt).claim =
       "the consult ended before a round on the current brief stopped it" :=
   exit_claim_early (unclear_never_stops h)
 
 /-- The exit hands over exactly the open items it is given. -/
-theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
+theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List ExitItem}
     {rawAt : Seat → String} : (exit s cur r items rawAt).toUser = items := rfl
 
 /-- Where open items remain, the exit gives both seats' raw-answer pointers. -/
-theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
+theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List ExitItem}
     {rawAt : Seat → String} (h : items ≠ []) :
     (exit s cur r items rawAt).raw = [(.first, rawAt .first), (.second, rawAt .second)] := by
   simp [exit, h]

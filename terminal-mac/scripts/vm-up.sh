@@ -5,7 +5,7 @@
 # --show also brings the native VM window to the front once the guest is ready.
 # Usage: vm-up.sh <vm> [--show] [timeout-seconds, default 180]
 set -u
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$PATH:$HOME/.local/bin"
 VM="${1:?vm name}"; shift
 SHOW=0; TIMEOUT=180
 for a in "$@"; do
@@ -15,15 +15,18 @@ for a in "$@"; do
     *) TIMEOUT="$a" ;;
   esac
 done
-STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
-mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"
 bounded() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+state() { bounded 5 terminal-mac status "$VM" 2>/dev/null | tr -d '\n' | sed -n 's/.*"state" *: *"\([^"]*\)".*/\1/p'; }
+STAMP_DIR="${TERMINAL_MAC_HOME:-$HOME/Library/Application Support/terminal-mac}/last-use"
 t0=$(date +%s)
-# A second start or resume of a guest already coming up returns without a second VM process.
-case "$(bounded 5 terminal-mac status "$VM" 2>/dev/null)" in
-  *'"paused"'*)  bounded 30 terminal-mac resume "$VM" > /dev/null ;;
-  *'"stopped"'*) bounded 30 terminal-mac start "$VM" > /dev/null ;;
+s=$(state)
+case "$s" in
+  "") echo "VM '$VM' not found" >&2; exit 2 ;;
+  # A second start or resume of a guest already coming up returns without a second VM process.
+  paused)  bounded 30 terminal-mac resume "$VM" > /dev/null ;;
+  stopped) bounded 30 terminal-mac start "$VM" > /dev/null ;;
 esac
+{ mkdir -p "$STAMP_DIR" && touch "$STAMP_DIR/$VM"; } || { echo "cannot write $STAMP_DIR/$VM" >&2; exit 2; }
 # Each probe gets 5 s: a guest that is not ready may never answer one.
 until bounded 5 terminal-mac action "$VM" status 2>/dev/null | grep -q '"accessibility" *: *"true"'; do
   (( $(date +%s) - t0 >= TIMEOUT )) && { echo "guest not ready after ${TIMEOUT}s; inspect with: terminal-mac action $VM screenshot" >&2; exit 2; }

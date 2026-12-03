@@ -76,6 +76,8 @@ NOSTAMP="could not write $STAMP_DIR/$vm: an idle watcher will not see this use"
 case "$state" in
   running)  [ -z "${nostamp:-}" ] || say "$NOSTAMP" ;;
   stopping) say "$STOPPING${nostamp:+. Also: $NOSTAMP}" ;;
-  *) out=$("$DIR/vm-up.sh" "$vm" 90 2>&1) || say "could not wake VM $vm: $out" ;;
+  *) out=$("$DIR/vm-up.sh" "$vm" 90 2>&1) || say "could not wake VM $vm: $out"
+     [ -z "${nostamp:-}" ] || say "$NOSTAMP"
+     case "$out" in *warning:*) say "$out" ;; esac ;;
 esac
 exit 0

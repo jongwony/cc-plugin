@@ -9,7 +9,6 @@ STAGE="$BIN.staging"
 STATE="$HOME/Library/Application Support/tailnet-inbound"
 SOCK="$STATE/tailscaled.sock"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
-BUILT=0
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
 DAEMON="^$BIN/tailscaled( |$)"
@@ -56,7 +55,6 @@ build() {
   rmdir "$STAGE" 2>/dev/null || true
 }
 
-# Sets BUILT=1 when it rebuilt. A failed build leaves the running daemon as it was.
 ensure_current() {
   local want have
   want="$(target_version)"
@@ -72,7 +70,6 @@ ensure_current() {
   if [ "$have" != "$want" ]; then
     echo "building ${have:-none} -> $want" >&2
     build "$want" || { echo "on failed: build $want failed" >&2; exit 1; }
-    BUILT=1
   fi
 }
 
@@ -90,12 +87,10 @@ stop() {
   done
 }
 
+# A running daemon is left as it is: updates happen when turning on from off.
 cmd_on() {
+  running && return 0
   ensure_current
-  if running; then
-    [ "$BUILT" = 1 ] || return 0
-    stop
-  fi
   mkdir -p "$STATE"
   nohup "$BIN/tailscaled" --tun=userspace-networking --statedir="$STATE" --socket="$SOCK" --port=0 \
     </dev/null >>"$STATE/tailscaled.log" 2>&1 &
@@ -172,7 +167,8 @@ case "${1:-status}" in
   check)  cmd_check "${2:-}" ;;
   login)
     running || { echo "daemon off: bash \"$0\" on first" >&2; exit 1; }
-    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s ;;
+    reauth=""; [ "$(backend)" = Running ] && reauth="--force-reauth"
+    ts up --hostname="$(node_hostname "${2:-}")" --accept-dns=false --accept-routes=false --timeout=900s $reauth ;;
   uninstall)
     stop
     rm -rf "$BIN" "$STAGE" "$STATE"

@@ -18,7 +18,7 @@ Each advisor runs through its own plugin; that plugin and the delegation rule in
 
 ## Prerequisites
 
-The two seats run through the `codex-plus` and `agy-plus` plugins, and the brief follows the `stint` plugin's `references/prompting.md`.
+The two seats run through the `codex-plus` (3.2.8 or later) and `agy-plus` plugins, and the brief follows the `stint` plugin's `references/prompting.md`.
 
 ## Procedure
 

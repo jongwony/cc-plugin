@@ -29,12 +29,11 @@ flowchart LR
   K --> G
   U --> G
   G -->|yes| W["Hand-over text written for the reviewer, called once per round, one retry on failure"]
-  G -->|no, or a reviewer called earlier is absent now and the hand over says the review was not made| H
-  W -->|its points| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute it still holds to the user, not blocking"]
+  G -->|no| H
+  W -->|points, from a review or from a failed return| RP["Points on the draft verified and disposed, a questioned step of the facilitator's rechecked, a dispute it still holds to the user, not blocking"]
   RP --> H[Revised draft and items, to the user]
   W -->|no points| H
-  W -->|a failed return with points, either attempt, failure disclosed in the hand-over| RP
-  W -->|failed twice, no points, disclosed in the hand-over| H
+  W -->|retry also failed, disclosed in the hand-over| H
   H -->|the user ends the consult| E
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number] --> P
@@ -46,13 +45,13 @@ flowchart LR
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
 - **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. An applied change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
-- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; no contract field records whether a review ran or succeeded; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The reviewer is not a seat, so a round is complete when both seats have answered, whatever the reviewer does. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
+- **The reviewer.** The procedure is the Review step in `skills/delphi/SKILL.md`; no contract field records whether a review ran or succeeded; the reviewer's points on the draft enter the round as objections, judged on their point as a seat's are. The exit carries a reviewer mark with each open item; which items the reviewer is named beside is the procedure's.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a source-free view of the round: its brief, whether both seats answered, and its points.
 - **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the sources an objection lists, the reviewer included. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed sources.
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. What any brief's text may attribute is the SKILL.md Brief step's rule, so a point that came from the reviewer reaches the seats without that label. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
 - **The exit.** The exit hands over the items that are still open, as the procedure carries them. Where such items remain, it also gives each advisor's raw-answer pointer, the answer files and the session id, and the reviewer's raw files where any were kept, so that the user can open the raw answers when they need them. The hand-over and the exit do not show the raw answers themselves. The consult claims that this panel raised no new grounded objection to the current brief in this material only when it stopped. When the user ends it earlier, the exit says that the consult ended before a stopping round.
 
-Across rounds, the paragraph in `skills/delphi/SKILL.md` on what carries across rounds governs: what is carried from round to round, and when carrying ends.
+Across rounds, the paragraph in `skills/delphi/SKILL.md` that opens "The Lean block holds within one round" governs: what is carried from round to round, and when carrying ends.
 
 The guarantees are proved in `lean/Delphi/Theorems.lean`. These proofs are made against a module that is generated from the block in the SKILL.md. To check them, install elan, which reads its toolchain from `lean/lean-toolchain`:
 
@@ -75,7 +74,7 @@ The procedure keeps three properties of the classical method: separate first ans
 The reviewer outside the panel has no seat in the classical method, and the skill does not give it one. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice", which reports to those who run the study ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). The skill uses it for two things that the literature names:
 
 - **A check on the monitor.** Linstone and Turoff list "imposing monitor views and preconceptions" and "poor techniques of summarizing" among the common reasons a Delphi fails ([Linstone & Turoff, 1975, Introduction](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf)). CREDES advises an independent coordinator where the research team has a conflict of interest ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685), item 5). Here the facilitator writes the draft and also disposes of the points against it, so a reviewer that sees all of that work is the best-grounded use of one; when it reads is the SKILL.md Review step's.
-- **A review before the result goes out.** CREDES recommends that an external board review the final draft before dissemination (item 7). Item 7 recommends review and approval. The skill adopts it in part: the reviewer is asked to read each round's hand-over, it advises the facilitator and approves nothing, and the exit is not separately reviewed.
+- **A review before the result goes out.** CREDES recommends that an external board review and approve the final draft before dissemination (item 7). The skill adopts it in part: the reviewer reads each round's hand-over and approves nothing, and the exit is not separately reviewed.
 
 A limit keeps it outside the panel: its points reach the seats only as changes in the brief or as open points, as a seat's points do, because content that the monitor adds between rounds shapes the panel's later answers. For the user, the reviewer is named as the Review step says, in the spirit of ACCORD's item M19, which asks a report to state whether those running the study took part in the panel's decisions ([ACCORD explanation, item M19](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)).
 

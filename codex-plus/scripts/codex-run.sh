@@ -83,7 +83,7 @@ Options:
                          turn runs on this script's fallback (gpt-6.2-astra,
                          medium). Pass -s again too: a resumed turn runs under
                          the -s given now (default workspace-write, as for a new
-                         session), passed as the sandbox_mode config key
+                         session)
   -o, --output-last-message FILE
                          Also write codex's final message to FILE (deterministic
                          capture, decoupled from stdout banner noise)
@@ -186,8 +186,7 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 # Set before the branch, for both halves of it. sandbox_mode goes in every
-# mode: `codex exec resume` has no --sandbox, and a codex CLI without permission
-# profiles falls back to it on a read-only run; it leaves the read-only profile
+# mode: `codex exec resume` has no --sandbox. It leaves the read-only profile
 # in force. The mode and the network are separate switches, and each mode keeps
 # its own: workspace-write in the sandbox_workspace_write table, read-only only
 # in a permission profile extending :read-only — so no -s quietly means "but

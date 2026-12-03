@@ -13,7 +13,10 @@ export type Live = { status: string; name?: string }
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 const EDGE_FILE = new RegExp(`^(${UUID})__(${UUID})\\.json$`)
 
-export const EMPTY: LineageView = { parent: null, children: [] }
+export const EMPTY: LineageView = { self: null, main: false, parent: null, children: [] }
+
+/** The name prefix the stint skill gives every Stint; a session named with it never reads as main. */
+const STINT_PREFIX = 'stint::'
 
 const JOB_DIR = /^\/.+\/jobs\/[0-9a-f]{8}$/
 
@@ -130,10 +133,19 @@ export function buildView(
     children.push(node(e.child, e.name, live, jobNames))
   }
   children.sort((a, b) => Number(a.status === 'stopped') - Number(b.status === 'stopped') || a.name.localeCompare(b.name))
+  const name = live.get(self)?.name ?? null
   return {
+    self: name,
+    main: !edges.some(e => e.child === self) && !(name?.startsWith(STINT_PREFIX) ?? false),
     parent: up === undefined ? null : node(up.parent, up.parent.slice(0, 8), live, jobNames),
     children,
   }
+}
+
+/** This session's row: its registry name, or `이 세션` without one; `(main)` follows where the view marks it main. */
+export function selfLabel(view: LineageView): string {
+  const name = view.self ?? '이 세션'
+  return view.main ? `${name} (main)` : name
 }
 
 export const isRunning = (n: LineageNode) => n.status !== 'stopped'
@@ -178,7 +190,7 @@ export function fit(text: string, width: number): string {
 }
 
 export function summary(view: LineageView): string {
-  const up = view.parent === null ? '없음' : view.parent.name
+  const up = view.parent === null ? '0' : view.parent.name
   const running = view.children.filter(isRunning).length
   return `↑ parent ${up} · ↓ children ${view.children.length} (실행 ${running})`
 }

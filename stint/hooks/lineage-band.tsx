@@ -15,13 +15,14 @@ import {
   mark,
   parseEdge,
   parseRegistry,
+  selfLabel,
   summary,
 } from './lineage'
 import type { Edge, Live } from './lineage'
 
 // Change a tag when its value's fields change: it declines what an earlier
 // version stored, which outlives a reload.
-const view = atom({ plugin: 'stint', key: 'view' } as const, EMPTY, { shape: 'view-1' })
+const view = atom({ plugin: 'stint', key: 'view' } as const, EMPTY, { shape: 'view-2' })
 const isExpanded = atom({ plugin: 'stint', key: 'isExpanded' } as const, false, { shape: 'expanded-1' })
 
 const REFRESH_MS = 30_000
@@ -110,10 +111,7 @@ async function load($: EngineInterface): Promise<LineageView> {
   const home = await $.env.get('HOME')
   if (home === undefined || home === '') return EMPTY
 
-  const lineageDir = `${home}/.claude/stint/lineage`
-  const names = (await listNames($, lineageDir)).filter(name => edgeIds(name) !== null)
-  if (names.length === 0) return EMPTY
-
+  // The registry is read first: this session's own row names it even where no edge exists.
   const live = new Map<string, Live>()
   const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
   const accountDir = configDir === undefined || configDir === '' ? `${home}/.claude` : configDir
@@ -127,6 +125,9 @@ async function load($: EngineInterface): Promise<LineageView> {
     live.set(sessionId, rest)
   }
 
+  const lineageDir = `${home}/.claude/stint/lineage`
+  const names = (await listNames($, lineageDir)).filter(name => edgeIds(name) !== null)
+
   // Every edge whose child has no registry row is read, this session's or not, so a removed
   // child's edge is cleaned by any session's band; only this session's own edges build the view.
   const edges: Edge[] = []
@@ -139,7 +140,6 @@ async function load($: EngineInterface): Promise<LineageView> {
     const edge = isOwn ? await kept : await kept.catch(() => null)
     if (isOwn && edge !== null) edges.push(edge)
   }
-  if (edges.length === 0) return EMPTY
 
   // An end is shown while the fleet shows it: a live registry row, or a job directory whose
   // state.json names it. A legacy edge, recorded without job directories, is looked up in this
@@ -236,11 +236,11 @@ export const register: Register = on => {
         </Box>
         <Text dimColor={v.parent !== null && !isRunning(v.parent)}>
           {v.parent === null
-            ? line('  ↑ ', 'parent 없음')
+            ? line('  ↑ ', 'parent 0')
             : line('  ↑ ', `${mark(v.parent.status)} ${v.parent.name}  ${v.parent.status}`)}
         </Text>
-        <Text bold>{line('  ◆ ', '이 세션')}</Text>
-        {v.children.length === 0 && <Text dimColor>{line('    ', 'children 없음')}</Text>}
+        <Text bold>{line('  ◆ ', selfLabel(v))}</Text>
+        {v.children.length === 0 && <Text dimColor>{line('    ', 'children 0')}</Text>}
         {v.children.map((c, i) => (
           <Text dimColor={!isRunning(c)}>
             {line(i === v.children.length - 1 ? '    └ ' : '    ├ ', `${mark(c.status)} ${c.name}  ${c.status}`)}

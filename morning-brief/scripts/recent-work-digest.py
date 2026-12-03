@@ -22,8 +22,8 @@ carries records with their provenance and judges nothing. Each session:
   user_turns       turns in range with their provenance, leaving out a turn whose origin or
                    turnOrigin is peer, task-notification or system, a compact summary, and a
                    session's first prompt where it has a launch or subprocess source (that
-                   prompt's provenance stays in first_prompt, marked launch_prompt); a long text
-                   keeps its head and tail with ' … ' between.
+                   prompt's provenance stays in first_prompt, marked launch_prompt); each text
+                   is carried whole.
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    and queued (sent mid-turn, with commandMode and humanTurn where recorded).
@@ -38,7 +38,7 @@ carries records with their provenance and judges nothing. Each session:
   errors           API error records in range
   closing          its own last assistant text in range, at closing_at: a claim of the session
   missing_sources  sources it may still hold copies of: not found, read in part, or unknown
-Entries taken from its subagents carry agent. Records copied from a source session are left out.
+Entries taken from its subagents carry agent. Records copied from a source session are left out by their uuid.
 summary.unreadable counts the files, folders, lines and records that could not be read.
 Standard library only. Reads; writes nothing.
 """
@@ -52,7 +52,6 @@ import time
 PR = re.compile(r'https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)')
 PR_REF = re.compile(r'(?<![\w./-])([\w.-]+/[\w.-]+)#(\d+)(?![0-9])')
 ISSUE = re.compile(r'(?<![A-Za-z0-9_-])([A-Z][A-Z0-9]{1,6})-(\d{1,6})(?![0-9])')
-TEXT_LIMIT = 400
 CLOSING_LIMIT = 700
 EDGE_VIAS = ('launch', 'subprocess')
 NAME_KINDS = {'custom-title': 'customTitle', 'agent-name': 'agentName', 'ai-title': 'aiTitle'}
@@ -92,11 +91,6 @@ def text_of(content):
         return ' '.join((x.get('text') or '') for x in content
                         if isinstance(x, dict) and x.get('type') == 'text')
     return None
-
-
-def cut(text):
-    """The text, its middle replaced by ' … ' where it is longer than TEXT_LIMIT."""
-    return {'text': head_tail(text, TEXT_LIMIT)}
 
 
 def head_tail(text, limit):
@@ -204,10 +198,10 @@ def in_event_order(recs):
 
 def index(sid, paths, bad):
     """The session's derivation sources as (via, id, own), own where the record names the session as
-    the one it started; the uuids it holds; its pr-link keys; whether it was read only in part (an
-    unparsable line or no records); and whether a derivation record of it was malformed, which is
-    also counted in bad[0]."""
-    sources, uuids, links, damaged, count, malformed = [], set(), set(), [0], 0, False
+    the one it started; the uuids it holds; whether it was read only in part (an unparsable line or
+    no records); and whether a derivation record of it was malformed, which is also counted in
+    bad[0]."""
+    sources, uuids, damaged, count, malformed = [], set(), [0], 0, False
     for d in records(paths, damaged):
         count += 1
         if d.get('type') == 'derived-from':
@@ -224,14 +218,9 @@ def index(sid, paths, bad):
                     entry = (src.get('via'), src['id'], src.get('started') == sid)
                     if entry not in sources:
                         sources.append(entry)
-        elif d.get('type') == 'pr-link':
-            try:
-                links.add((d.get('prRepository'), d.get('prNumber'), d.get('timestamp')))
-            except TypeError:
-                damaged[0] += 1
         if d.get('uuid'):
             uuids.add(d['uuid'])
-    return sources, uuids, links, bool(damaged[0]) or not count, malformed
+    return sources, uuids, bool(damaged[0]) or not count, malformed
 
 
 def subagent_files(path, sid):
@@ -276,7 +265,7 @@ def add_mentions(s, body):
 
 def candidate(d, text, origin, when):
     """A candidate turn with its provenance; whose words it is stays the reading's judgment."""
-    turn = dict(cut(text), at=when, origin=origin)
+    turn = dict(text=text.strip(), at=when, origin=origin)
     for key in PROVENANCE:
         if d.get(key):
             turn[key] = d[key]
@@ -358,7 +347,7 @@ def subagent(s, path, start, end, at, bounds, seen):
     s['_unreadable'] += bad[0]
 
 
-def digest(paths, sid, sources, copied, copied_links, start, end):
+def digest(paths, sid, sources, copied, start, end):
     s = {'session': sid, 'cwds': [], 'branches': [], 'names': [],
          'derived': [{'via': via, 'id': src} for via, src in sources],
          'parent': None, 'first': None, 'last': None,
@@ -408,8 +397,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                 s['branches'].append(branch)
             error = api_error(d) if in_range else None
             if kind == 'pr-link':
-                key = (d.get('prRepository'), d.get('prNumber'), d.get('timestamp'))
-                if key not in copied_links and in_range and d.get('prRepository') and d.get('prNumber'):
+                if in_range and d.get('prRepository') and d.get('prNumber'):
                     s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
@@ -439,7 +427,7 @@ def digest(paths, sid, sources, copied, copied_links, start, end):
                     origin = kind_of(a.get('origin'))
                     text = text_of(a.get('prompt'))
                     if text and text.strip() and from_user(a, origin):
-                        turn = dict(cut(text), at=at(t), origin=origin, queued=True)
+                        turn = dict(text=text.strip(), at=at(t), origin=origin, queued=True)
                         for key in ('commandMode', 'humanTurn'):
                             if a.get(key) is not None:
                                 turn[key] = a[key]
@@ -553,7 +541,7 @@ def main(argv):
             active.append(sid)
     sessions, sub_cache = [], {}
     for sid in active:
-        own_sources, _, _, _, malformed = indexed[sid]
+        own_sources, _, _, malformed = indexed[sid]
         inherited = set()
         for _, src, _ in own_sources:
             got = load(src) if src in paths else None
@@ -561,23 +549,22 @@ def main(argv):
                 inherited |= {s2 for _, s2, _ in got[0]}
         sources = [(via, src) for via, src, own in own_sources
                    if own or src is None or src not in inherited]
-        copied, copied_links, missing = set(), set(), [None] if malformed else []
+        copied, missing = set(), [None] if malformed else []
         for via, src in sources:
             copies = via not in EDGE_VIAS + ('clear',)
             got = load(src) if src in paths else None
             if got:
                 copied |= got[1]
-                copied_links |= got[2]
                 if copies:
                     if src not in sub_cache:
                         sub_cache[src] = subagent_uuids(src, paths[src])
                     copied |= sub_cache[src]
-                    if got[3]:
+                    if got[2]:
                         missing.append(src)
             elif copies:
                 missing.append(src)
         try:
-            s = digest(paths[sid], sid, sources, copied, copied_links, start, end)
+            s = digest(paths[sid], sid, sources, copied, start, end)
         except (OSError,) + MALFORMED:
             unreadable += 1
             continue

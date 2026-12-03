@@ -14,8 +14,7 @@ of a plugin directory alone.
 - `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and local
   configuration its wrapper runs.
   It is available only where codex-plus is 3.2.8 or later and the `codex` CLI passes the check
-  the codex-plus `codex` skill names for `--no-subagents` and meets the prerequisite that skill
-  names for `-s read-only`.
+  the codex-plus `codex` skill names for `--no-subagents`.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex session

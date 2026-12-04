@@ -10,8 +10,9 @@ is true of these definitions. Linear team settings and the conventions the rule 
 "no project serves the issue") are inputs carried on events or on the M3 items observed
 (blocksNextStep sits on the `question` item and `fileQuestion` as `blocksNamedStep`), opaque to
 the model. An index a
-`Kind` carries (`verif b`, `deploy a`, `goAhead j`) is assumed to name an issue of the right kind;
-`attachIssue` does not check it. P6 opens a second project and is outside this single-project
+`Kind` carries (`verif b`, `deploy a`, `goAhead j`) is assumed to name an issue of the right kind,
+and a verification for an implementation that has a deploy issue names the deploy issue (M1 rules,
+I2); `attachIssue` does not check either. P6 opens a second project and is outside this single-project
 model. What Linear and sessions actually do is outside it.
 -/
 namespace PromiseUnit
@@ -95,10 +96,10 @@ def Proj.init : Proj := ⟨.absent, []⟩
 inductive Ev
   | firstIssue (k : Kind) (noServingProject : Bool)  -- P1 (session)
   | attachIssue (k : Kind) (serves : Bool)           -- P2, P5 (session)
-  | mergeImpl (i : Nat) (eff : ProdEffect)           -- I1 / P3 (git)
+  | mergeImpl (i : Nat) (eff : ProdEffect)           -- I1 / P3 (git), behind the P7 gate
   | closeOnEvidence (i : Nat) (allCriteria : Bool)   -- I5 / P3 (session)
   | choiCloses (i : Nat) (r : Resolution)            -- P7 (choi): closes his own act's issue
-  | deployStep (i : Nat) (eff : ProdEffect)          -- P8 (session): the deploy ladder step
+  | deployStep (i : Nat) (eff : ProdEffect)          -- P8 (session), behind the P7 gate
   | closeCheck                                       -- P4 (session, same pass)
   | mergeCarryingChart                               -- N1 (git)
   | lastChildMerged                                  -- N2 (git)
@@ -111,11 +112,17 @@ def Ev.actor : Ev → Actor
   | .mergeImpl _ _ | .mergeCarryingChart | .lastChildMerged => .git
   | .choiCloses _ _ => .choi
 
-/-- choi's go-ahead for step `j`, closed by choi as Done (approval). A go-ahead closed Canceled
-    (refusal) does not satisfy it. -/
+/-- P7: the go-ahead that decides step `j` — the latest one filed for it (highest list index).
+    A re-ask after a refusal is a new go-ahead issue, since issues never reopen. -/
+def latestGoAhead (l : List Issue) (j : Nat) : Option Issue :=
+  (l.filter (fun y => y.kind == .goAhead j)).getLast?
+
+/-- P7: the latest go-ahead for step `j` is closed by choi as Done (approval). An open one, or one
+    closed Canceled (refusal), does not satisfy it, whatever an earlier go-ahead for `j` says. -/
 def goAheadDoneFor (l : List Issue) (j : Nat) : Bool :=
-  l.any (fun y => y.kind == .goAhead j && !y.isOpen && y.closedBy == some .choi &&
-    y.res == some .done)
+  match latestGoAhead l j with
+  | some y => !y.isOpen && y.closedBy == some .choi && y.res == some .done
+  | none => false
 
 /-- The blocker of a verification issue is a closed implementation or deploy issue (I2). -/
 def blockerDone (l : List Issue) : Kind → Bool
@@ -133,7 +140,10 @@ def deployReady (l : List Issue) : Kind → Bool
       | none => false
   | _ => false
 
-/-- One step of the table. `none`: the event cannot occur in this state. -/
+/-- One step of the table. `none`: the event cannot occur in this state. A merge (I1) or deploy
+    (P8) of step `i` passes its go-ahead gate (P7) where step `i` has no go-ahead and the event's
+    `eff` is `.none`, or where its latest go-ahead is closed Done by choi; a latest go-ahead open
+    or Canceled blocks it whatever `eff` the event carries. -/
 def next (c : Config) (p : Proj) : Ev → Option Proj
   | .firstIssue k t =>
       if p.st = .absent ∧ t = true then some ⟨.active, [Issue.new k]⟩ else none
@@ -145,7 +155,7 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       match p.issues[i]? with
       | some x =>
           if p.st = .active ∧ x.kind = .impl ∧ x.isOpen = true ∧
-              (eff = .none ∨ goAheadDoneFor p.issues i = true)
+              ((latestGoAhead p.issues i = none ∧ eff = .none) ∨ goAheadDoneFor p.issues i = true)
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .git, res := some .done }⟩
           else none
@@ -154,7 +164,8 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       match p.issues[i]? with
       | some x =>
           if p.st = .active ∧ x.kind.isDeploy = true ∧ x.isOpen = true ∧
-              deployReady p.issues x.kind = true ∧ (eff = .none ∨ goAheadDoneFor p.issues i = true)
+              deployReady p.issues x.kind = true ∧
+              ((latestGoAhead p.issues i = none ∧ eff = .none) ∨ goAheadDoneFor p.issues i = true)
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .session, res := some .done }⟩
           else none
@@ -327,61 +338,90 @@ theorem choi_closed_needs_choi_event (c : Config) :
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
-/-- A go-ahead `goAheadDoneFor` finds was approved by choi: it sits at some index `k`, closed by
-    choi as Done, and its own `choiCloses k .done` event is in the history. -/
+/-- A go-ahead `goAheadDoneFor` finds was approved by choi: it is the latest go-ahead for step `j`,
+    sits at some index `k`, is closed by choi as Done, and its own `choiCloses k .done` event is in
+    the history. -/
 theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : Nat}
     (hr : Reach c p h) (hg : goAheadDoneFor p.issues j = true) :
     ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead j ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
-  simp only [goAheadDoneFor, List.any_eq_true] at hg
-  obtain ⟨y, hy, hy'⟩ := hg
-  simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hy'
-  obtain ⟨⟨⟨hk, ho⟩, hcb⟩, hres⟩ := hy'
-  obtain ⟨k, hyk⟩ := List.mem_iff_getElem?.mp hy
-  obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
-  rw [hres] at hr'
-  cases hr'
-  exact ⟨k, y, hyk, hk, ho, hcb, hres, hk'⟩
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
+      latestGoAhead p.issues j = some x := by
+  unfold goAheadDoneFor at hg
+  cases hl : latestGoAhead p.issues j with
+  | none => rw [hl] at hg; cases hg
+  | some y =>
+    rw [hl] at hg
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hg
+    obtain ⟨⟨ho, hcb⟩, hres⟩ := hg
+    have hmem : y ∈ p.issues.filter (fun y => y.kind == .goAhead j) :=
+      List.mem_of_getLast? (by simpa [latestGoAhead] using hl)
+    rw [List.mem_filter] at hmem
+    obtain ⟨hy, hk⟩ := hmem
+    simp only [beq_iff_eq] at hk
+    obtain ⟨k, hyk⟩ := List.mem_iff_getElem?.mp hy
+    obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
+    rw [hres] at hr'
+    cases hr'
+    exact ⟨k, y, hyk, hk, ho, hcb, hres, hk', rfl⟩
 
-/-- A production or unknown-effect merge requires choi's go-ahead for that implementation issue,
-    closed as Done (approval) by its own `choiCloses` event; a go-ahead closed Canceled (refusal)
-    does not admit it. -/
+/-- A production or unknown-effect merge requires choi's go-ahead for that implementation issue:
+    the latest one filed for it, closed as Done (approval) by its own `choiCloses` event; a latest
+    go-ahead open or closed Canceled (refusal) does not admit it. -/
 theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.mergeImpl i eff) = some p')
     (he : eff ≠ .none) :
     ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
+      latestGoAhead p.issues i = some x := by
   simp only [next] at hs
   split at hs
   · split at hs
     · rename_i x _ g
       have hg : goAheadDoneFor p.issues i = true := by
-        rcases g.2.2.2 with h0 | h0
+        rcases g.2.2.2 with ⟨_, h0⟩ | h0
         · exact absurd h0 he
         · exact h0
       exact go_ahead_done_traces_to_choi c hr hg
     · cases hs
   · cases hs
 
-/-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue,
-    closed as Done by its own `choiCloses` event. That the implementation issue it follows is
-    already closed is `deploy_after_impl_closed`. -/
+/-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue: the
+    latest one filed for it, closed as Done by its own `choiCloses` event. That the implementation
+    issue it follows is already closed is `deploy_after_impl_closed`. -/
 theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.deployStep i eff) = some p')
     (he : eff ≠ .none) :
     ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
+      latestGoAhead p.issues i = some x := by
   simp only [next] at hs
   split at hs
   · split at hs
     · rename_i x _ g
       have hg : goAheadDoneFor p.issues i = true := by
-        rcases g.2.2.2.2 with h0 | h0
+        rcases g.2.2.2.2 with ⟨_, h0⟩ | h0
         · exact absurd h0 he
         · exact h0
       exact go_ahead_done_traces_to_choi c hr hg
     · cases hs
   · cases hs
+
+/-- P7: a refusal binds. Where the latest go-ahead for step `i` is not closed Done by choi — open,
+    or Canceled — neither its merge nor its deploy occurs, whatever `eff` the event carries. -/
+theorem undone_latest_go_ahead_blocks (c : Config) (p : Proj) (i : Nat) (eff : ProdEffect)
+    {y : Issue} (hl : latestGoAhead p.issues i = some y) (hg : goAheadDoneFor p.issues i = false) :
+    next c p (.mergeImpl i eff) = none ∧ next c p (.deployStep i eff) = none := by
+  constructor <;> simp only [next] <;> split <;> (try rfl) <;> split <;> (try rfl) <;>
+    rename_i g <;> simp_all
+
+/-- P7: a step with no go-ahead runs only where the event judges no production effect. -/
+theorem no_go_ahead_needs_no_effect (c : Config) {p p' : Proj} {i : Nat} {eff : ProdEffect}
+    (hl : latestGoAhead p.issues i = none)
+    (hs : next c p (.mergeImpl i eff) = some p' ∨ next c p (.deployStep i eff) = some p') :
+    eff = .none := by
+  have hg : goAheadDoneFor p.issues i = false := by simp [goAheadDoneFor, hl]
+  rcases hs with hs | hs <;> simp only [next] at hs <;> split at hs <;> (try cases hs) <;>
+    split at hs <;> (try cases hs) <;> rename_i g <;> simp_all
 
 /-- P8: a deploy step occurs only after the implementation issue it follows has closed. -/
 theorem deploy_after_impl_closed (c : Config) {p p' : Proj} {i : Nat} {eff : ProdEffect}
@@ -876,5 +916,33 @@ theorem canceled_go_ahead_blocks_prod_merge :
 theorem done_go_ahead_admits_prod_merge :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
       .choiCloses 1 .done, .mergeImpl 0 .prod] ≠ none := by decide
+
+/-- P7: a refusal binds even where the merge is judged to have no production effect. -/
+theorem refusal_binds_merge_with_no_effect :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .choiCloses 1 .canceled, .mergeImpl 0 .none] = none := by decide
+
+/-- P7: the same for the deploy step. -/
+theorem refusal_binds_deploy_with_no_effect :
+    run ruleConfig (deployRun.take 5 ++ [.choiCloses 3 .canceled, .deployStep 1 .none]) = none := by
+  decide
+
+/-- P7: a later refusal overrides an earlier approval for the same step. -/
+theorem later_refusal_overrides_approval :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,
+      .mergeImpl 0 .prod] = none := by decide
+
+/-- P7: an open go-ahead blocks its step even where the merge is judged to have no production
+    effect. -/
+theorem open_go_ahead_blocks_merge :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .mergeImpl 0 .none]
+      = none := by decide
+
+/-- P7: a re-ask after a refusal is a new go-ahead issue; closed Done, it admits the merge. -/
+theorem reask_after_refusal_admits :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .choiCloses 1 .canceled, .attachIssue (.goAhead 0) true, .choiCloses 2 .done,
+      .mergeImpl 0 .prod] ≠ none := by decide
 
 end PromiseUnit

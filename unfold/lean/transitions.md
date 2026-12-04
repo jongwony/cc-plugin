@@ -33,13 +33,15 @@ Issue kinds: implementation · verification (post-merge, blockedBy an implementa
 | P4 | Active | lastIssueClosed + closeCheck | session (same pass as the close) | project held ≥1 issue and now holds none open | Closed (session writes the closing note as a project comment: what landed, the PRs, what stays open as knowledge) |
 | P5 | Closed | attachIssue | session | the issue serves this closed promise's Proposed outcome | Active (decision comment records the issue that reopened it) |
 | P6 | Closed | newOutcome | session | the issue pursues a new outcome | new project via P1, its description linking the closing note (P6 opens a second project and is outside the single-project model) |
-| P7 | Active | choiCloses (go-ahead or decision) | choi | the issue is open | Active; the issue closes Done (approval) or Canceled (refusal) |
-| P8 | Active | deploy | session | the deploy issue is open, its implementation issue is closed, and prodEffect = none or its go-ahead is closed Done | Active; the deploy issue closes Done |
+| P7 | Active | choiCloses (go-ahead or decision) | choi | the issue is open | Active; the issue closes Done (approval) or Canceled (refusal); for a go-ahead, the latest one filed for its step decides that step's gate |
+| P8 | Active | deploy | session | the deploy issue is open, its implementation issue is closed, and the step's go-ahead gate passes (P7 rule below) | Active; the deploy issue closes Done |
 
 Rules carried by the table:
 - Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open. A question naming choi that blocks a named step is filed as a decision issue, never left as a chart question.
 - choi closes a go-ahead Done for approval and Canceled for refusal. Either closes it: a Canceled go-ahead no longer holds the project open.
 - A merge or deploy with prodEffect ∈ {prod, unknown} requires its go-ahead closed Done by choi first. The go-ahead keys on the step that reaches production: the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys.
+- The go-ahead gate of a step (merge or deploy): the latest go-ahead filed for the step decides it. Open blocks; closed Done by choi admits; Canceled blocks whatever prodEffect the step is judged to have, since a step run after choi's refusal contradicts a direction he stated. With no go-ahead for the step, its prodEffect must be none. A re-ask after a refusal is a new go-ahead issue (issues never reopen); requiring every go-ahead to be Done was set aside because it forbids a re-ask.
+- Where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue: a verification closes only on its evidence, and evidence of a production change cannot exist before the deploy.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay (ROO-417): P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
 - Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, the project closes in the same pass's close check and reopens when the ladder issue attaches (P4 then P5) within one session.
 
@@ -48,7 +50,7 @@ Rules carried by the table:
 | # | Issue | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|---|
 | I1 | impl | Open | merge | git | PR carries its id | Done |
-| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | all blockedBy Done (implementation or deploy issue) | Unblocked |
+| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | all blockedBy Done (the implementation issue, or its deploy issue where one exists) | Unblocked |
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed |

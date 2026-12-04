@@ -60,8 +60,7 @@ the change, or running state it could not read. Ask equally what the artifact ca
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
 which clause fails the [editing rule](references/editing-rule.md)'s tests, the loop conveying
-that file's path and the premise layer's location, or its absence; a source that cannot read
-either names it as not reached. Distinguish source analysis from
+that file's path and the premise layer's location, or its absence. Distinguish source analysis from
 executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither
 reach nor a source direction by inference.
@@ -604,9 +603,10 @@ The driving session takes the first writer route that applies: for a pass holdin
 driving session keeps, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 where it offers a fresh-context delegate, the driving session scans and hands the predicate and
-screened sites over in a self-contained brief, carrying the editing rule where a site is an
-instruction surface, and the delegate writes and checks; otherwise
-the driving session does all three. A writer returns whenever it stops — at a gate it cannot
+screened sites over in a self-contained brief, and the delegate writes and checks; otherwise
+the driving session does all three. Whichever route writes, a site on an instruction surface is
+written against the [editing rule](references/editing-rule.md); a delegate's brief carries it and
+the premise layer's location, or its absence. A writer returns whenever it stops — at a gate it cannot
 settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
 so the driving session records rather than re-derives it.
 

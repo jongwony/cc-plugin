@@ -59,7 +59,7 @@ the order its parts roll out in, and running state the diff does not show; a sou
 the change, or running state it could not read. Ask equally what the artifact carries that its
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
-which clause fails the [editing rule](references/editing-rule.md)'s tests, the loop conveying
+which clause the [editing rule](references/editing-rule.md)'s reading would reshape, the loop conveying
 the editing rule's path and the premise layer's location, or its absence. Distinguish source analysis from
 executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither

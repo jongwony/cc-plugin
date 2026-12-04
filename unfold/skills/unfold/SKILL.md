@@ -10,9 +10,9 @@ description: |
   write — matched against the catalog of projects, open and completed, that
   one chart and nothing beside it. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
-  completes, the project's state reconciled with its issues, and a dated
-  status update where the host calls for one. Invoked as /unfold [moment]
-  [project].
+  completes, and the state writes the host's promise-unit rule gives a session
+  (an act issue's answer, the project's state, a dated status update). Invoked
+  as /unfold [moment] [project].
 ---
 
 # Unfold — Writing the unit's chart in Linear
@@ -56,25 +56,25 @@ write needs first.
   merge**: the ladder steps the promise's end condition names (deploy,
   verification) and every act of the user's it waits on (a go-ahead, a
   decision) are issues in the project, created before the last implementation
-  issue merges — otherwise the reconcile closes a project that the next
-  issue reopens.
+  issue merges.
 - **Never hand-write state**: do not set issue status, milestone completion,
   project health, or live-system facts (deploy/image existence) in Linear.
   Status flows from PR events; live facts are read from their source (CI,
   registry, ArgoCD) at need. Hand-mirrored state drifts, and stale state read
-  back as "the whole picture" pollutes downstream judgment. Four exceptions:
+  back as "the whole picture" pollutes downstream judgment. Three exceptions:
   - the initial state of a backfilled issue — one created for work finished
     before the issue existed — set once at creation, after which automation
     owns it;
   - the close of an issue no PR completes — the post-merge work above, which
     the session makes once every completion criterion on it is verified and
     the evidence is on the issue, then reports, a criterion left unverified
-    keeping it open; and an issue that carried a chart now moved to its
-    project (`references/moments.md` §Shared);
-  - the project's state, set by `references/moments.md` §Reconcile;
-  - a dated project status update (Pulse), where the host's instructions call
-    for one, written as `references/moments.md` §Status update says, so a
-    later reader takes it as a dated briefing rather than current truth.
+    keeping it open;
+  - the state writes the host's promise-unit rule (cc-plugin
+    `rules/promise-unit.md`) gives a session: an act issue's Done or Canceled
+    once the user's answer is recorded on it, a project's state at creation
+    and in `references/moments.md` §Reconcile, and a dated project status
+    update (`references/moments.md` §Status update), which a later reader takes as a dated
+    briefing rather than current truth.
 
 ## Invocation
 
@@ -115,9 +115,9 @@ Resolve the target Linear project in this order; never hardcode project IDs:
    identifier (like `FD-123`) and read its project (`get_issue`); without one,
    query `list_projects` with the git repo directory name.
 3. **Catalog match** (the write-intent path, and the fallback when 1–2 give
-   nothing): the catalog is the user's projects — the open ones (any status
-   type before completed) first, then the completed ones, canceled ones left
-   out, plus a project the accumulated context and utterance make plainly
+   nothing): the catalog is the user's projects — the open ones
+   (`references/moments.md` §Reconcile names the status types) first, then
+   the completed ones, canceled ones left out, plus a project the accumulated context and utterance make plainly
    relevant. Match the intent against that catalog; one match opens that
    chart, a completed project's included — its state changes only when an
    issue attaches (`references/moments.md` §Reconcile). No match: the work
@@ -152,10 +152,10 @@ Detailed per-moment procedures and write templates live in
 
 | Moment | Reads | Writes | Emit |
 |---|---|---|---|
-| `decide` | the chart (project description + decision comments) | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
+| `decide` | the chart (`references/moments.md` §Shared) | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
 | `group` | the chart's open items and its decision comments, in order, plus the body of each relocation destination before changing it | `save_project` (description) / `save_issue` or `save_document` (a released item's destination) | axes each naming what it absorbed + every non-axis classified as projection or different-object, with its disposition → cull → rewritten Open questions |
-| reconcile | the project's state, issues and latest lifecycle line | `save_comment`, `save_project` — as `references/moments.md` §Reconcile orders them | a 종료 or 재개 line and the project's state, where its issues call for them |
-| status update | the prior status updates | `save_status_update` | a dated briefing, where the host calls for one |
+| reconcile | the project's state, issues and lifecycle lines; the chart where an axis decides | `save_comment`, `save_project` — as `references/moments.md` §Reconcile orders them | a 종료 or 재개 line and the project's state, where its issues call for them |
+| status update | the latest prior status update, then the decision lines and issues closed since it | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
 

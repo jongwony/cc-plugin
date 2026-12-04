@@ -9,10 +9,10 @@ description: |
   intent to write to a repository, the unit's chart is read before the first
   write — matched against the catalog of projects, active and completed, that
   one chart and nothing beside it. Writes ONLY structure and decisions, never
-  status — except closing a post-merge issue once its every criterion is
-  verified, closing or reopening the project as its issues empty or attach,
-  and a dated status update where the host calls for one. Invoked as
-  /unfold [moment] [project].
+  status — except a backfilled issue's initial state, closing a post-merge
+  issue once its every criterion is verified, closing or reopening the
+  project as its issues empty or attach, and a dated status update where the
+  host calls for one. Invoked as /unfold [moment] [project].
 ---
 
 # Unfold — Writing the unit's chart in Linear
@@ -22,10 +22,10 @@ outside the codebase: the project description, whose five sections say what is
 wanted, why, under which constraints, and what is still open, and the
 project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue,
-completes when it holds no open issue, and reopens when an issue serving the
-same outcome attaches. This skill covers the two moments where a human hand
-belongs on that chart — a decision and a regrouping of the open set — and the
-project's own close and reopen.
+completed by the close-check once its issues are done, and reopened when an
+issue serving the same outcome attaches. This skill covers the two moments
+where a human hand belongs on that chart — a decision and a regrouping of the
+open set — and the project's own close and reopen.
 
 Reading the chart on its own is outside this skill; the adopting host carries
 that on its always-loaded surface, together with the rule that makes a promise
@@ -74,9 +74,8 @@ write needs first.
   - the project's close and reopen, made by the close-check and the reopen in
     `references/moments.md`;
   - a dated project status update (Pulse), where the host's instructions call
-    for one: it leaves health unset, and writes each deploy fact with the time
-    it was read from its source, so a later reader takes it as a dated
-    briefing rather than current truth.
+    for one, written as `references/moments.md` §Status update says, so a
+    later reader takes it as a dated briefing rather than current truth.
 
 ## Invocation
 
@@ -99,9 +98,11 @@ write needs first.
   a write executes: this skill states the trigger and delivers it nowhere, and
   a host that wants it to fire unasked binds it on an always-loaded surface of
   its own.
-- **When the session closes an issue, or sees its PR's merge close one, the
-  project's close-check runs in the same pass** (`references/moments.md`
-  §Close-check).
+- **When the session closes an issue — by its own write, a backfilled initial
+  state included — or sees a PR's merge close one, the chart of that issue's
+  project is tidied in the same pass and the close-check runs**
+  (`references/moments.md` §Close-check). Like the write-intent trigger, it
+  fires unasked only where a host binds it on an always-loaded surface.
 
 ## Project resolution
 
@@ -115,11 +116,13 @@ Resolve the target Linear project in this order; never hardcode project IDs:
    nothing): the catalog is the user's projects — the active ones first, then
    the completed ones, plus a project the accumulated context and utterance
    make plainly relevant. Match the intent against that catalog; one match
-   opens that chart, and a match on a completed project whose Proposed outcome
-   the work serves reopens it (`references/moments.md` §Reopen). No match: the
-   work starts a new project, created together with its first issue and its
-   chart written in the description, as a structure write, draft first —
-   never open a neighbour's chart instead.
+   opens that chart, a completed project's included — on any path here, a
+   completed project reopens only when an issue serving its Proposed outcome
+   attaches (`references/moments.md` §Reopen). No match: the work starts a new
+   project as a structure write, draft first — `save_project` (`name`, team,
+   `description` carrying the chart), then `save_issue` with `project` set to
+   the returned project; the chart just written is the pre-write read. Never
+   open a neighbour's chart instead.
 4. Still ambiguous: list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
@@ -145,10 +148,11 @@ Detailed per-moment procedures and write templates live in
 
 | Moment | Reads | Writes | Emit |
 |---|---|---|---|
-| `decide` | the chart (project description + decision comments), then the anchor the decision belongs to | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
+| `decide` | the chart (project description + decision comments) | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
 | `group` | the chart's open items and its decision comments, in order, plus the body of each relocation destination before changing it | `save_project` (description) / `save_issue` or `save_document` (a released item's destination) | axes each naming what it absorbed + every non-axis classified as projection or different-object, with its disposition → cull → rewritten Open questions |
-| close-check | the project's issues, fresh | `save_comment` (closing note), then `save_project` (state) | the project completed once it held an issue and holds no open one |
-| reopen | the completed project's chart | `save_project` (state), then `save_comment` | the project active again, the issue that reopened it on the chart |
+| close-check | the project's issues, fresh | `save_comment` (closing note), then `save_project` (state) | the closing note, then the project completed |
+| reopen | the completed project's chart | `save_comment`, then `save_project` (state) | the project active again, the issue that reopened it on the chart |
+| status update | the prior status updates | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
 
@@ -164,8 +168,10 @@ Detailed per-moment procedures and write templates live in
   match the unit's intent. Derivability drops an assertion, never a
   representation a moment is required to produce: a `group` axis, the list
   of what it absorbed, and who settles it are carried over from the
-  originals by construction, and that is what they are for. Only the slow layer is written — structure and
-  decisions — never a state the next read would refresh anyway.
+  originals by construction, and that is what they are for; a closing note
+  and a reopen line are such representations too. Only the slow layer is
+  written — structure and decisions — never, outside §Core rule's
+  exceptions, a state the next read would refresh anyway.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.
@@ -173,6 +179,6 @@ Detailed per-moment procedures and write templates live in
 ## Additional Resources
 
 - **`references/moments.md`** — the pre-write chart read, the `decide` and
-  `group` procedures, the close-check and reopen, decision-comment,
-  axis-collapse and closing-note templates, and the field caveats that bound
-  what may be written.
+  `group` procedures, the close-check, reopen and status update,
+  decision-comment, axis-collapse and closing-note templates, and the field
+  caveats that bound what may be written.

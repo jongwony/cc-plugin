@@ -1,22 +1,28 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide`, `group`, the close-check and the reopen. All
-read Linear as the source of truth for structure and current issue state;
-live-system facts (image in a registry, deploy applied) are never read from
-Linear — go to their source.
+Detailed execution for `decide`, `group`, the close-check, the reopen and the
+status update. All read Linear as the source of truth for structure and
+current issue state; live-system facts (image in a registry, deploy applied)
+are never read from Linear — go to their source.
 
 ## Shared: read the chart before writing
 
 A line cannot be laid on a chart whose contents are unknown. Before any write
 moment, read the selected project's description (`get_project`; the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
-its decision comments (`list_comments` with `projectId`) from oldest to newest
-— reverse the page where the tool returns newest first, and follow
-`hasNextPage` to the end — since the sections are rewritten only by `group` and
-the decision lines are where the current direction lives, the latest standing
-over the earlier. This is the one chart loaded, and every issue stays
-metadata-only. The restriction is on charts: a body a write is about to change
-is read in that write's own step.
+its decision comments — `list_comments` with `projectId` and
+`orderBy: createdAt`, every page, the whole collected set then ordered oldest
+to newest; a comment with a non-null `quotedText` is an inline note on the
+description, not a decision line — since the sections are rewritten only by
+`group` and the decision lines are where the current direction lives, the
+latest standing over the earlier. This is the one chart loaded, and every
+issue stays metadata-only. The restriction is on charts: a body a write is
+about to change is read in that write's own step. A description without the
+five sections holds no chart yet: the chart is written there first
+(`save_project` with `id` and `description`), drafted
+from what the project already records — its description, and an issue that
+has carried its chart until now — as a structure write under SKILL.md §Output
+discipline, and the moment's own write follows on that chart.
 
 ## decide — decision log (write, one comment)
 
@@ -25,11 +31,8 @@ basis):
 
 > 결정: <chosen path>. 이유: <one-line why>. 배제: <rejected alternative — why not>.
 
-1. Identify the anchor the decision belongs to: the project (default) — a
-   decision that changes the promise's direction, or spans its issues, lands
-   where the chart read finds it — or a workstream issue when the decision
-   chooses only that issue's path. Ambiguous → ask which issue or project
-   anchors the decision.
+1. The line lands on the project, where the chart read finds it; a decision
+   that chooses one issue's path names that issue in the line.
 2. A slot the session cannot fill from what the user actually settled — the
    `이유:` a path was taken, the `배제:` it displaced — is asked, not
    inferred. Ask before drafting that line (`/inquire` where that protocol
@@ -46,8 +49,7 @@ basis):
    chart already records, when a mechanical fix produced it rather than a
    choice, or when it does not match the unit's intent.
 5. On confirmation, or directly where standing authorization covers the
-   write, `save_comment` with `projectId` — or `issueId` for an
-   issue-anchored decision; the tool accepts exactly one parent.
+   write, `save_comment` with `projectId`.
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with `blockedBy` / `removeBlockedBy`) alongside its comment.
@@ -105,8 +107,8 @@ section, and it changes no direction.
    - a departure to another issue or document is its own `save_issue` /
      `save_document`, its body read immediately before it is changed, and it
      lands **before** the description rewrite removes the item;
-   - the project's `save_project` last, as a `patch` on the sections it
-     changes, against the description read immediately before it. Nothing
+   - the project's `save_project` (`id`) last, as a `patch` on the sections
+     it changes, against the description read immediately before it. Nothing
      leaves the chart before it has landed somewhere.
 
 Write template for one axis:
@@ -120,41 +122,62 @@ Write template for one axis:
 
 ## Close-check — the project completes when its issues empty
 
-Runs in the pass where the session closes an issue, or sees its PR's merge
-close one; the state machine it follows is the plugin's `lean/transitions.md`.
+The close-check follows the state machine in the plugin's
+`lean/transitions.md`.
 
-1. List the project's issues fresh (`list_issues` with `project`, every page).
-   The project closes only when it has held at least one issue and none is
-   open now — an open ladder or act issue (§Core rule) keeps it open.
+1. After a merge, read the merged issue (`get_issue`) until its status is
+   completed. Then list the project's issues (`list_issues` with `project` and
+   `includeArchived: true`, every page); an issue is open while its status type
+   is neither completed nor canceled. The project closes only when it has held
+   at least one issue and none is open. Where the Proposed outcome's end
+   condition names a ladder step or an act of the user's that has no issue,
+   that issue is created (SKILL.md §Core rule) instead of the close.
 2. Draft the closing note and cull it under SKILL.md §Output discipline. It
    is a project comment, never a status update:
 
-   > 종료: <what landed>. PR: <the PRs that carry it>. 남는 것: <what stays as
-   > knowledge — a follow-up issue and where it lives, or none>.
+   > 종료: <what landed>. PR: <the PRs, from each closed issue's attachments
+   > (`get_issue`)>. 남는 것: <Open questions still standing on the chart, and
+   > follow-up work with where it lives outside this project — or none>.
 
-3. `save_comment` with `projectId`, then `save_project` with `state` set to the
-   team's completed status. The note lands before the status changes, so a
-   completed project always leads to its note.
+3. On confirmation, or directly where standing authorization covers the
+   writes: list the issues again immediately before writing — an open one
+   stops the close — then `save_comment` with `projectId`, then `save_project`
+   with `id` and `state` set to the team's completed status. The note lands
+   before the status changes, so a completed project always leads to its note.
 
 ## Reopen — an issue attaches to a completed project
 
 When an issue the session attaches serves a completed project's Proposed
-outcome, read that project's chart, `save_project` with `state` back to the
-team's started status, then `save_comment` with `projectId`:
+outcome, read that project's chart and draft the line, culled under SKILL.md
+§Output discipline:
 
 > 재개: <the issue that reopened it> — <the part of the Proposed outcome it
 > serves>.
 
+On confirmation, or directly where standing authorization covers the writes,
+`save_comment` with `projectId`, then `save_project` with `id` and `state` back
+to the team's started status — the record before the status, as the close
+writes it. For both, a retry after a partial write reads the project's state
+and latest comment and makes only the write still missing.
+
 An issue that pursues a new outcome does not reopen the project: it starts a
 successor project, whose description links the predecessor's closing note.
+
+## Status update (Pulse)
+
+Where the host's instructions call for one: read the prior ones
+(`get_status_updates` with `type: project` and `project`), then
+`save_status_update` with `type: project`, `project` and `body` — health as
+§Caveats learned in the field says. Each deploy fact in the body carries the
+time it was read from its source.
 
 ## Caveats learned in the field
 
 - Milestones have no explicit sortOrder parameter on write; creation order
   fixes display order. Plan gate creation order accordingly.
 - Project health (On track / At risk) is permanently manual in Linear — do
-  not treat it as auto-derived state, and do not hand-write it, a status
-  update included (`save_status_update` without `health`).
+  not treat it as auto-derived state, and do not hand-write it, in a status
+  update or elsewhere.
 - The GitHub integration transitions issue status only when the team's Git
   automations mapping is configured (Team Settings → Workflow) and the PR
   references the issue (identifier in the branch name, identifier in the PR

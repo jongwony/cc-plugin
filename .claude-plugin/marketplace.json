@@ -62,7 +62,7 @@
     {
       "name": "unfold",
       "source": "./unfold",
-      "description": "Linear chart writer — logs a decision at the moment the direction changes, and collapses an accumulated open set into axes that each name what they absorbed; asks rather than infers what the user settled, reads the unit's chart before the first write, and writes only structure and decisions, never state, closing only a post-merge issue whose every criterion it has verified"
+      "description": "Linear chart writer — logs a decision at the moment the direction changes, and collapses an accumulated open set into axes that each name what they absorbed; asks rather than infers what the user settled, reads the unit's chart — the project description and its decision comments — before the first write, and writes only structure and decisions, never state, except closing a post-merge issue whose every criterion it has verified, closing or reopening the project as its issues empty or attach, and a dated status update where the host calls for one"
     },
     {
       "name": "residue",

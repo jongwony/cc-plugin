@@ -32,9 +32,9 @@ it before drafting the change.
   than a vendored artifact: the skill says so, and says how to install it.
 - **Agent vs Skill.** Agent = how to behave (principles, boundaries, error
   philosophy). Skill = what to do (workflow, procedures, commands).
-- **Branch naming.** A branch carries the identifier of the issue it implements
-  (`rules/promise-unit.md`) — `roo-39-description`, or after a type prefix where
-  one is used.
+- **Branch naming.** A branch that implements a Linear issue carries that issue's
+  identifier (`rules/promise-unit.md`) — `roo-39-description`, or after a type
+  prefix where one is used.
 - **Importing external-tool capability — 3 tests, all required.** (1)
   *Irreducibility*: not reproducible from existing primitives (ergonomic wrappers
   stay inside scripts). (2) *Environment neutrality*: a protocol-level capability

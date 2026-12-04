@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide`, `group`, the close-check, the reopen and the
-status update. All read Linear as the source of truth for structure and
+Detailed execution for `decide`, `group`, the reconcile and the status
+update. All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -12,17 +12,25 @@ moment, read the selected project's description (`get_project`; the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision comments — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
-to newest; a comment with a non-null `quotedText` is an inline note on the
-description, not a decision line — since the sections are rewritten only by
-`group` and the decision lines are where the current direction lives, the
-latest standing over the earlier. This is the one chart loaded, and every
-issue stays metadata-only. The restriction is on charts: a body a write is
-about to change is read in that write's own step. A description without the
-five sections holds no chart yet: the chart is written there first
-(`save_project` with `id` and `description`), drafted
-from what the project already records — its description, and an issue that
-has carried its chart until now — as a structure write under SKILL.md §Output
-discipline, and the moment's own write follows on that chart.
+to newest. A decision line is a top-level comment (`parentId` null) with no
+`quotedText`; a 종료 or 재개 line marks the project's lifecycle and sets no
+direction. The sections are rewritten only by `group` and the decision lines
+are where the current direction lives, the latest standing over the earlier.
+This is the one chart loaded, and every issue stays metadata-only. The
+restriction is on charts: a body a write is about to change is read in that
+write's own step. The read ends with §Reconcile.
+
+A description without the five sections holds no chart yet: the chart is
+written there first, and the moment's own write follows on it. Its source is
+the description and the issue that has carried the chart until now — the
+project's issue whose description holds the five sections — with that issue's
+decision comments read in the same order. Draft the description from both,
+and carry each decision line still standing to the project as a decision
+comment; on confirmation, or directly where standing authorization covers the
+writes, `save_comment` with `projectId` for each, then `save_project` with
+`id` and `description`, then close the carrier issue (SKILL.md §Core rule):
+`save_comment` with `issueId` pointing to the project, where its chart now
+lives, then `save_issue` with `id` and a completed `state`.
 
 ## decide — decision log (write, one comment)
 
@@ -120,53 +128,61 @@ Write template for one axis:
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>
 
-## Close-check — the project completes when its issues empty
+## Reconcile — the project's state follows its issues
 
-The close-check follows the state machine in the plugin's
-`lean/transitions.md`.
+Derives the project's state from what it holds, following the state machine in
+the plugin's `lean/transitions.md`: open while it holds an open issue, closed
+once it held one and holds none, each close and reopen leaving its line on the
+chart. It runs where the session closes an issue or sees a merge close one,
+where it attaches an issue to a project, and at the end of every chart read.
+Each run re-derives from state and skips a line already written, so a retry
+after a partial write is the same run.
 
-1. After a merge, read the merged issue (`get_issue`) until its status is
-   completed. Then list the project's issues (`list_issues` with `project` and
-   `includeArchived: true`, every page); an issue is open while its status type
-   is neither completed nor canceled. The project closes only when it has held
-   at least one issue and none is open. Where the Proposed outcome's end
-   condition names a ladder step or an act of the user's that has no issue,
-   that issue is created (SKILL.md §Core rule) instead of the close.
-2. Draft the closing note and cull it under SKILL.md §Output discipline. It
-   is a project comment, never a status update:
+1. Read the project's state (`get_project`), its issues (`list_issues` with
+   `project`, `includeArchived: true` and `fields` including `statusType`,
+   every page; an issue is open while its `statusType` is neither completed
+   nor canceled), and its latest lifecycle line (the newest top-level 종료 or
+   재개 comment). An issue the session just closed, or whose merge it just
+   saw, already reads completed or canceled; where it does not yet (Git
+   automation not run, or not mapped), say so and stop.
+2. **An open project** (any status type before completed) **that held an issue
+   and holds none open.** Where the Proposed outcome's end condition names a
+   ladder step or an act of the user's with no issue — an Open questions axis
+   the outcome waits on, settled by the user, included — create that issue
+   (SKILL.md §Core rule) and stop: the project stays open. Otherwise draft the
+   종료 line, culled under SKILL.md §Output discipline:
 
    > 종료: <what landed>. PR: <the PRs, from each closed issue's attachments
-   > (`get_issue`)>. 남는 것: <Open questions still standing on the chart, and
-   > follow-up work with where it lives outside this project — or none>.
+   > (`get_issue`)>. 남는 것: <Open questions still standing that the outcome
+   > does not wait on, and follow-up work with where it lives outside this
+   > project — or none>.
 
-3. On confirmation, or directly where standing authorization covers the
-   writes: list the issues again immediately before writing — an open one
-   stops the close — then `save_comment` with `projectId`, then `save_project`
-   with `id` and `state` set to the team's completed status. The note lands
-   before the status changes, so a completed project always leads to its note.
+   On confirmation, or directly where standing authorization covers the
+   writes: read the issues again — an open one ends the run — then
+   `save_comment` with `projectId`, unless the latest lifecycle line is a 종료
+   written after the last open issue closed, then `save_project` with `id`
+   and `state: "completed"`.
+3. **A completed project that holds an open issue.** An issue serving its
+   Proposed outcome reopens it; draft the line, culled under SKILL.md §Output
+   discipline:
 
-## Reopen — an issue attaches to a completed project
+   > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
-When an issue the session attaches serves a completed project's Proposed
-outcome, read that project's chart and draft the line, culled under SKILL.md
-§Output discipline:
-
-> 재개: <the issue that reopened it> — <the part of the Proposed outcome it
-> serves>.
-
-On confirmation, or directly where standing authorization covers the writes,
-`save_comment` with `projectId`, then `save_project` with `id` and `state` back
-to the team's started status — the record before the status, as the close
-writes it. For both, a retry after a partial write reads the project's state
-and latest comment and makes only the write still missing.
-
-An issue that pursues a new outcome does not reopen the project: it starts a
-successor project, whose description links the predecessor's closing note.
+   On confirmation, or directly where standing authorization covers the
+   writes: `save_comment` with `projectId`, unless the latest lifecycle line
+   is a 재개 naming that issue, then `save_project` with `id` and
+   `state: "started"`. An issue that pursues a new outcome moves instead to a
+   successor project, made by SKILL.md §Project resolution's creation path,
+   whose Problem links the predecessor's 종료 comment. A completed project
+   whose new issue is already closed, as a backfilled one is, stays as it is.
+4. After a state write, read the issues once more; a project whose state no
+   longer matches them runs this procedure again.
 
 ## Status update (Pulse)
 
 Where the host's instructions call for one: read the prior ones
-(`get_status_updates` with `type: project` and `project`), then
+(`get_status_updates` with `type: project` and `project`) for what got
+settled since the last one, which the body reports, then
 `save_status_update` with `type: project`, `project` and `body` — health as
 §Caveats learned in the field says. Each deploy fact in the body carries the
 time it was read from its source.

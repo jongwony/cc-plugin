@@ -7,12 +7,12 @@ description: |
   묶어줘" / "축 정리" / "collapse the open questions" (group). Also applies
   without being named: when the accumulated context and the utterance show an
   intent to write to a repository, the unit's chart is read before the first
-  write — matched against the catalog of projects, active and completed, that
+  write — matched against the catalog of projects, open and completed, that
   one chart and nothing beside it. Writes ONLY structure and decisions, never
-  status — except a backfilled issue's initial state, closing a post-merge
-  issue once its every criterion is verified, closing or reopening the
-  project as its issues empty or attach, and a dated status update where the
-  host calls for one. Invoked as /unfold [moment] [project].
+  status — except a backfilled issue's initial state, closing an issue no PR
+  completes, the project's state reconciled with its issues, and a dated
+  status update where the host calls for one. Invoked as /unfold [moment]
+  [project].
 ---
 
 # Unfold — Writing the unit's chart in Linear
@@ -22,10 +22,9 @@ outside the codebase: the project description, whose five sections say what is
 wanted, why, under which constraints, and what is still open, and the
 project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue,
-completed by the close-check once its issues are done, and reopened when an
-issue serving the same outcome attaches. This skill covers the two moments
-where a human hand belongs on that chart — a decision and a regrouping of the
-open set — and the project's own close and reopen.
+and its state follows them through the reconcile in `references/moments.md`.
+This skill covers the two moments where a human hand belongs on that chart — a
+decision and a regrouping of the open set — and that reconcile.
 
 Reading the chart on its own is outside this skill; the adopting host carries
 that on its always-loaded surface, together with the rule that makes a promise
@@ -57,7 +56,7 @@ write needs first.
   merge**: the ladder steps the promise's end condition names (deploy,
   verification) and every act of the user's it waits on (a go-ahead, a
   decision) are issues in the project, created before the last implementation
-  issue merges — otherwise the close-check closes a project that the next
+  issue merges — otherwise the reconcile closes a project that the next
   issue reopens.
 - **Never hand-write state**: do not set issue status, milestone completion,
   project health, or live-system facts (deploy/image existence) in Linear.
@@ -67,12 +66,12 @@ write needs first.
   - the initial state of a backfilled issue — one created for work finished
     before the issue existed — set once at creation, after which automation
     owns it;
-  - the close of an issue no PR completes (the post-merge work above), which
+  - the close of an issue no PR completes — the post-merge work above, which
     the session makes once every completion criterion on it is verified and
-    the evidence is on the issue, then reports — a criterion left unverified
-    keeps it open;
-  - the project's close and reopen, made by the close-check and the reopen in
-    `references/moments.md`;
+    the evidence is on the issue, then reports, a criterion left unverified
+    keeping it open; and an issue that carried a chart now moved to its
+    project (`references/moments.md` §Shared);
+  - the project's state, set by `references/moments.md` §Reconcile;
   - a dated project status update (Pulse), where the host's instructions call
     for one, written as `references/moments.md` §Status update says, so a
     later reader takes it as a dated briefing rather than current truth.
@@ -86,6 +85,8 @@ write needs first.
 | `decide` | decision, path, 결정, 왜 이 순서 | **write** (one comment) |
 | `group` | axes, collapse, regroup, 축 정리, 정렬, 묶기 | **write** (open-set regroup) |
 
+- The reconcile and the status update in `references/moments.md` are
+  procedures their triggers fire, not `/unfold` moments.
 - No moment argument: infer from the utterance. A direction being chosen is
   `decide`; an accumulated open set being collapsed into axes is `group`.
   Genuinely ambiguous → name the candidates and ask once.
@@ -98,11 +99,12 @@ write needs first.
   a write executes: this skill states the trigger and delivers it nowhere, and
   a host that wants it to fire unasked binds it on an always-loaded surface of
   its own.
-- **When the session closes an issue — by its own write, a backfilled initial
-  state included — or sees a PR's merge close one, the chart of that issue's
-  project is tidied in the same pass and the close-check runs**
-  (`references/moments.md` §Close-check). Like the write-intent trigger, it
-  fires unasked only where a host binds it on an always-loaded surface.
+- **When a PR merges, the chart of the project its issue belongs to is tidied
+  in the same pass; when the session closes an issue — by its own write, a
+  backfilled initial state included — sees a merge close one, or attaches one
+  to a project, the reconcile runs** (`references/moments.md` §Reconcile).
+  Like the write-intent trigger, these fire unasked only where a host binds
+  them on an always-loaded surface.
 
 ## Project resolution
 
@@ -113,16 +115,18 @@ Resolve the target Linear project in this order; never hardcode project IDs:
    identifier (like `FD-123`) and read its project (`get_issue`); without one,
    query `list_projects` with the git repo directory name.
 3. **Catalog match** (the write-intent path, and the fallback when 1–2 give
-   nothing): the catalog is the user's projects — the active ones first, then
-   the completed ones, plus a project the accumulated context and utterance
-   make plainly relevant. Match the intent against that catalog; one match
-   opens that chart, a completed project's included — on any path here, a
-   completed project reopens only when an issue serving its Proposed outcome
-   attaches (`references/moments.md` §Reopen). No match: the work starts a new
-   project as a structure write, draft first — `save_project` (`name`, team,
-   `description` carrying the chart), then `save_issue` with `project` set to
-   the returned project; the chart just written is the pre-write read. Never
-   open a neighbour's chart instead.
+   nothing): the catalog is the user's projects — the open ones (any status
+   type before completed) first, then the completed ones, canceled ones left
+   out, plus a project the accumulated context and utterance make plainly
+   relevant. Match the intent against that catalog; one match opens that
+   chart, a completed project's included — its state changes only when an
+   issue attaches (`references/moments.md` §Reconcile). No match: the work
+   starts a new project with its first issue, drafted from the intent, as a
+   structure write, draft first — `save_project` with `name`, `addTeams`,
+   `description` carrying the chart and `state: "started"`, then `save_issue`
+   with `team`, `title` and `project` set to the returned project; a retry
+   attaches the issue to the project already created. The chart just written
+   is the pre-write read. Never open a neighbour's chart instead.
 4. Still ambiguous: list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
@@ -150,8 +154,7 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart (project description + decision comments) | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
 | `group` | the chart's open items and its decision comments, in order, plus the body of each relocation destination before changing it | `save_project` (description) / `save_issue` or `save_document` (a released item's destination) | axes each naming what it absorbed + every non-axis classified as projection or different-object, with its disposition → cull → rewritten Open questions |
-| close-check | the project's issues, fresh | `save_comment` (closing note), then `save_project` (state) | the closing note, then the project completed |
-| reopen | the completed project's chart | `save_comment`, then `save_project` (state) | the project active again, the issue that reopened it on the chart |
+| reconcile | the project's state, issues and latest lifecycle line | `save_comment`, `save_project` — as `references/moments.md` §Reconcile orders them | a 종료 or 재개 line and the project's state, where its issues call for them |
 | status update | the prior status updates | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
@@ -168,10 +171,8 @@ Detailed per-moment procedures and write templates live in
   match the unit's intent. Derivability drops an assertion, never a
   representation a moment is required to produce: a `group` axis, the list
   of what it absorbed, and who settles it are carried over from the
-  originals by construction, and that is what they are for; a closing note
-  and a reopen line are such representations too. Only the slow layer is
-  written — structure and decisions — never, outside §Core rule's
-  exceptions, a state the next read would refresh anyway.
+  originals by construction, and that is what they are for; a 종료 or 재개
+  line is such a representation too.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.
@@ -179,6 +180,6 @@ Detailed per-moment procedures and write templates live in
 ## Additional Resources
 
 - **`references/moments.md`** — the pre-write chart read, the `decide` and
-  `group` procedures, the close-check, reopen and status update,
-  decision-comment, axis-collapse and closing-note templates, and the field
-  caveats that bound what may be written.
+  `group` procedures, the reconcile and the status update, the decision,
+  axis and 종료/재개 templates, and the field caveats that bound what may be
+  written.

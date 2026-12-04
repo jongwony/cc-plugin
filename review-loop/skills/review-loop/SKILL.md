@@ -58,7 +58,9 @@ the order its parts roll out in, and running state the diff does not show; a sou
 `exercised`, as not reached, each such fact it could not establish — whether merging deploys
 the change, or running state it could not read. Ask equally what the artifact carries that its
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
-places state one thing and would have to be kept in step. Distinguish source analysis from
+places state one thing and would have to be kept in step — on an instruction surface, also
+which clause restates a principle a premise section carries, naming the section, or states
+what a model reaches by inference. Distinguish source analysis from
 executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither
 reach nor a source direction by inference.
@@ -559,8 +561,8 @@ judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root chec
 (`premise/specification-and-judgment.md` §Cases in Place of a Judgment). What survives grounds a repair through the consequence it verified, read
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
-(`premise/instruction-authoring.md` §Where a Repair Lands) — a recommendation, not the
-disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
+(`premise/instruction-authoring.md` §Where a Repair Lands), on an instruction surface as the
+[editing rule](references/editing-rule.md) tests it — a recommendation, not the disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its

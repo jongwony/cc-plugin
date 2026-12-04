@@ -12,7 +12,7 @@ description: "User-invoked via /delphi. A Delphi-style consult on a draft decisi
 
 decision : what is about to be committed, and the current draft — read from the session when not given
 panel    : two advisors, by default Codex (codex-plus) and Antigravity (agy-plus)
-reviewer : where the host offers one, a model outside the panel the facilitator may consult within its own judgments, when the host's instructions call for it — on Claude Code, the `advisor` tool. It is not a seat: what it says enters the consult only through the facilitator's judgments or as unattributed new context
+reviewer : where the host offers one, a model outside the panel the facilitator may consult within its own judgments, when the host's instructions call for it — on Claude Code, the `advisor` tool. It is not a seat, and nothing the consult hands the seats or the user names it: what it says enters only through the facilitator's judgments or as new context
 ```
 
 Each advisor runs through its own plugin; that plugin and the delegation rule in force choose its model within the bound below, its effort and flags, keep its session resumable, and say how it reaches files outside its working directory; the procedure below, not the plugin, sets each seat's working directory and where its outputs are kept. Each seat is one session on one model from its own vendor — a Gemini model for Antigravity — resumed every round, where its plugin would otherwise run several models in parallel.

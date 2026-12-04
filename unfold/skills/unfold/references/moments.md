@@ -1,19 +1,36 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide` and `group`. Both read Linear
-as the source of truth for structure and current issue state; live-system
-facts (image in a registry, deploy applied) are never read from Linear — go to
-their source.
+Detailed execution for `decide`, `group`, the reconcile and the status
+update. All read Linear as the source of truth for structure and
+current issue state; live-system facts (image in a registry, deploy applied)
+are never read from Linear — go to their source.
 
 ## Shared: read the chart before writing
 
 A line cannot be laid on a chart whose contents are unknown. Before any write
-moment, read the selected root issue's description (the five sections:
-Problem, Proposed outcome, Affected, Constraints, Open questions) and its
-decision comments in order, since the sections are rewritten only by `group`
-and the decision lines are where the current direction lives. This is the one
-chart loaded, and every other issue stays metadata-only. The restriction is on
-charts: a body a write is about to change is read in that write's own step.
+moment, read the selected project's description (`get_project`; the five
+sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
+its decision lines — `list_comments` with `projectId` and
+`orderBy: createdAt`, every page, the whole collected set then ordered oldest
+to newest. A decision line is a top-level comment (`parentId` null, no
+`quotedText`) in the `결정:` form, or an earlier one that states a decision; a
+top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
+direction; any other comment is discussion. The sections are rewritten only by
+`group` and the decision lines are where the current direction lives, the
+latest standing over the earlier. This is the one chart loaded, and every
+issue stays metadata-only, except for two reads: the description that shows
+which issue carries a chart (below), and a closed issue's attachments for the
+종료 line's PRs (§Reconcile). The restriction is on charts: a body a write is
+about to change is read in that write's own step.
+
+A project whose description holds no chart keeps it on the issue that carries
+it — the project's issue whose description holds the chart's sections, an
+empty one possibly omitted. Read that issue's description, and its decision
+lines together with any already on the project's own comments, oldest first;
+write there until the chart is moved to the project: `decide` as
+`save_comment` with `issueId`, `group` as `save_issue` with `id` and `patch`.
+Where no issue carries a chart either, the moment says so and asks rather than
+writing.
 
 ## decide — decision log (write, one comment)
 
@@ -22,9 +39,8 @@ basis):
 
 > 결정: <chosen path>. 이유: <one-line why>. 배제: <rejected alternative — why not>.
 
-1. Identify the anchor the decision belongs to: the workstream issue whose
-   path was chosen (default), or the project itself when the decision spans
-   workstreams. Ambiguous → ask which issue or project anchors the decision.
+1. The line lands on the chart, where the chart read finds it; a decision
+   that chooses one issue's path names that issue in the line.
 2. A slot the session cannot fill from what the user actually settled — the
    `이유:` a path was taken, the `배제:` it displaced — is asked, not
    inferred. Ask before drafting that line (`/inquire` where that protocol
@@ -41,8 +57,8 @@ basis):
    chart already records, when a mechanical fix produced it rather than a
    choice, or when it does not match the unit's intent.
 5. On confirmation, or directly where standing authorization covers the
-   write, `save_comment` with `issueId` — or `projectId` for a
-   project-scoped decision; the tool accepts exactly one parent.
+   write, `save_comment` with `projectId` (on a chart an issue carries, as
+   §Shared says).
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with `blockedBy` / `removeBlockedBy`) alongside its comment.
@@ -95,13 +111,15 @@ section, and it changes no direction.
    derivability does not reach an axis's representation, its absorbed
    list, or who settles it). On confirmation, or directly where standing authorization covers
    the writes, they land in this order:
-   - a departure to another section of the same root description rides in the
-     same `save_issue` as the rewritten Open questions;
+   - a departure to another section of the same project description rides in
+     the same `save_project` as the rewritten Open questions;
    - a departure to another issue or document is its own `save_issue` /
      `save_document`, its body read immediately before it is changed, and it
-     lands **before** the root rewrite removes the item;
-   - the root `save_issue` last. Nothing leaves the chart before it has
-     landed somewhere.
+     lands **before** the description rewrite removes the item;
+   - the project's `save_project` (`id`) last (on a chart an issue carries,
+     as §Shared says), as a `patch` on the sections it changes, against the
+     description read immediately before it. Nothing leaves the chart before
+     it has landed somewhere.
 
 Write template for one axis:
 
@@ -112,13 +130,75 @@ Write template for one axis:
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>
 
+## Reconcile — the project's state follows its issues
+
+Runs at the triggers SKILL.md §Invocation names, once for each project they
+touch; the transitions are the plugin's `lean/transitions.md`. One run makes
+the writes below and no more: whatever it leaves inconsistent — an issue not
+yet showing closed, a race with another session, a close made outside a run —
+is recovered by the nets the host's promise-unit rule sets (an open project
+with no open issue goes to the morning brief; a closed project holding an open
+issue is reopened by whoever finds it so). Every write goes out on
+confirmation, or directly where standing authorization covers it, and a line
+already standing is not written again.
+
+1. Read the project's state (`get_project`), its issues (`list_issues` with
+   `project`, `includeArchived: true` and `fields` including `statusType`,
+   `completedAt`, `canceledAt` and `archivedAt`, every page) and its
+   lifecycle lines. An issue is open while its `statusType` is neither
+   completed nor canceled and it is not archived; an archived issue still
+   counts as one the project held.
+2. **An open project that held an issue and holds no open one closes** —
+   except while its chart lives on an issue (§Shared), whatever that issue's
+   status. First, unless every issue was canceled: a ladder step, an act of
+   the user's, or an Open questions axis the outcome waits on with no issue
+   (SKILL.md §Core rule; the chart read as §Shared reads it) is drafted and
+   created instead (`save_issue` with `team`, `title` and `project`), and the
+   project stays open. Otherwise:
+
+   > 종료: <what landed — or, where every issue was canceled, why>. PR: <the
+   > PRs, from each closed issue's attachments (`get_issue`)>. 남는 것: <Open
+   > questions still standing that the outcome does not wait on, and
+   > follow-up work with where it lives outside this project — or none>.
+
+   `save_comment` with `projectId`, unless a 종료 line already stands newer
+   than the latest issue close (`completedAt`, `canceledAt`) and the latest
+   재개 line; then `save_project` with `id` and `state: "canceled"` where
+   every issue was canceled, `state: "completed"` otherwise.
+3. **A closed project that holds an open issue serving its Proposed outcome
+   reopens**, the 재개 line being the decision comment the host's rule asks
+   for:
+
+   > 재개: <the issue> — <the part of the Proposed outcome it serves>.
+
+   `save_comment` with `projectId`, unless the latest lifecycle line is a
+   재개 naming that issue; then `save_project` with `id` and
+   `state: "started"`. An issue that pursues a new outcome moves instead to a
+   successor project — the one already created for it on a retry (the
+   project whose description links this one), else `save_project` with
+   `name`, `addTeams`, `labels` carrying the area label, `description` (its
+   Problem linking the predecessor's 종료 comment, or the predecessor where it
+   has none) and `state: "started"` — then `save_issue` with `id` and
+   `project` set to the successor.
+
+## Status update (Pulse)
+
+Where the host's instructions call for one: the cutoff is the latest prior
+update's `createdAt` (`get_status_updates` with `type: project`, `project` and
+`orderBy: createdAt`), or the project's creation where there is none. The body
+reports what got settled since — the decision lines after the cutoff, and the
+issues completed or canceled after it (`list_issues` with `project` and
+`updatedAt` set to the cutoff, kept by `completedAt` or `canceledAt`); each
+deploy fact carries the time its source gives. Then `save_status_update` with
+`type: project`, `project` and `body`, without `health`
+(SKILL.md §Core rule).
+
 ## Caveats learned in the field
 
 - Milestones have no explicit sortOrder parameter on write; creation order
   fixes display order. Plan gate creation order accordingly.
-- Project health (On track / At risk) is permanently manual in Linear — do
-  not treat it as auto-derived state, and do not hand-write it as part of
-  this skill's moments.
+- Project health (On track / At risk) is permanently manual in Linear,
+  never auto-derived state; SKILL.md §Core rule keeps it out of every write.
 - The GitHub integration transitions issue status only when the team's Git
   automations mapping is configured (Team Settings → Workflow) and the PR
   references the issue (identifier in the branch name, identifier in the PR

@@ -1,0 +1,10 @@
+name = "promise_unit"
+defaultTargets = ["PromiseUnit"]
+
+[leanOptions]
+warningAsError = true
+
+# The promise-unit state machines of transitions.md and their theorems.
+[[lean_lib]]
+name = "PromiseUnit"
+globs = ["PromiseUnit.+"]

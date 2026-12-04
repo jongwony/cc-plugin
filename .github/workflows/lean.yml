@@ -1,9 +1,10 @@
 name: Lean
 
 # Builds each Lean package (<plugin>/lean) whose contract can have changed:
-# extract.sh generates the contract module from the SKILL.md Lean block and runs
-# `lake build --wfail` against the package's pinned lean-toolchain. The detect
-# job decides which packages that is; a prose-only SKILL.md edit builds none.
+# extract.sh generates the contract module from the SKILL.md Lean block where the
+# plugin has one, then runs `lake build --wfail` against the package's pinned
+# lean-toolchain; a package with no block only builds. The detect job decides
+# which packages that is; a prose-only SKILL.md edit builds none.
 
 on:
   pull_request:

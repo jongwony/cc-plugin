@@ -12,6 +12,7 @@ description: "User-invoked via /delphi. A Delphi-style consult on a draft decisi
 
 decision : what is about to be committed, and the current draft — read from the session when not given
 panel    : two advisors, by default Codex (codex-plus) and Antigravity (agy-plus)
+reviewer : where the host offers one, a model outside the panel — on Claude Code, the `advisor` tool
 ```
 
 Each advisor runs through its own plugin; that plugin and the delegation rule in force choose its model within the bound below, its effort and flags, keep its session resumable, and say how it reaches files outside its working directory; the procedure below, not the plugin, sets each seat's working directory and where its outputs are kept. Each seat is one session on one model from its own vendor — a Gemini model for Antigravity — resumed every round, where its plugin would otherwise run several models in parallel.
@@ -57,8 +58,8 @@ steps and where the run holds for the user are the procedure above.
 
 namespace Delphi
 
-/-- The session as it stands: the decision, the briefs, every advisor answer, the user's turns,
-    and what verification found. -/
+/-- The session as it stands: the decision, the briefs, every advisor answer, the reviewer's
+    returns, the user's turns, and what verification found. -/
 axiom Session : Type
 
 /-- The two seats of the panel. A seat is who answered; it travels with an objection only in its

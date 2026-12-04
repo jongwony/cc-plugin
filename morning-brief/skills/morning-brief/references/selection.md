@@ -28,6 +28,16 @@ Every candidate that could be the user's open act gets an independent check, wha
 - Open or the user's failed: dropped, with its reason. An action dropped because the user's part is only inferred stays visible as an estimate on its news.
 - A condition unreached: checked once more, then named in the closing with its provisional verdict, its source link and the missing condition.
 
+## Promise items
+
+Where the user's instructions keep promises as tracker projects (`gathering.md` §What the brief needs established), three kinds of item go to push forward by their kind, not by the judgment §To-do gives an open act not owed today. Each is the user's because its promise is: a project the user leads, or one whose record names the user for the item.
+
+1. **An unheld verification issue** — an open issue that checks a merged or deployed change, linked as blocked by that change's issue rather than as its sub-issue, whose every blocker is completed, and that no live session is working, judged from the session listing and not from the issue's status. Framed as the verification to start.
+2. **A pending decision of the user's** — an open question the project's chart lists with the user named as its decider, still unsettled once the decision comments have been read oldest first, and on which no named step of the project waits. Framed as the decision with what it would open. A question a step waits on is an open act and goes through §To-do.
+3. **A closable project** — an Active project that has held at least one issue and holds none outside a completed or canceled status. Framed as the close a session makes with its closing note, not as an act of the user's. Where the instructions of the project's area narrow which projects close on their own, only those within that narrowing; where they hold that scope open for a decision not yet made, none, and the closing says so.
+
+Each is verified at its records as §Verified states. The independent check of §To-do runs on it and tests its kind's conditions and condition 3 of §To-do; where condition 3 holds, it is a to-do. A kind's condition unreached — a session listing the host does not offer, a chart no route reads — is named in the closing as §To-do names an unreached condition. Each is placed once, in push forward or the to-dos, never also in open, not today.
+
 ## Shape
 
 In this order:

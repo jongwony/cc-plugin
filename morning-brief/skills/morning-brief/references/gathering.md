@@ -7,13 +7,14 @@ Read at steps 1 and 2 of the procedure, and by the `morning-brief:refresh-brief`
 - **What the user is responsible for**; what that work depends on — the people, upstream projects and services whose change would change it; and what whoever sets its direction, who may be the user alone, is pushing on now. The user's projects are ranked from these only after every connected source has been read: the busiest source is not the most important one.
 - **What is still open to the user.** Each tool is asked for it directly wherever it can answer, with no date bound; a search the tool supports for the user's own messages, or for messages to them with no reply, counts. A tool that cannot be asked is read back until every exchange where the user was asked or committed to something, and has not since replied, is covered, whatever its date. Where that cannot be completed, the closing names the date reached. The previous brief supplies candidates and never bounds the read.
 - **Updates**, sought by what the user's work depends on, not by where the user speaks.
+- **The state of the user's promises**, in each area whose instructions keep a promise as one project in a tracker, with the project's description and its decision comments as its chart: the area's Active projects the user leads or is named in, each with its issues' statuses and blocked-by edges, the open questions its chart lists, and its decision comments read in the order they were written, oldest first, whatever order the tool returns them in; and the sessions working live on the user's behalf, from the session listing the host offers.
 - **The user's calendars**, every area's among them, to a fixed horizon: the next day, and on the week's first brief the rest of the week. Dated events in the user's own records count as occasions too.
 
 No turn waits on an answer before the brief is saved: `/inquire`'s questions are collected for the closing, never asked mid-run. Of what it hands back as the user's, only a decision someone is waiting on in a record is a candidate. So does an uncertainty about this run's own reading that these rules do not settle.
 
 ## Candidates
 
-A candidate is anything that might be the user's open act (`selection.md` §To-do) or an update: news that bears on their projects or on the direction of their work. News and the action it implies are separate candidates, each with its own verdict.
+A candidate is anything that might be the user's open act (`selection.md` §To-do), a promise item (`selection.md` §Promise items), or an update: news that bears on their projects or on the direction of their work. News and the action it implies are separate candidates, each with its own verdict.
 
 A candidate's source is the record where its current state lives and where the user would act on it, not the message that pointed there. The area of a candidate, an occasion, or a closing line about one source is the area of `<areas>` (`SKILL.md` §Settings) that its source belongs to. Where the user's instructions do not place that source, this run places it and marks the placement as an estimate (`selection.md` §Statement and estimate).
 

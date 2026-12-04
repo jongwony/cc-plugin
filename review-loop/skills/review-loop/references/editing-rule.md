@@ -1,7 +1,7 @@
 # Editing Rule
 
-Read whenever clause text for an instruction surface — text a model reads as instructions,
-wherever it is held or emitted — is settled, written or reviewed.
+Applies to clause text for an instruction surface — text a model reads as instructions, wherever
+it is held or emitted.
 
 - **A clause carrying a principle a premise section holds, at a scope wider than the step or
   condition it governs, is bound to that step or condition** (`premise/instruction-authoring.md`

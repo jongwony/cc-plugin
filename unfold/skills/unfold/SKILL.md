@@ -24,7 +24,8 @@ project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue,
 and its state follows them through the reconcile in `references/moments.md`.
 This skill covers the two moments where a human hand belongs on that chart — a
-decision and a regrouping of the open set — and that reconcile.
+decision and a regrouping of the open set — and two procedures: that reconcile
+and the dated status update.
 
 Reading the chart on its own is outside this skill; the adopting host carries
 that on its always-loaded surface, together with the rule that makes a promise
@@ -73,8 +74,8 @@ write needs first.
     `rules/promise-unit.md`) gives a session: an act issue's Done or Canceled
     once the user's answer is recorded on it, a project's state at creation
     and in `references/moments.md` §Reconcile, and a dated project status
-    update (`references/moments.md` §Status update), which a later reader takes as a dated
-    briefing rather than current truth.
+    update (`references/moments.md` §Status update), which a later reader
+    takes as a dated briefing rather than current truth.
 
 ## Invocation
 
@@ -101,10 +102,11 @@ write needs first.
   its own.
 - **When a PR merges, the chart of the project its issue belongs to is tidied
   in the same pass; when the session closes an issue — by its own write, a
-  backfilled initial state included — sees a merge close one, or attaches one
-  to a project, the reconcile runs** (`references/moments.md` §Reconcile).
-  Like the write-intent trigger, these fire unasked only where a host binds
-  them on an always-loaded surface.
+  backfilled initial state included — sees a merge close one, creates an
+  issue in a project, or moves one into or out of a project, the reconcile
+  runs once for each project touched** (`references/moments.md` §Reconcile);
+  an issue with no project is skipped. Like the write-intent trigger, these
+  fire unasked only where a host binds them on an always-loaded surface.
 
 ## Project resolution
 
@@ -115,14 +117,14 @@ Resolve the target Linear project in this order; never hardcode project IDs:
    identifier (like `FD-123`) and read its project (`get_issue`); without one,
    query `list_projects` with the git repo directory name.
 3. **Catalog match** (the write-intent path, and the fallback when 1–2 give
-   nothing): the catalog is the user's projects — the open ones
-   (`references/moments.md` §Reconcile names the status types) first, then
-   the completed ones, canceled ones left out, plus a project the accumulated context and utterance make plainly
-   relevant. Match the intent against that catalog; one match opens that
-   chart, a completed project's included — its state changes only when an
-   issue attaches (`references/moments.md` §Reconcile). No match: the work
-   starts a new project with its first issue, drafted from the intent, as a
-   structure write, draft first — `save_project` with `name`, `addTeams`,
+   nothing): the catalog is the user's projects — the open ones first, then
+   the closed ones (completed or canceled), plus a project the accumulated
+   context and utterance make plainly relevant. Match the intent against that
+   catalog; one match opens that chart, a closed project's included — its
+   state changes only when an issue attaches (`references/moments.md`
+   §Reconcile). No match: the work starts a new project with its first issue,
+   drafted from the intent, as a structure write, draft first —
+   `save_project` with `name`, `addTeams`, `labels` carrying the area label,
    `description` carrying the chart and `state: "started"`, then `save_issue`
    with `team`, `title` and `project` set to the returned project; a retry
    attaches the issue to the project already created. The chart just written
@@ -152,10 +154,10 @@ Detailed per-moment procedures and write templates live in
 
 | Moment | Reads | Writes | Emit |
 |---|---|---|---|
-| `decide` | the chart (`references/moments.md` §Shared) | `save_comment` | one-line decision log, at the moment the direction changes (draft → cull → write) |
-| `group` | the chart's open items and its decision comments, in order, plus the body of each relocation destination before changing it | `save_project` (description) / `save_issue` or `save_document` (a released item's destination) | axes each naming what it absorbed + every non-axis classified as projection or different-object, with its disposition → cull → rewritten Open questions |
-| reconcile | the project's state, issues and lifecycle lines; the chart where an axis decides | `save_comment`, `save_project` — as `references/moments.md` §Reconcile orders them | a 종료 or 재개 line and the project's state, where its issues call for them |
-| status update | the latest prior status update, then the decision lines and issues closed since it | `save_status_update` | a dated briefing, where the host calls for one |
+| `decide` | the chart (`references/moments.md` §Shared) | `save_comment` | one-line decision log, at the moment the direction changes |
+| `group` | the chart, plus the body of each relocation destination before changing it | `save_project`, or `save_issue` on a chart an issue carries; `save_issue` / `save_document` for a released item's destination | axes each naming what it absorbed, and every non-axis with its disposition |
+| reconcile | the project's state, issues and lifecycle lines; the chart where an axis decides | `save_comment`, `save_project`, `save_issue` | a 종료 or 재개 line and the project's state, where its issues call for them |
+| status update | the latest prior status update, the decision lines and issues closed since | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
 

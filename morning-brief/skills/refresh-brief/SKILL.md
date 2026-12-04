@@ -36,8 +36,8 @@ noncomputable section
 axiom Context : Type
 
 /-- An item: an entry under the morning brief's To-dos, Push forward, Open, not today, or Updates,
-    or an arrival an earlier checkpoint of this skill added. The opening, Today, Ahead and Closing
-    are not items; their lines follow the items they restate. -/
+    or an arrival an earlier checkpoint of this skill added. The opening, Today, Recent work, Ahead
+    and Closing are not items; their lines follow the items they restate or mention. -/
 axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
@@ -79,7 +79,8 @@ axiom arrival : Context → Item → Arrival
     activity — the record that owns the act, as `references/selection.md` §Verified names it. Where
     the act would leave no trace in any record (reading a report, say) and the user has not
     reported it, the standing is `noRecord`; what did move around it, such as the report landing,
-    is shown beside it. -/
+    is shown beside it. An item whose record is a session transcript, which a refresh does not read,
+    stays `unchanged`, and the checkpoint's closing names it as not re-read. -/
 axiom standing : Context → Item → Standing
 
 /-- **Your judgment**: candidates not yet in the brief that could be the user's open act, or an
@@ -147,7 +148,7 @@ end MorningBriefRefreshBrief
 - Only on the user's request, at a moment they pick — about once or twice a day. Nothing schedules it.
 - Only once today's brief file exists. Before the morning brief, there is nothing to refresh.
 - Each refresh is one checkpoint. Refreshes stack through the day. The next morning's brief is a full new run; its Continuity reads the latest checkpoint only as candidates, and nothing carries over without that day's check.
-- A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, and a checkpoint marked superseded is read only as candidates.
+- A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block (`references/recent-work.md` §Saved), which yields no arrival or item, and a checkpoint marked superseded is read only as candidates.
 
 ## Reading
 

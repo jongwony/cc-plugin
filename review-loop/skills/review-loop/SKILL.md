@@ -59,9 +59,8 @@ the order its parts roll out in, and running state the diff does not show; a sou
 the change, or running state it could not read. Ask equally what the artifact carries that its
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
-which clause the [editing rule](references/editing-rule.md)'s reading would reshape, the loop conveying
-the editing rule's path and the premise layer's location, or its absence. Distinguish source analysis from
-executed checks. Request `direction` after findings on a non-approval; no single mechanism is
+which clause the [editing rule](references/editing-rule.md)'s reading would reshape.
+Distinguish source analysis from executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither
 reach nor a source direction by inference.
 
@@ -605,9 +604,8 @@ full-context fork, one fork per pass does all three (the host reference names th
 where it offers a fresh-context delegate, the driving session scans and hands the predicate and
 screened sites over in a self-contained brief, and the delegate writes and checks; otherwise
 the driving session does all three. Whichever route writes, a site on an instruction surface is
-written against the [editing rule](references/editing-rule.md); a delegate's brief carries the
-editing rule's path and the premise layer's location, or its absence. A writer returns whenever it stops — at a gate it cannot
-settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
+written against the [editing rule](references/editing-rule.md). A writer returns whenever it
+stops — at a gate it cannot settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
 so the driving session records rather than re-derives it.
 
 1. The scanner scans planned change points, adjacent interactions, and repeated

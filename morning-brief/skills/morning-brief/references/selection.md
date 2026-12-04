@@ -28,6 +28,17 @@ Every candidate that could be the user's open act gets an independent check, wha
 - Open or the user's failed: dropped, with its reason. An action dropped because the user's part is only inferred stays visible as an estimate on its news.
 - A condition unreached: checked once more, then named in the closing with its provisional verdict, its source link and the missing condition.
 
+## Promise items
+
+Where the user's instructions keep promises as tracker projects (`gathering.md` §What the brief needs established), four kinds of item go to push forward by their kind, not by the judgment §To-do gives an open act not owed today. Each is the user's because its promise is — the user leads its project, or the project has no lead and its issues name the user, as assignee or creator, a reading marked as an estimate (§Statement and estimate) where they name more than one person — or because its own record names the user for it.
+
+1. **An unheld post-merge step issue** — an open issue for a step after a merge, of the kinds the user's instructions send to push forward, every issue it waits on — the change's issue, or the step before it, however the link is made — completed, and that no live session is working, judged from the session listing — the run's reading, marked as an estimate (§Statement and estimate) — and not from the issue's status. Framed as the step to start.
+2. **A pending decision of the user's** — an open question the project's chart lists with the user named as its decider, still unsettled by the decision comments read as `gathering.md` reads them, and on which no named step of the project waits. Framed as the decision with what it would open. A question a step waits on is an open act and goes through §To-do.
+3. **A closable project** — a project gathered for its promise that has held at least one issue, holds no open issue, and keeps its chart in its description. Framed as the close a session makes with its closing note, not as an act of the user's. Where the instructions of the project's area narrow which projects close on their own, only those within that narrowing; where they hold that scope open for a decision not yet made, none within the scope held open, and the closing says so.
+4. **A refused go-ahead** — the latest go-ahead issue filed for a step, closed as refused, while the issues it gated are still open. Framed as the user's next word, with its two ways out: a re-ask, filed as a new go-ahead issue, or canceling the gated issues. It is no longer an item once a later go-ahead is filed for that step or the gated issues are no longer open.
+
+Each is verified at its records as §Verified states. The independent check of §To-do runs on it, handed its kind's conditions and condition 3 of §To-do in place of the three, and for an unheld post-merge step issue the session listing this run read, and returns each held, failed or unreached as §To-do's Return does. Where condition 3 holds of an act of the user's — a step to start, a pending decision, a refused go-ahead — it is a to-do; a closable project stays in push forward. A kind's condition unreached — a session listing the host does not offer, a chart no route reads — is named in the closing as §To-do names an unreached condition. Each is placed once, in push forward or the to-dos, never also in open, not today.
+
 ## Shape
 
 In this order:

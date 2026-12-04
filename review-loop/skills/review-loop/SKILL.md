@@ -562,7 +562,7 @@ judgment, goes to the root-or-local judgment Phase 4 step 3 names, its root chec
 as an ablation: the least text that resolves that consequence and loses no other obligation —
 an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands), on an instruction surface as the
-[editing rule](references/editing-rule.md) tests it — a recommendation, not the disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
+[editing rule](references/editing-rule.md) reads it — a recommendation, not the disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its

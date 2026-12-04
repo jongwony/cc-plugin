@@ -7,8 +7,10 @@ What this file is. A model: every `def` below is a reading of `transitions.md` v
 decision of 2026-12-04 with the ROO-417 repairs; rows cited as P#, I#, S#, N#), and each theorem
 is true of these definitions. Linear team settings and the conventions the rule replaces are
 `Config` parameters; judgments (servesPromise, blocksNextStep, prodEffect, allCriteriaEvidenced,
-"no project serves the issue") are inputs carried on events, opaque to the model. What Linear and
-sessions actually do is outside it.
+"no project serves the issue") are inputs carried on events, opaque to the model. An index a
+`Kind` carries (`verif b`, `deploy a`, `goAhead j`) is assumed to name an issue of the right kind;
+`attachIssue` does not check it. P6 opens a second project and is outside this single-project
+model. What Linear and sessions actually do is outside it.
 -/
 namespace PromiseUnit
 
@@ -224,9 +226,9 @@ theorem closed_invariant (c : Config) (hc : c.compliant) :
     cases e <;> simp only [next] at hs <;> step_cases <;>
       simp_all [List.all_eq_true, List.set_eq_nil_iff]
 
-/-- The step into `closed` (from not closed) is `closeCheck`, with ≥1 issue and none open. -/
+/-- The step into `closed` is `closeCheck`, with ≥1 issue and none open. -/
 theorem closing_step (c : Config) (hc : c.compliant) (p p' : Proj) (e : Ev)
-    (hs : next c p e = some p') (hcl : p'.st = .closed) (_hpre : p.st ≠ .closed) :
+    (hs : next c p e = some p') (hcl : p'.st = .closed) :
     e = .closeCheck ∧ p.issues ≠ [] ∧ ∀ x ∈ p.issues, x.isOpen = false := by
   obtain ⟨h1, h2, _, h4⟩ := hc
   cases e <;> simp only [next] at hs <;> step_cases <;> simp_all [List.all_eq_true]
@@ -319,7 +321,8 @@ theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} 
   · cases hs
 
 /-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue,
-    closed as Done, and the implementation issue it follows is already closed. -/
+    closed as Done. That the implementation issue it follows is already closed is
+    `deploy_after_impl_closed`. -/
 theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.deployStep i eff) = some p')
     (he : eff ≠ .none) :
@@ -446,7 +449,11 @@ theorem verif_closed_evidenced (c : Config) :
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih
     | lastChildMerged => simp only [next] at hs; step_cases; exact ih
 
-/-! ## 2. M2 — Issue pair status (unchanged from v1) -/
+/-! ## 2. M2 — Issue pair status
+
+v1's single-blocker abstraction, unchanged: `implMerge` is the close of the verification's last
+blocker — the implementation merge (I1, git), or the deploy step (P8, session) where the blocker
+is a deploy issue. M1's `blockerDone` reads which issue that is. -/
 
 inductive VState | blocked | unblocked | held | closed
   deriving DecidableEq, Repr
@@ -460,7 +467,7 @@ structure Pair where
 def Pair.init : Pair := ⟨false, .blocked, false⟩
 
 inductive VEv
-  | implMerge                            -- I1, I2 (git)
+  | implMerge                            -- I2: last blocker closes (I1 git, or P8 session)
   | take                                 -- I3 (session)
   | release                              -- I4 (session)
   | closeOnEvidence (allCriteria : Bool) -- I5 (session)
@@ -545,9 +552,6 @@ def route : Item → Route
   | .question c s b => if c = true ∧ s = false ∧ b = false then .morningBrief else .silent
   | .project a h o => if a = true ∧ h = true ∧ o = false then .morningBrief else .silent
 
-theorem route_total_exclusive (i : Item) : ∃ r, route i = r ∧ ∀ r', route i = r' → r' = r :=
-  ⟨route i, rfl, fun _ h => h.symm⟩
-
 theorem verification_never_pushes (v : VState) (b l : Bool) :
     route (.verification v b l) ≠ .push := by
   cases v <;> cases b <;> cases l <;> simp [route]
@@ -571,7 +575,8 @@ theorem push_only_for_s2 (i : Item) (hp : route i = .push) :
 
 /-- S2/S4 filing: a question naming choi that is unsettled and blocks a named step is filed as a
     decision issue — open, naming the step that waits on it, still pending; any other question
-    stays a chart question. -/
+    stays a chart question. In M1 the filing is `attachIssue .decision`, and an open decision
+    issue holds the project open like any open issue (`closed_invariant`). -/
 def fileQuestion (namesChoi settled blocksNamedStep : Bool) : Item :=
   if namesChoi = true ∧ settled = false ∧ blocksNamedStep = true then .choiActIssue true true true
   else .question namesChoi settled blocksNamedStep
@@ -592,9 +597,10 @@ theorem filed_choi_question_reaches_choi (b : Bool) :
 def projectItem (p : Proj) : Item :=
   .project (p.st == .active) (!p.issues.isEmpty) (p.issues.any (·.isOpen))
 
-/-- Linking M3 to M1: S6 flags exactly a project on which the session's `closeCheck` would fire —
+/-- Linking M3 to M1: S6 flags only a project on which the session's `closeCheck` would fire —
     the off-session close, which choi's decision of 2026-12-04 sends to the morning brief as a
-    closable project. -/
+    closable project. Together with `closable_flagged_by_s6`, under a compliant config, S6 flags
+    exactly those projects. -/
 theorem s6_flags_closable (c : Config) (p : Proj) (hp : route (projectItem p) = .morningBrief) :
     (next c p .closeCheck).isSome = true := by
   simp only [projectItem, route] at hp
@@ -611,6 +617,28 @@ theorem s6_flags_closable (c : Config) (p : Proj) (hp : route (projectItem p) = 
       simpa using this x hx
     simp [ha', hn', ho']
   · simp at hp
+
+/-- The converse of `s6_flags_closable` under a compliant config: every project on which
+    `closeCheck` would fire is flagged by S6. -/
+theorem closable_flagged_by_s6 (c : Config) (hc : c.compliant) (p : Proj)
+    (h : (next c p .closeCheck).isSome = true) : route (projectItem p) = .morningBrief := by
+  obtain ⟨_, _, _, h4⟩ := hc
+  simp only [next] at h
+  split at h
+  · rename_i g
+    obtain ⟨ha, hn, hall⟩ := g
+    have hn' : p.issues ≠ [] := by simpa [h4] using hn
+    have hany : p.issues.any (·.isOpen) = false := by
+      simp only [List.all_eq_true] at hall
+      cases hq : p.issues.any (·.isOpen) with
+      | false => rfl
+      | true =>
+        simp only [List.any_eq_true] at hq
+        obtain ⟨x, hx, ho⟩ := hq
+        have := hall x hx
+        simp [ho] at this
+    simp [projectItem, route, ha, hany, hn']
+  · simp at h
 
 /-! ## 4. Runs, the intended change from v1, non-vacuity -/
 

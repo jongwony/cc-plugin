@@ -7,7 +7,9 @@ What this file is. A model: every `def` below is a reading of `transitions.md` v
 decision of 2026-12-04 with the ROO-417 repairs; rows cited as P#, I#, S#, N#), and each theorem
 is true of these definitions. Linear team settings and the conventions the rule replaces are
 `Config` parameters; judgments (servesPromise, blocksNextStep, prodEffect, allCriteriaEvidenced,
-"no project serves the issue") are inputs carried on events, opaque to the model. An index a
+"no project serves the issue") are inputs carried on events or on the M3 items observed
+(blocksNextStep sits on the `question` item and `fileQuestion` as `blocksNamedStep`), opaque to
+the model. An index a
 `Kind` carries (`verif b`, `deploy a`, `goAhead j`) is assumed to name an issue of the right kind;
 `attachIssue` does not check it. P6 opens a second project and is outside this single-project
 model. What Linear and sessions actually do is outside it.
@@ -211,6 +213,41 @@ theorem forall_append {l : List Issue} {x : Issue} {P : Issue → Prop}
   · exact hl y h
   · simp at h; exact h ▸ hx
 
+/-- `forall_set` by index: what holds of every issue at its index still holds after `set`, given
+    it holds of the issue written at `i`. -/
+theorem idx_set {l : List Issue} {i : Nat} {a : Issue} {P : Nat → Issue → Prop}
+    (hl : ∀ j x, l[j]? = some x → P j x) (ha : P i a) :
+    ∀ j x, (l.set i a)[j]? = some x → P j x := by
+  intro j x hj
+  rw [List.getElem?_set] at hj
+  split at hj
+  · rename_i hij
+    subst hij
+    split at hj
+    · cases hj; exact ha
+    · cases hj
+  · exact hl j x hj
+
+/-- `forall_append` by index: the appended issue sits at index `l.length`. -/
+theorem idx_append {l : List Issue} {a : Issue} {P : Nat → Issue → Prop}
+    (hl : ∀ j x, l[j]? = some x → P j x) (ha : P l.length a) :
+    ∀ j x, (l ++ [a])[j]? = some x → P j x := by
+  intro j x hj
+  rw [List.getElem?_append] at hj
+  split at hj
+  · exact hl j x hj
+  · rename_i hlt
+    have hge : l.length ≤ j := Nat.le_of_not_lt hlt
+    cases hk : j - l.length with
+    | zero =>
+      rw [hk] at hj
+      simp at hj
+      have : j = l.length := by omega
+      subst this; subst hj; exact ha
+    | succ n =>
+      rw [hk] at hj
+      simp at hj
+
 /-! ### Invariant 1 — a closed promise held at least one issue and holds none open -/
 
 theorem closed_invariant (c : Config) (hc : c.compliant) :
@@ -247,67 +284,73 @@ theorem reopen_only_by_attach (c : Config) (p p' : Proj) (e : Ev)
 
 /-! ### Invariant 3 — a prod/unknown merge or deploy needs a go-ahead choi closed as Done -/
 
-/-- An issue closed by choi is an act of choi, and its resolution is the one a `choiCloses` event
-    in the history carried. -/
+/-- An issue closed by choi is an act of choi, and its resolution is the one its own
+    `choiCloses` event — the event naming its index — carried. -/
 theorem choi_closed_needs_choi_event (c : Config) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
-      ∀ x ∈ p.issues, x.closedBy = some .choi →
-        x.kind.isChoiAct = true ∧ ∃ j r, x.res = some r ∧ Ev.choiCloses j r ∈ h := by
+      ∀ j x, p.issues[j]? = some x → x.closedBy = some .choi →
+        x.kind.isChoiAct = true ∧ ∃ r, x.res = some r ∧ Ev.choiCloses j r ∈ h := by
   intro p h hr
   induction hr with
   | init => simp [Proj.init]
   | @step p p' h e hr hs ih =>
-    have ih' : ∀ x ∈ p.issues, x.closedBy = some .choi →
-        x.kind.isChoiAct = true ∧ ∃ j r, x.res = some r ∧ Ev.choiCloses j r ∈ h ++ [e] := by
-      intro x hx hcb
-      obtain ⟨k1, j, r, hres, hj⟩ := ih x hx hcb
-      exact ⟨k1, j, r, hres, List.mem_append_left _ hj⟩
+    have ih' : ∀ j x, p.issues[j]? = some x → x.closedBy = some .choi →
+        x.kind.isChoiAct = true ∧ ∃ r, x.res = some r ∧ Ev.choiCloses j r ∈ h ++ [e] := by
+      intro j x hx hcb
+      obtain ⟨k1, r, hres, hj⟩ := ih j x hx hcb
+      exact ⟨k1, r, hres, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
-      simp only [next] at hs; step_cases; simp [Issue.new]
+      simp only [next] at hs; step_cases
+      intro j x hj hcb
+      cases j with
+      | zero => simp at hj; subst hj; simp [Issue.new] at hcb
+      | succ n => simp at hj
     | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
       simp only [next] at hs; step_cases
-      exact forall_append ih' (by simp [Issue.new])
+      exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
       simp only [next] at hs; step_cases
-      exact forall_set ih' (by simp)
+      exact idx_set ih' (by simp)
     | deployStep i eff =>
       simp only [next] at hs; step_cases
-      exact forall_set ih' (by simp)
+      exact idx_set ih' (by simp)
     | closeOnEvidence i a =>
       simp only [next] at hs; step_cases
-      exact forall_set ih' (by simp)
+      exact idx_set ih' (by simp)
     | choiCloses i r =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      exact forall_set ih' (fun _ => ⟨g.2.1, i, r, rfl, by simp⟩)
+      exact idx_set ih' (fun _ => ⟨g.2.1, r, rfl, by simp⟩)
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
-/-- A go-ahead `goAheadDoneFor` finds was approved by choi: it is in the list, closed by choi as
-    Done, and a `choiCloses _ .done` event is in the history. -/
+/-- A go-ahead `goAheadDoneFor` finds was approved by choi: it sits at some index `k`, closed by
+    choi as Done, and its own `choiCloses k .done` event is in the history. -/
 theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : Nat}
     (hr : Reach c p h) (hg : goAheadDoneFor p.issues j = true) :
-    (∃ x ∈ p.issues, x.kind = .goAhead j ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧
-      x.res = some .done) ∧ ∃ k, Ev.choiCloses k .done ∈ h := by
+    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead j ∧ x.isOpen = false ∧
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
   simp only [goAheadDoneFor, List.any_eq_true] at hg
   obtain ⟨y, hy, hy'⟩ := hg
   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hy'
   obtain ⟨⟨⟨hk, ho⟩, hcb⟩, hres⟩ := hy'
-  obtain ⟨_, k, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr y hy hcb
+  obtain ⟨k, hyk⟩ := List.mem_iff_getElem?.mp hy
+  obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
   rw [hres] at hr'
   cases hr'
-  exact ⟨⟨y, hy, hk, ho, hcb, hres⟩, k, hk'⟩
+  exact ⟨k, y, hyk, hk, ho, hcb, hres, hk'⟩
 
 /-- A production or unknown-effect merge requires choi's go-ahead for that implementation issue,
-    closed as Done (approval); a go-ahead closed Canceled (refusal) does not admit it. -/
+    closed as Done (approval) by its own `choiCloses` event; a go-ahead closed Canceled (refusal)
+    does not admit it. -/
 theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.mergeImpl i eff) = some p')
     (he : eff ≠ .none) :
-    (∃ x ∈ p.issues, x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧
-      x.res = some .done) ∧ ∃ j, Ev.choiCloses j .done ∈ h := by
+    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -321,13 +364,13 @@ theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} 
   · cases hs
 
 /-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue,
-    closed as Done. That the implementation issue it follows is already closed is
-    `deploy_after_impl_closed`. -/
+    closed as Done by its own `choiCloses` event. That the implementation issue it follows is
+    already closed is `deploy_after_impl_closed`. -/
 theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.deployStep i eff) = some p')
     (he : eff ≠ .none) :
-    (∃ x ∈ p.issues, x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧
-      x.res = some .done) ∧ ∃ j, Ev.choiCloses j .done ∈ h := by
+    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
+      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -364,44 +407,50 @@ theorem deploy_after_impl_closed (c : Config) {p p' : Proj} {i : Nat} {eff : Pro
     · cases hs
   · cases hs
 
-/-- A deploy issue closes only through a `deployStep` event: neither a merge nor choi closes it. -/
+/-- A deploy issue closes only through its own `deployStep` event, the one naming its index, and
+    is closed by a session: neither a merge (git) nor choi closes it. -/
 theorem deploy_closed_by_step (c : Config) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
-      ∀ x ∈ p.issues, x.kind.isDeploy = true → x.isOpen = false →
-        ∃ j eff, Ev.deployStep j eff ∈ h := by
+      ∀ j x, p.issues[j]? = some x → x.kind.isDeploy = true → x.isOpen = false →
+        x.closedBy = some .session ∧ ∃ eff, Ev.deployStep j eff ∈ h := by
   intro p h hr
   induction hr with
   | init => simp [Proj.init]
   | @step p p' h e hr hs ih =>
-    have ih' : ∀ x ∈ p.issues, x.kind.isDeploy = true → x.isOpen = false →
-        ∃ j eff, Ev.deployStep j eff ∈ h ++ [e] := by
-      intro x hx hd ho
-      obtain ⟨j, eff, hj⟩ := ih x hx hd ho
-      exact ⟨j, eff, List.mem_append_left _ hj⟩
+    have ih' : ∀ j x, p.issues[j]? = some x → x.kind.isDeploy = true → x.isOpen = false →
+        x.closedBy = some .session ∧ ∃ eff, Ev.deployStep j eff ∈ h ++ [e] := by
+      intro j x hx hd ho
+      obtain ⟨hcb, eff, hj⟩ := ih j x hx hd ho
+      exact ⟨hcb, eff, List.mem_append_left _ hj⟩
     cases e with
-    | firstIssue k t => simp only [next] at hs; step_cases; simp [Issue.new]
+    | firstIssue k t =>
+      simp only [next] at hs; step_cases
+      intro j x hj hd ho
+      cases j with
+      | zero => simp at hj; subst hj; simp [Issue.new] at ho
+      | succ n => simp at hj
     | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
       simp only [next] at hs; step_cases
-      exact forall_append ih' (by simp [Issue.new])
+      exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      exact forall_set ih' (by simp [g.2.1, Kind.isDeploy])
+      exact idx_set ih' (by simp [g.2.1, Kind.isDeploy])
     | deployStep i eff =>
       simp only [next] at hs; step_cases
-      exact forall_set ih' (fun _ _ => ⟨i, eff, by simp⟩)
+      exact idx_set ih' (fun _ _ => ⟨rfl, eff, by simp⟩)
     | closeOnEvidence i a =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      refine forall_set ih' ?_
+      refine idx_set ih' ?_
       intro hd
       have hv := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isDeploy]
     | choiCloses i r =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      refine forall_set ih' ?_
+      refine idx_set ih' ?_
       intro hd
       have hca := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]

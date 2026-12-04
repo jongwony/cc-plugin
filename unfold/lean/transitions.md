@@ -74,4 +74,4 @@ v1's S1 (push when ReadyToClose) is retired: closing needs no act of choi. A blo
 | N1 | chart issue id on the branch (old cc-plugin/stint branch naming) | merge → Git automation moves the chart issue to Done while other issues of the promise stay open | "a promise closes only when it holds no open issue" — witness ROO-315 |
 | N2 | parent issue as the promise, parentAutoClose = true | last child merges → parent Done while a verification sibling (not a child) stays open | same |
 | N3 | verification as a sub-issue, subIssueAutoClose = true | parent Done → verification Done | "verification closes only on evidence" — cf. ROO-317, ROO-323, FD-2699 |
-| N4 | a project allowed to exist with no issue | close check on an empty project → Closed vacuously | "closed ⇒ held ≥1 issue" — prevented by P1 (born with its first issue) |
+| N4 | a project allowed to exist with no issue | close check on an empty project → Closed vacuously | "closed ⇒ held ≥1 issue" — prevented by P1 (born with its first issue), and by P4's held ≥1 issue guard at the close |

@@ -1,13 +1,15 @@
-# Promise unit — transition table v2 (single source for the diagram and the Lean model)
+# Promise unit — transition table v3 (single source for the diagram and the Lean model)
 
-v2 follows choi's decision of 2026-12-04 (decision comment on P-ROO-31): a project is the slow layer of pace layering; it is born with its first issue, closes on its own when it holds no open issue, and reopens when an issue serving the same promise attaches. v1 (choi's close decision; ReadyToClose; AwaitingChoi) is superseded. The Delphi endorsement (brief 8) covered v1's closing clauses, not these.
+This table is what `PromiseUnit/Model.lean` reads; its docstrings cite rows as P#, I#, S#, N#.
 
-Source of the rule: Delphi-converged draft, brief 8 (facilitating sessions 0671f3ea-7940-48a7-9964-fc0d4053b017 and 28d088ea-fee7-45b0-9d73-25381a9e43f8), revised by the decision above.
+v3 is v2 with the ROO-417 repairs. v2 follows choi's decision of 2026-12-04 (decision comments on P-ROO-31): a project is the slow layer of pace layering; it is born with its first issue, closes on its own when it holds no open issue, and reopens when an issue serving the same promise attaches; a project left Active with no open issue goes to the morning brief as a closable project. v1 (choi's close decision; ReadyToClose; AwaitingChoi) is superseded. The Delphi endorsement (brief 8) covered v1's closing clauses, not these.
+
+Source of the rule: Delphi-converged draft, brief 8 (facilitating sessions 0671f3ea-7940-48a7-9964-fc0d4053b017 and 28d088ea-fee7-45b0-9d73-25381a9e43f8), revised by the decisions above.
 
 Actors: choi · session (a Claude session or Stint) · git (Linear's Git automation on merge) · aiward · morningBrief.
 Parameters (Linear team settings, not judgments): parentAutoClose, subIssueAutoClose.
 Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced.
-Scope: personal workspace. Work team FD: open question.
+Scope: personal workspace. Work team FD: planned separately (ROO-425).
 
 ## Pace layering, two scales
 
@@ -21,6 +23,8 @@ Scope: personal workspace. Work team FD: open question.
 
 ## M1 — Promise (one Linear project; chart = project description + decision comments)
 
+Issue kinds: implementation · verification (post-merge, blockedBy an implementation or deploy issue) · deploy (the deploy ladder step after an implementation issue) · go-ahead (choi's, for the implementation or deploy issue that reaches production) · decision (choi's, a step waits on it).
+
 | # | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|
 | P1 | — | firstIssue | session | no open or completed project serves the issue | Active (project created with the issue; chart written) |
@@ -29,19 +33,22 @@ Scope: personal workspace. Work team FD: open question.
 | P4 | Active | lastIssueClosed + closeCheck | session (same pass as the close) | project held ≥1 issue and now holds none open | Closed (session writes the closing note as a project comment: what landed, the PRs, what stays open as knowledge) |
 | P5 | Closed | attachIssue | session | the issue serves this closed promise's Proposed outcome | Active (decision comment records the issue that reopened it) |
 | P6 | Closed | newOutcome | session | the issue pursues a new outcome | new project via P1, its description linking the closing note |
+| P7 | Active | choiCloses (go-ahead or decision) | choi | the issue is open | Active; the issue closes Done (approval) or Canceled (refusal) |
+| P8 | Active | deploy | session | the deploy issue is open, its implementation issue is closed, and prodEffect = none or its go-ahead is closed Done | Active; the deploy issue closes Done |
 
 Rules carried by the table:
-- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open.
-- Ladder steps the end condition requires (deploy, post-merge verification) are issues created before the last implementation issue merges, so the project does not close and reopen within one session.
-- A merge with prodEffect ∈ {prod, unknown} requires its go-ahead issue closed by choi first.
-- Off-session close (the last issue closes on a reviewer merge after the session ended): open question — Linear Automation, or the morning brief lists "closable project" for the next session.
+- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open. A question naming choi that blocks a named step is filed as a decision issue, never left as a chart question.
+- choi closes a go-ahead Done for approval and Canceled for refusal. Either closes it: a Canceled go-ahead no longer holds the project open.
+- A merge or deploy with prodEffect ∈ {prod, unknown} requires its go-ahead closed Done by choi first. The go-ahead keys on the step that reaches production: the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys.
+- P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, P4 holds even where P1 is broken (N4).
+- Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, the project closes in the same pass's close check and reopens when the ladder issue attaches (P4 then P5) within one session.
 
 ## M2 — Issue pair (implementation issue + post-merge verification sibling, `blockedBy` edge)
 
 | # | Issue | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|---|
 | I1 | impl | Open | merge | git | PR carries its id | Done |
-| I2 | verif | Blocked | implDone | git (via I1) | all blockedBy Done | Unblocked |
+| I2 | verif | Blocked | implDone | git (via I1) | all blockedBy Done (implementation or deploy issue) | Unblocked |
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed |
@@ -55,10 +62,10 @@ The verification sibling is never a sub-issue; only I5 closes it.
 | S2 | an open issue of choi's act (go-ahead or decision) names a step waiting on it, still pending after checking the PR, the holding session and later decision comments | push (once per state change) |
 | S3 | verification sibling not Closed, all blockers Done, and no live session working it (judged by live sessions, not by status Held/Unblocked) | morningBrief ("push forward") |
 | S4 | chart open question naming choi as decider, still unsettled after later decision comments, blocking no named step | morningBrief ("push forward") |
-| S6 | project Active with ≥1 issue and none open (off-session close missed) | morningBrief ("closable project") — pending choi's off-session choice |
+| S6 | project Active with ≥1 issue and none open (the close was missed off-session: choi closed the last act's issue, an issue moved or was canceled, a session ended) | morningBrief ("closable project") |
 | S5 | anything else | silent |
 
-v1's S1 (push when ReadyToClose) is retired: closing needs no act of choi.
+v1's S1 (push when ReadyToClose) is retired: closing needs no act of choi. A blocking question naming choi reaches S2 by being filed as a decision issue (M1 rules); left unfiled it would fall to S5.
 
 ## Negative controls (conventions the rule replaces)
 

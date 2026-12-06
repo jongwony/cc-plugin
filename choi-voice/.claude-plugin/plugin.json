@@ -1,7 +1,7 @@
 {
   "name": "choi-voice",
   "description": "Writing-voice profiles for polishing drafts in Jongwon Choi's own tone — a shared voice reference read by two register profiles: LinkedIn posts (/choi-voice:linkedin-polish) and long-form blog posts (/choi-voice:blog-polish)",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

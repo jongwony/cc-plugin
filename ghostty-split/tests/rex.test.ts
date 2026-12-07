@@ -137,9 +137,23 @@ test('a focused block on another host is no viewer', async () => {
   expect(calls.some(c => c[1] === 'call')).toBe(false)
 })
 
-test('a client whose connection is not live is not counted', async () => {
+test('a lost client is not counted; an unfamiliar connection state is', async () => {
   const { rex } = stub(fleet([app(['s0'], { connection_state: 'lost' }), app(['s1'])], { 'b-s1': claudeProc }))
   expect(await viewerBlock(rex)).toEqual({ block: 'b-s1', session: 's1' })
+  const odd = stub(fleet([app(['s1'], { connection_state: 'reconnecting' })], { 'b-s1': claudeProc }))
+  expect(await viewerBlock(odd.rex)).toEqual({ block: 'b-s1', session: 's1' })
+})
+
+test('a missing host id or active window id is no viewer', async () => {
+  const answer = fleet([app(['s1'])], { 'b-s1': claudeProc })
+  const noHost = stub(args => {
+    if (args[0] === 'whoami') return ok({})
+    if (args[0] === 'block' && args[1] === 'inspect') return ok({ block: {}, api: { methods: { process: {} } } })
+    return answer(args)
+  })
+  expect(await viewerBlock(noHost.rex)).toBe(undefined)
+  const noActive = stub(args => (args[0] === 'session' ? ok({ windows: [{ focused_block_id: 'b-s1' }] }) : answer(args)))
+  expect(await viewerBlock(noActive.rex)).toBe(undefined)
 })
 
 test('a client list that is not an array throws naming rex; a null list is empty', async () => {

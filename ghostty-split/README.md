@@ -98,8 +98,8 @@ is made from it:
   it runs under the daemon, and the pane showing it runs a `claude` client. When
   no terminal has this Claude's pid, the split is made from the focused terminal
   of Ghostty's front window, only while Ghostty is frontmost and that terminal's
-  foreground process is `claude`. That is the pane the command was just typed
-  in. The mod API names no attached client's pid or tty, so focus is the signal:
+  foreground process is `claude`. The mod API names no attached client's pid or
+  tty, so focus is the signal:
   a focus moved to another `claude` pane in the moment before the hook fires puts
   the split beside that pane, and a `/fork` sent from the mobile app opens one
   beside the focused `claude` pane whenever Ghostty is frontmost on the Mac.

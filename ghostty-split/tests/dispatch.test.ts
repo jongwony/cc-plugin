@@ -15,9 +15,11 @@ const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise<void>(resolve => setTimeout(resolve, 0))
 }
 
+type Answer = string | { exitCode: number; stderr: string }
+
 // Stands for the engine beneath the mod: env values, the session root, every process run recorded and answered
-// exit 0 with `stdout`, toasts recorded, and each stored row counted.
-const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv: readonly string[]) => string = () => '') => {
+// exit 0 with the text `stdout` gives (or the failure it gives), toasts recorded, and each stored row counted.
+const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv: readonly string[]) => Answer = () => '') => {
   const runs: string[][] = []
   const stdins: unknown[] = []
   const toasts: unknown[] = []
@@ -27,7 +29,9 @@ const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv:
   on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { stdin?: unknown } }) => {
     runs.push([...e.argv])
     stdins.push(e.init?.stdin)
-    return { value: { exitCode: 0, stdout: stdout(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    const a = stdout(e.argv)
+    const ran = typeof a === 'string' ? { exitCode: 0, stdout: a, stderr: '' } : { ...a, stdout: '' }
+    return { value: { ...ran, isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('ui.toast', (_: unknown, e: unknown) => {
     toasts.push(e)
@@ -118,6 +122,41 @@ test('a row outside /fork grammar is stored once and starts nothing', async ($, 
   await settle()
   expect(stored.n).toBe(1)
   expect(runs).toEqual([])
+})
+
+// A Rex app attached to session s1, whose active window w1 focuses block v1, a local terminal running claude.
+const viewerRex = (failSend = false) => (argv: readonly string[]): Answer => {
+  if (argv[2]?.includes('lsappinfo')) return 'bundleID="com.superlogical.rex"'
+  const a = argv.slice(4)
+  if (a[0] === 'client') return JSON.stringify({ clients: [{ info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'connected', session_ids: ['s1'] }] })
+  if (a[0] === 'session') return JSON.stringify({ active_window_id: 'w1', windows: [{ window_id: 'w1', focused_block_id: 'v1' }] })
+  if (a[0] === 'block' && a[1] === 'inspect') return JSON.stringify({ block: { host_id: 'h1' }, api: { methods: { process: {} } } })
+  if (a[0] === 'whoami') return JSON.stringify({ host_id: 'h1' })
+  if (a[0] === 'block' && a[1] === 'call') return JSON.stringify({ foreground: { pid: 1, argv0: 'claude' } })
+  if (a[0] === 'split') return JSON.stringify({ block_ids: ['b-new'] })
+  if (a[0] === 'send' && failSend) return { exitCode: 1, stderr: 'Error: timed out' }
+  return ''
+}
+
+test('/fork from a background job viewed in Rex splits the viewer, naming its session on every write', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM: 'xterm-256color', CLAUDE_JOB_DIR: '/jobs/x' }, viewerRex())
+  await $.session.append(forkRow())
+  await settle()
+  expect(rexArgs(runs).slice(-4)).toEqual([
+    ['split', '-s', 's1', '-b', 'v1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
+    ['send', '-s', 's1', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
+    ['focus', '-s', 's1', 'b-new'],
+  ])
+  expect(toasts).toEqual([])
+})
+
+test('a failed rex call on a chosen route shows one toast naming the pane left open', async ($, on) => {
+  const { toasts } = engine(on, { TERM: 'xterm-256color', CLAUDE_JOB_DIR: '/jobs/x' }, viewerRex(true))
+  await $.session.append(forkRow())
+  await settle()
+  expect(toasts.length).toBe(1)
+  expect(JSON.stringify(toasts[0])).toContain('Error: timed out (new pane b-new left open)')
 })
 
 test('a background job with Rex not frontmost and no Ghostty TERM runs only the front check', async ($, on) => {

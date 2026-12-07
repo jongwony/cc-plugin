@@ -70,31 +70,37 @@ export const ownPane = async (rex: Rex, block: string, pid: number) =>
   (parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } })
     .foreground?.pid === pid
 
-// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client, connected)
-// is attached to exactly one session: that session's active window's focused block, when it is a terminal block on
-// this Rex server's own host whose foreground process is claude. Anything else is undefined; a failed rex call throws.
+const id = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
+
+// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client, not
+// `lost`) is attached to exactly one session: that session's active window's focused block, when it is a terminal
+// block on this Rex server's own host whose foreground process is claude. Anything else, a missing id included, is
+// undefined; a failed rex call throws.
 export const viewerBlock = async (rex: Rex): Promise<Target | undefined> => {
   const sessions = new Set<string>()
   for (const c of list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls') as any[]) {
     if (c?.info?.kind !== 'app' || c?.info?.platform !== 'macos' || c?.principal?.transport !== 'unix') continue
-    if (c?.connection_state !== undefined && c.connection_state !== 'connected') continue
-    for (const s of list(c.session_ids, 'client ls')) if (typeof s === 'string') sessions.add(s)
+    if (c?.connection_state === 'lost') continue
+    for (const s of list(c.session_ids, 'client ls')) if (id(s)) sessions.add(s as string)
   }
   const [session, ...more] = sessions
   if (session === undefined || more.length) return undefined
   const inspected = parse(await rex(['session', 'inspect', session, '--json']), 'session inspect')
-  const block = (list(inspected.windows, 'session inspect') as any[]).find(w => w?.window_id === inspected.active_window_id)
-    ?.focused_block_id
-  if (typeof block !== 'string') return undefined
+  const active = id(inspected.active_window_id)
+  if (!active) return undefined
+  const block = id((list(inspected.windows, 'session inspect') as any[]).find(w => w?.window_id === active)?.focused_block_id)
+  if (!block) return undefined
   const about = parse(await rex(['block', 'inspect', block, '-s', session, '--json']), 'block inspect')
   if (!about.api?.methods?.process) return undefined
-  if (about.block?.host_id !== parse(await rex(['whoami', '--json']), 'whoami').host_id) return undefined
+  const host = id(parse(await rex(['whoami', '--json']), 'whoami').host_id)
+  if (!host || id(about.block?.host_id) !== host) return undefined
   const proc = parse(await rex(['block', 'call', '-s', session, '-b', block, 'process']), 'block call')
   return isClaude(proc) ? { block, session } : undefined
 }
 
 // Splits the target toward `direction` with a shell started in `cwd`, unfocused, types `command` into it, so the pane
-// keeps its shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failed rex call.
+// keeps its shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failed rex call; once
+// the pane exists, the error names it.
 export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   const s = at.session ? ['-s', at.session] : []
   const made = parse(await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, '--json', '--focus=false']), 'split')
@@ -104,6 +110,7 @@ export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Dir
   if (!keepFocus) steps.push(['focus', ...s, block])
   for (const step of steps) {
     const ran = await rex(step)
-    if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`)
+    if (ran.exitCode !== 0)
+      throw new Error(`${ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`} (new pane ${block} left open)`)
   }
 }

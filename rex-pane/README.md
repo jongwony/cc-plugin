@@ -12,8 +12,8 @@ unchanged, and nothing extra is added to the conversation.
   without taking focus.
 
 A **background session** below is a session with no pane of its own, one the
-Claude daemon runs (started by `/fork` or `--bg`) and you view through
-`claude agents` or `claude attach`.
+Claude daemon runs (started by `/fork` or `--bg`; its environment has
+`CLAUDE_JOB_DIR`) and you view through `claude agents` or `claude attach`.
 
 ## Requirements
 
@@ -63,20 +63,22 @@ Two panes can serve as the anchor:
   Claude's process group and not itself `claude`, such as `caffeinate -i claude`;
   a parent Claude is not a wrapper). A Claude daemon started from a Rex pane (for
   example by `claude agents`) passes that pane's `REX_BLOCK` to the sessions it
-  runs; the process check is what rejects it there. When `REX_BLOCK` is set but
-  the check cannot be read (a failed process read), ownership is unknown, and
-  nothing opens: the pane viewing it is looked for only in a session known to
-  have no pane of its own.
-- **The pane viewing it.** A background session (one `/fork` or `--bg` started,
-  viewed through `claude agents` or `claude attach`) has no pane of its own. While
-  Rex is the front app, the viewing pane is the focused pane of the active window,
-  in a Rex session the Rex app is attached to, whose foreground program is
-  `claude`. It must be exactly one such pane, and every read on the way must
-  succeed: a session whose layout or process cannot be read, or a focused pane
-  whose foreground program cannot be named, leaves no viewer. Only this Mac's Rex
-  app counts, while it is connected: a Rex app on an iPhone or iPad attached to
-  the same server is left out, since the front-app check cannot see its focus.
-  That is the pane the command was just typed in.
+  runs; the process check is what rejects it there. A `REX_BLOCK` whose pane has
+  since closed (rex answers that the block is not found) counts as no pane of its
+  own. When `REX_BLOCK` is set but the check cannot be read otherwise (a failed
+  process read), ownership is unknown, and nothing opens: the pane viewing it is
+  looked for only in a session known to have no pane of its own.
+- **The pane viewing it.** Only a background session looks for it: a session with
+  no pane of its own and no `CLAUDE_JOB_DIR` (an interactive Claude in another
+  terminal, a `claude -p` run) opens nothing. While Rex is the front app, the
+  viewing pane is the focused pane of the active window, in a Rex session the Rex
+  app is attached to, whose foreground program is `claude`. It must be exactly one
+  such pane, and every read on the way must succeed: a session whose layout or
+  process cannot be read, or a focused pane whose foreground program cannot be
+  named, leaves no viewer. Only this Mac's Rex app counts, while it is connected
+  and a local peer (principal transport `unix`): a Rex app on an iPhone, an iPad
+  or another Mac reaching the same server over the network is left out, since the
+  front-app check cannot see its focus.
 
 What opens:
 
@@ -86,7 +88,9 @@ What opens:
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`. A fork id opens a pane once per
-  session: the ids already handled are kept in the session's plugin state.
+  conversation: the ids already handled are kept in plugin state that lasts with
+  the conversation (`lasts: "transcript"`), so a resume or a fork of it brings
+  them back.
 - **After `/branch`:** a split with `--focus=false`, so focus stays where you
   typed. Typed at a terminal (origin `composer`), beside its own pane, else beside
   the pane viewing it. From anywhere else (Remote Control, a peer session, a
@@ -94,8 +98,8 @@ What opens:
   so a session outside Rex never opens a Rex pane.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` shows as a toast. Where a sandbox around the mod's
-  `process.run` calls blocks the Rex socket ("operation not permitted"), one toast
-  per session says so, and nothing opens.
+  `process.run` calls blocks the Rex socket (`connect: operation not permitted`),
+  one toast per session says so, and nothing opens.
 - A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
@@ -122,15 +126,16 @@ account.
   but a hook above it that rewrites the row can. It also presumes that no other
   command prints a line in that format; if one does, a `claude attach` pane opens
   for it.
-- A replayed confirmation line opens nothing for a fork id this session already
-  handled. The row carries no timestamp the mod can read, so the guard is the id
-  alone: a line replayed into a session whose plugin state does not hold that id
-  (a fresh process resuming it, if the state does not carry over) could still
-  open a pane for a stale fork.
+- A replayed confirmation line opens nothing for a fork id this conversation
+  already handled. The row carries no timestamp the mod can read, so the guard is
+  the id alone: `/clear` starts without the kept ids, and a line replayed after it
+  could still open a pane for a stale fork.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be
-  another `claude` pane.
+  another `claude` pane. A `/fork` not typed there at all (Remote Control, a peer
+  session) is anchored the same way: its confirmation line carries no submitter,
+  so the focused `claude` pane may not be where it came from.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.

@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import {
   appSessionIds,
+  blockGone,
   firstSeen,
   focusedBlock,
   frontApp,
@@ -13,6 +14,7 @@ import {
   runsClaude,
   socketBlocked,
   soleViewer,
+  viewerAllowed,
 } from '../hooks/pane.ts'
 
 test('mode: only a /branch typed at a terminal is foreground', () => {
@@ -79,13 +81,17 @@ test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI,
   const clients = {
     clients: [
       { client_id: 'client:a', principal: { pid: 1 }, connection_state: 'connected' },
-      { client_id: 'client:b', info: { kind: 'app', platform: 'macos', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:1', 'session:2'] },
-      { client_id: 'client:c', info: { kind: 'cli', platform: 'macos', name: 'rex' }, connection_state: 'connected', session_ids: ['session:3'] },
-      { client_id: 'client:d', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected', session_ids: ['session:2', 7] },
-      { client_id: 'client:e', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected' },
+      { client_id: 'client:b', info: { kind: 'app', platform: 'macos', name: 'Rex' }, principal: { kind: 'peer', transport: 'unix', pid: 22454 }, connection_state: 'connected', session_ids: ['session:1', 'session:2'] },
+      { client_id: 'client:c', info: { kind: 'cli', platform: 'macos', name: 'rex' }, principal: { transport: 'unix' }, connection_state: 'connected', session_ids: ['session:3'] },
+      { client_id: 'client:d', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'connected', session_ids: ['session:2', 7] },
+      { client_id: 'client:e', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'connected' },
+      // Another Mac's Rex app reaching this server over the network: macOS, but not a local peer.
+      { client_id: 'client:j', info: { kind: 'app', platform: 'macos', name: 'Rex' }, principal: { kind: 'peer', transport: 'tailscale' }, connection_state: 'connected', session_ids: ['session:8'] },
+      // A macOS app whose principal does not say its transport is not known to be local.
+      { client_id: 'client:k', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected', session_ids: ['session:9'] },
       // An app Rex keeps for a while after losing its connection is not a destination.
-      { client_id: 'client:f', info: { kind: 'app', platform: 'macos' }, connection_state: 'lost', session_ids: ['session:4'] },
-      { client_id: 'client:g', info: { kind: 'app', platform: 'macos' }, session_ids: ['session:5'] },
+      { client_id: 'client:f', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'lost', session_ids: ['session:4'] },
+      { client_id: 'client:g', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, session_ids: ['session:5'] },
       // The Rex iPhone app (observed live: platform 'ios', over tailscale): its focus is not this Mac's.
       { client_id: 'client:h', info: { kind: 'app', platform: 'ios', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:6'] },
       // An app that does not say its platform is not known to be this Mac's.
@@ -175,7 +181,29 @@ test('firstSeen: a fork id opens once per session', () => {
 test('socketBlocked: names a sandbox refusing the rex socket, and nothing else', () => {
   expect(socketBlocked('Error: dial unix /Users/u/Library/Application Support/rex/server.sock: connect: operation not permitted')).toBe(true)
   expect(socketBlocked('Error: dial unix …: connect: no such file or directory')).toBe(false)
+  // An EPERM that is not the socket dial (a cwd the pane cannot enter) is not a sandbox on the socket.
+  expect(socketBlocked('Error: chdir /private/x: operation not permitted')).toBe(false)
+  expect(socketBlocked('operation not permitted')).toBe(false)
   expect(socketBlocked('')).toBe(false)
+})
+
+test('blockGone: a block rex no longer has, and nothing else', () => {
+  // Probed: `rex block call -b block:<missing> process` exits 3 with this line.
+  expect(blockGone('Error: block target "block:01a24e11-4d7a-7835-8301-344293accf3a" not found')).toBe(true)
+  expect(blockGone('Error: dial unix …: connect: operation not permitted')).toBe(false)
+  expect(blockGone('Error: request timed out')).toBe(false)
+  expect(blockGone('')).toBe(false)
+})
+
+test('viewerAllowed: only a daemon-run session looks for its viewer, for /fork and a typed /branch', () => {
+  const fork = { cmd: 'fork' } as const
+  const typed = { cmd: 'branch', mode: 'foreground' } as const
+  const other = { cmd: 'branch', mode: 'background' } as const
+  expect(viewerAllowed(fork, true)).toBe(true)
+  expect(viewerAllowed(typed, true)).toBe(true)
+  expect(viewerAllowed(other, true)).toBe(false)
+  // A session in another terminal or a `claude -p` run (no CLAUDE_JOB_DIR) never looks.
+  for (const c of [fork, typed, other]) expect(viewerAllowed(c, false)).toBe(false)
 })
 
 test('soleViewer: exactly one focused claude pane, and any failed read leaves it undefined', () => {

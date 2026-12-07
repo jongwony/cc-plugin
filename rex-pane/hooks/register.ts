@@ -2,6 +2,7 @@ import { atom, update, type EngineInterface, type Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
   appSessionIds,
+  blockGone,
   firstSeen,
   focusedBlock,
   frontApp,
@@ -13,6 +14,7 @@ import {
   place,
   socketBlocked,
   soleViewer,
+  viewerAllowed,
   type Command,
 } from './pane.ts'
 import type { HandledForks } from '../types'
@@ -66,10 +68,11 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
 // This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group
-// and is not itself `claude` (a wrapper, not a parent Claude), that parent's pid. The parent's name is the basename of
-// the first word of its comm: Claude's daemon children read `claude bg-pty-host`, `claude bg-spare`.
+// and has a readable name other than `claude` (a wrapper, not a parent Claude), that parent's pid. The parent's name is
+// the first word of the basename of its comm: comm can be a full path with spaces (`…/Application Support/…/claude`),
+// and Claude's daemon children read `claude bg-pty-host`, `claude bg-spare`.
 const IDS =
-  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c%% *}; c=${c##*/}; if [ "$pp" = "$pg" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
+  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c##*/}; c=${c%% *}; if [ -n "$pp" ] && [ "$pp" = "$pg" ] && [ -n "$c" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
 
 // This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent, also when the
 // engine cannot give it.
@@ -82,8 +85,9 @@ const claudePid = async ($: EngineInterface) => {
 }
 
 // This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
-// the wrapper that launched it. 'none' with no REX_BLOCK or a readable pane led by another process; 'unknown' when
-// REX_BLOCK is set but ownership cannot be read (a failed process read, no id for this Claude).
+// the wrapper that launched it. 'none' with no REX_BLOCK, a readable pane led by another process, or a REX_BLOCK whose
+// block no longer exists; 'unknown' when REX_BLOCK is set but ownership cannot be read otherwise (a failed or
+// unparsable process read, no id for this Claude).
 const ownPane = async ($: EngineInterface): Promise<string | 'none' | 'unknown'> => {
   const own = await $.env.get('REX_BLOCK')
   if (!own) return 'none'
@@ -93,7 +97,15 @@ const ownPane = async ($: EngineInterface): Promise<string | 'none' | 'unknown'>
   } catch {
     return 'unknown'
   }
-  const owned = ownership(await processOf($, own), ids)
+  const ran = await rex($, ['block', 'call', '-b', own, 'process'])
+  if (ran.exitCode !== 0) return blockGone(ran.stderr) ? 'none' : 'unknown'
+  let proc: unknown
+  try {
+    proc = JSON.parse(ran.stdout)
+  } catch {
+    return 'unknown'
+  }
+  const owned = ownership(proc, ids)
   return owned === undefined ? 'unknown' : owned ? own : 'none'
 }
 
@@ -133,14 +145,15 @@ const viewerPane = async ($: EngineInterface) => {
 
 // The rex arguments that open `argv` for `c`, as `place` decides from the facts gathered in order and only as far as
 // needed. Ownership that cannot be read opens nothing: the viewer search runs only for a session known to have no own
-// pane. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
+// pane, and only as `viewerAllowed` admits it (a daemon-run session). Every pane starts in `cwd` with this session's
+// CLAUDE_CONFIG_DIR (absent there when unset here).
 const placement = async ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
   if (own === 'unknown') return undefined
   if (own !== 'none') return place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
-  const wantsViewer = c.cmd === 'fork' || c.mode === 'foreground'
-  return wantsViewer ? place(c, { viewer: await viewerPane($) }, tail) : undefined
+  const daemonRun = Boolean(await $.env.get('CLAUDE_JOB_DIR'))
+  return viewerAllowed(c, daemonRun) ? place(c, { viewer: await viewerPane($) }, tail) : undefined
 }
 
 // Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
@@ -171,14 +184,20 @@ const launch = ($: EngineInterface, c: Command, cwd: string, argv: readonly stri
   } catch {}
 }
 
-// Whether fork `id` is new to this session; records it either way.
+// Whether fork `id` is new to this conversation; records it either way, kept with the conversation so a resume or a
+// fork of it brings the record back.
 const freshFork = async ($: EngineInterface, id: string) => {
   let fresh = false
-  await update($, handledForks, handled => {
-    const seen = firstSeen(handled, id)
-    fresh = seen.fresh
-    return seen.handled
-  })
+  await update(
+    $,
+    handledForks,
+    handled => {
+      const seen = firstSeen(handled, id)
+      fresh = seen.fresh
+      return seen.handled
+    },
+    { lasts: 'transcript' },
+  )
   return fresh
 }
 

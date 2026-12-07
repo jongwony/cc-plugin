@@ -32,8 +32,9 @@ export const runsClaude = (proc: Json): boolean | undefined => {
 }
 
 // `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — not
-// a CLI, not a client Rex keeps after losing its connection, not a Rex app on another device (iPhone, iPad), whose
-// focus the front-app check on this Mac cannot see.
+// a CLI, not a client Rex keeps after losing its connection, not a Rex app on another device (iPhone, iPad, another Mac
+// reaching the server over the network), whose focus the front-app check on this Mac cannot see. This Mac's app is a
+// local peer: its principal's transport is `unix`.
 export const appSessionIds = (clients: Json) => {
   const list = field(clients, 'clients')
   if (!Array.isArray(list)) return []
@@ -41,6 +42,7 @@ export const appSessionIds = (clients: Json) => {
   for (const client of list) {
     const info = field(client, 'info')
     if (field(info, 'kind') !== 'app' || field(info, 'platform') !== 'macos') continue
+    if (field(field(client, 'principal'), 'transport') !== 'unix') continue
     if (field(client, 'connection_state') !== 'connected') continue
     const sessions = field(client, 'session_ids')
     if (!Array.isArray(sessions)) continue
@@ -62,7 +64,7 @@ export const focusedBlock = (inspect: Json) => {
 }
 
 // The ids `ownership` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
-// leads its process group and is not itself `claude` (a wrapper that launched it), that parent.
+// leads its process group and has a readable name other than `claude` (a wrapper that launched it), that parent.
 export const ownIds = (line: string) =>
   line
     .trim()
@@ -95,8 +97,13 @@ export const soleViewer = (
 export const firstSeen = (handled: readonly string[], id: string): { fresh: boolean; handled: readonly string[] } =>
   handled.includes(id) ? { fresh: false, handled } : { fresh: true, handled: [...handled, id] }
 
-// Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run.
-export const socketBlocked = (stderr: string) => /operation not permitted/i.test(stderr)
+// Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run: the
+// socket dial's own form (`dial unix …: connect: operation not permitted`), not any EPERM.
+export const socketBlocked = (stderr: string) => /connect: operation not permitted/i.test(stderr)
+
+// Whether a failed `rex block call -b BLOCK …`'s stderr says the block no longer exists (rex exits 3 with
+// `Error: block target … not found`): a pane that is gone is surely not this session's.
+export const blockGone = (stderr: string) => /\bnot found\b/i.test(stderr)
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
@@ -111,6 +118,11 @@ export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
 
 // Which command a pane is for: /fork, or /branch with the mode its origin gave.
 export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
+
+// Whether a session with no pane of its own may look for the pane viewing it: only a daemon-run session (one whose
+// environment has CLAUDE_JOB_DIR) is viewed through a Rex pane at all, and among commands only /fork and a /branch
+// typed at a terminal look. A session in another terminal or a `claude -p` run opens nothing.
+export const viewerAllowed = (c: Command, daemonRun: boolean) => daemonRun && (c.cmd === 'fork' || c.mode === 'foreground')
 
 // Where a pane opens, as facts the caller gathered: `own` is this session's own pane, with `focus` whether the user is
 // at it now; `viewer` the pane viewing a background session. Returns the rex argv ending in `tail`, or undefined when

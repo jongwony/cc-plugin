@@ -1,7 +1,7 @@
 {
   "name": "rex-pane",
   "description": "Opens the other side of /fork and /branch in a new Rex pane, focusing the forked session.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Jongwon Choi",

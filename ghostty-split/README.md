@@ -53,13 +53,12 @@ Rex needs no permission prompt: the mod talks to the Rex server through the `rex
 
 The first rule that applies picks the terminal:
 
-1. A session in a Rex pane (`TERM_PROGRAM=rex` with `REX_BLOCK` set) splits that
-   pane, the one `REX_BLOCK` names.
-2. A session in any other terminal (`TERM_PROGRAM` set) follows the Ghostty rules
-   below, and is untouched unless it is a Ghostty candidate.
-3. A session with no `TERM_PROGRAM`, which is a background session (its daemon's
-   environment keeps `TERM` only), follows the Rex viewer rule below while Rex is
-   the frontmost app (`lsappinfo front`), and the Ghostty rules otherwise.
+1. A session in a Rex pane (`TERM_PROGRAM=rex`) splits the pane `REX_BLOCK`
+   names; without `REX_BLOCK` nothing opens.
+2. A background job (`CLAUDE_JOB_DIR` set and no `TERM_PROGRAM`) follows the Rex
+   viewer rule below while Rex is the frontmost app (`lsappinfo front`).
+3. Every other session follows the Ghostty rules below, and is untouched unless
+   it is a Ghostty candidate.
 
 ### Rex
 
@@ -72,8 +71,9 @@ The first rule that applies picks the terminal:
   while this Mac's Rex app (a local `app` client in `rex client ls`) is attached
   to exactly one session. The split is made beside the focused block of that
   session's active window, only when that block's foreground process is
-  `claude`. Viewed from the mobile app with Rex frontmost on the Mac and a
-  `claude` pane focused there, the split opens beside that pane.
+  `claude`. As in Ghostty, focus is the signal: any focused `claude` pane counts,
+  read when the hook fires, so a `/fork` sent from the mobile app, or a focus
+  moved during the lookup, puts the split beside whichever pane it finds.
 - The new pane starts a shell in the session's project root, and the mod types
   the `claude` command into it (`rex send`, then Return), so the shell stays
   after `claude` exits, as in Ghostty.
@@ -137,8 +137,6 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
 
 - New panes run `claude` from the terminal's own shell `PATH` with default options;
   flags the original session was launched with are not reproduced.
-- With the Rex app attached to more than one session, a background session's
-  `/fork` and `/branch` open no Rex pane.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

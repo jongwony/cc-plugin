@@ -50,16 +50,26 @@ const ghosttySplit = async ($: EngineInterface, cwd: string, direction: Directio
 const rexOf = ($: EngineInterface) => (args: readonly string[]) =>
   $.process.run(['/bin/sh', '-c', REX_SH, 'sh', ...args], { cwd: '/' })
 
+// False wherever the front app cannot be read, a failed spawn included.
 const rexFront = async ($: EngineInterface) => {
-  const ran = await $.process.run(['/bin/sh', '-c', FRONT_SH], { cwd: '/' })
-  return ran.exitCode === 0 && frontBundle(ran.stdout) === REX_BUNDLE
+  try {
+    const ran = await $.process.run(['/bin/sh', '-c', FRONT_SH], { cwd: '/' })
+    return ran.exitCode === 0 && frontBundle(ran.stdout) === REX_BUNDLE
+  } catch {
+    return false
+  }
 }
 
 // Opens `command` beside the terminal `route` picks (README §Domain). Every failure toasts. Never rejects.
 const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   try {
     const block = await $.env.get('REX_BLOCK')
-    const env = { program: await $.env.get('TERM_PROGRAM'), block, term: await $.env.get('TERM') }
+    const env = {
+      program: await $.env.get('TERM_PROGRAM'),
+      block,
+      term: await $.env.get('TERM'),
+      job: await $.env.get('CLAUDE_JOB_DIR'),
+    }
     const to = await route(env, () => rexFront($))
     if (to === 'rex-own' && block) await rexSplit(rexOf($), block, cwd, direction, command, keepFocus)
     if (to === 'rex-viewer') {
@@ -80,8 +90,11 @@ export const register: Register = on => {
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, starts a
   // right split attached to the session it names.
   on('session.append', async ($, e, next) => {
-    if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
-    const id = forkId(textOf(e.message.content))
+    let id: string | undefined
+    try {
+      if (e.message.type === 'system' && e.message.name === 'local_command' && !e.agentId)
+        id = forkId(textOf(e.message.content))
+    } catch {}
     if (!id) return next(e)
     const stored = await next(e)
     void $.session

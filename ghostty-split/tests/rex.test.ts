@@ -54,24 +54,34 @@ test('a session in another terminal never reaches the Rex viewer rule', async ()
   expect(f.asked.n).toBe(0)
 })
 
-test('Ghostty candidates route to Ghostty as before; a Ghostty pane never reads Rex frontmost', async () => {
+test('Ghostty candidates route to Ghostty; a Ghostty pane never reads Rex frontmost', async () => {
   const f = front(true)
   expect(await route({ program: 'ghostty', term: 'xterm-ghostty' }, f.read)).toBe('ghostty')
   expect(await route({ program: 'tmux', term: 'xterm-ghostty' }, f.read)).toBe('ghostty')
   expect(f.asked.n).toBe(0)
 })
 
-test('a session with no terminal of its own takes the Rex viewer while Rex is frontmost, else Ghostty or nothing', async () => {
-  expect(await route({ term: 'xterm-ghostty' }, front(true).read)).toBe('rex-viewer')
-  expect(await route({ term: 'xterm-256color' }, front(true).read)).toBe('rex-viewer')
-  expect(await route({ term: 'xterm-ghostty' }, front(false).read)).toBe('ghostty')
-  expect(await route({ term: 'xterm-256color' }, front(false).read)).toBe('none')
-  expect(await route({ program: '', term: 'xterm-256color' }, front(false).read)).toBe('none')
+test('a background job takes the Rex viewer while Rex is frontmost, else Ghostty or nothing', async () => {
+  const job = '/Users/x/.claude/jobs/abcd1234'
+  expect(await route({ term: 'xterm-ghostty', job }, front(true).read)).toBe('rex-viewer')
+  expect(await route({ term: 'xterm-256color', job }, front(true).read)).toBe('rex-viewer')
+  expect(await route({ term: 'xterm-ghostty', job }, front(false).read)).toBe('ghostty')
+  expect(await route({ term: 'xterm-256color', job }, front(false).read)).toBe('none')
+  expect(await route({ program: '', term: 'xterm-256color', job }, front(false).read)).toBe('none')
+})
+
+test('a session with no TERM_PROGRAM that is not a background job (an SSH login) never reaches the Rex viewer', async () => {
+  const f = front(true)
+  expect(await route({ term: 'xterm-256color' }, f.read)).toBe('none')
+  expect(await route({ term: 'xterm-ghostty' }, f.read)).toBe('ghostty')
+  expect(f.asked.n).toBe(0)
 })
 
 test('a claude client is read from argv0 first, so a versioned native binary counts', () => {
   expect(isClaude(claudeProc)).toBe(true)
   expect(isClaude({ foreground: { name: 'claude' } })).toBe(true)
+  const versioned = '/Users/x/.local/share/claude/versions/2.1.336'
+  expect(isClaude({ foreground: { name: '2.1.336', argv0: versioned, path: versioned } })).toBe(true)
   expect(isClaude(zshProc)).toBe(false)
   expect(isClaude(null)).toBe(false)
 })
@@ -94,7 +104,6 @@ test('no viewer when the focused block runs something else', async () => {
 })
 
 test('no viewer when the app is attached to several sessions, even with one claude focused among them', async () => {
-  // Rex reports attached sessions, not the one on screen: claude focused in a hidden session is not the viewer.
   const { rex, calls } = stub(fleet([app(['s1', 's2'])], { 'b-s2': claudeProc }))
   expect(await viewerBlock(rex)).toBe(undefined)
   expect(calls).toEqual([['client', 'ls', '--json']])
@@ -115,6 +124,13 @@ test('only a local macOS app client counts: the CLI, a remote app and an iOS app
   const { rex, calls } = stub(fleet(clients, { 'b-s1': claudeProc, 'b-s2': claudeProc, 'b-s3': claudeProc }))
   expect(await viewerBlock(rex)).toBe(undefined)
   expect(calls).toEqual([['client', 'ls', '--json']])
+})
+
+test('output that is not a JSON object throws naming rex', async () => {
+  const { rex } = stub(() => ({ exitCode: 0, stdout: '', stderr: '' }))
+  await expect(viewerBlock(rex)).rejects.toThrow('rex client ls returned unexpected output')
+  const nul = stub(() => ({ exitCode: 0, stdout: 'null', stderr: '' }))
+  await expect(viewerBlock(nul.rex)).rejects.toThrow('rex client ls returned unexpected output')
 })
 
 test('a failed client listing throws with rex stderr', async () => {

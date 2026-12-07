@@ -19,30 +19,34 @@ export const frontBundle = (text: string) => text.match(/bundleID="([^"]*)"/i)?.
 
 export type Route = 'rex-own' | 'ghostty' | 'rex-viewer' | 'none'
 
-// Which terminal a split goes to. `program`, `block`, `term`: TERM_PROGRAM, REX_BLOCK, TERM. A session with no
-// TERM_PROGRAM has no terminal of its own (a background session: its daemon keeps TERM only); `rexFront` is read for
-// it alone. Ghostty's candidates (TERM_PROGRAM=ghostty or TERM=xterm-ghostty) are as before this module existed.
+// Which terminal a split goes to. `program`, `block`, `term`, `job`: TERM_PROGRAM, REX_BLOCK, TERM, CLAUDE_JOB_DIR.
+// The Rex viewer rule takes only a background job (CLAUDE_JOB_DIR set, no TERM_PROGRAM), and `rexFront` is read for
+// it alone. Ghostty's candidates: TERM_PROGRAM=ghostty, or TERM=xterm-ghostty.
 export const route = async (
-  env: { program?: string; block?: string; term?: string },
+  env: { program?: string; block?: string; term?: string; job?: string },
   rexFront: () => Promise<boolean>,
 ): Promise<Route> => {
   if (env.program === 'rex') return env.block ? 'rex-own' : 'none'
   const ghostty: Route = env.program === 'ghostty' || env.term === 'xterm-ghostty' ? 'ghostty' : 'none'
-  if (env.program) return ghostty
+  if (env.program || !env.job) return ghostty
   return (await rexFront()) ? 'rex-viewer' : ghostty
 }
 
 const parse = (ran: Ran, what: string) => {
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${what} exited ${ran.exitCode}`)
-  return JSON.parse(ran.stdout)
+  try {
+    const value = JSON.parse(ran.stdout)
+    if (value && typeof value === 'object') return value
+  } catch {}
+  throw new Error(`rex ${what} returned unexpected output`)
 }
 
-// A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client. A native install
-// runs a versioned binary (`name` 2.1.336), so argv0 is read first.
+// A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: argv0 or name is
+// `claude`, or its path is a versioned native binary under `/claude/versions/`.
 export const isClaude = (proc: unknown) => {
-  const fg = (proc as { foreground?: { argv0?: unknown; name?: unknown } } | null)?.foreground
-  const word = typeof fg?.argv0 === 'string' ? fg.argv0 : typeof fg?.name === 'string' ? fg.name : ''
-  return word.replace(/^-/, '').split('/').pop() === 'claude'
+  const fg = (proc as { foreground?: { argv0?: unknown; name?: unknown; path?: unknown } } | null)?.foreground
+  const base = (v: unknown) => (typeof v === 'string' ? v.replace(/^-/, '').split('/').pop() : undefined)
+  return base(fg?.argv0) === 'claude' || base(fg?.name) === 'claude' || (typeof fg?.path === 'string' && fg.path.includes('/claude/versions/'))
 }
 
 // The block a background session is viewed in. Rex reports which sessions this Mac's Rex app (a local `app` client)

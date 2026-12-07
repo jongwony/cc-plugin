@@ -1,8 +1,9 @@
-import { atom, read, update, type EngineInterface, type Register } from 'claude-code'
+import { atom, update, type EngineInterface, type Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
   appSessionIds,
   focusedBlock,
+  focusFor,
   frontApp,
   isRexFront,
   mode,
@@ -14,12 +15,9 @@ import {
   socketBlocked,
   soleViewer,
   viewerAllowed,
-  withHandled,
   type Command,
 } from './pane.ts'
-import type { HandledForks } from '../types'
 
-const handledForks = atom({ plugin: 'rex-pane', key: 'handledForks' } as const, [] as HandledForks)
 const sandboxToasted = atom({ plugin: 'rex-pane', key: 'sandboxToasted' } as const, false)
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
@@ -134,8 +132,8 @@ const ownFocus = async ($: EngineInterface, block: string) => {
 const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
   const clients = await rexJson($, ['client', 'ls', '--json'], 'local')
-  const sessions = clients === undefined ? undefined : appSessionIds(clients)
-  if (sessions === undefined) return undefined
+  if (clients === undefined) return undefined
+  const sessions = appSessionIds(clients)
   const reads: { block: string | undefined; proc: unknown }[] = []
   for (const session of sessions) {
     const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json'], 'local'))
@@ -162,38 +160,35 @@ const placement = async (
     if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)
     if (viewer === undefined) return undefined
-    // /fork beside the viewer takes focus; /branch never does.
-    const args = place({ block: viewer, focus: c.cmd === 'fork' }, tail)
-    return args && { args, server: 'local' }
+    // The viewing pane is where the user is, by how it was found.
+    return { args: place({ block: viewer, focus: focusFor(c.cmd, true) }, tail), server: 'local' }
   }
   const own = await ownPane($)
   if (own === undefined) return undefined
-  // /fork beside its own pane takes focus only while the user is at that pane; /branch never does.
-  const args = place({ block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) }, tail)
-  return args && { args, server: 'inherited' }
+  // Beside its own pane, the user is there only while the focus check says so; /branch never asks.
+  const at = c.cmd === 'fork' && (await ownFocus($, own))
+  return { args: place({ block: own, focus: focusFor(c.cmd, at) }, tail), server: 'inherited' }
 }
 
-// Opens `argv` as `placement` says; resolves true only when the split exited 0 (the pane opened). Nowhere to open it,
-// or a failure while looking: nothing happens. A failed rex call after that toasts. Never rejects.
+// Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
+// after that toasts. Never rejects.
 const open = async ($: EngineInterface, c: Command, daemon: boolean, cwd: string, argv: readonly string[]) => {
   let found: { args: string[]; server: Server } | undefined
   try {
     found = await placement($, c, daemon, cwd, argv)
   } catch {
-    return false
+    return
   }
-  if (!found) return false
+  if (!found) return
   const { args, server } = found
   try {
     const ran = await rex($, args, server)
-    if (ran.exitCode === 0) return true
-    if (!socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
+    if (ran.exitCode !== 0 && !socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
   } catch (err) {
     try {
       $.ui.toast(String(err))
     } catch {}
   }
-  return false
 }
 
 // Runs `work` without holding up the caller, and has a headless run wait for it at its exit.
@@ -203,71 +198,30 @@ const launch = ($: EngineInterface, work: Promise<unknown>) => {
   } catch {}
 }
 
-// Fork ids whose pane opened in this process. Consulted before the kept record, and written even when keeping it fails.
-const opened = new Set<string>()
-
-// Fork ids whose pane is being opened now, reserved before any await: a second row of the same id meanwhile is skipped.
-// Module-wide, beside `opened`, so a copy registered again on a reload sees a split an earlier copy is still making.
-const inFlight = new Set<string>()
-
 // Whether this session can reach a Rex pane at all: it runs in one (REX_BLOCK) or the Claude daemon runs it
 // (CLAUDE_JOB_DIR). Neither: nothing is probed — no hookEnv, no registry read, no rex call.
 const inRexReach = async ($: EngineInterface) =>
   Boolean((await $.env.get('REX_BLOCK')) || (await $.env.get('CLAUDE_JOB_DIR')))
 
-// Whether fork `id` was already handled (its pane opened) in this process or in the record kept with the transcript:
-// true, false, or undefined when the kept record cannot be read — the caller then opens nothing this time.
-const handled = async ($: EngineInterface, id: string): Promise<boolean | undefined> => {
-  if (opened.has(id)) return true
-  try {
-    return (await read($, handledForks)).includes(id)
-  } catch {
-    return undefined
-  }
-}
-
-// Records fork `id` as handled: in this process at once, and kept with the conversation so a resume or a fork of it
-// brings the record back; a failed write of the kept record leaves the process record standing.
-const markHandled = async ($: EngineInterface, id: string) => {
-  opened.add(id)
-  try {
-    await update($, handledForks, list => withHandled(list, id), { lasts: 'transcript' })
-  } catch {}
-}
-
 export const register: Register = on => {
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
-  // pane attached to the session it names, unless that fork id is already handled or in flight. The id is recorded as
-  // handled only once its pane opened, so a row that found nowhere to open, or whose split failed, may be retried. The
-  // pane starts in the session root as it stands when the row is stored.
+  // pane attached to the session it names, starting in the session root as it stands when the row is stored. The engine
+  // appends each row once and never on a load (a resume, a teleport, a subagent's saved transcript), so a row seen here
+  // is a fork that just happened.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id && !inFlight.has(id)) {
-      inFlight.add(id)
-      let root: string
-      try {
-        if (!(await inRexReach($))) {
-          inFlight.delete(id)
-          return stored
-        }
-        root = await $.session.root()
-      } catch {
-        inFlight.delete(id)
-        return stored
-      }
-      const work = (async () => {
-        try {
-          if ((await handled($, id)) !== false) return
-          const daemon = await daemonRun($)
-          if (await open($, { cmd: 'fork' }, daemon, root, ['attach', id])) await markHandled($, id)
-        } catch {
-        } finally {
-          inFlight.delete(id)
-        }
-      })()
-      launch($, work)
+    if (id && (await inRexReach($))) {
+      const root = await $.session.root()
+      launch(
+        $,
+        (async () => {
+          try {
+            await open($, { cmd: 'fork' }, await daemonRun($), root, ['attach', id])
+          } catch {}
+        })(),
+      )
     }
     return stored
   }).catch(($, e, next) => next(e))

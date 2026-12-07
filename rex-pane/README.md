@@ -93,23 +93,15 @@ Two panes can serve as the anchor, one per kind of session:
 
 What opens:
 
-- **After `/fork`:** a split beside its own pane, or for a background session
-  beside the pane viewing it, and the new pane takes focus. Beside its own pane it
-  takes focus only while
-  you are at that pane: Rex is the front app (read with `lsappinfo`; without
+- **After `/fork`:** the new pane takes focus beside the pane viewing a
+  background session, and beside a session's own pane only while you are at that
+  pane. Being at it means Rex is the front app (read with `lsappinfo`; without
   `lsappinfo`, as off macOS, only this front-app part is skipped) and the pane is
   the focused pane of its Rex session's active window. Otherwise, or when that
-  cannot be read, the split opens with `--focus=false`. A fork id opens a pane
-  once: an id is recorded as handled once its pane opened (the split exited 0), in
-  two places — in the loaded module, until `/reload-plugins` or a restart, and in
-  plugin state kept with the transcript (`lasts: "transcript"`, the most recent 50
-  ids), which a resume or a fork of the conversation brings back and `/clear`
-  drops. Either record alone stops a replayed row; once both are gone (a `/clear`
-  and then a reload, in either order), a replayed row can open its pane again. A
-  row that found nowhere to open, or whose split failed, stays unrecorded, so a
-  later replay of it may still open its pane; so does a row met while the kept
-  record cannot be read, which opens nothing then. From the moment a row is seen
-  until its pane opens or fails, another row of the same id is skipped.
+  cannot be read, the split opens with `--focus=false`. The pane opens as soon as
+  the confirmation line is stored: the engine appends each row once and never on
+  a load (a resume, a teleport, a subagent's saved transcript), so a line seen is
+  a fork that just happened.
 - **After `/branch`:** a split with `--focus=false`, so focus stays where you
   typed. Beside its own pane; for a background session, beside the pane viewing
   it, but only when `/branch` was typed at a terminal (origin `composer`). From
@@ -117,8 +109,8 @@ What opens:
   background session opens nothing.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` shows as a toast. Where a sandbox around the mod's
-  `process.run` calls blocks the Rex socket (`connect: operation not permitted`),
-  one toast per session says so, and nothing opens.
+  `process.run` calls refuses its connection to the Rex socket, one toast per
+  session says so, and nothing opens.
 - A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
@@ -127,14 +119,15 @@ the session has none), so `claude attach` and `claude --resume` look in the same
 account. It runs `claude` through a short script in an interactive `sh` (with
 `ENV` unset, so it reads no startup file). Rex closes a pane as soon as its
 command exits, whatever the exit status, so the script keeps the pane, shows the
-exit, and waits for Enter when the run was quick (3 seconds or less) or `claude`
-failed (an exit status from 1 to 127). A session that ran for longer and ended
-normally, or ended by a signal, closes its pane; that is why the mod does not use
-`rex split --keep-open`, which would leave every finished pane open with nothing
-running. The script runs `claude` in its own process group (`set -m`), so Rex
-reports `claude`, not the script, as the pane's foreground process, and a
+exit, and waits for Enter when the run was only a few seconds long or `claude`
+failed with an error of its own (not a signal). A session that ran for longer and
+ended normally, or ended by a signal, closes its pane; that is why the mod does
+not use `rex split --keep-open`, which would leave every finished pane open with
+nothing running. The script runs `claude` in its own process group (`set -m`), so
+Rex reports `claude`, not the script, as the pane's foreground process, and a
 `/fork` or `/branch` from inside that pane finds it like any other. Ctrl-Z in such
-a pane has no shell to suspend to: a `claude` it stops is resumed at once.
+a pane has no shell to suspend to: a `claude` it stops is resumed at once, in
+`dash` as in `bash`.
 
 ## How it finds the session
 
@@ -155,22 +148,19 @@ a pane has no shell to suspend to: a `claude` it stops is resumed at once.
   but a hook above it that rewrites the row can. It also presumes that no other
   command prints a line in that format; if one does, a `claude attach` pane opens
   for it.
-- A replayed confirmation line opens nothing for a fork id whose pane already
-  opened while the loaded module or the conversation's kept record still holds
-  it. The row carries no timestamp the mod can read, so the guard is the id
-  alone: the module's record ends at `/reload-plugins` or a restart, the kept
-  record at `/clear` (and it holds the most recent 50 ids), and after both a line
-  replayed there could still open a pane for a stale fork; so could a replay of a
-  fork whose pane never opened.
-- A `/resume` into another conversation while a fork's pane is still opening can
-  record that fork id under the conversation resumed into; this process keeps the
-  id until it restarts.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be
-  another `claude` pane. A `/fork` not typed there at all (Remote Control, a peer
-  session) is anchored the same way: its confirmation line carries no submitter,
-  so the focused `claude` pane may not be where it came from.
+  another `claude` pane.
+- A `/fork` that a background session runs without it being typed there (a peer
+  session, Remote Control, a schedule) opens beside the focused `claude` pane and
+  takes focus, by choi's decision that a `/fork` pane takes focus ("fork 포커스는
+  pane 생성쪽"): its confirmation line carries no submitter, so the mod cannot tell
+  it from a typed one, and the focused `claude` pane may not be where it came from.
+- The pane's account follows the session's `CLAUDE_CONFIG_DIR` when the session
+  has one. When it has none, a `CLAUDE_CONFIG_DIR` that the login shell's
+  non-interactive files export (`~/.zprofile`, `~/.zshenv`) would apply in the
+  pane, and `claude attach` or `claude --resume` would look in that account.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.

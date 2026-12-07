@@ -90,15 +90,15 @@ export const focusedBlock = (inspect: Json) => {
   return typeof block === 'string' ? block : undefined
 }
 
-// The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions
-// (undefined when that read failed), and for each session its focused block and that block's process read, in order.
-// Any failed read, a focused block whose foreground program cannot be named, or anything but exactly one focused
-// `claude` pane, leaves it undefined: a gap never narrows the count to one.
+// The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions, and
+// for each session its focused block and that block's process read, in order. Any failed read, a focused block whose
+// foreground program cannot be named, or anything but exactly one focused `claude` pane, leaves it undefined: a gap
+// never narrows the count to one.
 export const soleViewer = (
-  sessions: readonly string[] | undefined,
+  sessions: readonly string[],
   reads: readonly { block: string | undefined; proc: Json }[],
 ): string | undefined => {
-  if (sessions === undefined || reads.length !== sessions.length) return undefined
+  if (reads.length !== sessions.length) return undefined
   const found: string[] = []
   for (const r of reads) {
     if (r.block === undefined || r.proc === undefined) return undefined
@@ -107,18 +107,6 @@ export const soleViewer = (
     if (claude && !found.includes(r.block)) found.push(r.block)
   }
   return found.length === 1 ? found[0] : undefined
-}
-
-// How many handled fork ids the kept record holds: the most recent ones; a replay that matters is of a recent row.
-export const HANDLED_CAP = 50
-
-// `handled` with fork `id` recorded, once, keeping the most recent HANDLED_CAP ids: a fork id is recorded only after its
-// pane opened, and a recorded id opens nothing again. The list it was given is left unchanged.
-export const withHandled = (handled: readonly string[] | undefined, id: string): readonly string[] => {
-  const list = handled ?? []
-  if (list.includes(id)) return list
-  const next = [...list, id]
-  return next.length > HANDLED_CAP ? next.slice(next.length - HANDLED_CAP) : next
 }
 
 // Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run: the
@@ -146,23 +134,25 @@ export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'for
 // The script a new pane runs `claude` through (Rex closes a pane as soon as its command exits, whatever the status):
 // - `set -m` runs claude in its own process group, the pane's foreground one, so Rex reports claude — not this sh — as
 //   the pane's foreground process (ownership and the viewer search read it).
-// - A claude stopped by Ctrl-Z (status above 128 with a stopped job) is resumed with `fg` until it is no longer stopped:
-//   the pane has no shell to suspend to.
+// - A claude stopped by Ctrl-Z is resumed with `fg` until it is no longer stopped: the pane has no shell to suspend to.
+//   A stop reads as status 128 + a stop signal (145–150 covers SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU on macOS and
+//   Linux; none of those signals kills, so no exit by signal lands there). The status is the test because dash runs
+//   `$(jobs)` in a subshell that sees no job and rejects `jobs -s`; an `fg` that finds no job fails and ends the loop.
 // - The pane is held open, showing the exit, when the run was quick (whole seconds elapsed ≤ 3, which covers every run
 //   under 3 s despite rounding) or claude failed (0 < status < 128); a longer run ending 0 or by a signal closes it.
 // Fixed text: the claude arguments arrive as positional parameters, never interpolated.
 export const HOLD =
-  'set -m; s=$(date +%s); claude "$@"; c=$?; while [ "$c" -gt 128 ] && [ -n "$(jobs -s)" ]; do fg >/dev/null; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+  'set -m; s=$(date +%s); claude "$@"; c=$?; while [ "$c" -ge 145 ] && [ "$c" -le 150 ]; do fg >/dev/null 2>&1; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD, in an interactive sh (`-i`; ENV unset, so it
 // reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever).
 export const paneCommand = (args: readonly string[]): string[] => ['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', ...args]
 
-// The rex argv that opens a pane beside the anchor the caller chose, with `focus` whether it may take focus, ending in
-// `tail`; undefined when there is no anchor. The caller decides the anchor and the focus: a /branch pane never takes it.
-export const place = (anchor: { block: string; focus: boolean } | undefined, tail: readonly string[]): string[] | undefined =>
-  anchor === undefined
-    ? undefined
-    : anchor.focus
-      ? ['split', '-b', anchor.block, ...tail]
-      : ['split', '-b', anchor.block, '--focus=false', ...tail]
+// Whether a new pane for `cmd` takes focus, given `at`: whether the user is at the pane it opens beside (beside the
+// viewing pane, true; beside the session's own pane, what the focus check read). /fork's pane takes focus there; a
+// /branch pane never does — focus stays where /branch was typed.
+export const focusFor = (cmd: Command['cmd'], at: boolean) => cmd === 'fork' && at
+
+// The rex argv that opens a pane beside `anchor`, taking focus when `anchor.focus` says so, ending in `tail`.
+export const place = (anchor: { block: string; focus: boolean }, tail: readonly string[]): string[] =>
+  anchor.focus ? ['split', '-b', anchor.block, ...tail] : ['split', '-b', anchor.block, '--focus=false', ...tail]

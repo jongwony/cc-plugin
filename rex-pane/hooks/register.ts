@@ -1,7 +1,8 @@
-import type { EngineInterface, Register } from 'claude-code'
+import { atom, update, type EngineInterface, type Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
   appSessionIds,
+  firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
@@ -10,12 +11,14 @@ import {
   ownership,
   ownIds,
   place,
-  pushPending,
+  socketBlocked,
   soleViewer,
-  takePending,
-  type Mode,
-  type PendingQueue,
+  type Command,
 } from './pane.ts'
+import type { HandledForks } from '../types'
+
+const handledForks = atom({ plugin: 'rex-pane', key: 'handledForks' } as const, [] as HandledForks)
+const sandboxToasted = atom({ plugin: 'rex-pane', key: 'sandboxToasted' } as const, false)
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
@@ -29,8 +32,23 @@ const REX = `r=
 [ -n "$r" ] || exit 127
 exec "$r" --autostart=false "$@"`
 
-const rex = ($: EngineInterface, args: readonly string[]) =>
-  $.process.run(['/bin/sh', '-c', REX, 'sh', ...args], { cwd: '/' })
+// Shows, once per session, that a sandbox around process.run blocks the Rex socket; every other failure while looking
+// for a pane stays silent.
+const noteBlocked = async ($: EngineInterface, stderr: string) => {
+  if (!socketBlocked(stderr)) return
+  let first = false
+  await update($, sandboxToasted, shown => {
+    first = !shown
+    return true
+  })
+  if (first) $.ui.toast('rex-pane: a sandbox on process.run blocks the rex socket, so no pane opens')
+}
+
+const rex = async ($: EngineInterface, args: readonly string[]) => {
+  const ran = await $.process.run(['/bin/sh', '-c', REX, 'sh', ...args], { cwd: '/' })
+  if (ran.exitCode !== 0) await noteBlocked($, ran.stderr)
+  return ran
+}
 
 // Parsed stdout of a rex call that exited 0; undefined otherwise.
 const rexJson = async ($: EngineInterface, args: readonly string[]) => {
@@ -113,31 +131,31 @@ const viewerPane = async ($: EngineInterface) => {
   return soleViewer(sessions, reads)
 }
 
-// The rex arguments that open `argv` for `m`, as `place` decides from the facts this mode needs, gathered in order and
-// only as far as needed. Ownership that cannot be read opens nothing in either mode: the viewer search runs only for a
-// session known to have no own pane. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there
-// when unset here).
-const placement = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
+// The rex arguments that open `argv` for `c`, as `place` decides from the facts gathered in order and only as far as
+// needed. Ownership that cannot be read opens nothing: the viewer search runs only for a session known to have no own
+// pane. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
+const placement = async ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
   if (own === 'unknown') return undefined
-  if (own !== 'none') return place(m, { own: { block: own, focus: m === 'foreground' && (await ownFocus($, own)) } }, tail)
-  return m === 'foreground' ? place(m, { viewer: await viewerPane($) }, tail) : undefined
+  if (own !== 'none') return place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
+  const wantsViewer = c.cmd === 'fork' || c.mode === 'foreground'
+  return wantsViewer ? place(c, { viewer: await viewerPane($) }, tail) : undefined
 }
 
 // Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
 // after that toasts. Never rejects.
-const open = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
+const open = async ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
   let args: string[] | undefined
   try {
-    args = await placement($, m, cwd, argv)
+    args = await placement($, c, cwd, argv)
   } catch {
     return
   }
   if (!args) return
   try {
     const ran = await rex($, args)
-    if (ran.exitCode !== 0) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
+    if (ran.exitCode !== 0 && !socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
   } catch (err) {
     try {
       $.ui.toast(String(err))
@@ -146,47 +164,43 @@ const open = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly str
 }
 
 // Starts `open` without holding up the caller, and has a headless run wait for it at its exit.
-const launch = ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
-  const work = open($, m, cwd, argv)
+const launch = ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
+  const work = open($, c, cwd, argv)
   try {
     $.session.waitUntil(work, { label: 'rex-pane' })
   } catch {}
 }
 
+// Whether fork `id` is new to this session; records it either way.
+const freshFork = async ($: EngineInterface, id: string) => {
+  let fresh = false
+  await update($, handledForks, handled => {
+    const seen = firstSeen(handled, id)
+    fresh = seen.fresh
+    return seen.handled
+  })
+  return fresh
+}
+
 export const register: Register = on => {
-  // The marks of /fork commands that succeeded (returned context), in completion order: each holds the mode its origin
-  // gave, and whether it was alone. A confirmation row arrives after command.run returns and spends the oldest mark.
-  // `pending` is read and written in one synchronous step, so concurrent hooks never overwrite each other's change.
-  let pending: PendingQueue = []
-
-  on('command.run', { command: 'fork' }, async ($, e, next) => {
-    const ran = await next(e)
-    if (Array.isArray(ran.context) && ran.context.length > 0) pending = pushPending(pending, mode(e.origin))
-    return ran
-  }).catch(($, e, next) => next(e))
-
-  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored while a
-  // /fork mark is pending, opens a pane attached to the session it names; a row with no mark opens nothing.
+  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
+  // pane attached to the session it names, unless this session already handled that fork id.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id) {
-      const taken = takePending(pending)
-      pending = taken.queue
-      if (taken.mode) launch($, taken.mode, await $.session.root(), ['claude', 'attach', id])
-    }
+    if (id && (await freshFork($, id))) launch($, { cmd: 'fork' }, await $.session.root(), ['claude', 'attach', id])
     return stored
   }).catch(($, e, next) => next(e))
 
   // Once /branch has moved this process onto the branch, opens a pane resuming the original session from the
-  // session root.
+  // session root, without taking focus.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
-    const m = mode(e.origin)
+    const c: Command = { cmd: 'branch', mode: mode(e.origin) }
     const root = await $.session.root()
     const before = await $.session.id()
     const ran = await next(e)
-    if ((await $.session.id()) !== before) launch($, m, root, ['claude', '--resume', before])
+    if ((await $.session.id()) !== before) launch($, c, root, ['claude', '--resume', before])
     return ran
   }).catch(($, e, next) => next(e))
 }

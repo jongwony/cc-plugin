@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import {
   appSessionIds,
+  firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
@@ -9,13 +10,12 @@ import {
   ownership,
   ownIds,
   place,
-  pushPending,
   runsClaude,
+  socketBlocked,
   soleViewer,
-  takePending,
 } from '../hooks/pane.ts'
 
-test('mode: only a command typed at a terminal is foreground', () => {
+test('mode: only a /branch typed at a terminal is foreground', () => {
   expect(mode({ kind: 'composer' })).toBe('foreground')
   for (const kind of ['bridge', 'sdk', 'task-notification', 'scheduled-trigger', 'peer', 'peer-send-message', 'projects-relay', 'plugin', 'unclassified'])
     expect(mode({ kind })).toBe('background')
@@ -126,23 +126,27 @@ test('frontApp: tells Rex in front, another app in front, and no lsappinfo apart
   expect(frontApp(`${NO_LSAPPINFO}\n`)).toBe('unknown')
 })
 
-test('place: the decision table over mode and the anchors found', () => {
+test('place: /fork goes beside the own pane, focused only while the user is there, else beside the viewer, focused', () => {
   const tail = ['-c', '/w', '--', 'claude', 'attach', 'x']
-  // Foreground
-  expect(place('foreground', { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
-  expect(place('foreground', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place('foreground', { own: { block: 'block:o', focus: true }, viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
-  expect(place('foreground', { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', ...tail])
-  expect(place('foreground', {}, tail)).toBe(undefined)
-  // Background
-  expect(place('background', { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place('background', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place('background', { viewer: 'block:v' }, tail)).toBe(undefined)
-  expect(place('background', {}, tail)).toBe(undefined)
+  const fork = { cmd: 'fork' } as const
+  expect(place(fork, { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
+  expect(place(fork, { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place(fork, { own: { block: 'block:o', focus: true }, viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
+  expect(place(fork, { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', ...tail])
+  expect(place(fork, {}, tail)).toBe(undefined)
 })
 
-test('place: background never takes focus and never uses the viewer', () => {
-  const tail = ['--', 'claude']
+test('place: /branch never takes focus; typed, beside the own pane else the viewer; otherwise beside the own pane only', () => {
+  const tail = ['-c', '/w', '--', 'claude', '--resume', 'x']
+  const typed = { cmd: 'branch', mode: 'foreground' } as const
+  const other = { cmd: 'branch', mode: 'background' } as const
+  expect(place(typed, { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place(typed, { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', '--focus=false', ...tail])
+  expect(place(typed, {}, tail)).toBe(undefined)
+  expect(place(other, { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place(other, { viewer: 'block:v' }, tail)).toBe(undefined)
+  expect(place(other, {}, tail)).toBe(undefined)
+  // Every /branch argv carries --focus=false, whatever the anchors and mode.
   const anchors = [
     { own: { block: 'block:o', focus: true } },
     { own: { block: 'block:o', focus: false } },
@@ -150,17 +154,28 @@ test('place: background never takes focus and never uses the viewer', () => {
     { viewer: 'block:v' },
     {},
   ]
-  for (const a of anchors) {
-    const argv = place('background', a, tail)
-    // With no own pane, background opens nothing.
-    if (!a.own) {
-      expect(argv).toBe(undefined)
-      continue
+  for (const c of [typed, other])
+    for (const a of anchors) {
+      const argv = place(c, a, tail)
+      if (argv !== undefined) expect(argv.includes('--focus=false')).toBe(true)
     }
-    if (argv === undefined) continue
-    expect(argv.includes('--focus=false')).toBe(true)
-    expect(argv.includes('block:v')).toBe(false)
-  }
+})
+
+test('firstSeen: a fork id opens once per session', () => {
+  const a = firstSeen([], '37473ad2')
+  expect(a).toEqual({ fresh: true, handled: ['37473ad2'] })
+  const b = firstSeen(a.handled, '37473ad2')
+  expect(b.fresh).toBe(false)
+  expect(b.handled).toEqual(['37473ad2'])
+  expect(firstSeen(a.handled, 'deadbeef')).toEqual({ fresh: true, handled: ['37473ad2', 'deadbeef'] })
+  // The list it was given is left unchanged.
+  expect(a.handled).toEqual(['37473ad2'])
+})
+
+test('socketBlocked: names a sandbox refusing the rex socket, and nothing else', () => {
+  expect(socketBlocked('Error: dial unix /Users/u/Library/Application Support/rex/server.sock: connect: operation not permitted')).toBe(true)
+  expect(socketBlocked('Error: dial unix …: connect: no such file or directory')).toBe(false)
+  expect(socketBlocked('')).toBe(false)
 })
 
 test('soleViewer: exactly one focused claude pane, and any failed read leaves it undefined', () => {
@@ -182,43 +197,4 @@ test('soleViewer: a focused block whose foreground program cannot be named is un
   expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { child: { pid: 2 } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
   // Session A's foreground has no argv0.
   expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
-})
-
-test('takePending: a row spends the oldest mark; an alone mark gives its mode; none opens nothing', () => {
-  expect(takePending([{ mode: 'foreground', alone: true }])).toEqual({ mode: 'foreground', queue: [] })
-  expect(takePending([{ mode: 'background', alone: true }])).toEqual({ mode: 'background', queue: [] })
-  expect(takePending([])).toEqual({ mode: undefined, queue: [] })
-  // A mark of an overlapping batch opens in the background, whatever its mode.
-  expect(takePending([{ mode: 'foreground', alone: false }])).toEqual({ mode: 'background', queue: [] })
-})
-
-test('pushPending: a single /fork keeps its mode; a batch of overlapping /forks never grants focus', () => {
-  // In order, one at a time: each row takes its own mode.
-  const one = pushPending([], 'foreground')
-  expect(one).toEqual([{ mode: 'foreground', alone: true }])
-  expect(takePending(one).mode).toBe('foreground')
-  // A background /fork B, then a typed /fork F, both pending: whichever row lands first, both open in the background.
-  const batch = pushPending(pushPending([], 'background'), 'foreground')
-  const first = takePending(batch)
-  expect(first.mode).toBe('background')
-  const second = takePending(first.queue)
-  expect(second.mode).toBe('background')
-  expect(second.queue).toEqual([])
-  // A mark already spent does not leave the next /fork un-alone: an empty queue starts a fresh batch.
-  const after = pushPending(second.queue, 'foreground')
-  expect(takePending(after).mode).toBe('foreground')
-  // No member of any batch takes focus.
-  for (const modes of [['foreground', 'foreground'], ['foreground', 'background'], ['background', 'foreground', 'foreground']] as const) {
-    let q = pushPending([], modes[0])
-    for (const m of modes.slice(1)) q = pushPending(q, m)
-    while (q.length > 0) {
-      const t = takePending(q)
-      expect(t.mode).toBe('background')
-      q = t.queue
-    }
-  }
-  // pushPending leaves the queue it was given unchanged.
-  const base = pushPending([], 'foreground')
-  pushPending(base, 'background')
-  expect(base).toEqual([{ mode: 'foreground', alone: true }])
 })

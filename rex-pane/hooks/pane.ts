@@ -2,8 +2,9 @@ type Json = unknown
 
 export type Mode = 'foreground' | 'background'
 
-// A command the user typed at a terminal (`composer`) opens its pane in the foreground: it may take focus. Every other
-// origin (Remote Control, SDK, a peer, a schedule, a plugin, an unknown one) is background: it never moves focus.
+// A /branch the user typed at a terminal (`composer`) is foreground: its pane may open beside the pane viewing a
+// background session. Every other origin (Remote Control, SDK, a peer, a schedule, a plugin, an unknown one) is
+// background: its pane opens only beside the session's own pane.
 export const mode = (origin: { kind: string } | undefined): Mode =>
   origin?.kind === 'composer' ? 'foreground' : 'background'
 
@@ -89,27 +90,13 @@ export const soleViewer = (
   return found.length === 1 ? found[0] : undefined
 }
 
-// A succeeded /fork's pending mark: the mode its origin gave, and `alone`, false once another /fork's mark was pending
-// beside it.
-export type Pending = { mode: Mode; alone: boolean }
+// `handled` with fork `id` added, and whether `id` was new to it: a fork id already handled in this session opens
+// nothing again.
+export const firstSeen = (handled: readonly string[], id: string): { fresh: boolean; handled: readonly string[] } =>
+  handled.includes(id) ? { fresh: false, handled } : { fresh: true, handled: [...handled, id] }
 
-// The marks of succeeded /fork commands whose confirmation rows have not arrived, in completion order.
-export type PendingQueue = readonly Pending[]
-
-// `queue` with one more /fork's mark, of mode `m`, at its end. Pushed onto a non-empty queue, the new mark and every
-// mark already there are no longer alone: rows of overlapping /fork commands cannot be told apart.
-export const pushPending = (queue: PendingQueue, m: Mode): PendingQueue =>
-  queue.length === 0
-    ? [{ mode: m, alone: true }]
-    : [...queue.map(mark => ({ ...mark, alone: false })), { mode: m, alone: false }]
-
-// What a confirmation row takes: the oldest mark, spent. Its mode applies only when it was alone; a mark of an
-// overlapping batch opens in the background. `mode` is undefined when no mark is pending: the row opens nothing.
-export const takePending = (queue: PendingQueue): { mode: Mode | undefined; queue: PendingQueue } => {
-  const [oldest, ...rest] = queue
-  if (oldest === undefined) return { mode: undefined, queue: [] }
-  return { mode: oldest.alone ? oldest.mode : 'background', queue: rest }
-}
+// Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run.
+export const socketBlocked = (stderr: string) => /operation not permitted/i.test(stderr)
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
@@ -122,19 +109,24 @@ export const NO_LSAPPINFO = 'no-lsappinfo'
 export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
   text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
 
-// Where a pane opens, as facts the caller gathered for its mode: `own` is this session's own pane, with `focus`
-// whether a split beside it may take focus; `viewer` the pane viewing a background session. Returns the rex argv
-// ending in `tail`, or undefined when there is nowhere to open it. Foreground: beside the own pane (focused only when
-// `focus`), else beside the viewer, focused. Background: beside the own pane, never focused; with no own pane,
-// nowhere; the viewer is never used.
+// Which command a pane is for: /fork, or /branch with the mode its origin gave.
+export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
+
+// Where a pane opens, as facts the caller gathered: `own` is this session's own pane, with `focus` whether the user is
+// at it now; `viewer` the pane viewing a background session. Returns the rex argv ending in `tail`, or undefined when
+// there is nowhere to open it.
+// - /fork: beside the own pane, focused only when `focus`; else beside the viewer, focused.
+// - /branch never takes focus: typed at a terminal, beside the own pane, else beside the viewer; any other origin,
+//   beside the own pane only.
 export const place = (
-  m: Mode,
+  c: Command,
   a: { own?: { block: string; focus: boolean }; viewer?: string },
   tail: readonly string[],
 ): string[] | undefined => {
-  if (m === 'foreground') {
+  if (c.cmd === 'fork') {
     if (a.own) return a.own.focus ? ['split', '-b', a.own.block, ...tail] : ['split', '-b', a.own.block, '--focus=false', ...tail]
     return a.viewer ? ['split', '-b', a.viewer, ...tail] : undefined
   }
-  return a.own ? ['split', '-b', a.own.block, '--focus=false', ...tail] : undefined
+  const anchor = a.own?.block ?? (c.mode === 'foreground' ? a.viewer : undefined)
+  return anchor ? ['split', '-b', anchor, '--focus=false', ...tail] : undefined
 }

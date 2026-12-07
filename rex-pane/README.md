@@ -1,22 +1,19 @@
 # rex-pane
 
 A Claude Code mod that opens the other side of `/fork` and `/branch` in a new
-Rex pane beside the session that ran the command, focused when typed at a
-terminal. The built-in commands run unchanged, and nothing extra is
-added to the conversation.
+Rex pane beside the session that ran the command. The built-in commands run
+unchanged, and nothing extra is added to the conversation.
 
 - After `/fork`, the new pane runs `claude attach <id>`: the background session
-  `/fork` started.
+  `/fork` started. The new pane takes focus.
 - After `/branch`, the new pane runs `claude --resume <original session id>`: the
   conversation as it was before the branch. The pane you typed in moves onto the
-  new branch (built-in behaviour).
+  new branch (built-in behaviour) and keeps focus; the new pane opens beside it
+  without taking focus.
 
-A command typed at a terminal opens its pane in **foreground mode**: on the right
-of the anchor pane, and focused while you are at that pane. A command from anywhere
-else (Remote Control, a peer session, a schedule, the SDK) opens it in
-**background mode**, without moving focus. Background mode is about where the
-command came from; a **background session** is a session with no pane of its own,
-one the Claude daemon runs (started by `/fork` or `--bg`).
+A **background session** below is a session with no pane of its own, one the
+Claude daemon runs (started by `/fork` or `--bg`) and you view through
+`claude agents` or `claude attach`.
 
 ## Requirements
 
@@ -58,16 +55,6 @@ they keep the hooks they loaded until they restart.
 Every `rex` call passes `--autostart=false`, so a session on a machine with no Rex
 server running starts none, and nothing opens.
 
-The **mode** comes from the command's origin. `/fork` and `/branch` typed at a
-terminal (origin `composer`) are in **foreground mode**; every other origin is in
-**background mode**. A `/fork` that succeeded (one that returned its note to the
-model; a failed one, such as "Nothing to fork yet", returns none and prints no
-confirmation line) leaves a pending mark with its mode once the command returns.
-Its confirmation line, which arrives after the command, spends the oldest mark. A
-mark keeps its mode only while no other `/fork`'s mark is pending beside it: every
-`/fork` of an overlapping batch opens in background mode. A confirmation line with
-no mark opens nothing.
-
 Two panes can serve as the anchor:
 
 - **Its own pane.** A session started in a Rex pane has `REX_BLOCK` naming that
@@ -78,8 +65,8 @@ Two panes can serve as the anchor:
   example by `claude agents`) passes that pane's `REX_BLOCK` to the sessions it
   runs; the process check is what rejects it there. When `REX_BLOCK` is set but
   the check cannot be read (a failed process read), ownership is unknown, and
-  nothing opens in either mode: the pane viewing it is looked for only in a
-  session known to have no pane of its own.
+  nothing opens: the pane viewing it is looked for only in a session known to
+  have no pane of its own.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
   viewed through `claude agents` or `claude attach`) has no pane of its own. While
   Rex is the front app, the viewing pane is the focused pane of the active window,
@@ -93,17 +80,22 @@ Two panes can serve as the anchor:
 
 What opens:
 
-- **Foreground mode:** a split beside its own pane, else beside the pane viewing it,
+- **After `/fork`:** a split beside its own pane, else beside the pane viewing it,
   and the new pane takes focus. Beside its own pane it takes focus only while
   you are at that pane: Rex is the front app (read with `lsappinfo`; without
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
-  be read, the split opens with `--focus=false`.
-- **Background mode:** focus never moves. A split beside its own pane with
-  `--focus=false`; with no own pane, nothing opens, so a session outside Rex
-  (one reached over Remote Control, a `claude -p` run) never opens a Rex pane.
+  be read, the split opens with `--focus=false`. A fork id opens a pane once per
+  session: the ids already handled are kept in the session's plugin state.
+- **After `/branch`:** a split with `--focus=false`, so focus stays where you
+  typed. Typed at a terminal (origin `composer`), beside its own pane, else beside
+  the pane viewing it. From anywhere else (Remote Control, a peer session, a
+  schedule, the SDK), beside its own pane only; with no own pane nothing opens,
+  so a session outside Rex never opens a Rex pane.
 - Nowhere to open it: both commands run as built, and nothing is shown.
-- A failed `rex split` shows as a toast.
+- A failed `rex split` shows as a toast. Where a sandbox around the mod's
+  `process.run` calls blocks the Rex socket ("operation not permitted"), one toast
+  per session says so, and nothing opens.
 - A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
@@ -127,13 +119,14 @@ account.
 - `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
   Code that prints it differently opens no pane. The mod reads the row as it
   reached this hook: hooks below it on the stored row cannot change what it sees,
-  but a hook above it that rewrites the row can. While a `/fork`'s mark is
-  pending, another command printing a line in that format would be taken for it.
-- A confirmation line that no succeeded `/fork` command preceded opens nothing:
-  lines replayed when a session is resumed open no panes, and neither would a fork
-  started without the `/fork` command, if one exists.
-- `/fork`s overlapping one another all open without focus, since their lines
-  cannot be told apart.
+  but a hook above it that rewrites the row can. It also presumes that no other
+  command prints a line in that format; if one does, a `claude attach` pane opens
+  for it.
+- A replayed confirmation line opens nothing for a fork id this session already
+  handled. The row carries no timestamp the mod can read, so the guard is the id
+  alone: a line replayed into a session whose plugin state does not hold that id
+  (a fresh process resuming it, if the state does not carry over) could still
+  open a pane for a stale fork.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be

@@ -2,15 +2,14 @@ import { atom, update, type EngineInterface, type Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
   appSessionIds,
-  blockGone,
   firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
+  jobOwns,
   mode,
   NO_LSAPPINFO,
   ownership,
-  ownIds,
   place,
   socketBlocked,
   soleViewer,
@@ -46,15 +45,20 @@ const noteBlocked = async ($: EngineInterface, stderr: string) => {
   if (first) $.ui.toast('rex-pane: a sandbox on process.run blocks the rex socket, so no pane opens')
 }
 
-const rex = async ($: EngineInterface, args: readonly string[]) => {
-  const ran = await $.process.run(['/bin/sh', '-c', REX, 'sh', ...args], { cwd: '/' })
+// Which Rex server a call reaches: `inherited` keeps this session's environment (its own pane's server); `local` drops
+// REX_SERVER so rex reaches this machine's default server, the one this Mac's Rex app and lsappinfo describe.
+type Server = 'inherited' | 'local'
+
+const rex = async ($: EngineInterface, args: readonly string[], server: Server = 'inherited') => {
+  const script = server === 'local' ? `unset REX_SERVER\n${REX}` : REX
+  const ran = await $.process.run(['/bin/sh', '-c', script, 'sh', ...args], { cwd: '/' })
   if (ran.exitCode !== 0) await noteBlocked($, ran.stderr)
   return ran
 }
 
 // Parsed stdout of a rex call that exited 0; undefined otherwise.
-const rexJson = async ($: EngineInterface, args: readonly string[]) => {
-  const ran = await rex($, args)
+const rexJson = async ($: EngineInterface, args: readonly string[], server: Server = 'inherited') => {
+  const ran = await rex($, args, server)
   if (ran.exitCode !== 0) return undefined
   try {
     return JSON.parse(ran.stdout) as unknown
@@ -65,48 +69,41 @@ const rexJson = async ($: EngineInterface, args: readonly string[]) => {
 
 const sh = async ($: EngineInterface, script: string) => (await $.process.run(['/bin/sh', '-c', script], { cwd: '/' })).stdout
 
-const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
+const processOf = ($: EngineInterface, block: string, server: Server = 'inherited') =>
+  rexJson($, ['block', 'call', '-b', block, 'process'], server)
 
-// This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group
-// and has a readable name other than `claude` (a wrapper, not a parent Claude), that parent's pid. The parent's name is
-// the first word of the basename of its comm: comm can be a full path with spaces (`…/Application Support/…/claude`),
-// and Claude's daemon children read `claude bg-pty-host`, `claude bg-spare`.
-const IDS =
-  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c##*/}; c=${c%% *}; if [ -n "$pp" ] && [ "$pp" = "$pg" ] && [ -n "$c" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
-
-// This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent, also when the
-// engine cannot give it.
+// This Claude's pid as the engine names it (CLAUDE_PID); undefined when the engine cannot give it.
 const claudePid = async ($: EngineInterface) => {
   try {
-    return (await $.process.hookEnv()).CLAUDE_PID ?? ''
+    const pid = Number((await $.process.hookEnv()).CLAUDE_PID)
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined
   } catch {
-    return ''
+    return undefined
   }
 }
 
-// This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
-// the wrapper that launched it. 'none' with no REX_BLOCK, a readable pane led by another process, or a REX_BLOCK whose
-// block no longer exists; 'unknown' when REX_BLOCK is set but ownership cannot be read otherwise (a failed or
-// unparsable process read, no id for this Claude).
+// This session's own pane: $REX_BLOCK, held only while that pane's foreground process is this Claude (CLAUDE_PID).
+// 'none' with no REX_BLOCK or a readable pane whose foreground is another process; 'unknown' when REX_BLOCK is set but
+// ownership cannot be read (a failed or unparsable process read, no CLAUDE_PID).
 const ownPane = async ($: EngineInterface): Promise<string | 'none' | 'unknown'> => {
   const own = await $.env.get('REX_BLOCK')
   if (!own) return 'none'
-  let ids: number[]
-  try {
-    ids = ownIds((await $.process.run(['/bin/sh', '-c', IDS, 'sh', await claudePid($)], { cwd: '/' })).stdout)
-  } catch {
-    return 'unknown'
-  }
-  const ran = await rex($, ['block', 'call', '-b', own, 'process'])
-  if (ran.exitCode !== 0) return blockGone(ran.stderr) ? 'none' : 'unknown'
-  let proc: unknown
-  try {
-    proc = JSON.parse(ran.stdout)
-  } catch {
-    return 'unknown'
-  }
-  const owned = ownership(proc, ids)
+  const pid = await claudePid($)
+  if (pid === undefined) return 'unknown'
+  const owned = ownership(await processOf($, own), pid)
   return owned === undefined ? 'unknown' : owned ? own : 'none'
+}
+
+// Whether this session is one the Claude daemon runs: its CLAUDE_JOB_DIR names it (`jobOwns`). Such a session has no
+// pane of its own; a `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is not the job's session.
+const daemonRun = async ($: EngineInterface, sessionId: string) => {
+  const dir = await $.env.get('CLAUDE_JOB_DIR')
+  if (!dir) return false
+  try {
+    return jobOwns(dir, await $.fs.read(`${dir.replace(/\/+$/, '')}/state.json`), sessionId)
+  } catch {
+    return false
+  }
 }
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
@@ -127,47 +124,59 @@ const ownFocus = async ($: EngineInterface, block: string) => {
   }
 }
 
-// While Rex is the front app, the one focused pane running a `claude` client among the sessions Rex apps are attached
-// to: the pane a background session's command was typed in.
+// While Rex is the front app, the one focused pane running a `claude` client among the sessions this Mac's Rex app is
+// attached to, read from this machine's default Rex server: the pane a daemon-run session's command was typed in.
 const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
-  const clients = await rexJson($, ['client', 'ls', '--json'])
+  const clients = await rexJson($, ['client', 'ls', '--json'], 'local')
   const sessions = clients === undefined ? undefined : appSessionIds(clients)
   if (sessions === undefined) return undefined
   const reads: { block: string | undefined; proc: unknown }[] = []
   for (const session of sessions) {
-    const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json']))
+    const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json'], 'local'))
     if (block === undefined) return undefined
-    reads.push({ block, proc: await processOf($, block) })
+    reads.push({ block, proc: await processOf($, block, 'local') })
   }
   return soleViewer(sessions, reads)
 }
 
-// The rex arguments that open `argv` for `c`, as `place` decides from the facts gathered in order and only as far as
-// needed. Ownership that cannot be read opens nothing: the viewer search runs only for a session known to have no own
-// pane, and only as `viewerAllowed` admits it (a daemon-run session). Every pane starts in `cwd` with this session's
-// CLAUDE_CONFIG_DIR (absent there when unset here).
-const placement = async ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
+// The rex arguments that open `argv` for `c`, and the server the split goes to, as `place` decides from the facts
+// gathered in order and only as far as needed. A daemon-run session (`daemon`) has no own pane: it looks only for the
+// pane viewing it, as `viewerAllowed` admits, on the local server. Any other session splits beside its own pane, and
+// ownership that cannot be read opens nothing. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent
+// there when unset here).
+const placement = async (
+  $: EngineInterface,
+  c: Command,
+  daemon: boolean,
+  cwd: string,
+  argv: readonly string[],
+): Promise<{ args: string[]; server: Server } | undefined> => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
+  if (daemon) {
+    if (!viewerAllowed(c, true)) return undefined
+    const args = place(c, { viewer: await viewerPane($) }, tail)
+    return args && { args, server: 'local' }
+  }
   const own = await ownPane($)
-  if (own === 'unknown') return undefined
-  if (own !== 'none') return place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
-  const daemonRun = Boolean(await $.env.get('CLAUDE_JOB_DIR'))
-  return viewerAllowed(c, daemonRun) ? place(c, { viewer: await viewerPane($) }, tail) : undefined
+  if (own === 'unknown' || own === 'none') return undefined
+  const args = place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
+  return args && { args, server: 'inherited' }
 }
 
 // Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
 // after that toasts. Never rejects.
-const open = async ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
-  let args: string[] | undefined
+const open = async ($: EngineInterface, c: Command, daemon: boolean, cwd: string, argv: readonly string[]) => {
+  let found: { args: string[]; server: Server } | undefined
   try {
-    args = await placement($, c, cwd, argv)
+    found = await placement($, c, daemon, cwd, argv)
   } catch {
     return
   }
-  if (!args) return
+  if (!found) return
+  const { args, server } = found
   try {
-    const ran = await rex($, args)
+    const ran = await rex($, args, server)
     if (ran.exitCode !== 0 && !socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
   } catch (err) {
     try {
@@ -177,8 +186,8 @@ const open = async ($: EngineInterface, c: Command, cwd: string, argv: readonly 
 }
 
 // Starts `open` without holding up the caller, and has a headless run wait for it at its exit.
-const launch = ($: EngineInterface, c: Command, cwd: string, argv: readonly string[]) => {
-  const work = open($, c, cwd, argv)
+const launch = ($: EngineInterface, c: Command, daemon: boolean, cwd: string, argv: readonly string[]) => {
+  const work = open($, c, daemon, cwd, argv)
   try {
     $.session.waitUntil(work, { label: 'rex-pane' })
   } catch {}
@@ -208,18 +217,20 @@ export const register: Register = on => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id && (await freshFork($, id))) launch($, { cmd: 'fork' }, await $.session.root(), ['claude', 'attach', id])
+    if (id && (await freshFork($, id)))
+      launch($, { cmd: 'fork' }, await daemonRun($, await $.session.id()), await $.session.root(), ['claude', 'attach', id])
     return stored
   }).catch(($, e, next) => next(e))
 
   // Once /branch has moved this process onto the branch, opens a pane resuming the original session from the
-  // session root, without taking focus.
+  // session root, without taking focus. Whether the session is daemon-run is read before /branch changes its id.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
     const c: Command = { cmd: 'branch', mode: mode(e.origin) }
     const root = await $.session.root()
     const before = await $.session.id()
+    const daemon = await daemonRun($, before)
     const ran = await next(e)
-    if ((await $.session.id()) !== before) launch($, c, root, ['claude', '--resume', before])
+    if ((await $.session.id()) !== before) launch($, c, daemon, root, ['claude', '--resume', before])
     return ran
   }).catch(($, e, next) => next(e))
 }

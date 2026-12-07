@@ -14,13 +14,30 @@ const field = (value: Json, key: string): Json =>
 const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
-// leader: true when it is one of `ids` (this Claude's pid, and its wrapper's pid as `ownIds` admits it), false when it
-// is readable and none of them, undefined when ownership cannot be told — no foreground pid in the read, or no id.
-export const ownership = (proc: Json, ids: readonly number[]): boolean | undefined => {
+// leader: true when it is `pid` (this Claude's, as the engine names it), false when it is readable and another process,
+// undefined when ownership cannot be told — no foreground pid in the read, or no usable pid for this Claude.
+export const ownership = (proc: Json, pid: number | undefined): boolean | undefined => {
   const fg = field(foreground(proc), 'pid')
-  const known = ids.filter(id => Number.isInteger(id) && id > 0)
-  if (typeof fg !== 'number' || known.length === 0) return undefined
-  return known.includes(fg)
+  if (typeof fg !== 'number' || pid === undefined || !Number.isInteger(pid) || pid <= 0) return undefined
+  return fg === pid
+}
+
+// Whether the job directory `path` with its state file text `stateText` is this session's: `path` is absolute and ends
+// in `jobs/<8 lowercase hex>`, and the state names `sessionId`. Only a session the Claude daemon runs has one; a
+// `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is another session.
+export const jobOwns = (path: string, stateText: string, sessionId: string): boolean => {
+  const trimmed = path.replace(/\/+$/, '')
+  const parts = trimmed.split('/')
+  if (!trimmed.startsWith('/') || parts.length < 3) return false
+  if (parts[parts.length - 2] !== 'jobs' || !/^[0-9a-f]{8}$/.test(parts[parts.length - 1] ?? '')) return false
+  let state: Json
+  try {
+    state = JSON.parse(stateText)
+  } catch {
+    return false
+  }
+  const owner = field(state, 'sessionId')
+  return typeof owner === 'string' && owner !== '' && owner === sessionId
 }
 
 // `proc` as in ownership: true when the pane's foreground program is a `claude` client, false when it is another
@@ -63,16 +80,6 @@ export const focusedBlock = (inspect: Json) => {
   return typeof block === 'string' ? block : undefined
 }
 
-// The ids `ownership` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
-// leads its process group and has a readable name other than `claude` (a wrapper that launched it), that parent.
-export const ownIds = (line: string) =>
-  line
-    .trim()
-    .split(/\s+/)
-    .filter(word => word !== '')
-    .map(Number)
-    .filter(id => Number.isInteger(id) && id > 0)
-
 // The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions
 // (undefined when that read failed), and for each session its focused block and that block's process read, in order.
 // Any failed read, a focused block whose foreground program cannot be named, or anything but exactly one focused
@@ -101,10 +108,6 @@ export const firstSeen = (handled: readonly string[], id: string): { fresh: bool
 // socket dial's own form (`dial unix …: connect: operation not permitted`), not any EPERM.
 export const socketBlocked = (stderr: string) => /connect: operation not permitted/i.test(stderr)
 
-// Whether a failed `rex block call -b BLOCK …`'s stderr says the block no longer exists (rex exits 3 with
-// `Error: block target … not found`): a pane that is gone is surely not this session's.
-export const blockGone = (stderr: string) => /\bnot found\b/i.test(stderr)
-
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
 
@@ -119,9 +122,9 @@ export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
 // Which command a pane is for: /fork, or /branch with the mode its origin gave.
 export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 
-// Whether a session with no pane of its own may look for the pane viewing it: only a daemon-run session (one whose
-// environment has CLAUDE_JOB_DIR) is viewed through a Rex pane at all, and among commands only /fork and a /branch
-// typed at a terminal look. A session in another terminal or a `claude -p` run opens nothing.
+// Whether a session may look for the pane viewing it: only a daemon-run session (its job directory names it, as
+// `jobOwns` reads) is viewed through a Rex pane at all, and among commands only /fork and a /branch typed at a terminal
+// look. A session in another terminal or a `claude -p` run opens nothing this way.
 export const viewerAllowed = (c: Command, daemonRun: boolean) => daemonRun && (c.cmd === 'fork' || c.mode === 'foreground')
 
 // Where a pane opens, as facts the caller gathered: `own` is this session's own pane, with `focus` whether the user is

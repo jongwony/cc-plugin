@@ -5,15 +5,18 @@ Rex pane beside the session that ran the command. The built-in commands run
 unchanged, and nothing extra is added to the conversation.
 
 - After `/fork`, the new pane runs `claude attach <id>`: the background session
-  `/fork` started. The new pane takes focus.
+  `/fork` started. It takes focus when you are at the pane it opens beside.
 - After `/branch`, the new pane runs `claude --resume <original session id>`: the
   conversation as it was before the branch. The pane you typed in moves onto the
-  new branch (built-in behaviour) and keeps focus; the new pane opens beside it
-  without taking focus.
+  new branch (built-in behaviour) and keeps focus; the new pane never takes focus.
 
-A **background session** below is a session with no pane of its own, one the
-Claude daemon runs (started by `/fork` or `--bg`; its environment has
-`CLAUDE_JOB_DIR`) and you view through `claude agents` or `claude attach`.
+A **background session** below is a session the Claude daemon runs (started by
+`/fork` or `--bg`) and you view through `claude agents` or `claude attach`. It has
+no pane of its own. The mod counts a session as one only when its job directory
+names it: `CLAUDE_JOB_DIR` is `…/jobs/<8 hex>` and that directory's `state.json`
+has this session's id as `sessionId`. A `claude -p` or a tool shell started inside
+a background session inherits `CLAUDE_JOB_DIR` but is another session, so it does
+not count.
 
 ## Requirements
 
@@ -32,6 +35,8 @@ Claude daemon runs (started by `/fork` or `--bg`; its environment has
   viewing a background session, which needs it, and the focus check beside a
   session's own pane, which is skipped without it. Otherwise a session running in
   its own pane needs only Rex.
+- The engine's `CLAUDE_PID` (from `$.process.hookEnv()`): without it a session's
+  own pane cannot be told, and nothing opens.
 
 ## Install
 
@@ -55,35 +60,34 @@ they keep the hooks they loaded until they restart.
 Every `rex` call passes `--autostart=false`, so a session on a machine with no Rex
 server running starts none, and nothing opens.
 
-Two panes can serve as the anchor:
+Two panes can serve as the anchor, one per kind of session:
 
-- **Its own pane.** A session started in a Rex pane has `REX_BLOCK` naming that
-  pane. It is the anchor while that pane's foreground process group is led by
-  this Claude, or by the wrapper that launched it (Claude's parent leading
-  Claude's process group and not itself `claude`, such as `caffeinate -i claude`;
-  a parent Claude is not a wrapper). A Claude daemon started from a Rex pane (for
-  example by `claude agents`) passes that pane's `REX_BLOCK` to the sessions it
-  runs; the process check is what rejects it there. A `REX_BLOCK` whose pane has
-  since closed (rex answers that the block is not found) counts as no pane of its
-  own. When `REX_BLOCK` is set but the check cannot be read otherwise (a failed
-  process read), ownership is unknown, and nothing opens: the pane viewing it is
-  looked for only in a session known to have no pane of its own.
-- **The pane viewing it.** Only a background session looks for it: a session with
-  no pane of its own and no `CLAUDE_JOB_DIR` (an interactive Claude in another
-  terminal, a `claude -p` run) opens nothing. While Rex is the front app, the
-  viewing pane is the focused pane of the active window, in a Rex session the Rex
-  app is attached to, whose foreground program is `claude`. It must be exactly one
-  such pane, and every read on the way must succeed: a session whose layout or
-  process cannot be read, or a focused pane whose foreground program cannot be
-  named, leaves no viewer. Only this Mac's Rex app counts, while it is connected
-  and a local peer (principal transport `unix`): a Rex app on an iPhone, an iPad
-  or another Mac reaching the same server over the network is left out, since the
-  front-app check cannot see its focus.
+- **Its own pane**, for a session that is not a background session. A session
+  started in a Rex pane has `REX_BLOCK` naming that pane. It is the anchor while
+  that pane's foreground process is this Claude: the pid Rex reports for the
+  pane equals the engine's `CLAUDE_PID`. Any other foreground process (a wrapper,
+  a parent Claude, a shell) means the pane is not this session's, and nothing
+  opens. When `REX_BLOCK` is set but the check cannot be read (a failed process
+  read, no `CLAUDE_PID`), ownership is unknown, and nothing opens either.
+- **The pane viewing it**, for a background session. A background session has no
+  pane of its own: a `REX_BLOCK` it inherited from the pane its daemon was started
+  in is never read. While Rex is the front app, the viewing pane is the focused
+  pane of the active window, in a Rex session the Rex app is attached to, whose
+  foreground program is `claude`. It must be exactly one such pane, and every read
+  on the way must succeed: a session whose layout or process cannot be read, or a
+  focused pane whose foreground program cannot be named, leaves no viewer. The
+  search, and the split beside the pane it finds, go to this machine's default
+  Rex server (an inherited `REX_SERVER` is dropped for them). Only this Mac's Rex
+  app counts, while it is connected and a local peer (principal transport
+  `unix`): a Rex app on an iPhone, an iPad or another Mac reaching the same
+  server over the network is left out, since the front-app check cannot see its
+  focus.
 
 What opens:
 
-- **After `/fork`:** a split beside its own pane, else beside the pane viewing it,
-  and the new pane takes focus. Beside its own pane it takes focus only while
+- **After `/fork`:** a split beside its own pane, or for a background session
+  beside the pane viewing it, and the new pane takes focus. Beside its own pane it
+  takes focus only while
   you are at that pane: Rex is the front app (read with `lsappinfo`; without
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
@@ -92,10 +96,11 @@ What opens:
   the conversation (`lasts: "transcript"`), so a resume or a fork of it brings
   them back.
 - **After `/branch`:** a split with `--focus=false`, so focus stays where you
-  typed. Typed at a terminal (origin `composer`), beside its own pane, else beside
-  the pane viewing it. From anywhere else (Remote Control, a peer session, a
-  schedule, the SDK), beside its own pane only; with no own pane nothing opens,
-  so a session outside Rex never opens a Rex pane.
+  typed. Beside its own pane; for a background session, beside the pane viewing
+  it, but only when `/branch` was typed at a terminal (origin `composer`). From
+  anywhere else (Remote Control, a peer session, a schedule, the SDK), a
+  background session opens nothing. Whether a session is a background session is
+  read before `/branch` moves it to a new id.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` shows as a toast. Where a sandbox around the mod's
   `process.run` calls blocks the Rex socket (`connect: operation not permitted`),
@@ -140,11 +145,12 @@ account.
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.
 - The pane viewing a background session must run `claude` directly: a wrapper
-  there (`caffeinate -i claude attach …`) is not recognised, though one around a
-  session's own pane is. Nor is a viewing pane whose foreground program is not
-  named `claude`: an npm-installed Claude runs as `node`.
-- A launcher more than one level above Claude (`npx claude`, `uv run … claude`) is
-  not recognised as a wrapper: the session's own pane is then not found.
+  there (`caffeinate -i claude attach …`) is not recognised, nor is a viewing pane
+  whose foreground program is not named `claude` (an npm-installed Claude runs as
+  `node`).
+- A Claude started through a wrapper or launcher (`caffeinate -i claude`,
+  `npx claude`, `uv run … claude`) is not recognised in its own pane: the pane's
+  foreground process is the wrapper, not this Claude, so nothing opens there.
 - After `/cd` or a worktree move, `/branch`'s pane runs from the moved session
   root and can show Claude's own hint, `cd … && claude --resume …`; follow it
   there.

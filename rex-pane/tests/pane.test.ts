@@ -1,15 +1,14 @@
 import { expect, test } from 'claude-code/testing'
 import {
   appSessionIds,
-  blockGone,
   firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
+  jobOwns,
   mode,
   NO_LSAPPINFO,
   ownership,
-  ownIds,
   place,
   runsClaude,
   socketBlocked,
@@ -31,32 +30,40 @@ const proc = (pid: number, argv0: string) => ({
   home: '/Users/u',
 })
 
-test('ownIds: this Claude, and its parent only where the shell line names it', () => {
-  expect(ownIds('5315\n')).toEqual([5315])
-  expect(ownIds('68306 68253\n')).toEqual([68306, 68253])
-  expect(ownIds('')).toEqual([])
-  expect(ownIds('x 12')).toEqual([12])
-})
-
-test('ownership: the pane is this process when its foreground group leader is this Claude or the wrapper that launched it', () => {
-  expect(ownership(proc(5315, 'claude'), [5315])).toBe(true)
-  // A wrapper (caffeinate -i claude) leads the foreground group and is this Claude's parent.
-  expect(ownership(proc(68253, 'caffeinate'), [68306, 68253])).toBe(true)
-  // A Claude in another Claude's group whose parent is not the leader (spawned by a tool or server of that Claude):
-  // the shell line names only itself, so the leader does not match.
-  expect(ownership(proc(5315, 'claude'), ownIds('7001'))).toBe(false)
-  expect(ownership(proc(5315, 'claude'), [24130, 24085])).toBe(false)
+test('ownership: the pane is this session’s only when its foreground process is this Claude (CLAUDE_PID)', () => {
+  expect(ownership(proc(5315, 'claude'), 5315)).toBe(true)
+  // Another process leads the pane — a parent Claude, or a wrapper (caffeinate -i claude): not this session's pane.
+  expect(ownership(proc(68253, 'caffeinate'), 68306)).toBe(false)
+  expect(ownership(proc(5315, 'claude'), 7001)).toBe(false)
 })
 
 test('ownership: a read that cannot tell is unknown, not "not mine"', () => {
   // No foreground pid in the read (a failed or partial process read).
-  expect(ownership({ child: { pid: 5315 } }, [5315])).toBe(undefined)
-  expect(ownership(undefined, [5315])).toBe(undefined)
-  expect(ownership({ foreground: { pid: '5315' } }, [5315])).toBe(undefined)
-  // No usable id for this Claude.
-  expect(ownership(proc(5315, 'claude'), [NaN, NaN])).toBe(undefined)
-  expect(ownership(proc(5315, 'claude'), [])).toBe(undefined)
-  expect(ownership(proc(5315, 'claude'), ownIds(''))).toBe(undefined)
+  expect(ownership({ child: { pid: 5315 } }, 5315)).toBe(undefined)
+  expect(ownership(undefined, 5315)).toBe(undefined)
+  expect(ownership({ foreground: { pid: '5315' } }, 5315)).toBe(undefined)
+  // No usable pid for this Claude (the engine gave none).
+  expect(ownership(proc(5315, 'claude'), undefined)).toBe(undefined)
+  expect(ownership(proc(5315, 'claude'), NaN)).toBe(undefined)
+  expect(ownership(proc(5315, 'claude'), 0)).toBe(undefined)
+})
+
+test('jobOwns: a job directory is this session’s only when its path is a job dir and its state names the session', () => {
+  const sid = '04afd162-5869-4311-a214-82882d301d42'
+  const state = JSON.stringify({ state: 'running', sessionId: sid, cwd: '/w' })
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162', state, sid)).toBe(true)
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162/', state, sid)).toBe(true)
+  // A `claude -p` or tool shell inside the job inherits CLAUDE_JOB_DIR but is another session.
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162', state, 'ffffffff-0000-0000-0000-000000000000')).toBe(false)
+  // Not a job directory: relative, wrong parent, not 8 lowercase hex.
+  expect(jobOwns('jobs/04afd162', state, sid)).toBe(false)
+  expect(jobOwns('/Users/u/.claude/tmp/04afd162', state, sid)).toBe(false)
+  expect(jobOwns('/Users/u/.claude/jobs/04AFD162', state, sid)).toBe(false)
+  expect(jobOwns('/Users/u/.claude/jobs/04afd16', state, sid)).toBe(false)
+  // A state that does not parse or names no session.
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162', '{', sid)).toBe(false)
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162', JSON.stringify({ state: 'running' }), sid)).toBe(false)
+  expect(jobOwns('/Users/u/.claude/jobs/04afd162', JSON.stringify({ sessionId: '' }), '')).toBe(false)
 })
 
 const layout = {
@@ -104,17 +111,10 @@ test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI,
 })
 
 test('focusedBlock: the active window’s focused block', () => {
-  const inspect = {
-    session_id: 'session:1',
-    active_window_id: 'window:b',
-    windows: [
-      { window_id: 'window:a', focused_block_id: 'block:a1' },
-      { window_id: 'window:b', focused_block_id: 'block:b1' },
-    ],
-  }
-  expect(focusedBlock(inspect)).toBe('block:b1')
-  expect(focusedBlock({ ...inspect, active_window_id: 'window:z' })).toBe(undefined)
-  expect(focusedBlock({ windows: inspect.windows })).toBe(undefined)
+  expect(focusedBlock(layout)).toBe('block:a1')
+  expect(focusedBlock({ ...layout, active_window_id: 'window:b' })).toBe('block:b1')
+  expect(focusedBlock({ ...layout, active_window_id: 'window:z' })).toBe(undefined)
+  expect(focusedBlock({ windows: layout.windows })).toBe(undefined)
   expect(focusedBlock({ active_window_id: 'window:a', windows: [{ window_id: 'window:a' }] })).toBe(undefined)
   expect(focusedBlock(undefined)).toBe(undefined)
 })
@@ -187,14 +187,6 @@ test('socketBlocked: names a sandbox refusing the rex socket, and nothing else',
   expect(socketBlocked('')).toBe(false)
 })
 
-test('blockGone: a block rex no longer has, and nothing else', () => {
-  // Probed: `rex block call -b block:<missing> process` exits 3 with this line.
-  expect(blockGone('Error: block target "block:01a24e11-4d7a-7835-8301-344293accf3a" not found')).toBe(true)
-  expect(blockGone('Error: dial unix …: connect: operation not permitted')).toBe(false)
-  expect(blockGone('Error: request timed out')).toBe(false)
-  expect(blockGone('')).toBe(false)
-})
-
 test('viewerAllowed: only a daemon-run session looks for its viewer, for /fork and a typed /branch', () => {
   const fork = { cmd: 'fork' } as const
   const typed = { cmd: 'branch', mode: 'foreground' } as const
@@ -202,7 +194,7 @@ test('viewerAllowed: only a daemon-run session looks for its viewer, for /fork a
   expect(viewerAllowed(fork, true)).toBe(true)
   expect(viewerAllowed(typed, true)).toBe(true)
   expect(viewerAllowed(other, true)).toBe(false)
-  // A session in another terminal or a `claude -p` run (no CLAUDE_JOB_DIR) never looks.
+  // A session in another terminal or a `claude -p` run (no job directory naming it) never looks.
   for (const c of [fork, typed, other]) expect(viewerAllowed(c, false)).toBe(false)
 })
 

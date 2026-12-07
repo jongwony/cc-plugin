@@ -19,9 +19,10 @@ The original conversation always ends up on the left:
 - Claude Code with function hooks (mods).
 - `claude` on the `PATH` of the shell a new pane starts.
 - That shell must not prompt at startup: the mod types the `claude` command into it.
-- That shell expands `"$VAR"` in a typed command to the environment variable
-  (sh, bash, zsh, fish and tcsh do; nushell, PowerShell, elvish and xonsh do
-  not, and the new pane's `claude` then runs on another account).
+- For a session with its own `CLAUDE_CONFIG_DIR`, that shell expands `"$VAR"` in
+  a typed command to the environment variable (sh, bash, zsh, fish and tcsh do;
+  nushell, PowerShell, elvish and xonsh do not, and the new pane's `claude` then
+  runs on another account).
 
 ## Install
 

@@ -83,20 +83,18 @@ follow it there.
 
 ## Known limits
 
-- New panes run `claude` from the shell's own `PATH` with default options; flags
-  the original session was launched with are not reproduced.
+- The new pane runs the `claude` on its shell's `PATH` (through `env`, so not a
+  shell alias or function), with default options and without the variables the
+  session was launched with other than its account: flags, provider or base-URL
+  variables are not reproduced. A relative `CLAUDE_CONFIG_DIR` is resolved from
+  the new pane's directory, the project root.
 - Claude started through a wrapper that does not exec it (a version-manager
-  shim, a script without `exec`) may not be its pane's foreground process, and
-  then nothing opens.
-- The new pane's `claude` is the one on the shell's `PATH`, reached through
-  `env`; a shell alias or function named `claude` is not used.
+  shim, a script without `exec`) is not its pane's foreground process, and then
+  nothing opens.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can
   open.
-- Other variables the session was launched with (provider or base-URL
-  variables) are not reproduced: `claude --resume` and `claude attach` in the
-  new pane run without them.
 - If `/fork` prints no short id and the session name is itself 8 hex digits, that
   name is taken as the id. Claude Code's own reading of the line has the same
   ambiguity.

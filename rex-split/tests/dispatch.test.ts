@@ -56,10 +56,10 @@ const branch = async ($: any, on: any, moves: boolean) => {
   await settle()
 }
 
-// A Rex pane b1 whose foreground is a claude with pid `fg`, seen by a Claude (4242) whose parent is a shell (100);
-// `failSend` makes `rex send` fail.
+// A Rex pane b1 whose foreground is a claude with pid `fg`, seen by a Claude whose pid is 4242; `failSend` makes
+// `rex send` fail.
 const rexPane = (fg: number, failSend = false) => (argv: readonly string[]): Answer => {
-  if (argv[2]?.includes('PPID')) return '4242 claude\n100 -zsh\n'
+  if (argv[2]?.includes('PPID')) return '4242\n'
   if (argv.includes('call')) return JSON.stringify({ foreground: { pid: fg, argv0: 'claude' } })
   if (argv.includes('split')) return JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] })
   if (argv[4] === 'send' && failSend) return { exitCode: 1, stderr: 'Error: timed out' }
@@ -115,7 +115,7 @@ test('/fork whose REX_BLOCK pane runs another process (an inherited REX_BLOCK) s
 
 test('/fork whose REX_BLOCK pane is gone does nothing and shows nothing', async ($, on) => {
   const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, argv =>
-    argv[2]?.includes('PPID') ? '4242 claude\n100 -zsh\n' : argv.includes('call') ? { exitCode: 1, stderr: 'Error: block not found' } : '',
+    argv[2]?.includes('PPID') ? '4242\n' : argv.includes('call') ? { exitCode: 1, stderr: 'Error: block not found' } : '',
   )
   await $.session.append(forkRow())
   await settle()

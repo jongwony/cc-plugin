@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-import { ANCESTORS_SH, ancestors, type Direction, onAccount, ownPane, paneOf, type Rex, REX_SH, rexSplit } from './rex.ts'
+import { type Direction, onAccount, ownPane, PID_SH, paneOf, pidOf, type Rex, REX_SH, rexSplit } from './rex.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
@@ -21,7 +21,7 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
       job: await $.env.get('CLAUDE_JOB_DIR'),
     })
     config = (await $.env.get('CLAUDE_CONFIG_DIR')) || undefined
-    if (!block || !(await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))) return
+    if (!block || !(await ownPane(rex, block, pidOf(await sh($, PID_SH))))) return
   } catch {
     return
   }

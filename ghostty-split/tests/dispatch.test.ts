@@ -97,6 +97,43 @@ test('/fork whose REX_BLOCK pane runs another process (an inherited REX_BLOCK) s
   expect(toasts).toEqual([])
 })
 
+// Raises /branch; the command moves the session to a new id when `moves`.
+const branch = async ($: any, on: any, moves: boolean) => {
+  let id = 'orig-id'
+  on('session.id', () => ({ value: id }))
+  on('command.run', () => {
+    if (moves) id = 'branch-id'
+    return { text: '' }
+  })
+  await $.command.run({ command: 'branch', args: '' } as any)
+  await settle()
+}
+
+test('/branch in a Ghostty pane hands the split script the left side and focus', async ($, on) => {
+  const { runs, stdins } = engine(on, { TERM_PROGRAM: 'ghostty', TERM: 'xterm-ghostty' })
+  await branch($, on, true)
+  expect(runs.length).toBe(1)
+  expect(runs[0]?.slice(3)).toEqual(['sh', '/repo', 'claude --resume orig-id', 'left', 'focus'])
+  expect(stdins[0]).toBe(SPLIT)
+})
+
+test('/branch that leaves the session id unchanged opens nothing', async ($, on) => {
+  const { runs } = engine(on, { TERM_PROGRAM: 'ghostty', TERM: 'xterm-ghostty' })
+  await branch($, on, false)
+  expect(runs).toEqual([])
+})
+
+test('a background job with TERM=xterm-ghostty and Rex not frontmost reaches the Ghostty script', async ($, on) => {
+  const { runs, stdins } = engine(on, { TERM: 'xterm-ghostty', CLAUDE_JOB_DIR: '/jobs/x' }, argv =>
+    argv[2]?.includes('lsappinfo') ? 'bundleID="com.mitchellh.ghostty"' : '',
+  )
+  await $.session.append(forkRow())
+  await settle()
+  expect(runs.length).toBe(2)
+  expect(runs[1]?.slice(3)).toEqual(['sh', '/repo', 'claude attach 37473ad2', 'right', ''])
+  expect(stdins[1]).toBe(SPLIT)
+})
+
 test('/fork in a Ghostty pane hands the split script its arguments, Rex untouched', async ($, on) => {
   const { runs, stdins } = engine(on, { TERM_PROGRAM: 'ghostty', TERM: 'xterm-ghostty', REX_BLOCK: 'stale' })
   await $.session.append(forkRow())

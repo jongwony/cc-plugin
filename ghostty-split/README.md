@@ -63,8 +63,10 @@ The first rule that applies picks the terminal:
 ### Rex
 
 - **Its own pane**: the `REX_BLOCK` pane, only while its foreground process is
-  this Claude (the pid match Ghostty uses). Inside tmux, screen or zellij, or in
-  another terminal started from a Rex pane, it is not, and no split opens.
+  this Claude (the pid match Ghostty uses). Inside screen or zellij, or in
+  another terminal started from a Rex pane that keeps `TERM_PROGRAM=rex`, it is
+  not, and no split opens; tmux and Ghostty set their own `TERM_PROGRAM`, and
+  their own rules apply.
 - **The pane viewing it**: a background session has no pane of its own, and its
   daemon's environment carries no Rex variable. Rex reports which sessions its
   app is attached to, not which one it shows, so the viewer rule applies only
@@ -141,6 +143,9 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
   flags the original session was launched with are not reproduced.
 - A pane running claude through node (an npm install) is not recognised as a
   viewer, in either terminal.
+- Claude started through a wrapper that does not exec it (a version-manager
+  shim, a script without `exec`) does not lead its pane, so the own-pane rule
+  of either terminal finds no pane and nothing opens.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

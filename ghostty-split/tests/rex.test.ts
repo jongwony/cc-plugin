@@ -101,6 +101,7 @@ test('a claude client is recognised by the first of script, argv0 and name', () 
 test('the front app bundle id is read from lsappinfo output', () => {
   const out = '[ NULL ]  ASN:0x0-0x75e95e2: (in front) \n    bundleID="com.superlogical.rex"\n    bundle path=[ NULL ] \n'
   expect(frontBundle(out)).toBe('com.superlogical.rex')
+  expect(frontBundle('"CFBundleIdentifier"="com.superlogical.rex"')).toBe('com.superlogical.rex')
   expect(frontBundle('')).toBe(undefined)
 })
 
@@ -142,6 +143,12 @@ test('a lost client is not counted; an unfamiliar connection state is', async ()
   expect(await viewerBlock(rex)).toEqual({ block: 'b-s1', session: 's1' })
   const odd = stub(fleet([app(['s1'], { connection_state: 'reconnecting' })], { 'b-s1': claudeProc }))
   expect(await viewerBlock(odd.rex)).toEqual({ block: 'b-s1', session: 's1' })
+})
+
+test('two Rex app clients on this Mac leave the viewer ambiguous, even if only one is attached', async () => {
+  const { rex, calls } = stub(fleet([app([]), app(['s1'])], { 'b-s1': claudeProc }))
+  expect(await viewerBlock(rex)).toBe(undefined)
+  expect(calls).toEqual([['client', 'ls', '--json']])
 })
 
 test('a missing host id or active window id is no viewer', async () => {
@@ -239,6 +246,18 @@ test('a split result without a block array types nothing', async () => {
   const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: 'block:abc' }) : ok(null)))
   await expect(rexSplit(rex, { block: 'b-anchor' }, '/repo', 'right', 'claude attach x', false)).rejects.toThrow('rex split returned no block')
   expect(calls.length).toBe(1)
+})
+
+test('a step that fails, by exit code or by a rejected run, names the pane left open', async () => {
+  const exit = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : { exitCode: 1, stdout: '', stderr: 'Error: x' }))
+  await expect(rexSplit(exit.rex, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('Error: x (new pane b-new left open)')
+  const calls: string[][] = []
+  const rejecting: Rex = async args => {
+    calls.push([...args])
+    if (args[0] === 'split') return ok({ block_ids: ['b-new'] })
+    throw new Error('spawn failed')
+  }
+  await expect(rexSplit(rejecting, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('spawn failed (new pane b-new left open)')
 })
 
 test('a failed split throws and types nothing', async () => {

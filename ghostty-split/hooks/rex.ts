@@ -17,7 +17,7 @@ export const REX_SH =
 // The bundle id in `lsappinfo info -only bundleid <front ASN>` output, or undefined. Without lsappinfo (not macOS)
 // it exits 1.
 export const FRONT_SH = 'command -v lsappinfo >/dev/null || exit 1; lsappinfo info -only bundleid "$(lsappinfo front)"'
-export const frontBundle = (text: string) => text.match(/bundleID="([^"]*)"/i)?.[1]
+export const frontBundle = (text: string) => text.match(/(?:bundleID|"CFBundleIdentifier")="([^"]*)"/i)?.[1]
 
 export type Route = 'rex-own' | 'ghostty' | 'rex-viewer' | 'none'
 
@@ -72,18 +72,21 @@ export const ownPane = async (rex: Rex, block: string, pid: number) =>
 
 const id = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 
-// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client, not
-// `lost`) is attached to exactly one session: that session's active window's focused block, when it is a terminal
-// block on this Rex server's own host whose foreground process is claude. Anything else, a missing id included, is
-// undefined; a failed rex call throws.
+// The block a background session is viewed in, answered only where exactly one Rex app on this Mac (a local `app`
+// client, not `lost`) is attached to exactly one session: that session's active window's focused block, when it is a
+// terminal block on this Rex server's own host whose foreground process is claude. Anything else, a missing id
+// included, is undefined; a failed rex call throws.
 export const viewerBlock = async (rex: Rex): Promise<Target | undefined> => {
-  const sessions = new Set<string>()
-  for (const c of list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls') as any[]) {
-    if (c?.info?.kind !== 'app' || c?.info?.platform !== 'macos' || c?.principal?.transport !== 'unix') continue
-    if (c?.connection_state === 'lost') continue
-    for (const s of list(c.session_ids, 'client ls')) if (id(s)) sessions.add(s as string)
-  }
-  const [session, ...more] = sessions
+  const apps = (list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls') as any[]).filter(
+    c =>
+      c?.info?.kind === 'app' &&
+      c?.info?.platform === 'macos' &&
+      c?.principal?.transport === 'unix' &&
+      c?.connection_state !== 'lost',
+  )
+  if (apps.length !== 1) return undefined
+  const sessions = list(apps[0].session_ids, 'client ls').filter(id) as string[]
+  const [session, ...more] = new Set(sessions)
   if (session === undefined || more.length) return undefined
   const inspected = parse(await rex(['session', 'inspect', session, '--json']), 'session inspect')
   const active = id(inspected.active_window_id)
@@ -109,8 +112,13 @@ export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Dir
   const steps = [['send', ...s, '-b', block, command], ['send-key', ...s, '-b', block, 'enter']]
   if (!keepFocus) steps.push(['focus', ...s, block])
   for (const step of steps) {
-    const ran = await rex(step)
-    if (ran.exitCode !== 0)
-      throw new Error(`${ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`} (new pane ${block} left open)`)
+    let why: string | undefined
+    try {
+      const ran = await rex(step)
+      if (ran.exitCode !== 0) why = ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`
+    } catch (err) {
+      why = err instanceof Error ? err.message : String(err)
+    }
+    if (why !== undefined) throw new Error(`${why} (new pane ${block} left open)`)
   }
 }

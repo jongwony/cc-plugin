@@ -111,7 +111,8 @@ What opens:
 - A failed `rex split` shows as a toast. Where a sandbox around the mod's
   `process.run` calls refuses its connection to the Rex socket, one toast per
   session says so, and nothing opens.
-- A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
+- A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open,
+  up to the engine's exit deadline and not past an unload of the plugin.
 
 The new pane starts in the session's project root, in Rex's login-shell
 environment, on the session's account: its `CLAUDE_CONFIG_DIR` is copied in when
@@ -125,9 +126,10 @@ ended normally, or ended by a signal, closes its pane; that is why the mod does
 not use `rex split --keep-open`, which would leave every finished pane open with
 nothing running. The script runs `claude` in its own process group (`set -m`), so
 Rex reports `claude`, not the script, as the pane's foreground process, and a
-`/fork` or `/branch` from inside that pane finds it like any other. Ctrl-Z in such
-a pane has no shell to suspend to: a `claude` it stops is resumed at once, in
-`dash` as in `bash`.
+`/fork` or `/branch` from inside that pane finds it like any other. Ctrl-Z in a
+`claude attach` pane detaches (the client exits 0), and the pane closes as after a
+normal session. Ctrl-Z in a `claude --resume` pane stops `claude`, and the pane
+has no shell to suspend to: the script resumes it at once, in `dash` as in `bash`.
 
 ## How it finds the session
 
@@ -163,9 +165,10 @@ a pane has no shell to suspend to: a `claude` it stops is resumed at once, in
   focus was last moved from another device attached to the same session (an
   iPhone, for one).
 - The pane wrapper reads an exit status in the stop-signal range as a stopped
-  `claude` and resumes it. A `claude` that itself exits with such a status, or
-  one that exits with a status of 128 or more after a long run, is reported or
-  closed as a signal exit.
+  `claude` and tries to resume it. When `claude` itself exited with such a status
+  there is nothing to resume: the shell's `fg` failure status replaces it, and the
+  pane is held showing that status. A `claude` that exits with any other status of
+  128 or more after a long run closes its pane as a signal exit.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.

@@ -4,6 +4,7 @@ import {
   appSessionIds,
   focusedBlock,
   focusFor,
+  forkRowCandidate,
   frontApp,
   isRexFront,
   mode,
@@ -212,12 +213,13 @@ const inRexReach = async ($: EngineInterface) =>
   Boolean((await $.env.get('REX_BLOCK')) || (await $.env.get('CLAUDE_JOB_DIR')))
 
 export const register: Register = on => {
-  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
+  // Stores every row unchanged. Once a main-loop local_command row from the command door in /fork's confirmation
+  // grammar is stored, opens a
   // pane attached to the session it names, starting in the session root as it stands when the row is stored. The engine
   // appends each row once and never on a load (a resume, a teleport, a subagent's saved transcript), so a row seen here
   // is a fork that just happened.
   on('session.append', async ($, e, next) => {
-    if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
+    if (!forkRowCandidate(e)) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id && (await inRexReach($))) {

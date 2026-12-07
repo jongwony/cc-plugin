@@ -3,6 +3,7 @@ import {
   appSessionIds,
   focusedBlock,
   focusFor,
+  forkRowCandidate,
   frontApp,
   HOLD,
   isRexFront,
@@ -190,6 +191,17 @@ test('socketBlocked: names a sandbox refusing the rex socket, and nothing else',
   expect(socketBlocked('Error: chdir /private/x: operation not permitted')).toBe(false)
   expect(socketBlocked('operation not permitted')).toBe(false)
   expect(socketBlocked('')).toBe(false)
+})
+
+test('forkRowCandidate: only a main-loop local_command row from the command door', () => {
+  const row = { door: 'command', message: { type: 'system', name: 'local_command' } }
+  expect(forkRowCandidate(row)).toBe(true)
+  for (const door of ['compaction', 'notice', 'note', 'prompt', 'response'])
+    expect(forkRowCandidate({ ...row, door })).toBe(false)
+  expect(forkRowCandidate({ ...row, agentId: 'a1' })).toBe(false)
+  expect(forkRowCandidate({ ...row, message: { type: 'user', name: 'local_command' } })).toBe(false)
+  expect(forkRowCandidate({ ...row, message: { type: 'system', name: 'other' } })).toBe(false)
+  expect(forkRowCandidate({ ...row, message: { type: 'system' } })).toBe(false)
 })
 
 test('viewerAllowed: by the command alone — /fork and a typed /branch', () => {

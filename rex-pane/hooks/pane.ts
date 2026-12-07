@@ -124,6 +124,14 @@ export const NO_LSAPPINFO = 'no-lsappinfo'
 export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
   text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
 
+// Whether a stored row may be /fork's confirmation: a main-loop (no agentId) system `local_command` row that came in by
+// the `command` door. The row's text is forkId's to read.
+export const forkRowCandidate = (row: {
+  door: string
+  agentId?: string
+  message: { type: string; name?: string }
+}) => row.door === 'command' && !row.agentId && row.message.type === 'system' && row.message.name === 'local_command'
+
 // Which command a pane is for: /fork, or /branch with the mode its origin gave.
 export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 

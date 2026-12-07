@@ -203,8 +203,8 @@ const launch = ($: EngineInterface, work: Promise<unknown>) => {
 // Fork ids whose pane opened in this process. Consulted before the kept record, and written even when keeping it fails.
 const opened = new Set<string>()
 
-// Whether fork `id` was already handled in this conversation (its pane opened): true, false, or undefined when the kept
-// record cannot be read — the caller then opens nothing this time.
+// Whether fork `id` was already handled (its pane opened) in this process or in the record kept with the transcript:
+// true, false, or undefined when the kept record cannot be read — the caller then opens nothing this time.
 const handled = async ($: EngineInterface, id: string): Promise<boolean | undefined> => {
   if (opened.has(id)) return true
   try {

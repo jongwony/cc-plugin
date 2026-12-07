@@ -32,7 +32,10 @@ does not count.
   (`~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`),
   else the one on the Claude process's `PATH`. Check with `command -v rex` in a
   Rex pane.
-- `claude` on the `PATH` of the login shell Rex starts new panes with.
+- `claude` on the `PATH` of the login shell Rex starts new panes with, without its
+  interactive configuration: Rex reads the login environment (`~/.zprofile`,
+  `~/.zshenv`) but not `~/.zshrc`. Check with `zsh -lc 'command -v claude'` (or
+  your login shell's equivalent).
 - macOS `lsappinfo`, which reads the front app, for two checks: finding the pane
   viewing a background session, which needs it, and the focus check beside a
   session's own pane, which is skipped without it. Otherwise a session running in
@@ -93,10 +96,11 @@ What opens:
   you are at that pane: Rex is the front app (read with `lsappinfo`; without
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
-  be read, the split opens with `--focus=false`. A fork id opens a pane once per
-  conversation: an id is recorded as handled once its pane opened (the split
-  exited 0), in the process and in plugin state that lasts with the conversation
-  (`lasts: "transcript"`), so a resume or a fork of it brings the record back. A
+  be read, the split opens with `--focus=false`. A fork id opens a pane once: an
+  id is recorded as handled once its pane opened (the split exited 0), both for
+  the life of the process and in plugin state kept with the transcript
+  (`lasts: "transcript"`), so a resume or a fork of the conversation brings the
+  record back, and `/clear` in the same process does not reopen it. A
   row that found nowhere to open, or whose split failed, stays unrecorded, so a
   later replay of it may still open its pane; so does a row met while the kept
   record cannot be read, which opens nothing then. From the moment a row is seen
@@ -118,7 +122,11 @@ the session has none), so `claude attach` and `claude --resume` look in the same
 account. It runs `claude` through a short `sh` script: Rex closes a pane as soon
 as its command exits, whatever the exit status, so when `claude` fails or exits
 within 3 seconds the script keeps the pane, shows the exit, and waits for Enter.
-A session that ran and ended normally closes its pane.
+A session that ran and ended normally closes its pane; that is why the mod does
+not use `rex split --keep-open`, which would leave every finished pane open with
+nothing running. The script runs `claude` in its own process group (`set -m`),
+so Rex reports `claude`, not the script, as the pane's foreground process, and a
+`/fork` or `/branch` from inside that pane finds it like any other.
 
 ## How it finds the session
 
@@ -140,10 +148,14 @@ A session that ran and ended normally closes its pane.
   command prints a line in that format; if one does, a `claude attach` pane opens
   for it.
 - A replayed confirmation line opens nothing for a fork id whose pane already
-  opened in this conversation. The row carries no timestamp the mod can read, so
-  the guard is the id alone: `/clear` starts without the kept ids, and a line
-  replayed after it could still open a pane for a stale fork; so could a replay of
-  a fork whose pane never opened.
+  opened in this process or in the conversation's kept record. The row carries no
+  timestamp the mod can read, so the guard is the id alone: after a restart, a
+  `/clear`ed conversation no longer carries the kept ids, and a line replayed
+  there could still open a pane for a stale fork; so could a replay of a fork
+  whose pane never opened.
+- A `/resume` into another conversation while a fork's pane is still opening can
+  record that fork id under the conversation resumed into; this process keeps the
+  id until it restarts.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be

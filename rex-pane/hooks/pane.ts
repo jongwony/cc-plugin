@@ -140,9 +140,11 @@ export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'for
 
 // The script a new pane runs `claude` through: it holds the pane open, showing the exit, when claude fails or exits
 // within 3 seconds (Rex closes a pane as soon as its command exits, whatever the status), and lets a normal session's
-// pane close. Fixed text: the claude arguments arrive as positional parameters, never interpolated.
+// pane close. `set -m` runs claude in its own process group, the pane's foreground one, so Rex reports claude — not
+// this sh — as the pane's foreground process (ownership and the viewer search read it). Fixed text: the claude
+// arguments arrive as positional parameters, never interpolated.
 export const HOLD =
-  's=$(date +%s); claude "$@"; c=$?; if [ "$c" -ne 0 ] || [ $(( $(date +%s) - s )) -lt 3 ]; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+  'set -m; s=$(date +%s); claude "$@"; c=$?; if [ "$c" -ne 0 ] || [ $(( $(date +%s) - s )) -lt 3 ]; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD.
 export const paneCommand = (args: readonly string[]): string[] => ['sh', '-c', HOLD, 'sh', ...args]

@@ -83,6 +83,7 @@ test('paneCommand: claude runs through the fixed HOLD script, its arguments as p
   // The script names no id: every id reaches claude as an argument, never as shell text.
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
+  expect(HOLD.startsWith('set -m;')).toBe(true)
 })
 
 const layout = {

@@ -79,15 +79,21 @@ export const ownPane = async (rex: Rex, block: string, ancestry: readonly number
 // A block, with the session to name it in when the caller holds no REX_BLOCK in that session.
 export type Target = { block: string; session?: string }
 
-// The command line names one of `names` as the session it attaches to or resumes: the operand of `attach`,
-// `--resume`/`-r`, or `--resume=<id>`.
+// The command line runs claude on one of `names` as the session it attaches to or resumes: `claude attach <id>`, or
+// `claude [options] --resume|-r <id>` / `--resume=<id>` with only options before it, and no `--fork-session` (which
+// starts a new session). `ps` joins argv with spaces, so text that is not an option or this operand disqualifies.
 export const namesSession = (line: string, names: readonly string[]) => {
   const words = line.trim().split(/\s+/)
-  return words.some(
-    (w, i) =>
-      (['attach', '--resume', '-r'].includes(w) && names.includes(words[i + 1] ?? '')) ||
-      (w.startsWith('--resume=') && names.includes(w.slice('--resume='.length))),
-  )
+  const head = (words[0] ?? '').replace(/^-/, '')
+  if (!(head.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(head)) || words.includes('--fork-session')) return false
+  if (words[1] === 'attach') return names.includes(words[2] ?? '')
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i] ?? ''
+    if (w === '--resume' || w === '-r') return names.includes(words[i + 1] ?? '')
+    if (w.startsWith('--resume=')) return names.includes(w.slice('--resume='.length))
+    if (!w.startsWith('-')) return false
+  }
+  return false
 }
 
 // The block's foreground process is a claude client whose command line names this session.
@@ -99,44 +105,45 @@ const views = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: 
 
 // The pane viewing this background session: on this Rex server's own host, a terminal block whose foreground claude
 // names this session by one of `names` (namesSession). Only a single such block is an answer, checked once more right
-// before it is returned; none, or several, is undefined. A block that fails a lookup is passed over; a failed
-// `whoami` or `block ls` throws.
+// before it is returned; anything less certain is undefined, never an error: no server, no listing, several matches,
+// or a live terminal block whose process could not be read. A block that cannot be inspected is gone and passed over.
 export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: readonly string[]) => {
-  const host = id(parse(await rex(['whoami', '--json']), 'whoami').host_id)
-  if (!host) return undefined
-  const ls = await rex(['block', 'ls', '-A', '-q', '--short=false'])
-  const failed = failure(ls, 'block ls')
-  if (failed) throw new Error(failed)
-  if (ls.isStdoutTruncated) throw new Error('rex block ls output was truncated')
-  const found: Required<Target>[] = []
-  for (const block of ls.stdout.split('\n').map(line => line.trim()).filter(Boolean)) {
-    try {
-      const about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
+  try {
+    const host = id(parse(await rex(['whoami', '--json']), 'whoami').host_id)
+    const ls = await rex(['block', 'ls', '-A', '-q', '--short=false'])
+    if (!host || failure(ls, 'block ls') || ls.isStdoutTruncated) return undefined
+    const found: Required<Target>[] = []
+    for (const block of ls.stdout.split('\n').map(line => line.trim()).filter(Boolean)) {
+      let about: any
+      try {
+        about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
+      } catch {
+        continue
+      }
       const session = id(about.session_id)
       if (!session || id(about.block?.host_id) !== host || !about.api?.methods?.process) continue
       if (await views(rex, argsOf, names, { block, session })) found.push({ block, session })
-    } catch {}
+    }
+    const [only] = found
+    return found.length === 1 && only && (await views(rex, argsOf, names, only)) ? only : undefined
+  } catch {
+    return undefined
   }
-  const [only] = found
-  return found.length === 1 && only && (await views(rex, argsOf, names, only)) ? only : undefined
 }
 
-// Splits the target toward `direction` with a shell started in `cwd`, unfocused, with each variable in `keep` copied
-// from the caller's environment, types `command` and Return into the pane that split returned, so the pane keeps its
-// shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failure; once the pane exists,
-// the error names it.
-export const rexSplit = async (
-  rex: Rex,
-  at: Target,
-  cwd: string,
-  direction: Direction,
-  command: string,
-  keepFocus: boolean,
-  keep: readonly string[] = [],
-) => {
+// `command` run on the account CLAUDE_CONFIG_DIR names (`config`), or on the default one when it is unset, whatever
+// the new shell's own startup sets.
+export const onAccount = (config: string | undefined, command: string) =>
+  config ? `CLAUDE_CONFIG_DIR=${quote(config)} ${command}` : `env -u CLAUDE_CONFIG_DIR ${command}`
+
+const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+
+// Splits the target toward `direction` with a shell started in `cwd`, unfocused, types `command` and Return into the
+// pane that split returned, so the pane keeps its shell after the command ends, and then focuses it unless
+// `keepFocus`. Throws on any failure; once the pane exists, the error names it.
+export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   const s = at.session ? ['-s', at.session] : []
-  const env = keep.flatMap(name => ['--env', name])
-  const ran = await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, ...env, '--json', '--focus=false'])
+  const ran = await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, '--json', '--focus=false'])
   const opened = (why: string) => new Error(`${why} (a new pane may be open with nothing typed in it)`)
   let made: { block_ids?: unknown }
   try {

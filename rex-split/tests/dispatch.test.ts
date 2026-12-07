@@ -64,11 +64,21 @@ const rexPane = (fg: number) => (argv: readonly string[]): Answer => {
   return ''
 }
 
-test('a session on another account carries CLAUDE_CONFIG_DIR into the new pane', async ($, on) => {
+test('a session on another account runs the new pane on that account', async ($, on) => {
   const { runs } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', CLAUDE_CONFIG_DIR: '/Users/x/.claude-alt' }, rexPane(4242))
   await $.session.append(forkRow())
   await settle()
-  expect(rexArgs(runs)[1]).toEqual(['split', '-b', 'b1', '--split=right', '-c', '/repo', '--env', 'CLAUDE_CONFIG_DIR', '--json', '--focus=false'])
+  expect(rexArgs(runs)[2]).toEqual(['send', '-b', 'b-new', "CLAUDE_CONFIG_DIR='/Users/x/.claude-alt' claude attach 37473ad2"])
+})
+
+test('/fork whose REX_BLOCK pane is gone does nothing and shows nothing', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, argv =>
+    argv[2]?.includes('PPID') ? '4242\n' : argv.includes('call') ? { exitCode: 1, stderr: 'Error: block not found' } : '',
+  )
+  await $.session.append(forkRow())
+  await settle()
+  expect(rexArgs(runs).some(a => a[0] === 'split')).toBe(false)
+  expect(toasts).toEqual([])
 })
 
 test('/fork in a Rex pane splits that pane to the right and types the attach command', async ($, on) => {
@@ -79,7 +89,7 @@ test('/fork in a Rex pane splits that pane to the right and types the attach com
   expect(rexArgs(runs)).toEqual([
     ['block', 'call', '-b', 'b1', 'process'],
     ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude attach 37473ad2'],
     ['send-key', '-b', 'b-new', 'enter'],
     ['focus', 'b-new'],
   ])
@@ -91,7 +101,7 @@ test('/branch in a Rex pane resumes the original session on the left and keeps f
   await branch($, on, true)
   expect(rexArgs(runs).slice(1)).toEqual([
     ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-b', 'b-new', 'claude --resume orig-id'],
+    ['send', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude --resume orig-id'],
     ['send-key', '-b', 'b-new', 'enter'],
   ])
 })
@@ -152,11 +162,11 @@ test('/fork from a background job splits beside the pane attached to it, through
   await settle()
   const rex = runs.filter(r => r[3] === 'sh' && r.length > 4 && !r[2]?.startsWith('ps '))
   expect(rex.every(r => r[2]?.startsWith('unset REX_SERVER; '))).toBe(true)
-  expect(rexArgs(runs).filter(a => !/^\d+$/.test(a[0] ?? '')).slice(-4)).toEqual([
+  // The viewer's new pane never takes focus: the user may be typing in another pane.
+  expect(rexArgs(runs).filter(a => !/^\d+$/.test(a[0] ?? '')).slice(-3)).toEqual([
     ['split', '-s', 's1', '-b', 'b-view', '--split=right', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-s', 's1', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send', '-s', 's1', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude attach 37473ad2'],
     ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
-    ['focus', '-s', 's1', 'b-new'],
   ])
   expect(toasts).toEqual([])
 })

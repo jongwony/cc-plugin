@@ -3,6 +3,7 @@ import {
   ancestors,
   isClaude,
   namesSession,
+  onAccount,
   ownPane,
   type Ran,
   type Rex,
@@ -127,17 +128,35 @@ test('no viewer when none, or more than one, names this session', async () => {
   expect(await viewerBlock(stub(partial.answer).rex, partial.argsOf, ['abcd1234'])).toBe(undefined)
 })
 
-test('a viewer lookup with no host id, or truncated or failing rex output, finds nothing or throws', async () => {
+test('a viewer lookup that cannot be sure finds nothing, without an error', async () => {
   expect(await viewerBlock(stub(a => (a[0] === 'whoami' ? ok({}) : ok(null))).rex, async () => '', ['x'])).toBe(undefined)
   const cut: Rex = async a => (a[0] === 'whoami' ? ok({ host_id: 'h1' }) : { exitCode: 0, stdout: 'b1\n', stderr: '', isStdoutTruncated: true })
-  await expect(viewerBlock(cut, async () => '', ['x'])).rejects.toThrow('rex block ls output was truncated')
+  expect(await viewerBlock(cut, async () => '', ['x'])).toBe(undefined)
   for (const stdout of ['', 'null', '[]'])
-    await expect(viewerBlock(stub(() => ({ exitCode: 0, stdout, stderr: '' })).rex, async () => '', ['x'])).rejects.toThrow(
-      'rex whoami returned unexpected output',
-    )
-  await expect(viewerBlock(stub(() => fail('Error: connecting to Rex server')).rex, async () => '', ['x'])).rejects.toThrow(
-    'Error: connecting to Rex server',
-  )
+    expect(await viewerBlock(stub(() => ({ exitCode: 0, stdout, stderr: '' })).rex, async () => '', ['x'])).toBe(undefined)
+  expect(await viewerBlock(stub(() => fail('Error: connecting to Rex server')).rex, async () => '', ['x'])).toBe(undefined)
+  // A live terminal block whose process cannot be read could be a second viewer: no answer.
+  const s = server([
+    ['b-view', 'h1', true, fg(4), 'claude attach abcd1234'],
+    ['b-unread', 'h1', true, fg(8), 'claude attach abcd1234'],
+  ])
+  const slow = stub(a => (a[1] === 'call' && a.includes('b-unread') ? fail('Error: timed out') : s.answer(a)))
+  expect(await viewerBlock(slow.rex, s.argsOf, ['abcd1234'])).toBe(undefined)
+})
+
+test('a prompt or a forked resume does not name the session', () => {
+  expect(namesSession('claude please attach abcd1234 for me', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude "x --resume abcd1234"', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude --resume abcd1234 --fork-session', ['abcd1234'])).toBe(false)
+  expect(namesSession('vim attach abcd1234', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude --model opus --resume abcd1234', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude --verbose --resume abcd1234', ['abcd1234'])).toBe(true)
+  expect(namesSession('/Users/x/.local/share/claude/versions/2.1.336 attach abcd1234', ['abcd1234'])).toBe(true)
+})
+
+test('the command runs on this session account, whatever the new shell sets', () => {
+  expect(onAccount(undefined, 'claude attach x')).toBe('env -u CLAUDE_CONFIG_DIR claude attach x')
+  expect(onAccount("/Users/x/.claude-alt's", 'claude attach x')).toBe(`CLAUDE_CONFIG_DIR='/Users/x/.claude-alt'\\''s' claude attach x`)
 })
 
 test('split: unfocused, the command typed into the pane split returned, then focused unless focus is kept', async () => {

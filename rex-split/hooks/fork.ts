@@ -5,6 +5,7 @@ import {
   ancestors,
   ARGS_SH,
   type Direction,
+  onAccount,
   ownPane,
   REX_LOCAL_SH,
   REX_SH,
@@ -20,8 +21,9 @@ const textOf = (content: readonly { type: string; text?: unknown }[]) =>
 const sh = ($: EngineInterface, script: string, args: readonly string[] = []) =>
   $.process.run(['/bin/sh', '-c', script, 'sh', ...args], { cwd: '/' })
 
-// Opens `command` beside the pane `route` picks (README §Domain); a viewer must name the id `sessionOf` gives, the one
-// the session had when the command ran. A session no route reaches sees nothing; every later failure toasts. Never
+// Opens `command`, on this session's account, beside the pane `route` picks (README §Domain); a viewer must name the id
+// `sessionOf` gives, the one the session had when the command ran, and its new pane never takes focus. A session no
+// route reaches, or whose pane cannot be established, sees nothing; a failure once a pane is chosen toasts. Never
 // rejects.
 const split = async (
   $: EngineInterface,
@@ -31,21 +33,25 @@ const split = async (
   command: string,
   keepFocus: boolean,
 ) => {
-  let block: string | undefined, job: string | undefined, to: Route, keep: string[]
+  let block: string | undefined, job: string | undefined, to: Route, line: string
   try {
     block = await $.env.get('REX_BLOCK')
     job = await $.env.get('CLAUDE_JOB_DIR')
     to = route({ program: await $.env.get('TERM_PROGRAM'), block, job })
-    keep =(await $.env.get('CLAUDE_CONFIG_DIR')) ? ['CLAUDE_CONFIG_DIR'] : []
+    line = onAccount(await $.env.get('CLAUDE_CONFIG_DIR'), command)
   } catch {
     return
   }
   try {
     if (to === 'own' && block) {
       const rex = (args: readonly string[]) => sh($, REX_SH, args)
-      if (await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))
-        return await rexSplit(rex, { block }, cwd, direction, command, keepFocus, keep)
-      if (job) to = 'viewer'
+      let own = false
+      try {
+        own = await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH)))
+      } catch {}
+      if (own) return await rexSplit(rex, { block }, cwd, direction, line, keepFocus)
+      if (!job) return
+      to = 'viewer'
     }
     if (to === 'viewer' && job) {
       const rex = (args: readonly string[]) => sh($, REX_LOCAL_SH, args)
@@ -57,7 +63,7 @@ const split = async (
         return ran.stdout
       }
       const viewer = await viewerBlock(rex, argsOf, names)
-      if (viewer) await rexSplit(rex, viewer, cwd, direction, command, keepFocus, keep)
+      if (viewer) await rexSplit(rex, viewer, cwd, direction, line, true)
     }
   } catch (err) {
     try {

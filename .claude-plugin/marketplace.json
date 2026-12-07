@@ -132,7 +132,7 @@
     {
       "name": "rex-pane",
       "source": "./rex-pane",
-      "description": "Opens the other side of /fork and /branch in a new Rex pane, focused when typed at a terminal: the forked background session after /fork, the original conversation after /branch."
+      "description": "Opens the other side of /fork and /branch in a new Rex pane, focused when typed at a terminal."
     },
     {
       "name": "kakao",

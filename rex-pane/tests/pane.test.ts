@@ -3,14 +3,16 @@ import {
   appSessionIds,
   focusedBlock,
   frontApp,
-  inActiveWindow,
   isRexFront,
   mode,
   NO_LSAPPINFO,
+  ownIds,
   ownsPane,
+  PENDING_MS,
   place,
   runsClaude,
-  windowOf,
+  soleViewer,
+  takePending,
 } from '../hooks/pane.ts'
 
 test('mode: only a command typed at a terminal is foreground', () => {
@@ -27,10 +29,20 @@ const proc = (pid: number, argv0: string) => ({
   home: '/Users/u',
 })
 
-test('ownsPane: the pane is this process when its foreground group leader is its pid or its process group', () => {
-  expect(ownsPane(proc(5315, 'claude'), [5315, 5315])).toBe(true)
-  // A wrapper (caffeinate -i claude) leads the foreground group; this Claude is its child in that group.
+test('ownIds: this Claude, and its parent only where the shell line names it', () => {
+  expect(ownIds('5315\n')).toEqual([5315])
+  expect(ownIds('68306 68253\n')).toEqual([68306, 68253])
+  expect(ownIds('')).toEqual([])
+  expect(ownIds('x 12')).toEqual([12])
+})
+
+test('ownsPane: the pane is this process when its foreground group leader is this Claude or the wrapper that launched it', () => {
+  expect(ownsPane(proc(5315, 'claude'), [5315])).toBe(true)
+  // A wrapper (caffeinate -i claude) leads the foreground group and is this Claude's parent.
   expect(ownsPane(proc(68253, 'caffeinate'), [68306, 68253])).toBe(true)
+  // A Claude in another Claude's group whose parent is not the leader (spawned by a tool or server of that Claude):
+  // the shell line names only itself, so the leader does not match.
+  expect(ownsPane(proc(5315, 'claude'), ownIds('7001'))).toBe(false)
   expect(ownsPane(proc(5315, 'claude'), [24130, 24085])).toBe(false)
   expect(ownsPane({ child: { pid: 5315 } }, [5315])).toBe(false)
   expect(ownsPane(undefined, [5315])).toBe(false)
@@ -46,22 +58,6 @@ const layout = {
     { window_id: 'window:b', focused_block_id: 'block:b1', layers: [{ blocks: [{ block_id: 'block:b1' }] }, { blocks: [{ block_id: 'block:b2' }] }] },
   ],
 }
-
-test('windowOf: the window whose layers hold the block', () => {
-  expect(windowOf(layout, 'block:a2')).toBe('window:a')
-  expect(windowOf(layout, 'block:b2')).toBe('window:b')
-  expect(windowOf(layout, 'block:zz')).toBe(undefined)
-  expect(windowOf({ windows: [{ window_id: 'window:a' }] }, 'block:a1')).toBe(undefined)
-  expect(windowOf(undefined, 'block:a1')).toBe(undefined)
-})
-
-test('inActiveWindow: true only when the block is in the active window', () => {
-  expect(inActiveWindow(layout, 'block:a2')).toBe(true)
-  expect(inActiveWindow(layout, 'block:b1')).toBe(false)
-  expect(inActiveWindow(layout, 'block:zz')).toBe(false)
-  expect(inActiveWindow({ windows: layout.windows }, 'block:a1')).toBe(false)
-  expect(inActiveWindow(undefined, 'block:a1')).toBe(false)
-})
 
 test('runsClaude: reads argv0, by basename, not the versioned name', () => {
   expect(runsClaude(proc(1, 'claude'))).toBe(true)
@@ -149,4 +145,25 @@ test('place: background never takes focus and never uses the viewer', () => {
     expect(argv.includes('--focus=false')).toBe(true)
     expect(argv.includes('block:v')).toBe(false)
   }
+})
+
+test('soleViewer: exactly one focused claude pane, and any failed read leaves it undefined', () => {
+  const claude = proc(1, 'claude')
+  const shell = proc(2, '-zsh')
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: claude }, { block: 'block:b', proc: shell }])).toBe('block:a')
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: claude }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  // A session whose inspect or process read failed is not skipped: the count cannot narrow to one through a gap.
+  expect(soleViewer(['session:a', 'session:b'], [{ block: undefined, proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer(undefined, [])).toBe(undefined)
+  expect(soleViewer([], [])).toBe(undefined)
+})
+
+test('takePending: a confirmation row opens only for a live /fork mark', () => {
+  const t = 1_000_000
+  expect(takePending({ mode: 'foreground', until: t + PENDING_MS }, t)).toBe('foreground')
+  expect(takePending({ mode: 'background', until: t + PENDING_MS }, t + PENDING_MS)).toBe('background')
+  expect(takePending({ mode: 'foreground', until: t + PENDING_MS }, t + PENDING_MS + 1)).toBe(undefined)
+  expect(takePending(undefined, t)).toBe(undefined)
 })

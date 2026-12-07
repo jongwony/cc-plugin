@@ -1,8 +1,8 @@
 # rex-pane
 
 A Claude Code mod that opens the other side of `/fork` and `/branch` in a new
-Rex pane beside the session that ran the command, focused when the command was
-typed at a terminal. The built-in commands run unchanged, and nothing extra is
+Rex pane beside the session that ran the command, focused when typed at a
+terminal. The built-in commands run unchanged, and nothing extra is
 added to the conversation.
 
 - After `/fork`, the new pane runs `claude attach <id>`: the background session
@@ -12,7 +12,7 @@ added to the conversation.
   new branch (built-in behaviour).
 
 A command typed at a terminal opens its pane in the foreground: on the right of the
-anchor pane, and focused. A command from anywhere else (Remote Control, a peer
+anchor pane, and focused while you are at that pane. A command from anywhere else (Remote Control, a peer
 session, a schedule, the SDK) opens it in the background, without moving focus.
 
 ## Requirements
@@ -38,10 +38,18 @@ Install it deliberately:
 
 ```bash
 claude plugin marketplace add jongwony/cc-plugin
+claude plugin marketplace update cc-plugin
 claude plugin install rex-pane@cc-plugin
 ```
 
-Then `/reload-plugins` in a running session.
+The update step matters where the marketplace was added before `rex-pane`
+existed: `add` keeps that older checkout. Then `/reload-plugins` in a running
+session.
+
+Moving from `ghostty-split`, uninstall it (`claude plugin uninstall
+ghostty-split@cc-plugin`). Sessions the Claude daemon runs keep
+`TERM=xterm-ghostty` from a daemon started in Ghostty, so with both installed one
+`/fork` can open a Ghostty split and a Rex pane.
 
 ## Domain
 
@@ -50,32 +58,34 @@ server running starts none, and nothing opens.
 
 The **mode** comes from the command's origin. `/fork` and `/branch` typed at a
 terminal (origin `composer`) are **foreground**; every other origin is
-**background**. `/fork`'s mode is read when the command runs and applied to its
-confirmation line, which arrives after it.
+**background**. `/fork`'s mode is read when the command runs and held as a
+pending mark for 10 seconds; its confirmation line, which arrives after the
+command, spends the mark. A confirmation line with no live mark opens nothing.
 
 Two panes can serve as the anchor:
 
 - **Its own pane.** A session started in a Rex pane has `REX_BLOCK` naming that
-  pane. It is the anchor while that pane's foreground process group is this
-  Claude's: Claude leads it, or a wrapper that launched Claude does (such as
-  `caffeinate -i claude`). Sessions the Claude daemon runs were observed to carry
+  pane. It is the anchor while that pane's foreground process group is led by
+  this Claude, or by the wrapper that launched it (Claude's parent leading
+  Claude's process group, such as `caffeinate -i claude`). Sessions the Claude daemon runs were observed to carry
   no `REX_BLOCK`; were one to carry a `REX_BLOCK` that is not its own, the process
   check rejects it.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
   viewed through `claude agents` or `claude attach`) has no pane of its own. While
   Rex is the front app, the viewing pane is the focused pane of the active window,
   in a Rex session the Rex app is attached to, whose foreground program is
-  `claude`. It must be exactly one such pane. That is the pane the command was
-  just typed in.
+  `claude`. It must be exactly one such pane, and every read on the way must
+  succeed: a session whose layout or process cannot be read leaves no viewer.
+  That is the pane the command was just typed in.
 
 What opens:
 
 - **Foreground:** a split beside its own pane, else beside the pane viewing it,
   and the new pane takes focus. Beside its own pane it takes focus only while
-  that pane's window is its Rex session's active window and Rex is the front app
-  (read with `lsappinfo`; without `lsappinfo`, as off macOS, the front-app check
-  does not apply); otherwise, or when the window cannot be read, the split opens
-  with `--focus=false`.
+  you are at that pane: Rex is the front app (read with `lsappinfo`; without
+  `lsappinfo`, as off macOS, that check does not apply) and the pane is the
+  focused pane of its Rex session's active window. Otherwise, or when that cannot
+  be read, the split opens with `--focus=false`.
 - **Background:** focus never moves. A split beside its own pane with
   `--focus=false`; with no own pane, a new tab (`rex run --focus=false`) in the
   Rex app's session when the app is attached to exactly one.
@@ -101,15 +111,20 @@ account.
 ## Known limits
 
 - `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
-  Code that prints it differently opens no pane. The mod reads the row as `/fork`
-  produced it, before other plugins' hooks on the stored row may rewrite it. It
-  also presumes that no other command prints a line in that format.
-- For the pane viewing a background session, focus is the signal: a focus moved
-  to another `claude` pane in the moment before the hook runs puts the pane beside
-  that one.
-- `/fork`'s mode is held until its confirmation line arrives. The next `/fork`
-  overwrites it, so a stale mode can reach only a confirmation line that no
-  `/fork` command preceded.
+  Code that prints it differently opens no pane. The mod reads the row as it
+  reached this hook: hooks below it on the stored row cannot change what it sees,
+  but a hook above it that rewrites the row can. Within a `/fork`'s 10-second
+  mark, another command printing a line in that format would be taken for it.
+- A confirmation line that no `/fork` preceded within 10 seconds opens nothing,
+  so lines replayed when a session is resumed open no panes; a `/fork` whose line
+  takes longer than that opens none either.
+- For the pane viewing a background session, focus is the signal: the pane is
+  anchored where focus is when the hook runs. A queued command (typed while
+  Claude is busy, run later) is anchored where focus is then, which may be
+  another `claude` pane.
+- After `/cd` or a worktree move, `/branch`'s pane runs from the moved session
+  root and can show Claude's own hint, `cd … && claude --resume …`; follow it
+  there.
 - New panes run `claude` with default options; flags the original session was
   launched with are not reproduced. Of the launch environment only
   `CLAUDE_CONFIG_DIR` is carried; provider or base-URL variables are not.

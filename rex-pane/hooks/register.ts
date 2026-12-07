@@ -4,14 +4,17 @@ import {
   appSessionIds,
   focusedBlock,
   frontApp,
-  inActiveWindow,
   isRexFront,
   mode,
   NO_LSAPPINFO,
+  ownIds,
   ownsPane,
+  PENDING_MS,
   place,
-  runsClaude,
+  soleViewer,
+  takePending,
   type Mode,
+  type Pending,
 } from './pane.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
@@ -44,39 +47,43 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
-// This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude
-// (the parent of the shell process.run starts) or is this Claude's process group (a wrapper launched it).
+// This Claude's pid (the parent of the shell process.run starts) and, where Claude's own parent leads Claude's process
+// group, that parent's pid.
+const IDS = 'p=$PPID; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); if [ "$pp" = "$pg" ]; then echo "$p $pp"; else echo "$p"; fi'
+
+// This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
+// the wrapper that launched it.
 const ownPane = async ($: EngineInterface) => {
   const own = await $.env.get('REX_BLOCK')
   if (!own) return undefined
-  const ids = (await sh($, 'echo "$PPID $(ps -o pgid= -p $PPID)"')).trim().split(/\s+/).map(Number)
-  return ownsPane(await processOf($, own), ids) ? own : undefined
+  return ownsPane(await processOf($, own), ownIds(await sh($, IDS))) ? own : undefined
 }
-
-// Whether `block` is in the active window of its Rex session (a full block id names its session); false when that
-// cannot be read.
-const inActive = async ($: EngineInterface, block: string) =>
-  inActiveWindow(await rexJson($, ['session', 'inspect', block, '--json']), block)
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
 const front = ($: EngineInterface) =>
   sh($, `command -v lsappinfo >/dev/null || { echo ${NO_LSAPPINFO}; exit 0; }; lsappinfo info "$(lsappinfo front)"`)
 
-// Whether a split beside the own pane may take focus: its window is its Rex session's active window, and Rex is the
-// front app where lsappinfo can tell.
+// Whether a split beside the own pane may take focus: the user is at that pane now — Rex is the front app where
+// lsappinfo can tell, and the pane is the focused block of its Rex session's active window (a full block id names its
+// session). False when either cannot be read.
 const ownFocus = async ($: EngineInterface, block: string) =>
-  (await inActive($, block)) && frontApp(await front($)) !== 'other'
+  frontApp(await front($)) !== 'other' &&
+  focusedBlock(await rexJson($, ['session', 'inspect', block, '--json'])) === block
 
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions Rex apps are attached
 // to: the pane a background session's command was typed in.
 const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
-  const found: string[] = []
-  for (const session of appSessionIds(await rexJson($, ['client', 'ls', '--json']))) {
+  const clients = await rexJson($, ['client', 'ls', '--json'])
+  const sessions = clients === undefined ? undefined : appSessionIds(clients)
+  if (sessions === undefined) return undefined
+  const reads: { block: string | undefined; proc: unknown }[] = []
+  for (const session of sessions) {
     const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json']))
-    if (block && !found.includes(block) && runsClaude(await processOf($, block))) found.push(block)
+    if (block === undefined) return undefined
+    reads.push({ block, proc: await processOf($, block) })
   }
-  return found.length === 1 ? found[0] : undefined
+  return soleViewer(sessions, reads)
 }
 
 // The one session Rex apps are attached to, or undefined when there are none or several.
@@ -117,25 +124,25 @@ const open = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly str
 }
 
 export const register: Register = on => {
-  // The mode of the latest /fork, from its origin; the confirmation row arrives after command.run returns, and the
-  // next fork row consumes it. No recorded /fork: background.
-  let forkMode: Mode | undefined
+  // The latest /fork's pending mark: the mode its origin gave, live for PENDING_MS. Its confirmation row arrives after
+  // command.run returns and spends the mark.
+  let pending: Pending | undefined
 
   on('command.run', { command: 'fork' }, async ($, e, next) => {
-    forkMode = mode(e.origin)
+    pending = { mode: mode(e.origin), until: (await $.clock.now()) + PENDING_MS }
     return next(e)
   }).catch(($, e, next) => next(e))
 
-  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
-  // pane attached to the session it names.
+  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored while a
+  // live /fork mark is pending, opens a pane attached to the session it names; a row with no live mark opens nothing.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id) {
-      const m = forkMode ?? 'background'
-      forkMode = undefined
-      void open($, m, await $.session.root(), ['claude', 'attach', id])
+      const m = takePending(pending, await $.clock.now())
+      pending = undefined
+      if (m) void open($, m, await $.session.root(), ['claude', 'attach', id])
     }
     return stored
   }).catch(($, e, next) => next(e))

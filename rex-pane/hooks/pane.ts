@@ -13,7 +13,8 @@ const field = (value: Json, key: string): Json =>
 const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
-// leader: true when it is one of `ids` (this process's pid and process group). NaN ids match nothing.
+// leader: true when it is one of `ids` (this Claude's pid, and its parent's pid where that parent leads Claude's
+// process group). NaN ids match nothing.
 export const ownsPane = (proc: Json, ids: readonly number[]) => {
   const fg = field(foreground(proc), 'pid')
   return typeof fg === 'number' && ids.includes(fg)
@@ -51,29 +52,44 @@ export const focusedBlock = (inspect: Json) => {
   return typeof block === 'string' ? block : undefined
 }
 
-// `inspect` as in focusedBlock: true when `block` is in its active window; false when not or unknown.
-export const inActiveWindow = (inspect: Json, block: string) => {
-  const active = field(inspect, 'active_window_id')
-  return typeof active === 'string' && windowOf(inspect, block) === active
+// The ids `ownsPane` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
+// leads its process group (a wrapper that launched it), that parent.
+export const ownIds = (line: string) =>
+  line
+    .trim()
+    .split(/\s+/)
+    .filter(word => word !== '')
+    .map(Number)
+    .filter(id => Number.isInteger(id) && id > 0)
+
+// The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions
+// (undefined when that read failed), and for each session its focused block and that block's process read, in order.
+// Any failed read, or anything but exactly one focused `claude` pane, leaves it undefined: a gap never narrows the
+// count to one.
+export const soleViewer = (
+  sessions: readonly string[] | undefined,
+  reads: readonly { block: string | undefined; proc: Json }[],
+): string | undefined => {
+  if (sessions === undefined || reads.length !== sessions.length) return undefined
+  const found: string[] = []
+  for (const r of reads) {
+    if (r.block === undefined || r.proc === undefined) return undefined
+    if (runsClaude(r.proc) && !found.includes(r.block)) found.push(r.block)
+  }
+  return found.length === 1 ? found[0] : undefined
 }
 
-// `inspect` as in focusedBlock: the id of the window whose layers hold `block`, or undefined.
-export const windowOf = (inspect: Json, block: string) => {
-  const windows = field(inspect, 'windows')
-  if (!Array.isArray(windows)) return undefined
-  for (const w of windows) {
-    const layers = field(w, 'layers')
-    if (!Array.isArray(layers)) continue
-    for (const layer of layers) {
-      const blocks = field(layer, 'blocks')
-      if (Array.isArray(blocks) && blocks.some(b => field(b, 'block_id') === block)) {
-        const id = field(w, 'window_id')
-        return typeof id === 'string' ? id : undefined
-      }
-    }
-  }
-  return undefined
-}
+// A /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which its confirmation row
+// no longer counts as its own.
+export type Pending = { mode: Mode; until: number }
+
+// How long a /fork's confirmation row may take to arrive after the command ran.
+export const PENDING_MS = 10_000
+
+// The mode a confirmation row arriving at `now` takes from `pending`, or undefined when no live /fork mark is there.
+// Either way the mark is spent: the caller clears it.
+export const takePending = (pending: Pending | undefined, now: number): Mode | undefined =>
+  pending !== undefined && now <= pending.until ? pending.mode : undefined
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')

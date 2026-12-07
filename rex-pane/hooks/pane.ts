@@ -57,8 +57,8 @@ export const runsClaude = (proc: Json): boolean | undefined => {
 }
 
 // `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — a
-// client whose kind is `app`, platform `macos`, principal transport `unix` and state `connected`; no CLI, no app on
-// another device.
+// client whose kind is `app`, platform `macos` and principal transport `unix`, in any state but `lost` (a missing or
+// other state counts as connected); no CLI, no app on another device.
 export const appSessionIds = (clients: Json) => {
   const list = field(clients, 'clients')
   if (!Array.isArray(list)) return []
@@ -67,7 +67,7 @@ export const appSessionIds = (clients: Json) => {
     const info = field(client, 'info')
     if (field(info, 'kind') !== 'app' || field(info, 'platform') !== 'macos') continue
     if (field(field(client, 'principal'), 'transport') !== 'unix') continue
-    if (field(client, 'connection_state') !== 'connected') continue
+    if (field(client, 'connection_state') === 'lost') continue
     const sessions = field(client, 'session_ids')
     if (!Array.isArray(sessions)) continue
     for (const id of sessions) if (typeof id === 'string' && !ids.includes(id)) ids.push(id)
@@ -105,16 +105,17 @@ export const soleViewer = (reads: readonly { block: string | undefined; proc: Js
 // socket dial's own form (`dial unix …: connect: operation not permitted`), not any EPERM.
 export const socketBlocked = (stderr: string) => /dial unix [^\n]*: connect: operation not permitted/i.test(stderr)
 
-// `text` is `lsappinfo info` of the front application: true when it is the Rex app.
-export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
-
 // What the shell that reads the front app prints where `lsappinfo` does not exist (a machine other than macOS).
 export const NO_LSAPPINFO = 'no-lsappinfo'
 
-// The front-app read for the own pane's focus: `rex` when Rex is in front, `other` when another app is, `unknown`
-// where there is no `lsappinfo` to ask.
+// The one reader of the front-app read (`lsappinfo info` of the front application, or NO_LSAPPINFO): `rex` when Rex
+// is in front, `other` when another app is, `unknown` where there is no `lsappinfo` to ask.
 export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
-  text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
+  text.trim() === NO_LSAPPINFO
+    ? 'unknown'
+    : text.includes('bundleID="com.superlogical.rex"')
+      ? 'rex'
+      : 'other'
 
 // Whether a stored row may be /fork's confirmation: a main-loop (no agentId) system `local_command` row. The door
 // (`command`) is the hook registration's matcher alone. The row's text is forkId's to read.
@@ -134,9 +135,10 @@ export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'for
 // - A claude stopped by Ctrl-Z is resumed (`fg`), every time; a stop reads as status 145–150.
 // - The pane is held open, showing `claude <args> exited <status>` and waiting for Enter, when the whole run took 3
 //   whole seconds or less, or when claude failed (0 < status < 128). Otherwise it closes.
+// - Before that prompt the terminal is restored to sane settings, so Enter ends the wait whatever mode claude left.
 // - It exits with claude's last status.
 export const HOLD =
-  'set -m; r() { fg >/dev/null 2>&1; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; }; s=$(date +%s); claude "$@"; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$*" "$c"; read -r _; fi; exit "$c"'
+  'set -m; r() { fg >/dev/null 2>&1; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; }; s=$(date +%s); claude "$@"; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then stty sane 2>/dev/null; printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$*" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD in an interactive sh (`-i`) that reads no
 // startup file (ENV unset). `env` sets the session's account after the login shell's environment: `configDir` set (an

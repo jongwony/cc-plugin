@@ -93,7 +93,7 @@ Two panes can serve as the anchor, one per kind of session:
   focused pane whose foreground program cannot be named, leaves no viewer. The
   search, and the split beside the pane it finds, go to this machine's default
   Rex server (an inherited `REX_SERVER` is dropped for them). Only this Mac's Rex
-  app counts, while it is connected and a local peer (principal transport
+  app counts, unless Rex reports it as lost, and only as a local peer (principal transport
   `unix`): a Rex app on an iPhone, an iPad or another Mac reaching the same
   server over the network is left out, since the front-app check cannot see its
   focus.
@@ -130,8 +130,9 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
 
 - When `claude` fails, or ends within a few seconds of the pane opening, the pane
   stays open with a line such as `[rex-pane] claude attach 37473ad2 exited 1.
-  Press Enter to close.` A session that ran for a while and ended normally, or was
-  ended by a signal, closes its pane.
+  Press Enter to close.` Enter closes it even when `claude` left the terminal in raw
+  mode. A session that ran for a while and ended normally, or was ended by a
+  signal, closes its pane.
 - A `/fork` or `/branch` from inside a pane the mod opened works like one from any
   other pane: Rex reports `claude` as the pane's program.
 - Ctrl-Z in a `claude attach` pane detaches. Right after the pane opened, the pane
@@ -226,7 +227,8 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
 
 ## Development
 
-`claude plugin test rex-pane` runs the pure helpers in `hooks/pane.ts`. A test there
+`claude plugin test rex-pane` runs the pure helpers in `hooks/pane.ts` and
+`hooks/fork-id.ts`. A test there
 runs no process, so the pane wrapper (`HOLD` in `hooks/pane.ts`) is checked by
 running it:
 

@@ -6,7 +6,6 @@ import {
   forkRowCandidate,
   frontApp,
   HOLD,
-  isRexFront,
   jobIdOf,
   mode,
   NO_LSAPPINFO,
@@ -103,6 +102,7 @@ test('paneCommand: claude runs through the fixed HOLD script in an interactive s
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
   expect(HOLD.startsWith('set -m;')).toBe(true)
+  expect(HOLD.includes('stty sane 2>/dev/null; printf')).toBe(true)
 })
 
 const layout = {
@@ -126,7 +126,7 @@ test('runsClaude: reads argv0, by basename, not the versioned name; no argv0 or 
   expect(runsClaude(proc(1, '/usr/bin/'))).toBe(undefined)
 })
 
-test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI, lost, other-device clients and missing fields are skipped', () => {
+test('appSessionIds: sessions of this Mac’s Rex app, each once; CLI, lost, other-device clients and missing fields are skipped; a missing or other state counts as connected', () => {
   const clients = {
     clients: [
       { client_id: 'client:a', principal: { pid: 1 }, connection_state: 'connected' },
@@ -140,14 +140,16 @@ test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI,
       { client_id: 'client:k', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected', session_ids: ['session:9'] },
       // An app Rex keeps for a while after losing its connection is not a destination.
       { client_id: 'client:f', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'lost', session_ids: ['session:4'] },
+      // Rex's client.list schema treats a missing or unknown connection_state as connected.
       { client_id: 'client:g', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, session_ids: ['session:5'] },
+      { client_id: 'client:l', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'reconnecting', session_ids: ['session:10'] },
       // The Rex iPhone app (observed live: platform 'ios', over tailscale): its focus is not this Mac's.
       { client_id: 'client:h', info: { kind: 'app', platform: 'ios', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:6'] },
       // An app that does not say its platform is not known to be this Mac's.
       { client_id: 'client:i', info: { kind: 'app' }, connection_state: 'connected', session_ids: ['session:7'] },
     ],
   }
-  expect(appSessionIds(clients)).toEqual(['session:1', 'session:2'])
+  expect(appSessionIds(clients)).toEqual(['session:1', 'session:2', 'session:5', 'session:10'])
   expect(appSessionIds({})).toEqual([])
   expect(appSessionIds('oops')).toEqual([])
 })
@@ -161,15 +163,10 @@ test('focusedBlock: the active window’s focused block', () => {
   expect(focusedBlock(undefined)).toBe(undefined)
 })
 
-test('isRexFront: matches the Rex bundle id in lsappinfo output', () => {
-  expect(isRexFront('"Rex" ASN:0x0-0x75e95e2:\n    bundleID="com.superlogical.rex"\n')).toBe(true)
-  expect(isRexFront('"Safari" ASN:0x0-0x1:\n    bundleID="com.apple.Safari"\n')).toBe(false)
-  expect(isRexFront('')).toBe(false)
-})
-
 test('frontApp: tells Rex in front, another app in front, and no lsappinfo apart', () => {
   expect(frontApp('"Rex" ASN:0x0-0x75e95e2:\n    bundleID="com.superlogical.rex"\n')).toBe('rex')
   expect(frontApp('"Google Chrome" ASN:0x0-0x2:\n    bundleID="com.google.Chrome"\n')).toBe('other')
+  expect(frontApp('"Safari" ASN:0x0-0x1:\n    bundleID="com.apple.Safari"\n')).toBe('other')
   expect(frontApp('')).toBe('other')
   expect(frontApp(`${NO_LSAPPINFO}\n`)).toBe('unknown')
 })

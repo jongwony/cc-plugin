@@ -6,7 +6,6 @@ import {
   focusFor,
   forkRowCandidate,
   frontApp,
-  isRexFront,
   mode,
   NO_LSAPPINFO,
   ownership,
@@ -133,7 +132,7 @@ const ownFocus = async ($: EngineInterface, block: string) => {
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions this Mac's Rex app is
 // attached to, read from this machine's default Rex server; undefined otherwise.
 const viewerPane = async ($: EngineInterface) => {
-  if (!isRexFront(await front($))) return undefined
+  if (frontApp(await front($)) !== 'rex') return undefined
   const clients = await rexJson($, [PROBE, 'client', 'ls', '--json'], 'local')
   if (clients === undefined) return undefined
   const reads: { block: string | undefined; proc: unknown }[] = []

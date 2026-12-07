@@ -222,21 +222,20 @@ test('viewerAllowed: by the command alone — /fork and a typed /branch', () => 
 test('soleViewer: exactly one focused claude pane, and any failed read leaves it undefined', () => {
   const claude = proc(1, 'claude')
   const shell = proc(2, '-zsh')
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: claude }, { block: 'block:b', proc: shell }])).toBe('block:a')
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: claude }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([{ block: 'block:a', proc: claude }, { block: 'block:b', proc: shell }])).toBe('block:a')
+  expect(soleViewer([{ block: 'block:a', proc: claude }, { block: 'block:b', proc: claude }])).toBe(undefined)
   // A session whose inspect or process read failed is not skipped: the count cannot narrow to one through a gap.
-  expect(soleViewer(['session:a', 'session:b'], [{ block: undefined, proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:b', proc: claude }])).toBe(undefined)
-  expect(soleViewer([], [])).toBe(undefined)
+  expect(soleViewer([{ block: undefined, proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([{ block: 'block:a', proc: undefined }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([])).toBe(undefined)
 })
 
 test('soleViewer: a focused block whose foreground program cannot be named is unknown, not "not claude"', () => {
   const claude = proc(1, 'claude')
   // Session A's process read has no foreground; session B has a claude pane: B must not be chosen.
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { child: { pid: 2 } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([{ block: 'block:a', proc: { child: { pid: 2 } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
   // Session A's foreground has no argv0.
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
   // Session A's foreground argv0 is empty: no program named, so B must not be chosen.
-  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: proc(2, '') }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  expect(soleViewer([{ block: 'block:a', proc: proc(2, '') }, { block: 'block:b', proc: claude }])).toBe(undefined)
 })

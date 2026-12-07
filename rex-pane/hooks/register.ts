@@ -136,14 +136,13 @@ const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
   const clients = await rexJson($, [PROBE, 'client', 'ls', '--json'], 'local')
   if (clients === undefined) return undefined
-  const sessions = appSessionIds(clients)
   const reads: { block: string | undefined; proc: unknown }[] = []
-  for (const session of sessions) {
+  for (const session of appSessionIds(clients)) {
     const block = focusedBlock(await rexJson($, [PROBE, 'session', 'inspect', session, '--json'], 'local'))
     if (block === undefined) return undefined
     reads.push({ block, proc: await processOf($, block, 'local') })
   }
-  return soleViewer(sessions, reads)
+  return soleViewer(reads)
 }
 
 // The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to; undefined where there is

@@ -207,6 +207,9 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
   launched with are not reproduced. Of the launch environment only
   `CLAUDE_CONFIG_DIR` (or its absence) is carried; provider or base-URL variables
   are not.
+- A relative `CLAUDE_CONFIG_DIR` is passed as written, so after `/cd` or a
+  worktree move the pane may resolve it under the new directory and look in
+  another account. Set it as an absolute path.
 - If `/fork` prints no short id and the session name is itself 8 hex digits, that
   name is taken as the id. Claude Code's own reading of the line has the same
   ambiguity.
@@ -225,3 +228,11 @@ running it:
   stub `claude` first on `PATH`: a quick exit and a failing exit hold the pane, a
   long normal run closes it, and repeated stops are each resumed, the run ending
   with the stub's own status.
+
+Two choices in the wrapper that a simpler form would undo:
+
+- It does not use `rex split --keep-open`. That flag holds the pane after every
+  exit, a long normal session included, and does nothing for a stopped `claude`.
+- Its resume is a recursive function, not a `while` loop: bash ends a `while`
+  loop as soon as a job inside it stops, so a loop would resume only the first
+  stop.

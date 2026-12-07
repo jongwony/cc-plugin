@@ -87,14 +87,10 @@ export const focusedBlock = (inspect: Json) => {
   return typeof block === 'string' ? block : undefined
 }
 
-// The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions, and
-// for each session its focused block and that block's process read, in order. Any failed read, a focused block whose
-// foreground program cannot be named, or anything but exactly one focused `claude` pane, leaves it undefined.
-export const soleViewer = (
-  sessions: readonly string[],
-  reads: readonly { block: string | undefined; proc: Json }[],
-): string | undefined => {
-  if (reads.length !== sessions.length) return undefined
+// The one pane viewing a background session, from the completed reads of every session the Rex app is attached to:
+// each session's focused block and that block's process read. Any failed read, a focused block whose foreground
+// program cannot be named, or anything but exactly one focused `claude` pane, leaves it undefined.
+export const soleViewer = (reads: readonly { block: string | undefined; proc: Json }[]): string | undefined => {
   const found: string[] = []
   for (const r of reads) {
     if (r.block === undefined || r.proc === undefined) return undefined

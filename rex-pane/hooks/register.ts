@@ -147,8 +147,8 @@ const viewerPane = async ($: EngineInterface) => {
 // The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to, as `place` decides from the
 // anchor found here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own
 // pane, and searches for the pane viewing it where `viewerAllowed` admits the command, on the local server. Any other
-// session splits beside its own pane only. Every pane starts in `cwd` on this session's account: its CLAUDE_CONFIG_DIR
-// copied in when set, unset in the pane when not (`paneCommand`), and runs claude through `paneCommand`.
+// session splits beside its own pane only. Every pane starts in `cwd` and runs claude through `paneCommand`, on this
+// session's account: its CLAUDE_CONFIG_DIR passed as an env argument when set, unset in the pane when not.
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -156,15 +156,8 @@ const placement = async (
   cwd: string,
   argv: readonly string[],
 ): Promise<{ args: string[]; server: Server } | undefined> => {
-  const hasConfigDir = !!(await $.env.get('CLAUDE_CONFIG_DIR'))
-  const tail = [
-    '-c',
-    cwd,
-    ...(hasConfigDir ? ['--env', 'CLAUDE_CONFIG_DIR'] : []),
-    '--json',
-    '--',
-    ...paneCommand(argv, hasConfigDir),
-  ]
+  const configDir = (await $.env.get('CLAUDE_CONFIG_DIR')) || undefined
+  const tail = ['-c', cwd, '--json', '--', ...paneCommand(argv, configDir)]
   if (daemon) {
     if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)
@@ -213,12 +206,12 @@ const inRexReach = async ($: EngineInterface) =>
   Boolean((await $.env.get('REX_BLOCK')) || (await $.env.get('CLAUDE_JOB_DIR')))
 
 export const register: Register = on => {
-  // Stores every row unchanged. Once a main-loop local_command row from the command door in /fork's confirmation
-  // grammar is stored, opens a
-  // pane attached to the session it names, starting in the session root as it stands when the row is stored. The engine
-  // appends each row once and never on a load (a resume, a teleport, a subagent's saved transcript), so a row seen here
-  // is a fork that just happened.
-  on('session.append', async ($, e, next) => {
+  // Hooks the command door only (a hook that can run at the tool-result door marks every tool result
+  // screened_by_plugin). Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar
+  // is stored, opens a pane attached to the session it names, starting in the session root as it stands when the row
+  // is stored. The engine appends each row once and never on a load (a resume, a teleport, a subagent's saved
+  // transcript), so a row seen here is a fork that just happened.
+  on('session.append', { door: 'command' }, async ($, e, next) => {
     if (!forkRowCandidate(e)) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))

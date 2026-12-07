@@ -153,14 +153,15 @@ export const HOLD =
   'set -m; s=$(date +%s); claude "$@"; c=$?; while [ "$c" -ge 145 ] && [ "$c" -le 150 ]; do fg >/dev/null 2>&1; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD, in an interactive sh (`-i`; ENV unset, so it
-// reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever). Where
-// the session has no CLAUDE_CONFIG_DIR (`hasConfigDir` false), the pane unsets it too, so a value the login shell
-// exports cannot move `claude` to another account; where it has one, the caller copies it in.
-export const paneCommand = (args: readonly string[], hasConfigDir: boolean): string[] => [
+// reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever). The
+// session's account is set by `env` after the login shell's environment, so a value the login shell exports cannot
+// move `claude` to another account: `configDir` set → `CLAUDE_CONFIG_DIR=<value>` as one env argument (not shell
+// text); unset → `-u CLAUDE_CONFIG_DIR`.
+export const paneCommand = (args: readonly string[], configDir: string | undefined): string[] => [
   'env',
   '-u',
   'ENV',
-  ...(hasConfigDir ? [] : ['-u', 'CLAUDE_CONFIG_DIR']),
+  ...(configDir ? [`CLAUDE_CONFIG_DIR=${configDir}`] : ['-u', 'CLAUDE_CONFIG_DIR']),
   'sh',
   '-i',
   '-c',

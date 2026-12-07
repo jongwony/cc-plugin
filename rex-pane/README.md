@@ -58,6 +58,13 @@ claude plugin install rex-pane@cc-plugin
 The update step matters where the marketplace was added before `rex-pane`
 existed: `add` keeps that older checkout.
 
+An existing install is not moved to a newer version by `install`; update it:
+
+```bash
+claude plugin marketplace update cc-plugin
+claude plugin update rex-pane@cc-plugin
+```
+
 Then `/reload-plugins` in each running session, and restart background sessions:
 they keep the hooks they loaded until they restart.
 
@@ -115,9 +122,10 @@ What opens:
   up to the engine's exit deadline and not past an unload of the plugin.
 
 The new pane starts in the session's project root, in Rex's login-shell
-environment, on the session's account: its `CLAUDE_CONFIG_DIR` is copied in when
-the session has one, and unset in the pane when it has none, so a value the login
-shell exports cannot move `claude attach` or `claude --resume` to another account. It runs `claude` through a short script in an interactive `sh` (with
+environment, on the session's account: `env` sets the session's
+`CLAUDE_CONFIG_DIR` (or unsets it, where the session has none) after the login
+shell's environment, so a value the login shell exports cannot move `claude attach`
+or `claude --resume` to another account. It runs `claude` through a short script in an interactive `sh` (with
 `ENV` unset, so it reads no startup file). Rex closes a pane as soon as its
 command exits, whatever the exit status, so the script keeps the pane, shows the
 exit, and waits for Enter when the run was only a few seconds long or `claude`
@@ -169,6 +177,12 @@ has no shell to suspend to: the script resumes it at once, in `dash` as in `bash
   there is nothing to resume: the shell's `fg` failure status replaces it, and the
   pane is held showing that status. A `claude` that exits with any other status of
   128 or more after a long run closes its pane as a signal exit.
+- The wrapper is an interactive shell, so it may print a job notice (for one,
+  `Stopped` after Ctrl-Z in a `claude --resume` pane, or `exit`) before `claude`
+  redraws over it.
+- Of the failures that stop a pane from opening, only a sandbox refusing the Rex
+  socket is reported (one toast per session). Other blocked reads — `lsappinfo`,
+  the session registry entry — open nothing, silently.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.

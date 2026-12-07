@@ -7,9 +7,10 @@ export type Rex = (args: readonly string[]) => Promise<Ran>
 
 export const REX_BUNDLE = 'com.superlogical.rex'
 
-// The Rex CLI inside the Rex server bundle, else `rex` on PATH; exits 127 when neither exists. It never starts a
-// stopped Rex server.
+// The Rex CLI inside the Rex server bundle, else `rex` on PATH; exits 127 when neither exists. It talks only to the
+// Rex server of the machine this Claude runs on (REX_SERVER cleared) and never starts a stopped one.
 export const REX_SH =
+  'unset REX_SERVER; ' +
   'r="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; ' +
   '[ -x "$r" ] || r=$(command -v rex) || { echo "ghostty-split: rex CLI not found" >&2; exit 127; }; ' +
   'exec "$r" --autostart=false "$@"'
@@ -65,10 +66,21 @@ const list = (value: unknown, what: string): unknown[] => {
 // A block, with the session to name it in when the caller holds no REX_BLOCK in that session.
 export type Target = { block: string; session?: string }
 
-// `REX_BLOCK`'s pane is this Claude's own: its foreground process is `pid`.
-export const ownPane = async (rex: Rex, block: string, pid: number) =>
-  (parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } })
-    .foreground?.pid === pid
+// The pids that can be this Claude, from `echo "$PPID $(ps -o ppid= -p "$PPID")"` run by a shell it starts: the
+// shell's parent, and that parent's parent in case the run goes through a helper. Throws when none can be read.
+export const PIDS_SH = 'echo "$PPID $(ps -o ppid= -p "$PPID")"'
+export const claudePids = (stdout: string) => {
+  const pids = stdout.trim().split(/\s+/).map(Number).filter(n => Number.isInteger(n) && n > 1)
+  if (!pids.length) throw new Error("ghostty-split: could not read this Claude's pid")
+  return pids
+}
+
+// `REX_BLOCK`'s pane is this Claude's own: its foreground process is one of `pids`.
+export const ownPane = async (rex: Rex, block: string, pids: readonly number[]) => {
+  const fg = (parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } })
+    .foreground?.pid
+  return typeof fg === 'number' && pids.includes(fg)
+}
 
 const id = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 
@@ -119,6 +131,11 @@ export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Dir
     } catch (err) {
       why = err instanceof Error ? err.message : String(err)
     }
-    if (why !== undefined) throw new Error(`${why} (new pane ${block} left open)`)
+    if (why !== undefined)
+      throw new Error(
+        step[0] === 'focus'
+          ? `${why} (rex focus; the command is running in new pane ${block})`
+          : `${why} (rex ${step[0]}; new pane ${block} left open)`,
+      )
   }
 }

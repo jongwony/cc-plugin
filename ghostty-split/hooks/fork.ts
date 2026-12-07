@@ -1,10 +1,12 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
+  claudePids,
   type Direction,
   FRONT_SH,
   frontBundle,
   ownPane,
+  PIDS_SH,
   REX_BUNDLE,
   REX_SH,
   type Route,
@@ -71,9 +73,8 @@ const rexFront = async ($: EngineInterface) => {
   }
 }
 
-// This Claude's pid: the parent of the shell it starts.
-const claudePid = async ($: EngineInterface) =>
-  Number((await $.process.run(['/bin/sh', '-c', 'echo "$PPID"'], { cwd: '/' })).stdout.trim())
+const pidsOf = async ($: EngineInterface) =>
+  claudePids((await $.process.run(['/bin/sh', '-c', PIDS_SH], { cwd: '/' })).stdout)
 
 // Opens `command` beside the terminal `route` picks (README §Domain). A session no route reaches sees nothing; every
 // later failure toasts. Never rejects.
@@ -92,7 +93,7 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
     return
   }
   try {
-    if (to === 'rex-own' && block && (await ownPane(rexOf($), block, await claudePid($))))
+    if (to === 'rex-own' && block && (await ownPane(rexOf($), block, await pidsOf($))))
       await rexSplit(rexOf($), { block }, cwd, direction, command, keepFocus)
     if (to === 'rex-viewer') {
       const viewer = await viewerBlock(rexOf($))

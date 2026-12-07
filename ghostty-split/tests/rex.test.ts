@@ -1,5 +1,16 @@
 import { expect, test } from 'claude-code/testing'
-import { frontBundle, isClaude, ownPane, type Ran, type Rex, REX_SH, route, rexSplit, viewerBlock } from '../hooks/rex.ts'
+import {
+  claudePids,
+  frontBundle,
+  isClaude,
+  ownPane,
+  type Ran,
+  type Rex,
+  REX_SH,
+  route,
+  rexSplit,
+  viewerBlock,
+} from '../hooks/rex.ts'
 
 const ok = (value: unknown): Ran => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 
@@ -107,11 +118,18 @@ test('the front app bundle id is read from lsappinfo output', () => {
 
 test('the own pane is REX_BLOCK only while its foreground process is this Claude', async () => {
   const { rex, calls } = stub(() => ok(claudeProc))
-  expect(await ownPane(rex, 'b1', 4242)).toBe(true)
-  expect(calls).toEqual([['block', 'call', '-b', 'b1', 'process']])
-  expect(await ownPane(rex, 'b1', 9999)).toBe(false)
+  expect(await ownPane(rex, 'b1', [4242, 100])).toBe(true)
+  expect(await ownPane(rex, 'b1', [9999, 4242])).toBe(true)
+  expect(calls[0]).toEqual(['block', 'call', '-b', 'b1', 'process'])
+  expect(await ownPane(rex, 'b1', [9999, 100])).toBe(false)
   const gone = stub(() => ({ exitCode: 1, stdout: '', stderr: 'Error: block not found' }))
-  await expect(ownPane(gone.rex, 'b1', 4242)).rejects.toThrow('Error: block not found')
+  await expect(ownPane(gone.rex, 'b1', [4242])).rejects.toThrow('Error: block not found')
+})
+
+test("this Claude's candidate pids are read from the shell's parent and grandparent", () => {
+  expect(claudePids('85447 25849\n')).toEqual([85447, 25849])
+  expect(claudePids('85447   1\n')).toEqual([85447])
+  expect(() => claudePids('')).toThrow("could not read this Claude's pid")
 })
 
 test('the viewer is the focused block of the active window, named with its session, when it runs claude', async () => {
@@ -248,16 +266,18 @@ test('a split result without a block array types nothing', async () => {
   expect(calls.length).toBe(1)
 })
 
-test('a step that fails, by exit code or by a rejected run, names the pane left open', async () => {
+test('a step that fails, by exit code or by a rejected run, names the step and the pane', async () => {
   const exit = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : { exitCode: 1, stdout: '', stderr: 'Error: x' }))
-  await expect(rexSplit(exit.rex, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('Error: x (new pane b-new left open)')
-  const calls: string[][] = []
+  await expect(rexSplit(exit.rex, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('Error: x (rex send; new pane b-new left open)')
   const rejecting: Rex = async args => {
-    calls.push([...args])
     if (args[0] === 'split') return ok({ block_ids: ['b-new'] })
     throw new Error('spawn failed')
   }
-  await expect(rexSplit(rejecting, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('spawn failed (new pane b-new left open)')
+  await expect(rexSplit(rejecting, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('spawn failed (rex send; new pane b-new left open)')
+  const focus = stub(args =>
+    args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : args[0] === 'focus' ? { exitCode: 1, stdout: '', stderr: 'Error: y' } : ok(null),
+  )
+  await expect(rexSplit(focus.rex, { block: 'a' }, '/repo', 'right', 'c', false)).rejects.toThrow('Error: y (rex focus; the command is running in new pane b-new)')
 })
 
 test('a failed split throws and types nothing', async () => {
@@ -266,6 +286,7 @@ test('a failed split throws and types nothing', async () => {
   expect(calls.length).toBe(1)
 })
 
-test('the rex wrapper never starts a stopped server', () => {
+test('the rex wrapper reaches only the local server and never starts a stopped one', () => {
+  expect(REX_SH.startsWith('unset REX_SERVER; ')).toBe(true)
   expect(REX_SH).toContain('exec "$r" --autostart=false "$@"')
 })

@@ -47,9 +47,22 @@ const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv:
 // The rex arguments of a run made through REX_SH (`/bin/sh -c REX_SH sh ARGS...`).
 const rexArgs = (runs: string[][]) => runs.filter(r => r[0] === '/bin/sh' && r[3] === 'sh').map(r => r.slice(4))
 
-// A Rex server whose pane b1 runs the process with pid `fg`, as seen by a Claude whose pid is 4242.
-const rexPane = (fg: number) => (argv: readonly string[]) => {
-  if (argv[2]?.includes('PPID')) return '4242\n'
+// Raises /branch; the command moves the session to a new id when `moves`.
+const branch = async ($: any, on: any, moves: boolean) => {
+  let id = 'orig-id'
+  on('session.id', () => ({ value: id }))
+  on('command.run', () => {
+    if (moves) id = 'branch-id'
+    return { text: '' }
+  })
+  await $.command.run({ command: 'branch', args: '' } as any)
+  await settle()
+}
+
+// A Rex server whose pane b1 runs the process with pid `fg`, as seen from a shell whose parent and grandparent are
+// `pids`.
+const rexPane = (fg: number, pids = '4242 100') => (argv: readonly string[]) => {
+  if (argv[2]?.includes('PPID')) return `${pids}\n`
   if (argv.includes('call')) return JSON.stringify({ foreground: { pid: fg, argv0: 'claude' } })
   if (argv.includes('split')) return JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] })
   return ''
@@ -72,14 +85,7 @@ test('/fork in a Rex pane splits that pane to the right and types the attach com
 
 test('/branch in a Rex pane resumes the original session on the left and keeps focus', async ($, on) => {
   const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, rexPane(4242))
-  let id = 'orig-id'
-  on('session.id', () => ({ value: id }))
-  on('command.run', () => {
-    id = 'branch-id'
-    return { text: '' }
-  })
-  await $.command.run({ command: 'branch', args: '' } as any)
-  await settle()
+  await branch($, on, true)
   expect(rexArgs(runs)).toEqual([
     ['block', 'call', '-b', 'b1', 'process'],
     ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--json', '--focus=false'],
@@ -97,17 +103,12 @@ test('/fork whose REX_BLOCK pane runs another process (an inherited REX_BLOCK) s
   expect(toasts).toEqual([])
 })
 
-// Raises /branch; the command moves the session to a new id when `moves`.
-const branch = async ($: any, on: any, moves: boolean) => {
-  let id = 'orig-id'
-  on('session.id', () => ({ value: id }))
-  on('command.run', () => {
-    if (moves) id = 'branch-id'
-    return { text: '' }
-  })
-  await $.command.run({ command: 'branch', args: '' } as any)
+test('/fork whose shell parent is a helper of this Claude still finds its Rex pane', async ($, on) => {
+  const { runs } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, rexPane(4242, '9001 4242'))
+  await $.session.append(forkRow())
   await settle()
-}
+  expect(rexArgs(runs)[1]?.[0]).toBe('split')
+})
 
 test('/branch in a Ghostty pane hands the split script the left side and focus', async ($, on) => {
   const { runs, stdins } = engine(on, { TERM_PROGRAM: 'ghostty', TERM: 'xterm-ghostty' })
@@ -193,7 +194,7 @@ test('a failed rex call on a chosen route shows one toast naming the pane left o
   await $.session.append(forkRow())
   await settle()
   expect(toasts.length).toBe(1)
-  expect(JSON.stringify(toasts[0])).toContain('Error: timed out (new pane b-new left open)')
+  expect(JSON.stringify(toasts[0])).toContain('Error: timed out (rex send; new pane b-new left open)')
 })
 
 test('a background job with Rex not frontmost and no Ghostty TERM runs only the front check', async ($, on) => {

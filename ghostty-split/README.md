@@ -144,8 +144,8 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
 - A pane running claude through node (an npm install) is not recognised as a
   viewer, in either terminal.
 - Claude started through a wrapper that does not exec it (a version-manager
-  shim, a script without `exec`) does not lead its pane, so the own-pane rule
-  of either terminal finds no pane and nothing opens.
+  shim, a script without `exec`) may not be its pane's foreground process. In
+  Rex nothing then opens; in Ghostty the viewer rule applies instead.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

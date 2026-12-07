@@ -86,8 +86,8 @@ follow it there.
 - The new pane runs the `claude` on its shell's `PATH` (through `env`, so not a
   shell alias or function), with default options and without the variables the
   session was launched with other than its account: flags, provider or base-URL
-  variables are not reproduced. A relative `CLAUDE_CONFIG_DIR` is resolved from
-  the new pane's directory, the project root.
+  variables are not reproduced. With a relative `CLAUDE_CONFIG_DIR`, which the
+  new pane could resolve against another directory, nothing opens.
 - Claude started through a wrapper that does not exec it (a version-manager
   shim, a script without `exec`) is not its pane's foreground process, and then
   nothing opens.

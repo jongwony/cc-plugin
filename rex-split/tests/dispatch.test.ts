@@ -123,6 +123,14 @@ test('/fork whose REX_BLOCK pane is gone does nothing and shows nothing', async 
   expect(toasts).toEqual([])
 })
 
+test('a session whose CLAUDE_CONFIG_DIR is relative opens nothing', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', CLAUDE_CONFIG_DIR: '.account' }, rexPane(4242))
+  await $.session.append(forkRow())
+  await settle()
+  expect(runs).toEqual([])
+  expect(toasts).toEqual([])
+})
+
 test('a background job opens nothing and shows nothing', async ($, on) => {
   const { runs, toasts } = engine(on, { CLAUDE_JOB_DIR: '/jobs/x' }, rexPane(4242))
   await $.session.append(forkRow())

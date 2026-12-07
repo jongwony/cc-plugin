@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { isClaude, onAccount, ownPane, paneOf, pidOf, type Ran, type Rex, REX_SH, rexSplit } from '../hooks/rex.ts'
+import { onAccount, ownPane, paneOf, pidOf, type Ran, type Rex, REX_SH, rexSplit } from '../hooks/rex.ts'
 
 const ok = (value: unknown): Ran => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 const fail = (stderr: string): Ran => ({ exitCode: 1, stdout: '', stderr })
@@ -14,8 +14,6 @@ const stub = (answer: (args: readonly string[]) => Ran) => {
   return { rex, calls }
 }
 
-const claudeProc = { foreground: { pid: 4242, name: '2.1.336', argv0: 'claude' } }
-
 test('only a session in a Rex pane, not a background job, has a pane: REX_BLOCK', () => {
   expect(paneOf({ program: 'rex', block: 'b1' })).toBe('b1')
   expect(paneOf({ program: 'rex' })).toBe(undefined)
@@ -24,28 +22,19 @@ test('only a session in a Rex pane, not a background job, has a pane: REX_BLOCK'
   for (const program of ['Apple_Terminal', 'iTerm.app', 'vscode', 'tmux']) expect(paneOf({ program, block: 'b1' })).toBe(undefined)
 })
 
-test('a claude client is recognised by the first of script, argv0 and name', () => {
-  expect(isClaude(claudeProc)).toBe(true)
-  expect(isClaude({ foreground: { name: 'claude' } })).toBe(true)
-  expect(isClaude({ foreground: { argv0: '/Users/x/.local/share/claude/versions/2.1.336' } })).toBe(true)
-  expect(isClaude({ foreground: { name: 'helper', argv0: 'helper', path: '/opt/claude/versions/tools/helper' } })).toBe(false)
-  expect(isClaude({ foreground: { argv0: 'nvim' } })).toBe(false)
-  expect(isClaude(null)).toBe(false)
-})
-
 test("this Claude's pid is the parent of the shell it starts; an unreadable answer throws", () => {
   expect(pidOf({ exitCode: 0, stdout: '25849\n', stderr: '' })).toBe(25849)
   expect(() => pidOf({ exitCode: 1, stdout: '', stderr: 'x' })).toThrow("this Claude's pid")
   expect(() => pidOf({ exitCode: 0, stdout: 'x', stderr: '' })).toThrow("this Claude's pid")
 })
 
-test('REX_BLOCK is the own pane only while its foreground is this Claude', async () => {
-  const { rex, calls } = stub(() => ok(claudeProc))
+test('REX_BLOCK is the own pane only while its foreground process is this Claude, whatever its label', async () => {
+  const { rex, calls } = stub(() => ok({ foreground: { pid: 4242, name: 'node', script: '/x/cli.js' } }))
   expect(await ownPane(rex, 'b1', 4242)).toBe(true)
   expect(calls[0]).toEqual(['block', 'call', '-b', 'b1', 'process'])
   // A claude started by the pane's claude (directly, or through a shell): the pane's claude is not this one.
   expect(await ownPane(rex, 'b1', 5000)).toBe(false)
-  expect(await ownPane(stub(() => ok({ foreground: { pid: 100, argv0: 'wrapper' } })).rex, 'b1', 100)).toBe(false)
+  expect(await ownPane(stub(() => ok({})).rex, 'b1', 4242)).toBe(false)
   await expect(ownPane(stub(() => fail('Error: block not found')).rex, 'b1', 4242)).rejects.toThrow('Error: block not found')
 })
 
@@ -54,31 +43,33 @@ test('the command runs through env on this session account; the account value is
   expect(onAccount('/tmp/alt!acc', 'claude attach x')).toBe('env CLAUDE_CONFIG_DIR="$REX_SPLIT_CONFIG" claude attach x')
 })
 
-test('split carries the account value to the new pane as an argument, not as typed text', async () => {
-  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : ok(null)))
-  await rexSplit(rex, 'b1', '/repo', 'right', 'c', false, "/tmp/alt!it's")
-  expect(calls[0]).toEqual(['split', '-b', 'b1', '--split=right', '-c', '/repo', '--env', "REX_SPLIT_CONFIG=/tmp/alt!it's", '--json', '--focus=false'])
-})
-
-test('split: unfocused, the command typed into the pane split returned, then focused unless focus is kept', async () => {
+test('split: unfocused, the command typed on the account into the pane split returned, then focused unless kept', async () => {
   const answer = (args: readonly string[]) => (args[0] === 'split' ? ok({ anchor_id: 'b1', block_ids: ['b-new'] }) : ok(null))
   const fork = stub(answer)
   await rexSplit(fork.rex, 'b1', '/repo', 'right', 'claude attach 37473ad2', false)
   expect(fork.calls).toEqual([
     ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude attach 37473ad2'],
     ['send-key', '-b', 'b-new', 'enter'],
     ['focus', 'b-new'],
   ])
   const branch = stub(answer)
-  await rexSplit(branch.rex, 'b1', '/repo', 'left', 'claude --resume abc', true)
-  expect(branch.calls.map(c => c[0])).toEqual(['split', 'send', 'send-key'])
+  await rexSplit(branch.rex, 'b1', '/repo', 'left', 'claude --resume abc', true, "/tmp/alt!it's")
+  expect(branch.calls).toEqual([
+    ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--env', "REX_SPLIT_CONFIG=/tmp/alt!it's", '--json', '--focus=false'],
+    ['send', '-b', 'b-new', 'env CLAUDE_CONFIG_DIR="$REX_SPLIT_CONFIG" claude --resume abc'],
+    ['send-key', '-b', 'b-new', 'enter'],
+  ])
 })
 
-test('split failures: nothing typed when the split fails or its result is unreadable; a later step names the pane', async () => {
+test('split failures: nothing typed when the split fails, is rejected or unreadable; a later step names the pane', async () => {
   const gone = stub(() => fail('Error: block not found'))
   await expect(rexSplit(gone.rex, 'b1', '/r', 'right', 'c', false)).rejects.toThrow('Error: block not found')
   expect(gone.calls.length).toBe(1)
+  const timedOut: Rex = async () => {
+    throw new Error('process timed out')
+  }
+  await expect(rexSplit(timedOut, 'b1', '/r', 'right', 'c', false)).rejects.toThrow('process timed out (a new pane may be open')
   for (const result of [{ block_ids: 'block:abc' }, { block_ids: [] }]) {
     const odd = stub(() => ok(result))
     await expect(rexSplit(odd.rex, 'b1', '/r', 'right', 'c', false)).rejects.toThrow('a new pane may be open')

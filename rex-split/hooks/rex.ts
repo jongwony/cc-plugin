@@ -42,22 +42,10 @@ const parse = (ran: Ran, what: string) => {
 
 const id = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 
-const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/]*$/
-
-// A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: the first of
-// script, argv0 and name present (Rex's own label order) is `claude` or a native versioned binary
-// (`…/claude/versions/<version>`).
-export const isClaude = (proc: unknown) => {
-  const fg = (proc as { foreground?: { script?: unknown; argv0?: unknown; name?: unknown } } | null)?.foreground
-  const label = [fg?.script, fg?.argv0, fg?.name].find(v => typeof v === 'string' && v !== '')
-  return typeof label === 'string' && (/(^|\/)-?claude$/.test(label) || CLAUDE_VERSIONED.test(label))
-}
-
-// `REX_BLOCK`'s pane is this Claude's own: its foreground process is a claude client whose pid is `pid`.
-export const ownPane = async (rex: Rex, block: string, pid: number) => {
-  const proc = parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } }
-  return proc.foreground?.pid === pid && isClaude(proc)
-}
+// `REX_BLOCK`'s pane is this Claude's own: its foreground process is `pid`, this Claude.
+export const ownPane = async (rex: Rex, block: string, pid: number) =>
+  (parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } })
+    .foreground?.pid === pid
 
 // The variable the split sets in the new pane to carry this session's CLAUDE_CONFIG_DIR; its value is never typed.
 export const ACCOUNT_VAR = 'REX_SPLIT_CONFIG'
@@ -68,8 +56,9 @@ export const onAccount = (config: string | undefined, command: string) =>
   config ? `env CLAUDE_CONFIG_DIR="$${ACCOUNT_VAR}" ${command}` : `env -u CLAUDE_CONFIG_DIR ${command}`
 
 // Splits `anchor` toward `direction` with a shell started in `cwd`, unfocused, with ACCOUNT_VAR set to `config` when
-// given, types `command` and Return into the pane that split returned, so the pane keeps its shell after the command
-// ends, and then focuses it unless `keepFocus`. Throws on any failure; once the pane exists, the error names it.
+// given, types `command` on that account (onAccount) and Return into the pane that split returned, so the pane keeps
+// its shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failure; once the pane may
+// exist, the error says so, and once it does, names it.
 export const rexSplit = async (
   rex: Rex,
   anchor: string,
@@ -80,18 +69,18 @@ export const rexSplit = async (
   config?: string,
 ) => {
   const env = config ? ['--env', `${ACCOUNT_VAR}=${config}`] : []
-  const ran = await rex(['split', '-b', anchor, `--split=${direction}`, '-c', cwd, ...env, '--json', '--focus=false'])
-  const opened = (why: string) => new Error(`${why} (a new pane may be open with nothing typed in it)`)
+  const opened = (err: unknown) =>
+    new Error(`${err instanceof Error ? err.message : String(err)} (a new pane may be open with nothing typed in it)`)
   let made: { block_ids?: unknown }
   try {
-    made = parse(ran, 'split')
+    made = parse(await rex(['split', '-b', anchor, `--split=${direction}`, '-c', cwd, ...env, '--json', '--focus=false']), 'split')
   } catch (err) {
-    throw opened(err instanceof Error ? err.message : String(err))
+    throw opened(err)
   }
   const block = Array.isArray(made.block_ids) ? id(made.block_ids[0]) : undefined
   if (!block) throw opened('rex split returned no block')
   const steps: [string, string[]][] = [
-    ['send', ['send', '-b', block, command]],
+    ['send', ['send', '-b', block, onAccount(config, command)]],
     ['send-key', ['send-key', '-b', block, 'enter']],
   ]
   if (!keepFocus) steps.push(['focus', ['focus', block]])

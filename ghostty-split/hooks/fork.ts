@@ -97,8 +97,8 @@ export const register: Register = on => {
     } catch {}
     if (!id) return next(e)
     const stored = await next(e)
-    void $.session
-      .root()
+    void Promise.resolve()
+      .then(() => $.session.root())
       .then(root => split($, root, 'right', `claude attach ${id}`, false))
       .catch(() => {})
     return stored
@@ -115,8 +115,8 @@ export const register: Register = on => {
       return next(e)
     }
     const ran = await next(e)
-    void $.session
-      .id()
+    void Promise.resolve()
+      .then(() => $.session.id())
       .then(after => {
         if (after !== before) return split($, root, 'left', `claude --resume ${before}`, true)
       })

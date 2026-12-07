@@ -23,14 +23,17 @@ const app = (sessions: string[], extra: Record<string, unknown> = {}) => ({
 const claudeProc = { foreground: { name: '2.1.336', argv0: 'claude', path: '/Users/x/.local/share/claude/versions/2.1.336' } }
 const zshProc = { foreground: { name: 'zsh', argv0: '-zsh', path: '/bin/zsh' } }
 
-// A fleet of sessions, each with an active window whose focused block runs the given process.
-const fleet = (clients: unknown[], procs: Record<string, unknown>) => (args: readonly string[]): Ran => {
+// A fleet of sessions, each with an active window whose focused block runs the given process; a block named in
+// `other` is not a terminal and has no `process` method.
+const fleet = (clients: unknown[], procs: Record<string, unknown>, other: string[] = []) => (args: readonly string[]): Ran => {
   if (args[0] === 'client') return ok({ clients })
   if (args[0] === 'session') {
     const s = args[2]
     return ok({ session_id: s, active_window_id: `w-${s}`, windows: [{ window_id: `w-other`, focused_block_id: 'b-other' }, { window_id: `w-${s}`, focused_block_id: `b-${s}` }] })
   }
-  if (args[0] === 'block') return ok(procs[args[3] ?? ''] ?? zshProc)
+  if (args[0] === 'block' && args[1] === 'inspect')
+    return ok({ block: { block_id: args[2] }, api: { methods: other.includes(args[2] ?? '') ? { open: {} } : { process: {}, write: {} } } })
+  if (args[0] === 'block' && args[1] === 'call') return ok(procs[args[3] ?? ''] ?? zshProc)
   return { exitCode: 2, stdout: '', stderr: `unexpected ${args.join(' ')}` }
 }
 
@@ -77,11 +80,15 @@ test('a session with no TERM_PROGRAM that is not a background job (an SSH login)
   expect(f.asked.n).toBe(0)
 })
 
-test('a claude client is read from argv0 first, so a versioned native binary counts', () => {
+test('a claude client is recognised by the first of script, argv0 and name', () => {
   expect(isClaude(claudeProc)).toBe(true)
   expect(isClaude({ foreground: { name: 'claude' } })).toBe(true)
   const versioned = '/Users/x/.local/share/claude/versions/2.1.336'
   expect(isClaude({ foreground: { name: '2.1.336', argv0: versioned, path: versioned } })).toBe(true)
+  const npm = '/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js'
+  expect(isClaude({ foreground: { name: 'node', argv0: 'node', script: npm } })).toBe(true)
+  expect(isClaude({ foreground: { name: 'helper', argv0: 'helper', path: '/opt/claude/versions/tools/helper' } })).toBe(false)
+  expect(isClaude({ foreground: { name: 'node', argv0: 'node', script: '/srv/app/index.js' } })).toBe(false)
   expect(isClaude(zshProc)).toBe(false)
   expect(isClaude(null)).toBe(false)
 })
@@ -95,7 +102,23 @@ test('the front app bundle id is read from lsappinfo output', () => {
 test('the viewer is the focused block of the active window, when it runs claude', async () => {
   const { rex, calls } = stub(fleet([app(['s1'])], { 'b-s1': claudeProc }))
   expect(await viewerBlock(rex)).toBe('b-s1')
-  expect(calls).toEqual([['client', 'ls', '--json'], ['session', 'inspect', 's1', '--json'], ['block', 'call', '-b', 'b-s1', 'process']])
+  expect(calls).toEqual([
+    ['client', 'ls', '--json'],
+    ['session', 'inspect', 's1', '--json'],
+    ['block', 'inspect', 'b-s1', '--json'],
+    ['block', 'call', '-b', 'b-s1', 'process'],
+  ])
+})
+
+test('a focused block that is not a terminal is no viewer, and its process is not asked', async () => {
+  const { rex, calls } = stub(fleet([app(['s1'])], {}, ['b-s1']))
+  expect(await viewerBlock(rex)).toBe(undefined)
+  expect(calls.some(c => c[1] === 'call')).toBe(false)
+})
+
+test('a client list that is not an array throws naming rex', async () => {
+  const { rex } = stub(() => ok({ clients: null }))
+  await expect(viewerBlock(rex)).rejects.toThrow('rex client ls returned unexpected output')
 })
 
 test('no viewer when the focused block runs something else', async () => {
@@ -139,7 +162,7 @@ test('a failed client listing throws with rex stderr', async () => {
 })
 
 test('/branch: a left split that keeps focus, then the command typed into its shell', async () => {
-  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new', 'b-anchor'] }) : ok(null)))
+  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ anchor_id: 'b-anchor', block_ids: ['b-new'] }) : ok(null)))
   await rexSplit(rex, 'b-anchor', '/repo', 'left', 'claude --resume abc', true)
   expect(calls).toEqual([
     ['split', '-b', 'b-anchor', '--split=left', '-c', '/repo', '--json', '--focus=false'],
@@ -149,7 +172,7 @@ test('/branch: a left split that keeps focus, then the command typed into its sh
 })
 
 test('/fork: a right split that takes focus', async () => {
-  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new', 'b-anchor'] }) : ok(null)))
+  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ anchor_id: 'b-anchor', block_ids: ['b-new'] }) : ok(null)))
   await rexSplit(rex, 'b-anchor', '/repo', 'right', 'claude attach 37473ad2', false)
   expect(calls[0]).toEqual(['split', '-b', 'b-anchor', '--split=right', '-c', '/repo', '--json'])
   expect(calls[1]).toEqual(['send', '-b', 'b-new', 'claude attach 37473ad2'])

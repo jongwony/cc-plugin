@@ -1,0 +1,82 @@
+import { expect, test } from 'claude-code/testing'
+
+const FORK_ROW = '<local-command-stdout>session running · 37473ad2</local-command-stdout>'
+
+// The row /fork stores, as session.append receives it.
+const forkRow = (text = FORK_ROW) =>
+  ({ message: { type: 'system', name: 'local_command', content: [{ type: 'text', text }] }, uuid: 'u1' }) as any
+
+// The test runner provides it; the mod's types do not declare it.
+declare const setTimeout: (run: () => void, ms: number) => unknown
+
+// Lets the detached split run to its end.
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise<void>(resolve => setTimeout(resolve, 0))
+}
+
+// Stands for the engine beneath the mod: env values, the session root, every process run recorded and answered
+// exit 0 with `stdout`, toasts recorded, and each stored row counted.
+const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv: readonly string[]) => string = () => '') => {
+  const runs: string[][] = []
+  const toasts: unknown[] = []
+  const stored = { n: 0 }
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: env[e.name] }))
+  on('session.root', () => ({ value: '/repo' }))
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push([...e.argv])
+    return { value: { exitCode: 0, stdout: stdout(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('ui.toast', (_: unknown, e: unknown) => {
+    toasts.push(e)
+    return { value: undefined }
+  })
+  on('session.append', (_: unknown, e: unknown, next: (e: unknown) => unknown) => {
+    stored.n++
+    return next(e)
+  })
+  return { runs, toasts, stored }
+}
+
+// The rex arguments of a run made through REX_SH (`/bin/sh -c REX_SH sh ARGS...`).
+const rexArgs = (runs: string[][]) => runs.filter(r => r[0] === '/bin/sh' && r[3] === 'sh').map(r => r.slice(4))
+
+test('/fork in a Rex pane splits that pane to the right and types the attach command', async ($, on) => {
+  const { runs, toasts, stored } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', TERM: 'xterm-256color' }, argv =>
+    argv.includes('split') ? JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] }) : '',
+  )
+  await $.session.append(forkRow())
+  await settle()
+  expect(stored.n).toBe(1)
+  expect(rexArgs(runs)).toEqual([
+    ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json'],
+    ['send', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-b', 'b-new', 'enter'],
+  ])
+  expect(toasts).toEqual([])
+})
+
+test('/fork in another terminal runs nothing and stores the row once', async ($, on) => {
+  const { runs, toasts, stored } = engine(on, { TERM_PROGRAM: 'iTerm.app', TERM: 'xterm-256color' })
+  await $.session.append(forkRow())
+  await settle()
+  expect(stored.n).toBe(1)
+  expect(runs).toEqual([])
+  expect(toasts).toEqual([])
+})
+
+test('a row outside /fork grammar is stored once and starts nothing', async ($, on) => {
+  const { runs, stored } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' })
+  await $.session.append(forkRow('<local-command-stdout>Compacted</local-command-stdout>'))
+  await settle()
+  expect(stored.n).toBe(1)
+  expect(runs).toEqual([])
+})
+
+test('a background job with Rex not frontmost and no Ghostty TERM runs only the front check', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM: 'xterm-256color', CLAUDE_JOB_DIR: '/jobs/x' }, () => 'bundleID="com.google.Chrome"')
+  await $.session.append(forkRow())
+  await settle()
+  expect(runs.length).toBe(1)
+  expect(runs[0]?.[2]).toContain('lsappinfo')
+  expect(toasts).toEqual([])
+})

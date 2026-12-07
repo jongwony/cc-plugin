@@ -24,8 +24,9 @@ takes it.
     installed (`new surface configuration`, `split`, `focus`, and a terminal's
     `pid`), with AppleScript enabled (`macos-applescript`, on by default); with it
     off the mod cannot open Ghostty panes. `osascript` on `PATH`.
-  - Rex with its `rex` CLI (API revision 31 or later), found on `PATH` or inside
-    the Rex server bundle under `~/Library/Application Support/com.superlogical.rex/`.
+  - Rex with its `rex` CLI (API revision 31 or later), found inside the Rex
+    server bundle under `~/Library/Application Support/com.superlogical.rex/`,
+    or else on `PATH`.
     Rex's Remote Control setting is not needed.
 - Claude Code with function hooks (mods).
 - `claude` on the `PATH` of the shell a new pane starts.
@@ -62,16 +63,17 @@ The first rule that applies picks the terminal:
 
 ### Rex
 
-- **Its own pane**: `REX_BLOCK`, which Rex sets in every pane it starts. The
-  split is made from it whatever runs in it now. tmux sets its own
-  `TERM_PROGRAM`, so a session inside tmux in a Rex pane opens no split.
+- **Its own pane**: whatever runs in it now. tmux sets its own `TERM_PROGRAM`,
+  so a session inside tmux in a Rex pane opens no split. screen and zellij keep
+  `TERM_PROGRAM=rex` and `REX_BLOCK`, so a session inside them splits the pane
+  the multiplexer was started in, even after it is reattached elsewhere.
 - **The pane viewing it**: a background session has no pane of its own, and its
   daemon's environment carries no Rex variable. Rex reports which sessions its
   app is attached to, not which one it shows, so the viewer rule applies only
   while this Mac's Rex app (a local `app` client in `rex client ls`) is attached
   to exactly one session. The split is made beside the focused block of that
-  session's active window, only when that block's foreground process is
-  `claude`. As in Ghostty, focus is the signal: any focused `claude` pane counts,
+  session's active window, only when that block is a terminal whose foreground
+  process is `claude`. As in Ghostty, focus is the signal: any focused `claude` pane counts,
   read when the hook fires, so a `/fork` sent from the mobile app, or a focus
   moved during the lookup, puts the split beside whichever pane it finds.
 - The new pane starts a shell in the session's project root, and the mod types
@@ -97,10 +99,10 @@ is made from it:
   no terminal has this Claude's pid, the split is made from the focused terminal
   of Ghostty's front window, only while Ghostty is frontmost and that terminal's
   foreground process is `claude`. That is the pane the command was just typed
-  in. Viewed from the mobile app, Ghostty is not frontmost, so nothing opens.
-  The mod API names no attached client's pid or tty, so focus is the signal: a
-  focus moved to another `claude` pane in the moment before the hook fires puts
-  the split beside that pane.
+  in. The mod API names no attached client's pid or tty, so focus is the signal:
+  a focus moved to another `claude` pane in the moment before the hook fires puts
+  the split beside that pane, and a `/fork` sent from the mobile app opens one
+  beside the focused `claude` pane whenever Ghostty is frontmost on the Mac.
 
 - A session no rule reaches is untouched: both commands run as built.
 - Inside a Ghostty candidate, any `osascript` failure, before or after membership

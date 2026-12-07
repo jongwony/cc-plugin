@@ -41,31 +41,42 @@ const parse = (ran: Ran, what: string) => {
   throw new Error(`rex ${what} returned unexpected output`)
 }
 
-// A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: argv0 or name is
-// `claude`, or its path is a versioned native binary under `/claude/versions/`.
+const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/]*$/
+const CLAUDE_NPM = /\/@anthropic-ai\/claude-code\/[^/]+$/
+
+// A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: the first of
+// script, argv0 and name present (Rex's own label order) is `claude`, a native versioned binary
+// (`…/claude/versions/<version>`), or the npm package's entry script.
 export const isClaude = (proc: unknown) => {
-  const fg = (proc as { foreground?: { argv0?: unknown; name?: unknown; path?: unknown } } | null)?.foreground
-  const base = (v: unknown) => (typeof v === 'string' ? v.replace(/^-/, '').split('/').pop() : undefined)
-  return base(fg?.argv0) === 'claude' || base(fg?.name) === 'claude' || (typeof fg?.path === 'string' && fg.path.includes('/claude/versions/'))
+  const fg = (proc as { foreground?: { script?: unknown; argv0?: unknown; name?: unknown } } | null)?.foreground
+  const label = [fg?.script, fg?.argv0, fg?.name].find(v => typeof v === 'string' && v !== '')
+  if (typeof label !== 'string') return false
+  const word = label.replace(/^-/, '')
+  return word.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(word) || CLAUDE_NPM.test(word)
 }
 
-// The block a background session is viewed in. Rex reports which sessions this Mac's Rex app (a local `app` client)
-// is attached to, not which one it shows, so only an app attached to exactly one session gives an answer: the focused
-// block of that session's active window, when its foreground process is claude. Anything else is undefined; a failed
-// rex call throws.
+const list = (value: unknown, what: string): unknown[] => {
+  if (value === undefined) return []
+  if (Array.isArray(value)) return value
+  throw new Error(`rex ${what} returned unexpected output`)
+}
+
+// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client) is
+// attached to exactly one session: that session's active window's focused block, when it is a terminal block whose
+// foreground process is claude. Anything else is undefined; a failed rex call throws.
 export const viewerBlock = async (rex: Rex) => {
-  const { clients = [] } = parse(await rex(['client', 'ls', '--json']), 'client ls')
   const sessions = new Set<string>()
-  for (const c of clients) {
+  for (const c of list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls') as any[]) {
     if (c?.info?.kind !== 'app' || c?.info?.platform !== 'macos' || c?.principal?.transport !== 'unix') continue
-    for (const s of c.session_ids ?? []) sessions.add(s)
+    for (const s of list(c.session_ids, 'client ls')) if (typeof s === 'string') sessions.add(s)
   }
   const [s, ...more] = sessions
   if (s === undefined || more.length) return undefined
   const inspected = parse(await rex(['session', 'inspect', s, '--json']), 'session inspect')
-  const block = (inspected.windows ?? []).find((w: { window_id?: string }) => w.window_id === inspected.active_window_id)
+  const block = (list(inspected.windows, 'session inspect') as any[]).find(w => w?.window_id === inspected.active_window_id)
     ?.focused_block_id
   if (typeof block !== 'string') return undefined
+  if (!parse(await rex(['block', 'inspect', block, '--json']), 'block inspect').api?.methods?.process) return undefined
   return isClaude(parse(await rex(['block', 'call', '-b', block, 'process']), 'block call')) ? block : undefined
 }
 

@@ -143,6 +143,8 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
 
 - `/branch` switches the running session to a new session id in place, so the mod
   reads the id before and after the command and resumes the original in the pane.
+  In a background session too, that pane's `claude --resume <original id>` opens
+  the original conversation under its own id, not a copy.
 - `/fork` does not hand its new session id to the mod. Its confirmation line is
   the trigger instead: when the conversation keeps a line
   `session running · <name> · <id>` or `session waiting for a prompt · <id>`
@@ -176,12 +178,17 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
   range a stop signal gives) is taken for a stopped one: the pane is held showing
   the shell's status instead of `claude`'s. A `claude` that exits with any other
   status of 128 or more after a long run closes its pane as if a signal ended it.
+- Where `sh` is dash (not on macOS, whose `/bin/sh` is bash), Ctrl-C in a pane the
+  mod opened can leave the wrapper's interactive shell at a prompt instead of the
+  hold line; type `exit` to close it.
 - The wrapper is an interactive shell, so it may print a job notice (for one,
   `Stopped` after Ctrl-Z in a `claude --resume` pane, or `exit`) before `claude`
   redraws over it.
-- Of the failures that stop a pane from opening, only a sandbox refusing the Rex
-  socket is reported (one toast per session). Other blocked reads — `lsappinfo`,
-  the session registry entry — open nothing, silently.
+- Only a sandbox refusing the Rex socket is reported (one toast per session).
+  Other blocked reads are silent: where the front-app read (`lsappinfo`) fails, a
+  `/fork` beside a session's own pane opens unfocused (`/branch` never asks), and
+  the background-session viewer search, which needs Rex read as the front app,
+  opens nothing; a blocked session registry entry opens nothing.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.

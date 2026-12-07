@@ -15,7 +15,17 @@ DOMAIN="gui/$(id -u)"
 JOB_PLIST="$STATE/$LABEL.plist"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+# launchctl print: 112 no such domain (no GUI login), 113 no such service.
+loaded() {
+  local rc=0
+  launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    112|113) return 1 ;;
+  esac
+  echo "launchctl print $DOMAIN/$LABEL failed ($rc)" >&2
+  exit 1
+}
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {
@@ -104,7 +114,12 @@ cmd_on() {
 
 # launchd stops the process and does not restart it; the state stays.
 cmd_off() {
-  if loaded; then launchctl bootout "$DOMAIN/$LABEL"; fi
+  local i
+  loaded || return 0
+  launchctl bootout "$DOMAIN/$LABEL" || true
+  for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
+  echo "off failed: job still loaded after 30s" >&2
+  exit 1
 }
 
 backend() {

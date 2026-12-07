@@ -107,8 +107,8 @@ cmd_off() {
   local i
   loaded || return 0
   launchctl bootout "$DOMAIN/$LABEL" || true
-  for i in $(seq 50); do loaded || return 0; /bin/sleep 0.2; done
-  echo "off failed: job still loaded after 10s" >&2
+  for ((i = 0; i < 150; i++)); do loaded || return 0; /bin/sleep 0.2; done
+  echo "off failed: job still loaded after 30s" >&2
   exit 1
 }
 

@@ -12,10 +12,11 @@ const field = (value: Json, key: string): Json =>
 
 const foreground = (proc: Json) => field(proc, 'foreground')
 
-// `proc` is `rex block call -b BLOCK process` output: true when that pane's foreground process is `pid`.
-export const ownsPane = (proc: Json, pid: number) => {
+// `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
+// leader: true when it is one of `ids` (this process's pid and process group). NaN ids match nothing.
+export const ownsPane = (proc: Json, ids: readonly number[]) => {
   const fg = field(foreground(proc), 'pid')
-  return typeof fg === 'number' && fg === pid
+  return typeof fg === 'number' && ids.includes(fg)
 }
 
 // `proc` as in ownsPane: true when the pane's foreground program is a `claude` client.
@@ -48,6 +49,30 @@ export const focusedBlock = (inspect: Json) => {
     'focused_block_id',
   )
   return typeof block === 'string' ? block : undefined
+}
+
+// `inspect` as in focusedBlock: true when `block` is in its active window; false when not or unknown.
+export const inActiveWindow = (inspect: Json, block: string) => {
+  const active = field(inspect, 'active_window_id')
+  return typeof active === 'string' && windowOf(inspect, block) === active
+}
+
+// `inspect` as in focusedBlock: the id of the window whose layers hold `block`, or undefined.
+export const windowOf = (inspect: Json, block: string) => {
+  const windows = field(inspect, 'windows')
+  if (!Array.isArray(windows)) return undefined
+  for (const w of windows) {
+    const layers = field(w, 'layers')
+    if (!Array.isArray(layers)) continue
+    for (const layer of layers) {
+      const blocks = field(layer, 'blocks')
+      if (Array.isArray(blocks) && blocks.some(b => field(b, 'block_id') === block)) {
+        const id = field(w, 'window_id')
+        return typeof id === 'string' ? id : undefined
+      }
+    }
+  }
+  return undefined
 }
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.

@@ -17,7 +17,13 @@ session, a schedule, the SDK) opens it in the background, without moving focus.
 
 ## Requirements
 
-- Rex, with its `rex` CLI on the `PATH` of the Claude process.
+- Claude Code with function hooks (mods).
+- Rex, the macOS terminal app (bundle id `com.superlogical.rex`). Its server
+  bundles the `rex` CLI, and Rex puts that on `PATH` inside its own panes
+  (`REX_BIN_DIR`). The mod uses the `rex` on the Claude process's `PATH`, else
+  the one in `REX_BIN_DIR`, else the one at the app's standard location
+  (`~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`).
+  Check with `command -v rex` in a Rex pane.
 - `claude` on the `PATH` of the login shell Rex starts new panes with.
 - macOS, for the background-session case below (it reads the front app with
   `lsappinfo`). A session running in its own pane needs only Rex.
@@ -47,9 +53,11 @@ confirmation line, which arrives after it.
 Two panes can serve as the anchor:
 
 - **Its own pane.** A session started in a Rex pane has `REX_BLOCK` naming that
-  pane. It is the anchor while that pane's foreground process is this Claude. A
-  background session whose daemon was started from a Rex pane inherits a
-  `REX_BLOCK` that is not its own; the process check rejects it.
+  pane. It is the anchor while that pane's foreground process group is this
+  Claude's: Claude leads it, or a wrapper that launched Claude does (such as
+  `caffeinate -i claude`). Sessions the Claude daemon runs were observed to carry
+  no `REX_BLOCK`; were one to carry a `REX_BLOCK` that is not its own, the process
+  check rejects it.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
   viewed through `claude agents` or `claude attach`) has no pane of its own. While
   Rex is the front app, the viewing pane is the focused pane of the active window,
@@ -60,7 +68,9 @@ Two panes can serve as the anchor:
 What opens:
 
 - **Foreground:** a split beside its own pane, else beside the pane viewing it,
-  and the new pane takes focus.
+  and the new pane takes focus. Beside its own pane it takes focus only while
+  that pane's window is its Rex session's active window; otherwise, or when that
+  cannot be read, the split opens with `--focus=false`.
 - **Background:** focus never moves. A split beside its own pane with
   `--focus=false`; with no own pane, a new tab (`rex run --focus=false`) in the
   Rex app's session when the app is attached to exactly one.
@@ -92,8 +102,9 @@ account.
 - For the pane viewing a background session, focus is the signal: a focus moved
   to another `claude` pane in the moment before the hook runs puts the pane beside
   that one.
-- `/fork`'s mode is held until its confirmation line arrives; a `/fork` whose line
-  never arrives leaves its mode for the next one.
+- `/fork`'s mode is held until its confirmation line arrives. The next `/fork`
+  overwrites it, so a stale mode can reach only a confirmation line that no
+  `/fork` command preceded.
 - New panes run `claude` with default options; flags the original session was
   launched with are not reproduced. Of the launch environment only
   `CLAUDE_CONFIG_DIR` is carried; provider or base-URL variables are not.

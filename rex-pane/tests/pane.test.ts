@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { appSessionIds, focusedBlock, isRexFront, mode, ownsPane, runsClaude } from '../hooks/pane.ts'
+import { appSessionIds, focusedBlock, inActiveWindow, isRexFront, mode, ownsPane, runsClaude, windowOf } from '../hooks/pane.ts'
 
 test('mode: only a command typed at a terminal is foreground', () => {
   expect(mode({ kind: 'composer' })).toBe('foreground')
@@ -15,12 +15,40 @@ const proc = (pid: number, argv0: string) => ({
   home: '/Users/u',
 })
 
-test('ownsPane: the pane is this process only when its foreground pid matches', () => {
-  expect(ownsPane(proc(5315, 'claude'), 5315)).toBe(true)
-  expect(ownsPane(proc(5315, 'claude'), 24130)).toBe(false)
-  expect(ownsPane({ child: { pid: 5315 } }, 5315)).toBe(false)
-  expect(ownsPane(undefined, 5315)).toBe(false)
-  expect(ownsPane(proc(5315, 'claude'), NaN)).toBe(false)
+test('ownsPane: the pane is this process when its foreground group leader is its pid or its process group', () => {
+  expect(ownsPane(proc(5315, 'claude'), [5315, 5315])).toBe(true)
+  // A wrapper (caffeinate -i claude) leads the foreground group; this Claude is its child in that group.
+  expect(ownsPane(proc(68253, 'caffeinate'), [68306, 68253])).toBe(true)
+  expect(ownsPane(proc(5315, 'claude'), [24130, 24085])).toBe(false)
+  expect(ownsPane({ child: { pid: 5315 } }, [5315])).toBe(false)
+  expect(ownsPane(undefined, [5315])).toBe(false)
+  expect(ownsPane(proc(5315, 'claude'), [NaN, NaN])).toBe(false)
+  expect(ownsPane(proc(5315, 'claude'), [])).toBe(false)
+})
+
+const layout = {
+  session_id: 'session:1',
+  active_window_id: 'window:a',
+  windows: [
+    { window_id: 'window:a', focused_block_id: 'block:a1', layers: [{ blocks: [{ block_id: 'block:a1' }, { block_id: 'block:a2' }] }] },
+    { window_id: 'window:b', focused_block_id: 'block:b1', layers: [{ blocks: [{ block_id: 'block:b1' }] }, { blocks: [{ block_id: 'block:b2' }] }] },
+  ],
+}
+
+test('windowOf: the window whose layers hold the block', () => {
+  expect(windowOf(layout, 'block:a2')).toBe('window:a')
+  expect(windowOf(layout, 'block:b2')).toBe('window:b')
+  expect(windowOf(layout, 'block:zz')).toBe(undefined)
+  expect(windowOf({ windows: [{ window_id: 'window:a' }] }, 'block:a1')).toBe(undefined)
+  expect(windowOf(undefined, 'block:a1')).toBe(undefined)
+})
+
+test('inActiveWindow: true only when the block is in the active window', () => {
+  expect(inActiveWindow(layout, 'block:a2')).toBe(true)
+  expect(inActiveWindow(layout, 'block:b1')).toBe(false)
+  expect(inActiveWindow(layout, 'block:zz')).toBe(false)
+  expect(inActiveWindow({ windows: layout.windows }, 'block:a1')).toBe(false)
+  expect(inActiveWindow(undefined, 'block:a1')).toBe(false)
 })
 
 test('runsClaude: reads argv0, by basename, not the versioned name', () => {

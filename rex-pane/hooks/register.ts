@@ -1,12 +1,17 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-import { appSessionIds, focusedBlock, isRexFront, mode, ownsPane, runsClaude, type Mode } from './pane.ts'
+import { appSessionIds, focusedBlock, inActiveWindow, isRexFront, mode, ownsPane, runsClaude, type Mode } from './pane.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
 
-// Every rex call passes --autostart=false: it never starts a Rex server. Exits 127 when rex is not on PATH.
-const REX = 'command -v rex >/dev/null || exit 127; exec rex --autostart=false "$@"'
+// Every rex call passes --autostart=false: it never starts a Rex server. rex is the one on PATH, else the one in
+// $REX_BIN_DIR, else the Rex app's standard location; exits 127 when none is executable.
+const REX = `r=$(command -v rex) || r=
+[ -n "$r" ] || { [ -n "$REX_BIN_DIR" ] && [ -x "$REX_BIN_DIR/rex" ] && r=$REX_BIN_DIR/rex; }
+[ -n "$r" ] || { a="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; [ -x "$a" ] && r=$a; }
+[ -n "$r" ] || exit 127
+exec "$r" --autostart=false "$@"`
 
 const rex = ($: EngineInterface, args: readonly string[]) =>
   $.process.run(['/bin/sh', '-c', REX, 'sh', ...args], { cwd: '/' })
@@ -26,14 +31,19 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
-// This session's own pane: $REX_BLOCK, held only while that pane's foreground process is this Claude (the parent of
-// the shell process.run starts).
+// This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude
+// (the parent of the shell process.run starts) or is this Claude's process group (a wrapper launched it).
 const ownPane = async ($: EngineInterface) => {
   const own = await $.env.get('REX_BLOCK')
   if (!own) return undefined
-  const pid = Number((await sh($, 'echo $PPID')).trim())
-  return ownsPane(await processOf($, own), pid) ? own : undefined
+  const ids = (await sh($, 'echo "$PPID $(ps -o pgid= -p $PPID)"')).trim().split(/\s+/).map(Number)
+  return ownsPane(await processOf($, own), ids) ? own : undefined
 }
+
+// Whether `block` is in the active window of its Rex session (a full block id names its session); false when that
+// cannot be read.
+const inActive = async ($: EngineInterface, block: string) =>
+  inActiveWindow(await rexJson($, ['session', 'inspect', block, '--json']), block)
 
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions Rex apps are attached
 // to: the pane a background session's command was typed in.
@@ -55,15 +65,16 @@ const onlyAppSession = async ($: EngineInterface) => {
 }
 
 // The rex arguments that open `argv` for `m`, or undefined when there is nowhere to open it. Foreground: a split beside
-// the own pane, else the viewer pane, taking focus. Background: a split beside the own pane, else a new tab in the only
-// app-attached session, never taking focus. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent
-// there when unset here).
+// the own pane, taking focus only while that pane's window is its session's active window; else beside the viewer
+// pane, taking focus. Background: a split beside the own pane, else a new tab in the only app-attached session, never
+// taking focus. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
 const placement = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
   if (m === 'foreground') {
-    const block = own ?? (await viewerPane($))
-    return block ? ['split', '-b', block, ...tail] : undefined
+    if (own) return (await inActive($, own)) ? ['split', '-b', own, ...tail] : ['split', '-b', own, '--focus=false', ...tail]
+    const viewer = await viewerPane($)
+    return viewer ? ['split', '-b', viewer, ...tail] : undefined
   }
   if (own) return ['split', '-b', own, '--focus=false', ...tail]
   const session = await onlyAppSession($)

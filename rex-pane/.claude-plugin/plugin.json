@@ -1,0 +1,10 @@
+{
+  "name": "rex-pane",
+  "description": "Opens the other side of /fork and /branch in a new Rex pane and focuses it: the forked background session after /fork, the original conversation after /branch.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Jongwon Choi",
+    "url": "https://github.com/jongwony"
+  },
+  "license": "MIT"
+}

@@ -130,6 +130,11 @@
       "description": "Opens the other side of /branch and /fork in a Ghostty split: the original on the left after /branch, the background session on the right after /fork."
     },
     {
+      "name": "rex-pane",
+      "source": "./rex-pane",
+      "description": "Opens the other side of /fork and /branch in a new Rex pane and focuses it: the forked background session after /fork, the original conversation after /branch."
+    },
+    {
       "name": "kakao",
       "source": "./kakao",
       "description": "Several macOS KakaoTalk chat rooms in parallel, one Claude session per room window — opened in the background, then read, drafted, sent and screenshotted through Accessibility, with no server, keyboard events or window raising"

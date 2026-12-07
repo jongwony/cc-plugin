@@ -1,8 +1,8 @@
 # ghostty-split
 
 A Claude Code mod that opens the other side of `/branch` and `/fork` in a new
-Ghostty split beside the session that ran the command. The built-in commands run
-unchanged, and nothing extra is added to the conversation.
+split beside the session that ran the command, in Ghostty or in Rex. The built-in
+commands run unchanged, and nothing extra is added to the conversation.
 
 The original conversation always ends up on the left:
 
@@ -13,16 +13,22 @@ The original conversation always ends up on the left:
 
 `/branch` returns focus to the pane you typed in when Ghostty is frontmost at the
 moment of the split. After `/fork` focus follows Ghostty's default for a new split.
+In Rex, `/branch` leaves focus in the pane you typed in and `/fork`'s new pane
+takes it.
 
 ## Requirements
 
 - macOS.
-- [Ghostty](https://ghostty.org) 1.3 or later with its AppleScript dictionary
-  installed (`new surface configuration`, `split`, `focus`, and a terminal's
-  `pid`), with AppleScript enabled (`macos-applescript`, on by default); with it
-  off the mod cannot open panes.
+- One or both terminals:
+  - [Ghostty](https://ghostty.org) 1.3 or later with its AppleScript dictionary
+    installed (`new surface configuration`, `split`, `focus`, and a terminal's
+    `pid`), with AppleScript enabled (`macos-applescript`, on by default); with it
+    off the mod cannot open Ghostty panes. `osascript` on `PATH`.
+  - Rex with its `rex` CLI (API revision 31 or later), found on `PATH` or inside
+    the Rex server bundle under `~/Library/Application Support/com.superlogical.rex/`.
+    Rex's Remote Control setting is not needed.
 - Claude Code with function hooks (mods).
-- `osascript` on `PATH`, and `claude` on the `PATH` of the shell a new Ghostty pane starts.
+- `claude` on the `PATH` of the shell a new pane starts.
 - That shell must not prompt at startup: the mod types the `claude` command into it.
 
 ## Install
@@ -41,7 +47,38 @@ The first time the mod opens a split, macOS asks whether the terminal may contro
 Ghostty (System Settings → Privacy & Security → Automation). Allow it; until then
 no split opens and a toast shows the `osascript` error.
 
+Rex needs no permission prompt: the mod talks to the Rex server through the `rex` CLI.
+
 ## Domain
+
+The first rule that applies picks the terminal:
+
+1. A session in a Rex pane (`TERM_PROGRAM=rex` with `REX_BLOCK` set) splits that
+   pane, the one `REX_BLOCK` names.
+2. A session in a Ghostty pane (`TERM_PROGRAM=ghostty`) follows the Ghostty rules
+   below.
+3. Any other session on macOS while Rex is the frontmost app (`lsappinfo front`)
+   follows the Rex viewer rule below, and Ghostty is not tried.
+4. Otherwise the Ghostty rules below apply.
+
+### Rex
+
+- **Its own pane**: `REX_BLOCK`, which Rex sets in every pane it starts. The
+  split is made from it whatever runs in it now, so Claude launched through tmux
+  or a wrapper inside that pane still splits it.
+- **The pane viewing it**: a background session has no pane of its own, and its
+  daemon's environment carries no Rex variable. While Rex is frontmost, the mod
+  looks at each session this Mac's Rex app is attached to (`rex client ls`, a
+  local `app` client), takes the focused block of that session's active window,
+  and keeps it when its foreground process is `claude`. The split is made only
+  when exactly one such block exists; with none or several, nothing opens.
+  Viewed from the mobile app with Rex frontmost on the Mac and a `claude` pane
+  focused there, the split opens beside that pane.
+- The new pane starts a shell in the session's project root, and the mod types
+  the `claude` command into it (`rex send`, then Return), so the shell stays
+  after `claude` exits, as in Ghostty.
+
+### Ghostty
 
 A **candidate** session runs on macOS with `TERM_PROGRAM=ghostty`, or
 `TERM=xterm-ghostty`, while Ghostty is running. The second form admits a
@@ -65,12 +102,14 @@ is made from it:
   focus moved to another `claude` pane in the moment before the hook fires puts
   the split beside that pane.
 
-- A session that is not a candidate is untouched: both commands run as built.
-- Inside a candidate, any `osascript` failure, before or after membership is
-  decided, shows as a toast: a denied Automation permission, a call that times
+- A session no rule reaches is untouched: both commands run as built.
+- Inside a Ghostty candidate, any `osascript` failure, before or after membership
+  is decided, shows as a toast: a denied Automation permission, a call that times
   out, or an older Ghostty without the AppleScript dictionary. Until Automation
   access to Ghostty is allowed, membership cannot be decided, so such a toast can
   appear in any candidate.
+- On the Rex side, a failed `rex` call shows as a toast with its error: a Rex
+  server that does not answer, a `REX_BLOCK` whose pane is gone, or no `rex` CLI.
 
 `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
 Code that prints it differently opens no pane. The signal is that confirmation line exactly as `/fork` produced it: the mod
@@ -91,13 +130,16 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
   (optionally followed by a note such as `edits this checkout`), the right pane
   opens with `claude attach <id>`. Only `/fork` prints that line. If it never
   lands in the conversation, no pane opens and nothing is shown.
-- Both kinds of pane start in the session's project root, in Ghostty's own shell
-  environment rather than the environment the session was launched with.
+- Both kinds of pane start in the session's project root, in the terminal's own
+  shell environment rather than the environment the session was launched with.
 
 ## Known limits
 
-- New panes run `claude` from Ghostty's own shell `PATH` with default options;
+- New panes run `claude` from the terminal's own shell `PATH` with default options;
   flags the original session was launched with are not reproduced.
+- Rex's viewer rule reads which sessions the Rex app is attached to, not which
+  one it shows; with several attached sessions each focused on a `claude` pane,
+  no pane opens.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

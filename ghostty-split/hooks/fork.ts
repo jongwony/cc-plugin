@@ -1,7 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-
-type Direction = 'left' | 'right'
+import { type Direction, FRONT_SH, frontBundle, REX_BUNDLE, REX_SH, rexSplit, viewerBlock } from './rex.ts'
 
 export const SPLIT = `on run argv
   if application "Ghostty" is not running then return
@@ -39,19 +38,22 @@ const SPAWN = 'command -v osascript >/dev/null || exit 0; exec osascript - "$PPI
 // Ghostty frontmost, focus returns to that terminal. A background session has no terminal of its own: there the
 // terminal split is the focused one of Ghostty's front window, and only while Ghostty is frontmost and that terminal's
 // foreground process is a `claude` client. Nothing happens unless osascript exists, Ghostty is running and one of
-// those terminals is found; every other failure toasts. Never rejects.
-const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
-  try {
-    const ran = await $.process.run(['/bin/sh', '-c', SPAWN, 'sh', cwd, command, direction, keepFocus ? 'focus' : ''], {
-      cwd: '/',
-      stdin: SPLIT,
-    })
-    if (ran.exitCode !== 0) $.ui.toast(ran.stderr.trim() || `osascript exited ${ran.exitCode}`)
-  } catch (err) {
-    try {
-      $.ui.toast(String(err))
-    } catch {}
-  }
+// those terminals is found; a failed run toasts.
+const ghosttySplit = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+  const ran = await $.process.run(['/bin/sh', '-c', SPAWN, 'sh', cwd, command, direction, keepFocus ? 'focus' : ''], {
+    cwd: '/',
+    stdin: SPLIT,
+  })
+  if (ran.exitCode !== 0) $.ui.toast(ran.stderr.trim() || `osascript exited ${ran.exitCode}`)
+}
+
+const rexOf = ($: EngineInterface) => (args: readonly string[]) =>
+  $.process.run(['/bin/sh', '-c', REX_SH, 'sh', ...args], { cwd: '/' })
+
+const rexFront = async ($: EngineInterface) => {
+  if ((await $.session.info()).platform !== 'macos') return false
+  const ran = await $.process.run(['/bin/sh', '-c', FRONT_SH], { cwd: '/' })
+  return ran.exitCode === 0 && frontBundle(ran.stdout) === REX_BUNDLE
 }
 
 // A session started in a Ghostty pane, or a background session whose daemon was: the daemon's environment keeps
@@ -59,22 +61,45 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
 const inGhostty = async ($: EngineInterface) =>
   (await $.env.get('TERM_PROGRAM')) === 'ghostty' || (await $.env.get('TERM')) === 'xterm-ghostty'
 
+// Opens `command` in a pane beside the terminal this session is in or viewed in, the first that applies:
+// - a session in a Rex pane (TERM_PROGRAM=rex with REX_BLOCK): beside that block;
+// - a session in a Ghostty pane (TERM_PROGRAM=ghostty): ghosttySplit;
+// - with Rex frontmost: beside the Rex block viewing it (viewerBlock), or nowhere when there is not exactly one;
+// - where inGhostty holds: ghosttySplit.
+// Every failure toasts. Never rejects.
+const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+  try {
+    const program = await $.env.get('TERM_PROGRAM')
+    const own = await $.env.get('REX_BLOCK')
+    if (program === 'rex' && own) return await rexSplit(rexOf($), own, cwd, direction, command, keepFocus)
+    if (program !== 'ghostty' && (await rexFront($))) {
+      const viewer = await viewerBlock(rexOf($))
+      if (viewer) await rexSplit(rexOf($), viewer, cwd, direction, command, keepFocus)
+      return
+    }
+    if (await inGhostty($)) await ghosttySplit($, cwd, direction, command, keepFocus)
+  } catch (err) {
+    try {
+      $.ui.toast(err instanceof Error ? err.message : String(err))
+    } catch {}
+  }
+}
+
 export const register: Register = on => {
-  // Stores every row unchanged. In a Ghostty session (inGhostty), once a main-loop local_command row in /fork's
-  // confirmation grammar is stored, starts a right split attached to the session it names.
+  // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, starts a
+  // right split attached to the session it names.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
-    if (!(await inGhostty($))) return next(e)
-    const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id) void split($, await $.session.root(), 'right', `claude attach ${id}`, false)
+    if (!id) return next(e)
+    const stored = await next(e)
+    void split($, await $.session.root(), 'right', `claude attach ${id}`, false)
     return stored
   }).catch(($, e, next) => next(e))
 
-  // In a Ghostty session, starts the left split with the original session, from the session root, once /branch has
-  // moved this process onto the branch.
+  // Starts the left split with the original session, from the session root, once /branch has moved this process onto
+  // the branch.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
-    if (!(await inGhostty($))) return next(e)
     const root = await $.session.root()
     const before = await $.session.id()
     const ran = await next(e)

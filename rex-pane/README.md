@@ -50,11 +50,6 @@ claude plugin install rex-pane@cc-plugin
 The update step matters where the marketplace was added before `rex-pane`
 existed: `add` keeps that older checkout.
 
-Moving from `ghostty-split`, uninstall it first (`claude plugin uninstall
-ghostty-split@cc-plugin`): sessions the Claude daemon runs keep
-`TERM=xterm-ghostty` from a daemon started in Ghostty, so with both installed one
-`/fork` can open a Ghostty split and a Rex pane.
-
 Then `/reload-plugins` in each running session, and restart background sessions:
 they keep the hooks they loaded until they restart.
 

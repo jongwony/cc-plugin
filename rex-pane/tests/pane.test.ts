@@ -115,7 +115,7 @@ test('focusedBlock: the active window’s focused block', () => {
 
 test('isRexFront: matches the Rex bundle id in lsappinfo output', () => {
   expect(isRexFront('"Rex" ASN:0x0-0x75e95e2:\n    bundleID="com.superlogical.rex"\n')).toBe(true)
-  expect(isRexFront('"Ghostty" ASN:0x0-0x1:\n    bundleID="com.mitchellh.ghostty"\n')).toBe(false)
+  expect(isRexFront('"Safari" ASN:0x0-0x1:\n    bundleID="com.apple.Safari"\n')).toBe(false)
   expect(isRexFront('')).toBe(false)
 })
 

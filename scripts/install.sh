@@ -72,6 +72,6 @@ echo ""
 echo "Installed $installed plugin(s)."
 [[ $skipped -gt 0 ]] && echo "$skipped skipped (already installed or unavailable)."
 for p in $opted_out; do
-  echo "Not installed (opt-in): $p — add it with: claude plugin install $p@$MARKETPLACE"
+  echo "Skipped (opt-in): $p — add it with: claude plugin install $p@$MARKETPLACE"
 done
 echo "Each opt-in plugin's README or SKILL.md states the prerequisite it needs."

@@ -114,9 +114,9 @@ What opens:
 - A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
-environment, with the session's `CLAUDE_CONFIG_DIR` copied in (absent there when
-the session has none), so `claude attach` and `claude --resume` look in the same
-account. It runs `claude` through a short script in an interactive `sh` (with
+environment, on the session's account: its `CLAUDE_CONFIG_DIR` is copied in when
+the session has one, and unset in the pane when it has none, so a value the login
+shell exports cannot move `claude attach` or `claude --resume` to another account. It runs `claude` through a short script in an interactive `sh` (with
 `ENV` unset, so it reads no startup file). Rex closes a pane as soon as its
 command exits, whatever the exit status, so the script keeps the pane, shows the
 exit, and waits for Enter when the run was only a few seconds long or `claude`
@@ -157,10 +157,15 @@ a pane has no shell to suspend to: a `claude` it stops is resumed at once, in
   takes focus, by choi's decision that a `/fork` pane takes focus ("fork 포커스는
   pane 생성쪽"): its confirmation line carries no submitter, so the mod cannot tell
   it from a typed one, and the focused `claude` pane may not be where it came from.
-- The pane's account follows the session's `CLAUDE_CONFIG_DIR` when the session
-  has one. When it has none, a `CLAUDE_CONFIG_DIR` that the login shell's
-  non-interactive files export (`~/.zprofile`, `~/.zshenv`) would apply in the
-  pane, and `claude attach` or `claude --resume` would look in that account.
+- "You are at the pane" is read from Rex's session state: Rex keeps the active
+  window and the focused block per session, not per device or per Mac window. The
+  reading cannot tell which Rex window on this Mac you are in, nor whether the
+  focus was last moved from another device attached to the same session (an
+  iPhone, for one).
+- The pane wrapper reads an exit status in the stop-signal range as a stopped
+  `claude` and resumes it. A `claude` that itself exits with such a status, or
+  one that exits with a status of 128 or more after a long run, is reported or
+  closed as a signal exit.
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.
@@ -176,7 +181,8 @@ a pane has no shell to suspend to: a `claude` it stops is resumed at once, in
   open on it (Enter closes it), so follow it in a pane of your own.
 - New panes run `claude` with default options; flags the original session was
   launched with are not reproduced. Of the launch environment only
-  `CLAUDE_CONFIG_DIR` is carried; provider or base-URL variables are not.
+  `CLAUDE_CONFIG_DIR` (or its absence) is carried; provider or base-URL variables
+  are not.
 - If `/fork` prints no short id and the session name is itself 8 hex digits, that
   name is taken as the id. Claude Code's own reading of the line has the same
   ambiguity.

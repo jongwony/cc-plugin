@@ -146,8 +146,8 @@ const viewerPane = async ($: EngineInterface) => {
 // The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to, as `place` decides from the
 // anchor found here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own
 // pane, and searches for the pane viewing it where `viewerAllowed` admits the command, on the local server. Any other
-// session splits beside its own pane only. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent
-// there when unset here) and runs claude through `paneCommand`.
+// session splits beside its own pane only. Every pane starts in `cwd` on this session's account: its CLAUDE_CONFIG_DIR
+// copied in when set, unset in the pane when not (`paneCommand`), and runs claude through `paneCommand`.
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -155,7 +155,15 @@ const placement = async (
   cwd: string,
   argv: readonly string[],
 ): Promise<{ args: string[]; server: Server } | undefined> => {
-  const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...paneCommand(argv)]
+  const hasConfigDir = !!(await $.env.get('CLAUDE_CONFIG_DIR'))
+  const tail = [
+    '-c',
+    cwd,
+    ...(hasConfigDir ? ['--env', 'CLAUDE_CONFIG_DIR'] : []),
+    '--json',
+    '--',
+    ...paneCommand(argv, hasConfigDir),
+  ]
   if (daemon) {
     if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)

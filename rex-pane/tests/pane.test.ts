@@ -78,8 +78,12 @@ test('registryDaemon: a daemon-run process by its own registry entry (pid, kind 
 })
 
 test('paneCommand: claude runs through the fixed HOLD script in an interactive sh, its arguments as positional parameters', () => {
-  expect(paneCommand(['attach', '37473ad2'])).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2'])
-  expect(paneCommand(['--resume', 'x'])).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', '--resume', 'x'])
+  expect(paneCommand(['attach', '37473ad2'], true)).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2'])
+  expect(paneCommand(['--resume', 'x'], true)).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', '--resume', 'x'])
+  // A session with no CLAUDE_CONFIG_DIR: the pane unsets it, so a login-shell export cannot switch the account.
+  expect(paneCommand(['attach', '37473ad2'], false)).toEqual([
+    'env', '-u', 'ENV', '-u', 'CLAUDE_CONFIG_DIR', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2',
+  ])
   // The script names no id: every id reaches claude as an argument, never as shell text.
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)

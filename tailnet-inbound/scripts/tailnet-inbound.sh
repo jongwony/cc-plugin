@@ -15,13 +15,13 @@ DOMAIN="gui/$(id -u)"
 JOB_PLIST="$STATE/$LABEL.plist"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-# 113 is launchctl's "Could not find service"; any other failure is no answer.
+# launchctl print: 112 no such domain (no GUI login), 113 no such service.
 loaded() {
   local rc=0
   launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || rc=$?
   case "$rc" in
     0) return 0 ;;
-    113) return 1 ;;
+    112|113) return 1 ;;
   esac
   echo "launchctl print $DOMAIN/$LABEL failed ($rc)" >&2
   exit 1

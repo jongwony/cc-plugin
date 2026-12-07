@@ -59,7 +59,7 @@ Today and Ahead carry no verdicts; another person's state appears only beside an
 - Wherever an item is restated, a figure included, it names the same act, the same owner of the remaining decision, and the same standing. A decision left to the user is not rewritten as an instruction, and a claim gains no certainty by being repeated.
 - A list holds only parallel entries that answer one question, numbered where their order matters. A course of events the reader must follow stays a short paragraph that keeps cause with result.
 - A thing is called by its name in `<language>`; an identifier sits beside the name where the reader needs it to act, and never replaces it, except for content its source restricts (`SKILL.md` §Boundaries).
-- Each item ends with a link to its source record.
+- Each item ends with a link to its source record. In the saved brief and the reply, a Claude Code session's source link is what `gathering.md` §Candidates records for it, as text with no address.
 
 ## Statement and estimate
 

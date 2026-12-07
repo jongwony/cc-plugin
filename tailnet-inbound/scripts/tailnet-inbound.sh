@@ -104,7 +104,12 @@ cmd_on() {
 
 # launchd stops the process and does not restart it; the state stays.
 cmd_off() {
-  if loaded; then launchctl bootout "$DOMAIN/$LABEL"; fi
+  local i
+  loaded || return 0
+  launchctl bootout "$DOMAIN/$LABEL" || true
+  for i in $(seq 50); do loaded || return 0; /bin/sleep 0.2; done
+  echo "off failed: job still loaded after 10s" >&2
+  exit 1
 }
 
 backend() {

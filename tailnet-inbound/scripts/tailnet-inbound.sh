@@ -15,7 +15,17 @@ DOMAIN="gui/$(id -u)"
 JOB_PLIST="$STATE/$LABEL.plist"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
-loaded() { launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; }
+# 113 is launchctl's "Could not find service"; any other failure is no answer.
+loaded() {
+  local rc=0
+  launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    113) return 1 ;;
+  esac
+  echo "launchctl print $DOMAIN/$LABEL failed ($rc)" >&2
+  exit 1
+}
 
 # First line of a version output as x.y.z, or empty when it is not one.
 norm_version() {

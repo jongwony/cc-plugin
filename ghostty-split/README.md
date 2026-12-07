@@ -24,8 +24,7 @@ takes it.
     installed (`new surface configuration`, `split`, `focus`, and a terminal's
     `pid`), with AppleScript enabled (`macos-applescript`, on by default); with it
     off the mod cannot open Ghostty panes. `osascript` on `PATH`.
-  - Rex with its `rex` CLI (API revision 31 or later), found inside the Rex
-    server bundle under `~/Library/Application Support/com.superlogical.rex/`,
+  - Rex with its `rex` CLI, found inside the Rex server bundle under `~/Library/Application Support/com.superlogical.rex/`,
     or else on `PATH`.
     Rex's Remote Control setting is not needed.
 - Claude Code with function hooks (mods).
@@ -76,9 +75,10 @@ The first rule that applies picks the terminal:
   process is `claude`. As in Ghostty, focus is the signal: any focused `claude` pane counts,
   read when the hook fires, so a `/fork` sent from the mobile app, or a focus
   moved during the lookup, puts the split beside whichever pane it finds.
-- The new pane starts a shell in the session's project root, and the mod types
-  the `claude` command into it (`rex send`, then Return), so the shell stays
-  after `claude` exits, as in Ghostty.
+- The new pane opens unfocused with a shell, the mod types the `claude` command
+  into it (`rex send`, then Return), and after `/fork` focus then moves to it.
+  The shell stays after `claude` exits, as in Ghostty. No `rex` call starts a
+  stopped Rex server.
 
 ### Ghostty
 
@@ -139,6 +139,8 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
 
 - New panes run `claude` from the terminal's own shell `PATH` with default options;
   flags the original session was launched with are not reproduced.
+- A pane running claude through node (an npm install) is not recognised as a
+  viewer, in either terminal.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

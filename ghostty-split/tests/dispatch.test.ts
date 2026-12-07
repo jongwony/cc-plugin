@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { SPLIT } from '../hooks/fork.ts'
 
 const FORK_ROW = '<local-command-stdout>session running · 37473ad2</local-command-stdout>'
 
@@ -18,12 +19,14 @@ const settle = async () => {
 // exit 0 with `stdout`, toasts recorded, and each stored row counted.
 const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv: readonly string[]) => string = () => '') => {
   const runs: string[][] = []
+  const stdins: unknown[] = []
   const toasts: unknown[] = []
   const stored = { n: 0 }
   on('env.get', (_: unknown, e: { name: string }) => ({ value: env[e.name] }))
   on('session.root', () => ({ value: '/repo' }))
-  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+  on('process.run', (_: unknown, e: { argv: readonly string[]; init?: { stdin?: unknown } }) => {
     runs.push([...e.argv])
+    stdins.push(e.init?.stdin)
     return { value: { exitCode: 0, stdout: stdout(e.argv), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('ui.toast', (_: unknown, e: unknown) => {
@@ -34,7 +37,7 @@ const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv:
     stored.n++
     return next(e)
   })
-  return { runs, toasts, stored }
+  return { runs, stdins, toasts, stored }
 }
 
 // The rex arguments of a run made through REX_SH (`/bin/sh -c REX_SH sh ARGS...`).
@@ -48,11 +51,42 @@ test('/fork in a Rex pane splits that pane to the right and types the attach com
   await settle()
   expect(stored.n).toBe(1)
   expect(rexArgs(runs)).toEqual([
-    ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json'],
+    ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
     ['send', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-b', 'b-new', 'enter'],
+    ['focus', 'b-new'],
+  ])
+  expect(toasts).toEqual([])
+})
+
+test('/branch in a Rex pane resumes the original session on the left and keeps focus', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, argv =>
+    argv.includes('split') ? JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] }) : '',
+  )
+  let id = 'orig-id'
+  on('session.id', () => ({ value: id }))
+  on('command.run', () => {
+    id = 'branch-id'
+    return { text: '' }
+  })
+  await $.command.run({ command: 'branch', args: '' } as any)
+  await settle()
+  expect(rexArgs(runs)).toEqual([
+    ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--json', '--focus=false'],
+    ['send', '-b', 'b-new', 'claude --resume orig-id'],
     ['send-key', '-b', 'b-new', 'enter'],
   ])
   expect(toasts).toEqual([])
+})
+
+test('/fork in a Ghostty pane hands the split script its arguments, Rex untouched', async ($, on) => {
+  const { runs, stdins } = engine(on, { TERM_PROGRAM: 'ghostty', TERM: 'xterm-ghostty', REX_BLOCK: 'stale' })
+  await $.session.append(forkRow())
+  await settle()
+  expect(runs.length).toBe(1)
+  expect(runs[0]?.slice(3)).toEqual(['sh', '/repo', 'claude attach 37473ad2', 'right', ''])
+  expect(runs[0]?.[2]).toContain('osascript')
+  expect(stdins[0]).toBe(SPLIT)
 })
 
 test('/fork in another terminal runs nothing and stores the row once', async ($, on) => {

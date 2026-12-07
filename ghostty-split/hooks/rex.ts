@@ -7,10 +7,12 @@ export type Rex = (args: readonly string[]) => Promise<Ran>
 
 export const REX_BUNDLE = 'com.superlogical.rex'
 
-// The Rex CLI inside the Rex server bundle, else `rex` on PATH; exits 127 when neither exists.
+// The Rex CLI inside the Rex server bundle, else `rex` on PATH; exits 127 when neither exists. It never starts a
+// stopped Rex server.
 export const REX_SH =
   'r="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; ' +
-  '[ -x "$r" ] || r=$(command -v rex) || { echo "ghostty-split: rex CLI not found" >&2; exit 127; }; exec "$r" "$@"'
+  '[ -x "$r" ] || r=$(command -v rex) || { echo "ghostty-split: rex CLI not found" >&2; exit 127; }; ' +
+  'exec "$r" --autostart=false "$@"'
 
 // The bundle id in `lsappinfo info -only bundleid <front ASN>` output, or undefined. Without lsappinfo (not macOS)
 // it exits 1.
@@ -42,21 +44,20 @@ const parse = (ran: Ran, what: string) => {
 }
 
 const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/]*$/
-const CLAUDE_NPM = /\/@anthropic-ai\/claude-code\/[^/]+$/
 
 // A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: the first of
-// script, argv0 and name present (Rex's own label order) is `claude`, a native versioned binary
-// (`…/claude/versions/<version>`), or the npm package's entry script.
+// script, argv0 and name present (Rex's own label order) is `claude` or a native versioned binary
+// (`…/claude/versions/<version>`).
 export const isClaude = (proc: unknown) => {
   const fg = (proc as { foreground?: { script?: unknown; argv0?: unknown; name?: unknown } } | null)?.foreground
   const label = [fg?.script, fg?.argv0, fg?.name].find(v => typeof v === 'string' && v !== '')
   if (typeof label !== 'string') return false
   const word = label.replace(/^-/, '')
-  return word.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(word) || CLAUDE_NPM.test(word)
+  return word.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(word)
 }
 
 const list = (value: unknown, what: string): unknown[] => {
-  if (value === undefined) return []
+  if (value === undefined || value === null) return []
   if (Array.isArray(value)) return value
   throw new Error(`rex ${what} returned unexpected output`)
 }
@@ -80,14 +81,15 @@ export const viewerBlock = async (rex: Rex) => {
   return isClaude(parse(await rex(['block', 'call', '-b', block, 'process']), 'block call')) ? block : undefined
 }
 
-// Splits `anchor` toward `direction` with a shell started in `cwd` and types `command` into it, so the pane keeps its
-// shell after the command ends. With `keepFocus` the anchor keeps focus. Throws on any failed rex call.
+// Splits `anchor` toward `direction` with a shell started in `cwd`, unfocused, types `command` into it, so the pane
+// keeps its shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failed rex call.
 export const rexSplit = async (rex: Rex, anchor: string, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
-  const args = ['split', '-b', anchor, `--split=${direction}`, '-c', cwd, '--json']
-  if (keepFocus) args.push('--focus=false')
-  const block = parse(await rex(args), 'split').block_ids?.[0]
-  if (typeof block !== 'string') throw new Error('rex split returned no block')
-  for (const step of [['send', '-b', block, command], ['send-key', '-b', block, 'enter']]) {
+  const made = parse(await rex(['split', '-b', anchor, `--split=${direction}`, '-c', cwd, '--json', '--focus=false']), 'split')
+  const block = Array.isArray(made.block_ids) ? made.block_ids[0] : undefined
+  if (typeof block !== 'string' || block === '') throw new Error('rex split returned no block')
+  const steps = [['send', '-b', block, command], ['send-key', '-b', block, 'enter']]
+  if (!keepFocus) steps.push(['focus', block])
+  for (const step of steps) {
     const ran = await rex(step)
     if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`)
   }

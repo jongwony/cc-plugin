@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { frontBundle, isClaude, type Ran, type Rex, route, rexSplit, viewerBlock } from '../hooks/rex.ts'
+import { frontBundle, isClaude, type Ran, type Rex, REX_SH, route, rexSplit, viewerBlock } from '../hooks/rex.ts'
 
 const ok = (value: unknown): Ran => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 
@@ -85,10 +85,9 @@ test('a claude client is recognised by the first of script, argv0 and name', () 
   expect(isClaude({ foreground: { name: 'claude' } })).toBe(true)
   const versioned = '/Users/x/.local/share/claude/versions/2.1.336'
   expect(isClaude({ foreground: { name: '2.1.336', argv0: versioned, path: versioned } })).toBe(true)
-  const npm = '/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js'
-  expect(isClaude({ foreground: { name: 'node', argv0: 'node', script: npm } })).toBe(true)
   expect(isClaude({ foreground: { name: 'helper', argv0: 'helper', path: '/opt/claude/versions/tools/helper' } })).toBe(false)
-  expect(isClaude({ foreground: { name: 'node', argv0: 'node', script: '/srv/app/index.js' } })).toBe(false)
+  const npm = '/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/install.cjs'
+  expect(isClaude({ foreground: { name: 'node', argv0: 'node', script: npm } })).toBe(false)
   expect(isClaude(zshProc)).toBe(false)
   expect(isClaude(null)).toBe(false)
 })
@@ -116,9 +115,11 @@ test('a focused block that is not a terminal is no viewer, and its process is no
   expect(calls.some(c => c[1] === 'call')).toBe(false)
 })
 
-test('a client list that is not an array throws naming rex', async () => {
-  const { rex } = stub(() => ok({ clients: null }))
+test('a client list that is not an array throws naming rex; a null list is empty', async () => {
+  const { rex } = stub(() => ok({ clients: 'x' }))
   await expect(viewerBlock(rex)).rejects.toThrow('rex client ls returned unexpected output')
+  const empty = stub(() => ok({ clients: [app([], { session_ids: null })] }))
+  expect(await viewerBlock(empty.rex)).toBe(undefined)
 })
 
 test('no viewer when the focused block runs something else', async () => {
@@ -171,11 +172,25 @@ test('/branch: a left split that keeps focus, then the command typed into its sh
   ])
 })
 
-test('/fork: a right split that takes focus', async () => {
+test('/fork: a right split, unfocused until the command is typed, then focused', async () => {
   const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ anchor_id: 'b-anchor', block_ids: ['b-new'] }) : ok(null)))
   await rexSplit(rex, 'b-anchor', '/repo', 'right', 'claude attach 37473ad2', false)
-  expect(calls[0]).toEqual(['split', '-b', 'b-anchor', '--split=right', '-c', '/repo', '--json'])
-  expect(calls[1]).toEqual(['send', '-b', 'b-new', 'claude attach 37473ad2'])
+  expect(calls).toEqual([
+    ['split', '-b', 'b-anchor', '--split=right', '-c', '/repo', '--json', '--focus=false'],
+    ['send', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-b', 'b-new', 'enter'],
+    ['focus', 'b-new'],
+  ])
+})
+
+test('a split result without a block array types nothing', async () => {
+  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: 'block:abc' }) : ok(null)))
+  await expect(rexSplit(rex, 'b-anchor', '/repo', 'right', 'claude attach x', false)).rejects.toThrow('rex split returned no block')
+  expect(calls.length).toBe(1)
+})
+
+test('the rex wrapper never starts a stopped server', () => {
+  expect(REX_SH).toContain('exec "$r" --autostart=false "$@"')
 })
 
 test('a failed split throws and types nothing', async () => {

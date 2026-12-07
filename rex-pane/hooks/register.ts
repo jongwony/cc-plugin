@@ -1,8 +1,7 @@
-import { atom, update, type EngineInterface, type Register } from 'claude-code'
+import { atom, read, update, type EngineInterface, type Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
 import {
   appSessionIds,
-  firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
@@ -14,12 +13,14 @@ import {
   socketBlocked,
   soleViewer,
   viewerAllowed,
+  withHandled,
   type Command,
 } from './pane.ts'
 import type { HandledForks } from '../types'
 
 const handledForks = atom({ plugin: 'rex-pane', key: 'handledForks' } as const, [] as HandledForks)
 const sandboxToasted = atom({ plugin: 'rex-pane', key: 'sandboxToasted' } as const, false)
+const daemonVerified = atom({ plugin: 'rex-pane', key: 'daemonRun' } as const, false)
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
@@ -82,28 +83,41 @@ const claudePid = async ($: EngineInterface) => {
   }
 }
 
-// This session's own pane: $REX_BLOCK, held only while that pane's foreground process is this Claude (CLAUDE_PID).
-// 'none' with no REX_BLOCK or a readable pane whose foreground is another process; 'unknown' when REX_BLOCK is set but
-// ownership cannot be read (a failed or unparsable process read, no CLAUDE_PID).
-const ownPane = async ($: EngineInterface): Promise<string | 'none' | 'unknown'> => {
+// This session's own pane: $REX_BLOCK, only while that pane's foreground process is this Claude (CLAUDE_PID); undefined
+// otherwise — no REX_BLOCK, another foreground process, or a check that cannot be read (a failed process read, no
+// CLAUDE_PID).
+const ownPane = async ($: EngineInterface): Promise<string | undefined> => {
   const own = await $.env.get('REX_BLOCK')
-  if (!own) return 'none'
+  if (!own) return undefined
   const pid = await claudePid($)
-  if (pid === undefined) return 'unknown'
-  const owned = ownership(await processOf($, own), pid)
-  return owned === undefined ? 'unknown' : owned ? own : 'none'
+  if (pid === undefined) return undefined
+  return ownership(await processOf($, own), pid) ? own : undefined
 }
 
-// Whether this session is one the Claude daemon runs: its CLAUDE_JOB_DIR names it (`jobOwns`). Such a session has no
-// pane of its own; a `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is not the job's session.
+// Whether this process is a session the Claude daemon runs: its CLAUDE_JOB_DIR names it (`jobOwns`). Such a session has
+// no pane of its own; a `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is not the job's session.
+// A true verdict belongs to the process, so it is kept (module memory, and plugin state across a reload): a /branch
+// moves the session to a new id that the job's state may not follow. A false verdict is not kept.
+let daemonKnown = false
 const daemonRun = async ($: EngineInterface, sessionId: string) => {
+  if (daemonKnown) return true
+  try {
+    if (await read($, daemonVerified)) return (daemonKnown = true)
+  } catch {}
   const dir = await $.env.get('CLAUDE_JOB_DIR')
   if (!dir) return false
+  let owns = false
   try {
-    return jobOwns(dir, await $.fs.read(`${dir.replace(/\/+$/, '')}/state.json`), sessionId)
+    owns = jobOwns(dir, await $.fs.read(`${dir.replace(/\/+$/, '')}/state.json`), sessionId)
   } catch {
     return false
   }
+  if (!owns) return false
+  daemonKnown = true
+  try {
+    await update($, daemonVerified, () => true)
+  } catch {}
+  return true
 }
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
@@ -140,11 +154,10 @@ const viewerPane = async ($: EngineInterface) => {
   return soleViewer(sessions, reads)
 }
 
-// The rex arguments that open `argv` for `c`, and the server the split goes to, as `place` decides from the facts
-// gathered in order and only as far as needed. A daemon-run session (`daemon`) has no own pane: it looks only for the
-// pane viewing it, as `viewerAllowed` admits, on the local server. Any other session splits beside its own pane, and
-// ownership that cannot be read opens nothing. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent
-// there when unset here).
+// The rex arguments that open `argv` for `c`, and the server the split goes to, as `place` decides from the anchor found
+// here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own pane, and
+// searches for the pane viewing it where `viewerAllowed` admits, on the local server. Any other session splits beside
+// its own pane only. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -155,70 +168,87 @@ const placement = async (
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   if (daemon) {
     if (!viewerAllowed(c, true)) return undefined
-    const args = place(c, { viewer: await viewerPane($) }, tail)
+    const viewer = await viewerPane($)
+    if (viewer === undefined) return undefined
+    const args = place(c, { viewer }, tail)
     return args && { args, server: 'local' }
   }
   const own = await ownPane($)
-  if (own === 'unknown' || own === 'none') return undefined
+  if (own === undefined) return undefined
   const args = place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
   return args && { args, server: 'inherited' }
 }
 
-// Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
-// after that toasts. Never rejects.
+// Opens `argv` as `placement` says; resolves true only when the split exited 0 (the pane opened). Nowhere to open it,
+// or a failure while looking: nothing happens. A failed rex call after that toasts. Never rejects.
 const open = async ($: EngineInterface, c: Command, daemon: boolean, cwd: string, argv: readonly string[]) => {
   let found: { args: string[]; server: Server } | undefined
   try {
     found = await placement($, c, daemon, cwd, argv)
   } catch {
-    return
+    return false
   }
-  if (!found) return
+  if (!found) return false
   const { args, server } = found
   try {
     const ran = await rex($, args, server)
-    if (ran.exitCode !== 0 && !socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
+    if (ran.exitCode === 0) return true
+    if (!socketBlocked(ran.stderr)) $.ui.toast(ran.stderr.trim() || `rex ${args[0]} exited ${ran.exitCode}`)
   } catch (err) {
     try {
       $.ui.toast(String(err))
     } catch {}
   }
+  return false
 }
 
-// Starts `open` without holding up the caller, and has a headless run wait for it at its exit.
-const launch = ($: EngineInterface, c: Command, daemon: boolean, cwd: string, argv: readonly string[]) => {
-  const work = open($, c, daemon, cwd, argv)
+// Runs `work` without holding up the caller, and has a headless run wait for it at its exit.
+const launch = ($: EngineInterface, work: Promise<unknown>) => {
   try {
     $.session.waitUntil(work, { label: 'rex-pane' })
   } catch {}
 }
 
-// Whether fork `id` is new to this conversation; records it either way, kept with the conversation so a resume or a
-// fork of it brings the record back.
-const freshFork = async ($: EngineInterface, id: string) => {
-  let fresh = false
-  await update(
-    $,
-    handledForks,
-    handled => {
-      const seen = firstSeen(handled, id)
-      fresh = seen.fresh
-      return seen.handled
-    },
-    { lasts: 'transcript' },
-  )
-  return fresh
+// Whether fork `id` was already handled in this conversation (its pane opened).
+const handled = async ($: EngineInterface, id: string) => {
+  try {
+    return (await read($, handledForks)).includes(id)
+  } catch {
+    return false
+  }
+}
+
+// Records fork `id` as handled, kept with the conversation so a resume or a fork of it brings the record back.
+const markHandled = async ($: EngineInterface, id: string) => {
+  try {
+    await update($, handledForks, list => withHandled(list, id), { lasts: 'transcript' })
+  } catch {}
 }
 
 export const register: Register = on => {
+  // Fork ids whose pane this module is opening now: a second row of the same id meanwhile is skipped.
+  const inFlight = new Set<string>()
+
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
-  // pane attached to the session it names, unless this session already handled that fork id.
+  // pane attached to the session it names, unless that fork id is already handled or in flight. The id is recorded as
+  // handled only once its pane opened, so a row that found nowhere to open, or whose split failed, may be retried.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id && (await freshFork($, id)))
-      launch($, { cmd: 'fork' }, await daemonRun($, await $.session.id()), await $.session.root(), ['claude', 'attach', id])
+    if (id && !inFlight.has(id) && !(await handled($, id))) {
+      inFlight.add(id)
+      const work = (async () => {
+        try {
+          const daemon = await daemonRun($, await $.session.id())
+          if (await open($, { cmd: 'fork' }, daemon, await $.session.root(), ['claude', 'attach', id])) await markHandled($, id)
+        } catch {
+        } finally {
+          inFlight.delete(id)
+        }
+      })()
+      launch($, work)
+    }
     return stored
   }).catch(($, e, next) => next(e))
 
@@ -230,7 +260,7 @@ export const register: Register = on => {
     const before = await $.session.id()
     const daemon = await daemonRun($, before)
     const ran = await next(e)
-    if ((await $.session.id()) !== before) launch($, c, daemon, root, ['claude', '--resume', before])
+    if ((await $.session.id()) !== before) launch($, open($, c, daemon, root, ['claude', '--resume', before]))
     return ran
   }).catch(($, e, next) => next(e))
 }

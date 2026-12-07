@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import {
   appSessionIds,
-  firstSeen,
   focusedBlock,
   frontApp,
   isRexFront,
@@ -14,6 +13,7 @@ import {
   socketBlocked,
   soleViewer,
   viewerAllowed,
+  withHandled,
 } from '../hooks/pane.ts'
 
 test('mode: only a /branch typed at a terminal is foreground', () => {
@@ -37,15 +37,15 @@ test('ownership: the pane is this session’s only when its foreground process i
   expect(ownership(proc(5315, 'claude'), 7001)).toBe(false)
 })
 
-test('ownership: a read that cannot tell is unknown, not "not mine"', () => {
+test('ownership: a read that cannot show the pane is this session’s is not its own', () => {
   // No foreground pid in the read (a failed or partial process read).
-  expect(ownership({ child: { pid: 5315 } }, 5315)).toBe(undefined)
-  expect(ownership(undefined, 5315)).toBe(undefined)
-  expect(ownership({ foreground: { pid: '5315' } }, 5315)).toBe(undefined)
+  expect(ownership({ child: { pid: 5315 } }, 5315)).toBe(false)
+  expect(ownership(undefined, 5315)).toBe(false)
+  expect(ownership({ foreground: { pid: '5315' } }, 5315)).toBe(false)
   // No usable pid for this Claude (the engine gave none).
-  expect(ownership(proc(5315, 'claude'), undefined)).toBe(undefined)
-  expect(ownership(proc(5315, 'claude'), NaN)).toBe(undefined)
-  expect(ownership(proc(5315, 'claude'), 0)).toBe(undefined)
+  expect(ownership(proc(5315, 'claude'), undefined)).toBe(false)
+  expect(ownership(proc(5315, 'claude'), NaN)).toBe(false)
+  expect(ownership(proc(5315, 'claude'), 0)).toBe(false)
 })
 
 test('jobOwns: a job directory is this session’s only when its path is a job dir and its state names the session', () => {
@@ -75,13 +75,16 @@ const layout = {
   ],
 }
 
-test('runsClaude: reads argv0, by basename, not the versioned name; no argv0 is unknown', () => {
+test('runsClaude: reads argv0, by basename, not the versioned name; no argv0 or an empty name is unknown', () => {
   expect(runsClaude(proc(1, 'claude'))).toBe(true)
   expect(runsClaude(proc(1, '/Users/u/.local/bin/claude'))).toBe(true)
   expect(runsClaude(proc(1, '-zsh'))).toBe(false)
   expect(runsClaude({ foreground: { pid: 1, name: 'claude' } })).toBe(undefined)
   expect(runsClaude({ child: { pid: 1, argv0: 'claude' } })).toBe(undefined)
   expect(runsClaude(null)).toBe(undefined)
+  // An argv0 whose basename is empty names no program.
+  expect(runsClaude(proc(1, ''))).toBe(undefined)
+  expect(runsClaude(proc(1, '/usr/bin/'))).toBe(undefined)
 })
 
 test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI, lost, other-device clients and missing fields are skipped', () => {
@@ -142,7 +145,8 @@ test('place: /fork goes beside the own pane, focused only while the user is ther
   expect(place(fork, {}, tail)).toBe(undefined)
 })
 
-test('place: /branch never takes focus; typed, beside the own pane else the viewer; otherwise beside the own pane only', () => {
+test('place: /branch never takes focus; beside the own pane, else the viewer it is given', () => {
+  // Whether a viewer is searched for at all is the caller's (viewerAllowed); place only builds argv from the anchor.
   const tail = ['-c', '/w', '--', 'claude', '--resume', 'x']
   const typed = { cmd: 'branch', mode: 'foreground' } as const
   const other = { cmd: 'branch', mode: 'background' } as const
@@ -150,7 +154,6 @@ test('place: /branch never takes focus; typed, beside the own pane else the view
   expect(place(typed, { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', '--focus=false', ...tail])
   expect(place(typed, {}, tail)).toBe(undefined)
   expect(place(other, { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place(other, { viewer: 'block:v' }, tail)).toBe(undefined)
   expect(place(other, {}, tail)).toBe(undefined)
   // Every /branch argv carries --focus=false, whatever the anchors and mode.
   const anchors = [
@@ -167,15 +170,14 @@ test('place: /branch never takes focus; typed, beside the own pane else the view
     }
 })
 
-test('firstSeen: a fork id opens once per session', () => {
-  const a = firstSeen([], '37473ad2')
-  expect(a).toEqual({ fresh: true, handled: ['37473ad2'] })
-  const b = firstSeen(a.handled, '37473ad2')
-  expect(b.fresh).toBe(false)
-  expect(b.handled).toEqual(['37473ad2'])
-  expect(firstSeen(a.handled, 'deadbeef')).toEqual({ fresh: true, handled: ['37473ad2', 'deadbeef'] })
-  // The list it was given is left unchanged.
-  expect(a.handled).toEqual(['37473ad2'])
+test('withHandled: records a fork id once, leaving the given list unchanged', () => {
+  const a = withHandled([], '37473ad2')
+  expect(a).toEqual(['37473ad2'])
+  expect(withHandled(a, '37473ad2')).toEqual(['37473ad2'])
+  expect(withHandled(a, 'deadbeef')).toEqual(['37473ad2', 'deadbeef'])
+  expect(a).toEqual(['37473ad2'])
+  // No list kept yet (the state was never written).
+  expect(withHandled(undefined, '37473ad2')).toEqual(['37473ad2'])
 })
 
 test('socketBlocked: names a sandbox refusing the rex socket, and nothing else', () => {
@@ -217,4 +219,6 @@ test('soleViewer: a focused block whose foreground program cannot be named is un
   expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { child: { pid: 2 } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
   // Session A's foreground has no argv0.
   expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  // Session A's foreground argv0 is empty: no program named, so B must not be chosen.
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: proc(2, '') }, { block: 'block:b', proc: claude }])).toBe(undefined)
 })

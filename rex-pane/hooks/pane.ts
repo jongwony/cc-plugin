@@ -14,12 +14,11 @@ const field = (value: Json, key: string): Json =>
 const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
-// leader: true when it is `pid` (this Claude's, as the engine names it), false when it is readable and another process,
-// undefined when ownership cannot be told — no foreground pid in the read, or no usable pid for this Claude.
-export const ownership = (proc: Json, pid: number | undefined): boolean | undefined => {
+// leader: true only when it is `pid` (this Claude's, as the engine names it). A read with no foreground pid, or no usable
+// pid for this Claude, is false: a pane this session cannot show is its own is not its own.
+export const ownership = (proc: Json, pid: number | undefined): boolean => {
   const fg = field(foreground(proc), 'pid')
-  if (typeof fg !== 'number' || pid === undefined || !Number.isInteger(pid) || pid <= 0) return undefined
-  return fg === pid
+  return typeof fg === 'number' && pid !== undefined && Number.isInteger(pid) && pid > 0 && fg === pid
 }
 
 // Whether the job directory `path` with its state file text `stateText` is this session's: `path` is absolute and ends
@@ -41,11 +40,14 @@ export const jobOwns = (path: string, stateText: string, sessionId: string): boo
 }
 
 // `proc` as in ownership: true when the pane's foreground program is a `claude` client, false when it is another
-// program, undefined when the read names no foreground program (no `foreground`, or no string `argv0`).
+// program, undefined when the read names no foreground program (no `foreground`, no string `argv0`, or an `argv0`
+// whose basename is empty).
 export const runsClaude = (proc: Json): boolean | undefined => {
   const argv0 = field(foreground(proc), 'argv0')
   if (typeof argv0 !== 'string') return undefined
-  return argv0.split('/').pop() === 'claude'
+  const name = argv0.split('/').pop() ?? ''
+  if (name === '') return undefined
+  return name === 'claude'
 }
 
 // `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — not
@@ -99,10 +101,12 @@ export const soleViewer = (
   return found.length === 1 ? found[0] : undefined
 }
 
-// `handled` with fork `id` added, and whether `id` was new to it: a fork id already handled in this session opens
-// nothing again.
-export const firstSeen = (handled: readonly string[], id: string): { fresh: boolean; handled: readonly string[] } =>
-  handled.includes(id) ? { fresh: false, handled } : { fresh: true, handled: [...handled, id] }
+// `handled` with fork `id` recorded, once: a fork id is recorded only after its pane opened, and a recorded id opens
+// nothing again. The list it was given is left unchanged.
+export const withHandled = (handled: readonly string[] | undefined, id: string): readonly string[] => {
+  const list = handled ?? []
+  return list.includes(id) ? list : [...list, id]
+}
 
 // Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run: the
 // socket dial's own form (`dial unix …: connect: operation not permitted`), not any EPERM.
@@ -127,12 +131,11 @@ export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 // look. A session in another terminal or a `claude -p` run opens nothing this way.
 export const viewerAllowed = (c: Command, daemonRun: boolean) => daemonRun && (c.cmd === 'fork' || c.mode === 'foreground')
 
-// Where a pane opens, as facts the caller gathered: `own` is this session's own pane, with `focus` whether the user is
-// at it now; `viewer` the pane viewing a background session. Returns the rex argv ending in `tail`, or undefined when
-// there is nowhere to open it.
+// Where a pane opens, from the anchor the caller found: `own` is this session's own pane, with `focus` whether the user
+// is at it now; `viewer` the pane viewing a background session, which the caller supplies only where `viewerAllowed`
+// admits a search. Returns the rex argv ending in `tail`, or undefined when there is no anchor.
 // - /fork: beside the own pane, focused only when `focus`; else beside the viewer, focused.
-// - /branch never takes focus: typed at a terminal, beside the own pane, else beside the viewer; any other origin,
-//   beside the own pane only.
+// - /branch never takes focus: beside the own pane, else beside the viewer.
 export const place = (
   c: Command,
   a: { own?: { block: string; focus: boolean }; viewer?: string },
@@ -142,6 +145,6 @@ export const place = (
     if (a.own) return a.own.focus ? ['split', '-b', a.own.block, ...tail] : ['split', '-b', a.own.block, '--focus=false', ...tail]
     return a.viewer ? ['split', '-b', a.viewer, ...tail] : undefined
   }
-  const anchor = a.own?.block ?? (c.mode === 'foreground' ? a.viewer : undefined)
+  const anchor = a.own?.block ?? a.viewer
   return anchor ? ['split', '-b', anchor, '--focus=false', ...tail] : undefined
 }

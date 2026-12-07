@@ -16,7 +16,8 @@ no pane of its own. The mod counts a session as one only when its job directory
 names it: `CLAUDE_JOB_DIR` is `…/jobs/<8 hex>` and that directory's `state.json`
 has this session's id as `sessionId`. A `claude -p` or a tool shell started inside
 a background session inherits `CLAUDE_JOB_DIR` but is another session, so it does
-not count.
+not count. Once verified, the verdict stays with the process: a `/branch` moves
+the session to a new id that the job's `state.json` need not follow.
 
 ## Requirements
 
@@ -65,10 +66,10 @@ Two panes can serve as the anchor, one per kind of session:
 - **Its own pane**, for a session that is not a background session. A session
   started in a Rex pane has `REX_BLOCK` naming that pane. It is the anchor while
   that pane's foreground process is this Claude: the pid Rex reports for the
-  pane equals the engine's `CLAUDE_PID`. Any other foreground process (a wrapper,
-  a parent Claude, a shell) means the pane is not this session's, and nothing
-  opens. When `REX_BLOCK` is set but the check cannot be read (a failed process
-  read, no `CLAUDE_PID`), ownership is unknown, and nothing opens either.
+  pane equals the engine's `CLAUDE_PID`. Otherwise the pane is not this
+  session's, and nothing opens: another foreground process (a wrapper, a parent
+  Claude, a shell), or a check that cannot be read (a failed process read, no
+  `CLAUDE_PID`).
 - **The pane viewing it**, for a background session. A background session has no
   pane of its own: a `REX_BLOCK` it inherited from the pane its daemon was started
   in is never read. While Rex is the front app, the viewing pane is the focused
@@ -92,9 +93,12 @@ What opens:
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`. A fork id opens a pane once per
-  conversation: the ids already handled are kept in plugin state that lasts with
-  the conversation (`lasts: "transcript"`), so a resume or a fork of it brings
-  them back.
+  conversation: an id is recorded as handled once its pane opened (the split
+  exited 0), in plugin state that lasts with the conversation
+  (`lasts: "transcript"`), so a resume or a fork of it brings the record back. A
+  row that found nowhere to open, or whose split failed, stays unrecorded, so a
+  later replay of it may still open its pane. While a fork id's pane is being
+  opened, another row of the same id is skipped.
 - **After `/branch`:** a split with `--focus=false`, so focus stays where you
   typed. Beside its own pane; for a background session, beside the pane viewing
   it, but only when `/branch` was typed at a terminal (origin `composer`). From
@@ -131,10 +135,11 @@ account.
   but a hook above it that rewrites the row can. It also presumes that no other
   command prints a line in that format; if one does, a `claude attach` pane opens
   for it.
-- A replayed confirmation line opens nothing for a fork id this conversation
-  already handled. The row carries no timestamp the mod can read, so the guard is
-  the id alone: `/clear` starts without the kept ids, and a line replayed after it
-  could still open a pane for a stale fork.
+- A replayed confirmation line opens nothing for a fork id whose pane already
+  opened in this conversation. The row carries no timestamp the mod can read, so
+  the guard is the id alone: `/clear` starts without the kept ids, and a line
+  replayed after it could still open a pane for a stale fork; so could a replay of
+  a fork whose pane never opened.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be

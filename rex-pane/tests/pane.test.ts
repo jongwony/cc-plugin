@@ -94,6 +94,10 @@ test('paneCommand: claude runs through the fixed HOLD script in an interactive s
   expect(paneCommand(['attach', '37473ad2'], undefined)).toEqual([
     'env', '-u', 'ENV', '-u', 'CLAUDE_CONFIG_DIR', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2',
   ])
+  // An explicitly empty value is a set value, carried as such: only undefined unsets it.
+  expect(paneCommand(['attach', '37473ad2'], '')).toEqual([
+    'env', '-u', 'ENV', 'CLAUDE_CONFIG_DIR=', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2',
+  ])
   // The script names no id: every id reaches claude as an argument, never as shell text.
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
@@ -101,7 +105,7 @@ test('paneCommand: claude runs through the fixed HOLD script in an interactive s
   // A claude stopped by Ctrl-Z (status 128 + a stop signal) is resumed, with no `jobs` option dash rejects, and only a
   // quick run or a non-signal failure holds the pane.
   expect(HOLD.includes('jobs')).toBe(false)
-  expect(HOLD.includes('[ "$c" -ge 145 ] && [ "$c" -le 150 ]')).toBe(true)
+  expect(HOLD.includes('[ "$c" -ge 145 ] && [ "$c" -le 150 ] && [ "$n" -lt 3 ]')).toBe(true)
   expect(HOLD.includes('fg >/dev/null 2>&1')).toBe(true)
   expect(HOLD.includes('[ "$e" -le 3 ]')).toBe(true)
   expect(HOLD.includes('[ "$c" -lt 128 ]')).toBe(true)
@@ -199,14 +203,15 @@ test('socketBlocked: names a sandbox refusing the rex socket, and nothing else',
   // An EPERM that is not the socket dial (a cwd the pane cannot enter) is not a sandbox on the socket.
   expect(socketBlocked('Error: chdir /private/x: operation not permitted')).toBe(false)
   expect(socketBlocked('operation not permitted')).toBe(false)
+  // A TCP dial (an inherited REX_SERVER) is not the sandboxed rex socket.
+  expect(socketBlocked('Error: dial tcp 100.64.0.2:7777: connect: operation not permitted')).toBe(false)
+  expect(socketBlocked('Error: connect: operation not permitted')).toBe(false)
   expect(socketBlocked('')).toBe(false)
 })
 
-test('forkRowCandidate: only a main-loop local_command row from the command door', () => {
-  const row = { door: 'command', message: { type: 'system', name: 'local_command' } }
+test('forkRowCandidate: only a main-loop system local_command row (the door is the registration matcher)', () => {
+  const row = { message: { type: 'system', name: 'local_command' } }
   expect(forkRowCandidate(row)).toBe(true)
-  for (const door of ['compaction', 'notice', 'note', 'prompt', 'response'])
-    expect(forkRowCandidate({ ...row, door })).toBe(false)
   expect(forkRowCandidate({ ...row, agentId: 'a1' })).toBe(false)
   expect(forkRowCandidate({ ...row, message: { type: 'user', name: 'local_command' } })).toBe(false)
   expect(forkRowCandidate({ ...row, message: { type: 'system', name: 'other' } })).toBe(false)

@@ -111,7 +111,7 @@ export const soleViewer = (
 
 // Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run: the
 // socket dial's own form (`dial unix …: connect: operation not permitted`), not any EPERM.
-export const socketBlocked = (stderr: string) => /connect: operation not permitted/i.test(stderr)
+export const socketBlocked = (stderr: string) => /dial unix [^\n]*: connect: operation not permitted/i.test(stderr)
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
@@ -124,13 +124,10 @@ export const NO_LSAPPINFO = 'no-lsappinfo'
 export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
   text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
 
-// Whether a stored row may be /fork's confirmation: a main-loop (no agentId) system `local_command` row that came in by
-// the `command` door. The row's text is forkId's to read.
-export const forkRowCandidate = (row: {
-  door: string
-  agentId?: string
-  message: { type: string; name?: string }
-}) => row.door === 'command' && !row.agentId && row.message.type === 'system' && row.message.name === 'local_command'
+// Whether a stored row may be /fork's confirmation: a main-loop (no agentId) system `local_command` row. The door
+// (`command`) is the hook registration's matcher alone. The row's text is forkId's to read.
+export const forkRowCandidate = (row: { agentId?: string; message: { type: string; name?: string } }) =>
+  !row.agentId && row.message.type === 'system' && row.message.name === 'local_command'
 
 // Which command a pane is for: /fork, or /branch with the mode its origin gave.
 export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
@@ -146,22 +143,24 @@ export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'for
 //   A stop reads as status 128 + a stop signal (145–150 covers SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU on macOS and
 //   Linux; none of those signals kills, so no exit by signal lands there). The status is the test because dash runs
 //   `$(jobs)` in a subshell that sees no job and rejects `jobs -s`; an `fg` that finds no job fails and ends the loop.
+//   At most 3 `fg` attempts: a claude that keeps stopping (one that cannot get the terminal) ends at the hold prompt
+//   rather than spinning.
 // - The pane is held open, showing the exit, when the run was quick (whole seconds elapsed ≤ 3, which covers every run
 //   under 3 s despite rounding) or claude failed (0 < status < 128); a longer run ending 0 or by a signal closes it.
 // Fixed text: the claude arguments arrive as positional parameters, never interpolated.
 export const HOLD =
-  'set -m; s=$(date +%s); claude "$@"; c=$?; while [ "$c" -ge 145 ] && [ "$c" -le 150 ]; do fg >/dev/null 2>&1; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+  'set -m; s=$(date +%s); claude "$@"; c=$?; n=0; while [ "$c" -ge 145 ] && [ "$c" -le 150 ] && [ "$n" -lt 3 ]; do n=$((n + 1)); fg >/dev/null 2>&1; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD, in an interactive sh (`-i`; ENV unset, so it
 // reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever). The
 // session's account is set by `env` after the login shell's environment, so a value the login shell exports cannot
-// move `claude` to another account: `configDir` set → `CLAUDE_CONFIG_DIR=<value>` as one env argument (not shell
-// text); unset → `-u CLAUDE_CONFIG_DIR`.
+// move `claude` to another account: `configDir` set (an empty value included) → `CLAUDE_CONFIG_DIR=<value>` as one env
+// argument (not shell text); undefined → `-u CLAUDE_CONFIG_DIR`.
 export const paneCommand = (args: readonly string[], configDir: string | undefined): string[] => [
   'env',
   '-u',
   'ENV',
-  ...(configDir ? [`CLAUDE_CONFIG_DIR=${configDir}`] : ['-u', 'CLAUDE_CONFIG_DIR']),
+  ...(configDir === undefined ? ['-u', 'CLAUDE_CONFIG_DIR'] : [`CLAUDE_CONFIG_DIR=${configDir}`]),
   'sh',
   '-i',
   '-c',

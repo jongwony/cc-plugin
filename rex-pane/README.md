@@ -175,8 +175,10 @@ has no shell to suspend to: the script resumes it at once, in `dash` as in `bash
 - The pane wrapper reads an exit status in the stop-signal range as a stopped
   `claude` and tries to resume it. When `claude` itself exited with such a status
   there is nothing to resume: the shell's `fg` failure status replaces it, and the
-  pane is held showing that status. A `claude` that exits with any other status of
-  128 or more after a long run closes its pane as a signal exit.
+  pane is held showing that status. A `claude` that keeps stopping is resumed at
+  most three times, then the pane is held showing the stop status. A `claude` that
+  exits with any other status of 128 or more after a long run closes its pane as a
+  signal exit.
 - The wrapper is an interactive shell, so it may print a job notice (for one,
   `Stopped` after Ctrl-Z in a `claude --resume` pane, or `exit`) before `claude`
   redraws over it.
@@ -186,6 +188,10 @@ has no shell to suspend to: the script resumes it at once, in `dash` as in `bash
 - The background-session case opens nothing while any Rex session the app is
   attached to has an active window whose focused block cannot be read as a
   terminal process: an empty window, or a non-terminal block.
+- The background-session case also gives up when more than one Rex session the
+  Mac app is attached to — on screen or not — has a focused `claude` pane in its
+  active window: the mod cannot tell which of them views this session. The search
+  reads the sessions one after another, each read giving up after 2 seconds.
 - The pane viewing a background session must run `claude` directly: a wrapper
   there (`caffeinate -i claude attach …`) is not recognised, nor is a viewing pane
   whose foreground program is not named `claude` (an npm-installed Claude runs as

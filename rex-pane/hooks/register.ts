@@ -70,8 +70,12 @@ const rexJson = async ($: EngineInterface, args: readonly string[], server: Serv
 
 const sh = async ($: EngineInterface, script: string) => (await $.process.run(['/bin/sh', '-c', script], { cwd: '/' })).stdout
 
+// Discovery reads (process, layout, clients) give up after 2 s each, so a slow server cannot stretch a search over
+// several sessions; the split itself keeps rex's default.
+const PROBE = '--timeout=2s'
+
 const processOf = ($: EngineInterface, block: string, server: Server = 'inherited') =>
-  rexJson($, ['block', 'call', '-b', block, 'process'], server)
+  rexJson($, [PROBE, 'block', 'call', '-b', block, 'process'], server)
 
 // This Claude's pid as the engine names it (CLAUDE_PID); undefined when the engine cannot give it.
 const claudePid = async ($: EngineInterface) => {
@@ -121,7 +125,7 @@ const ownFocus = async ($: EngineInterface, block: string) => {
   try {
     return (
       frontApp(await front($)) !== 'other' &&
-      focusedBlock(await rexJson($, ['session', 'inspect', block, '--json'])) === block
+      focusedBlock(await rexJson($, [PROBE, 'session', 'inspect', block, '--json'])) === block
     )
   } catch {
     return false
@@ -132,12 +136,12 @@ const ownFocus = async ($: EngineInterface, block: string) => {
 // attached to, read from this machine's default Rex server: the pane a daemon-run session's command was typed in.
 const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
-  const clients = await rexJson($, ['client', 'ls', '--json'], 'local')
+  const clients = await rexJson($, [PROBE, 'client', 'ls', '--json'], 'local')
   if (clients === undefined) return undefined
   const sessions = appSessionIds(clients)
   const reads: { block: string | undefined; proc: unknown }[] = []
   for (const session of sessions) {
-    const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json'], 'local'))
+    const block = focusedBlock(await rexJson($, [PROBE, 'session', 'inspect', session, '--json'], 'local'))
     if (block === undefined) return undefined
     reads.push({ block, proc: await processOf($, block, 'local') })
   }
@@ -148,7 +152,8 @@ const viewerPane = async ($: EngineInterface) => {
 // anchor found here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own
 // pane, and searches for the pane viewing it where `viewerAllowed` admits the command, on the local server. Any other
 // session splits beside its own pane only. Every pane starts in `cwd` and runs claude through `paneCommand`, on this
-// session's account: its CLAUDE_CONFIG_DIR passed as an env argument when set, unset in the pane when not.
+// session's account: its CLAUDE_CONFIG_DIR passed as an env argument when set (empty included), unset in the pane when
+// the session has none.
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -156,7 +161,7 @@ const placement = async (
   cwd: string,
   argv: readonly string[],
 ): Promise<{ args: string[]; server: Server } | undefined> => {
-  const configDir = (await $.env.get('CLAUDE_CONFIG_DIR')) || undefined
+  const configDir = await $.env.get('CLAUDE_CONFIG_DIR')
   const tail = ['-c', cwd, '--json', '--', ...paneCommand(argv, configDir)]
   if (daemon) {
     if (!viewerAllowed(c)) return undefined

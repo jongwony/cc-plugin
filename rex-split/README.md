@@ -24,8 +24,8 @@ The original conversation always ends up on the left:
 
 ## Install
 
-The marketplace's install-all script leaves this plugin out, since it drives a
-macOS-only facility. Install it deliberately:
+The marketplace's install-all script leaves this plugin out, since it needs the
+Rex terminal. Install it deliberately:
 
 ```bash
 claude plugin marketplace add jongwony/cc-plugin   # or, with it added already:
@@ -57,9 +57,9 @@ Then `/reload-plugins` in a running session.
   naming the new pane once it exists. No `rex` call starts a stopped Rex server.
 
 `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
-Code that prints it differently opens no pane. The mod reads that row as `/fork`
-produced it, before other plugins' hooks on the stored row may rewrite it. It
-also presumes that no other command in the session prints a line in that format;
+Code that prints it differently opens no pane. The mod reads the row as it
+reaches this mod's hook; another plugin's hook that runs earlier and rewrites
+it changes what the mod sees. It also presumes that no other command in the session prints a line in that format;
 if one does, a `claude attach` pane opens for it. After `/cd` or a worktree move,
 `/branch`'s left pane can show Claude's own hint, `cd … && claude --resume …`;
 follow it there.
@@ -86,8 +86,9 @@ follow it there.
 - The new pane runs the `claude` on its shell's `PATH` (through `env`, so not a
   shell alias or function), with default options and without the variables the
   session was launched with other than its account: flags, provider or base-URL
-  variables are not reproduced. With a relative `CLAUDE_CONFIG_DIR`, which the
-  new pane could resolve against another directory, nothing opens.
+  variables are not reproduced. With a `CLAUDE_CONFIG_DIR` that does not start
+  with `/` (relative, or a literal `~/…`), which the new pane could resolve
+  differently, nothing opens.
 - Claude started through a wrapper that does not exec it (a version-manager
   shim, a script without `exec`) is not its pane's foreground process, and then
   nothing opens.

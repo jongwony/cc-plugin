@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, and today's calendar — in the user's language",
-  "version": "0.18.6",
+  "version": "0.18.7",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -18,7 +18,7 @@
     "session_link": {
       "type": "string",
       "title": "Session link prefix",
-      "description": "Address that a session mention on the brief's page links to on a desktop, with the full session id appended, e.g. http://127.0.0.1:8738/#/open/ for aiward's fleet page; leave empty to show session mentions as text",
+      "description": "Address that a Claude Code session's source link on the brief's page opens on a desktop, with the full session id appended, e.g. http://127.0.0.1:8738/#/open/ for aiward's fleet page; leave empty to show those links as text",
       "required": false
     }
   },

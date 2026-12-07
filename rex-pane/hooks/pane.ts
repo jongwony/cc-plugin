@@ -135,14 +135,12 @@ export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'for
 // The script a new pane runs `claude` through. Its claude arguments arrive as positional parameters, never as text in
 // the script. Contract:
 // - claude runs in its own process group, the pane's foreground one (`set -m`).
-// - A claude stopped by Ctrl-Z is resumed (`fg`); a stop reads as status 145–150. A stop that comes back within a
-//   second of its resume counts toward a run of instant re-stops; a resumed run of 2 s or more resets that count.
-//   After 3 instant re-stops in a row it stops resuming and holds the pane.
-// - The pane is held open, showing `claude <args> exited <status>` and waiting for Enter, when resuming gave up, when
-//   the whole run took 3 whole seconds or less, or when claude failed (0 < status < 128). Otherwise it closes.
+// - A claude stopped by Ctrl-Z is resumed (`fg`), every time; a stop reads as status 145–150.
+// - The pane is held open, showing `claude <args> exited <status>` and waiting for Enter, when the whole run took 3
+//   whole seconds or less, or when claude failed (0 < status < 128). Otherwise it closes.
 // - It exits with claude's last status.
 export const HOLD =
-  'set -m; r() { t=$(date +%s); fg >/dev/null 2>&1; c=$?; if [ $(( $(date +%s) - t )) -ge 2 ]; then n=0; else n=$((n + 1)); fi; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then if [ "$n" -ge 3 ]; then h=1; else r; fi; fi; }; s=$(date +%s); n=0; h=0; claude "$@"; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; e=$(( $(date +%s) - s )); if [ "$h" -eq 1 ] || [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$*" "$c"; read -r _; fi; exit "$c"'
+  'set -m; r() { fg >/dev/null 2>&1; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; }; s=$(date +%s); claude "$@"; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$*" "$c"; read -r _; fi; exit "$c"'
 
 // The argv a new pane runs for `claude <args…>`: `claude` through HOLD in an interactive sh (`-i`) that reads no
 // startup file (ENV unset). `env` sets the session's account after the login shell's environment: `configDir` set (an

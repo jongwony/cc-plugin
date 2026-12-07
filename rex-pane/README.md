@@ -137,8 +137,7 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
 - Ctrl-Z in a `claude attach` pane detaches. Right after the pane opened, the pane
   then waits for Enter; after a while, it closes.
 - Ctrl-Z in a `claude --resume` pane has no shell to return to, so `claude` comes
-  straight back, however many times you press it. Only a `claude` that stops again
-  the instant it is resumed, over and over, ends with the pane held open.
+  straight back, however many times you press it.
 
 ## How it finds the session
 
@@ -165,9 +164,9 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
   another `claude` pane.
 - A `/fork` that a background session runs without it being typed there (a peer
   session, Remote Control, a schedule) opens beside the focused `claude` pane and
-  takes focus, by choi's decision that a `/fork` pane takes focus ("fork 포커스는
-  pane 생성쪽"): its confirmation line carries no submitter, so the mod cannot tell
-  it from a typed one, and the focused `claude` pane may not be where it came from.
+  takes focus, as every `/fork` pane there does: its confirmation line carries no
+  submitter, so the mod cannot tell it from a typed one, and the focused `claude`
+  pane may not be where it came from.
 - "You are at the pane" is read from Rex's session state: Rex keeps the active
   window and the focused block per session, not per device or per Mac window. The
   reading cannot tell which Rex window on this Mac you are in, nor whether the
@@ -214,3 +213,15 @@ in an interactive `sh` that reads no startup file. What you see in the pane:
 - With agent view disabled (`CLAUDE_CODE_DISABLE_AGENT_VIEW`), `/fork` runs a
   subagent instead of a background session and prints no such line, so no pane
   opens.
+
+## Development
+
+`claude plugin test rex-pane` runs the pure helpers in `hooks/pane.ts`. A test there
+runs no process, so the pane wrapper (`HOLD` in `hooks/pane.ts`) is checked by
+running it:
+
+- `sh -n` and `dash -n` on the script text parse it.
+- Under a pty (`script -q /dev/null env -u ENV sh -i -c "$HOLD" sh <args>`), with a
+  stub `claude` first on `PATH`: a quick exit and a failing exit hold the pane, a
+  long normal run closes it, and repeated stops are each resumed, the run ending
+  with the stub's own status.

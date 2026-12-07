@@ -98,20 +98,11 @@ test('paneCommand: claude runs through the fixed HOLD script in an interactive s
   expect(paneCommand(['attach', '37473ad2'], '')).toEqual([
     'env', '-u', 'ENV', 'CLAUDE_CONFIG_DIR=', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2',
   ])
-  // The script names no id: every id reaches claude as an argument, never as shell text.
+  // The script names no id: every id reaches claude as an argument, never as shell text. Its behaviour is checked by
+  // running it (README, Development), since a test here runs no process.
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
   expect(HOLD.startsWith('set -m;')).toBe(true)
-  // A stopped claude is resumed outside any `while` loop (bash ends a loop when a job stops inside it), by a recursive
-  // function; three instant re-stops in a row hold the pane; the hold message names every claude argument.
-  expect(HOLD.includes('jobs')).toBe(false)
-  expect(HOLD.includes('while')).toBe(false)
-  expect(HOLD.includes('r() {')).toBe(true)
-  expect(HOLD.includes('fg >/dev/null 2>&1')).toBe(true)
-  expect(HOLD.includes('[ "$n" -ge 3 ]; then h=1')).toBe(true)
-  expect(HOLD.includes('[ "$h" -eq 1 ] || [ "$e" -le 3 ]')).toBe(true)
-  expect(HOLD.includes('[ "$c" -lt 128 ]')).toBe(true)
-  expect(HOLD.includes('"$*" "$c"')).toBe(true)
 })
 
 const layout = {

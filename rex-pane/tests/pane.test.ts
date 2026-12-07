@@ -3,12 +3,15 @@ import {
   appSessionIds,
   focusedBlock,
   frontApp,
+  HOLD,
   isRexFront,
-  jobOwns,
+  jobIdOf,
   mode,
   NO_LSAPPINFO,
   ownership,
+  paneCommand,
   place,
+  registryDaemon,
   runsClaude,
   socketBlocked,
   soleViewer,
@@ -48,22 +51,38 @@ test('ownership: a read that cannot show the pane is this session’s is not its
   expect(ownership(proc(5315, 'claude'), 0)).toBe(false)
 })
 
-test('jobOwns: a job directory is this session’s only when its path is a job dir and its state names the session', () => {
-  const sid = '04afd162-5869-4311-a214-82882d301d42'
-  const state = JSON.stringify({ state: 'running', sessionId: sid, cwd: '/w' })
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162', state, sid)).toBe(true)
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162/', state, sid)).toBe(true)
-  // A `claude -p` or tool shell inside the job inherits CLAUDE_JOB_DIR but is another session.
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162', state, 'ffffffff-0000-0000-0000-000000000000')).toBe(false)
-  // Not a job directory: relative, wrong parent, not 8 lowercase hex.
-  expect(jobOwns('jobs/04afd162', state, sid)).toBe(false)
-  expect(jobOwns('/Users/u/.claude/tmp/04afd162', state, sid)).toBe(false)
-  expect(jobOwns('/Users/u/.claude/jobs/04AFD162', state, sid)).toBe(false)
-  expect(jobOwns('/Users/u/.claude/jobs/04afd16', state, sid)).toBe(false)
-  // A state that does not parse or names no session.
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162', '{', sid)).toBe(false)
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162', JSON.stringify({ state: 'running' }), sid)).toBe(false)
-  expect(jobOwns('/Users/u/.claude/jobs/04afd162', JSON.stringify({ sessionId: '' }), '')).toBe(false)
+test('jobIdOf: the job id of an absolute …/jobs/<8 lowercase hex> path, else undefined', () => {
+  expect(jobIdOf('/Users/u/.claude/jobs/04afd162')).toBe('04afd162')
+  expect(jobIdOf('/Users/u/.claude/jobs/04afd162/')).toBe('04afd162')
+  expect(jobIdOf('jobs/04afd162')).toBe(undefined)
+  expect(jobIdOf('/Users/u/.claude/tmp/04afd162')).toBe(undefined)
+  expect(jobIdOf('/Users/u/.claude/jobs/04AFD162')).toBe(undefined)
+  expect(jobIdOf('/Users/u/.claude/jobs/04afd16')).toBe(undefined)
+})
+
+test('registryDaemon: a daemon-run process by its own registry entry (pid, kind bg, the job CLAUDE_JOB_DIR names)', () => {
+  // Shape measured on a Stint: ~/.claude/sessions/24130.json.
+  const entry = (o: Record<string, unknown>) =>
+    JSON.stringify({ pid: 24130, sessionId: '04afd162-5869-4311-a214-82882d301d42', kind: 'bg', jobId: '04afd162', ...o })
+  const dir = '/Users/u/.claude/jobs/04afd162'
+  expect(registryDaemon(entry({}), 24130, dir)).toBe(true)
+  // The conversation id does not enter: a /branch that moved it leaves the verdict unchanged.
+  expect(registryDaemon(entry({ sessionId: 'ffffffff-0000-0000-0000-000000000000' }), 24130, dir)).toBe(true)
+  // An interactive session's entry, another job, another process, a bad path, a bad entry.
+  expect(registryDaemon(entry({ kind: 'interactive' }), 24130, dir)).toBe(false)
+  expect(registryDaemon(entry({ jobId: 'deadbeef' }), 24130, dir)).toBe(false)
+  expect(registryDaemon(entry({}), 99999, dir)).toBe(false)
+  expect(registryDaemon(entry({}), 24130, '/Users/u/.claude/tmp/04afd162')).toBe(false)
+  expect(registryDaemon('{', 24130, dir)).toBe(false)
+  expect(registryDaemon(JSON.stringify({ kind: 'bg', jobId: '04afd162' }), 24130, dir)).toBe(false)
+})
+
+test('paneCommand: claude runs through the fixed HOLD script, its arguments as positional parameters', () => {
+  expect(paneCommand(['attach', '37473ad2'])).toEqual(['sh', '-c', HOLD, 'sh', 'attach', '37473ad2'])
+  expect(paneCommand(['--resume', 'x'])).toEqual(['sh', '-c', HOLD, 'sh', '--resume', 'x'])
+  // The script names no id: every id reaches claude as an argument, never as shell text.
+  expect(HOLD.includes('37473ad2')).toBe(false)
+  expect(HOLD.includes('claude "$@"')).toBe(true)
 })
 
 const layout = {
@@ -189,15 +208,11 @@ test('socketBlocked: names a sandbox refusing the rex socket, and nothing else',
   expect(socketBlocked('')).toBe(false)
 })
 
-test('viewerAllowed: only a daemon-run session looks for its viewer, for /fork and a typed /branch', () => {
-  const fork = { cmd: 'fork' } as const
-  const typed = { cmd: 'branch', mode: 'foreground' } as const
-  const other = { cmd: 'branch', mode: 'background' } as const
-  expect(viewerAllowed(fork, true)).toBe(true)
-  expect(viewerAllowed(typed, true)).toBe(true)
-  expect(viewerAllowed(other, true)).toBe(false)
-  // A session in another terminal or a `claude -p` run (no job directory naming it) never looks.
-  for (const c of [fork, typed, other]) expect(viewerAllowed(c, false)).toBe(false)
+test('viewerAllowed: by the command alone — /fork and a typed /branch', () => {
+  // Which sessions search for a viewer at all (daemon-run ones) is the caller's.
+  expect(viewerAllowed({ cmd: 'fork' })).toBe(true)
+  expect(viewerAllowed({ cmd: 'branch', mode: 'foreground' })).toBe(true)
+  expect(viewerAllowed({ cmd: 'branch', mode: 'background' })).toBe(false)
 })
 
 test('soleViewer: exactly one focused claude pane, and any failed read leaves it undefined', () => {

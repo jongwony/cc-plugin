@@ -5,11 +5,12 @@ import {
   focusedBlock,
   frontApp,
   isRexFront,
-  jobOwns,
   mode,
   NO_LSAPPINFO,
   ownership,
+  paneCommand,
   place,
+  registryDaemon,
   socketBlocked,
   soleViewer,
   viewerAllowed,
@@ -20,7 +21,6 @@ import type { HandledForks } from '../types'
 
 const handledForks = atom({ plugin: 'rex-pane', key: 'handledForks' } as const, [] as HandledForks)
 const sandboxToasted = atom({ plugin: 'rex-pane', key: 'sandboxToasted' } as const, false)
-const daemonVerified = atom({ plugin: 'rex-pane', key: 'daemonRun' } as const, false)
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
@@ -94,30 +94,20 @@ const ownPane = async ($: EngineInterface): Promise<string | undefined> => {
   return ownership(await processOf($, own), pid) ? own : undefined
 }
 
-// Whether this process is a session the Claude daemon runs: its CLAUDE_JOB_DIR names it (`jobOwns`). Such a session has
-// no pane of its own; a `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is not the job's session.
-// A true verdict belongs to the process, so it is kept (module memory, and plugin state across a reload): a /branch
-// moves the session to a new id that the job's state may not follow. A false verdict is not kept.
-let daemonKnown = false
-const daemonRun = async ($: EngineInterface, sessionId: string) => {
-  if (daemonKnown) return true
-  try {
-    if (await read($, daemonVerified)) return (daemonKnown = true)
-  } catch {}
+// Whether this process is a session the Claude daemon runs, from its session registry entry
+// (`<CLAUDE_CONFIG_DIR or ~/.claude>/sessions/<CLAUDE_PID>.json`, as `registryDaemon` reads it). Such a session has no
+// pane of its own. False when any of it cannot be read.
+const daemonRun = async ($: EngineInterface) => {
   const dir = await $.env.get('CLAUDE_JOB_DIR')
   if (!dir) return false
-  let owns = false
+  const pid = await claudePid($)
+  if (pid === undefined) return false
+  const config = (await $.env.get('CLAUDE_CONFIG_DIR')) || `${await $.env.get('HOME')}/.claude`
   try {
-    owns = jobOwns(dir, await $.fs.read(`${dir.replace(/\/+$/, '')}/state.json`), sessionId)
+    return registryDaemon(await $.fs.read(`${config.replace(/\/+$/, '')}/sessions/${pid}.json`), pid, dir)
   } catch {
     return false
   }
-  if (!owns) return false
-  daemonKnown = true
-  try {
-    await update($, daemonVerified, () => true)
-  } catch {}
-  return true
 }
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
@@ -154,10 +144,11 @@ const viewerPane = async ($: EngineInterface) => {
   return soleViewer(sessions, reads)
 }
 
-// The rex arguments that open `argv` for `c`, and the server the split goes to, as `place` decides from the anchor found
-// here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own pane, and
-// searches for the pane viewing it where `viewerAllowed` admits, on the local server. Any other session splits beside
-// its own pane only. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
+// The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to, as `place` decides from the
+// anchor found here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own
+// pane, and searches for the pane viewing it where `viewerAllowed` admits the command, on the local server. Any other
+// session splits beside its own pane only. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent
+// there when unset here) and runs claude through `paneCommand`.
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -165,9 +156,9 @@ const placement = async (
   cwd: string,
   argv: readonly string[],
 ): Promise<{ args: string[]; server: Server } | undefined> => {
-  const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
+  const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...paneCommand(argv)]
   if (daemon) {
-    if (!viewerAllowed(c, true)) return undefined
+    if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)
     if (viewer === undefined) return undefined
     const args = place(c, { viewer }, tail)
@@ -209,24 +200,32 @@ const launch = ($: EngineInterface, work: Promise<unknown>) => {
   } catch {}
 }
 
-// Whether fork `id` was already handled in this conversation (its pane opened).
-const handled = async ($: EngineInterface, id: string) => {
+// Fork ids whose pane opened in this process. Consulted before the kept record, and written even when keeping it fails.
+const opened = new Set<string>()
+
+// Whether fork `id` was already handled in this conversation (its pane opened): true, false, or undefined when the kept
+// record cannot be read — the caller then opens nothing this time.
+const handled = async ($: EngineInterface, id: string): Promise<boolean | undefined> => {
+  if (opened.has(id)) return true
   try {
     return (await read($, handledForks)).includes(id)
   } catch {
-    return false
+    return undefined
   }
 }
 
-// Records fork `id` as handled, kept with the conversation so a resume or a fork of it brings the record back.
+// Records fork `id` as handled: in this process at once, and kept with the conversation so a resume or a fork of it
+// brings the record back; a failed write of the kept record leaves the process record standing.
 const markHandled = async ($: EngineInterface, id: string) => {
+  opened.add(id)
   try {
     await update($, handledForks, list => withHandled(list, id), { lasts: 'transcript' })
   } catch {}
 }
 
 export const register: Register = on => {
-  // Fork ids whose pane this module is opening now: a second row of the same id meanwhile is skipped.
+  // Fork ids whose pane this module is opening now, reserved before any await: a second row of the same id meanwhile is
+  // skipped.
   const inFlight = new Set<string>()
 
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
@@ -236,12 +235,13 @@ export const register: Register = on => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
-    if (id && !inFlight.has(id) && !(await handled($, id))) {
+    if (id && !inFlight.has(id)) {
       inFlight.add(id)
       const work = (async () => {
         try {
-          const daemon = await daemonRun($, await $.session.id())
-          if (await open($, { cmd: 'fork' }, daemon, await $.session.root(), ['claude', 'attach', id])) await markHandled($, id)
+          if ((await handled($, id)) !== false) return
+          const daemon = await daemonRun($)
+          if (await open($, { cmd: 'fork' }, daemon, await $.session.root(), ['attach', id])) await markHandled($, id)
         } catch {
         } finally {
           inFlight.delete(id)
@@ -253,14 +253,21 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   // Once /branch has moved this process onto the branch, opens a pane resuming the original session from the
-  // session root, without taking focus. Whether the session is daemon-run is read before /branch changes its id.
+  // session root, without taking focus.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
     const c: Command = { cmd: 'branch', mode: mode(e.origin) }
     const root = await $.session.root()
     const before = await $.session.id()
-    const daemon = await daemonRun($, before)
     const ran = await next(e)
-    if ((await $.session.id()) !== before) launch($, open($, c, daemon, root, ['claude', '--resume', before]))
+    if ((await $.session.id()) !== before)
+      launch(
+        $,
+        (async () => {
+          try {
+            await open($, c, await daemonRun($), root, ['--resume', before])
+          } catch {}
+        })(),
+      )
     return ran
   }).catch(($, e, next) => next(e))
 }

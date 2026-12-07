@@ -12,12 +12,13 @@ unchanged, and nothing extra is added to the conversation.
 
 A **background session** below is a session the Claude daemon runs (started by
 `/fork` or `--bg`) and you view through `claude agents` or `claude attach`. It has
-no pane of its own. The mod counts a session as one only when its job directory
-names it: `CLAUDE_JOB_DIR` is `…/jobs/<8 hex>` and that directory's `state.json`
-has this session's id as `sessionId`. A `claude -p` or a tool shell started inside
-a background session inherits `CLAUDE_JOB_DIR` but is another session, so it does
-not count. Once verified, the verdict stays with the process: a `/branch` moves
-the session to a new id that the job's `state.json` need not follow.
+no pane of its own. The mod counts a session as one only when its own session
+registry entry says so: `<CLAUDE_CONFIG_DIR or ~/.claude>/sessions/<CLAUDE_PID>.json`
+names this process, has kind `bg`, and has the job id `CLAUDE_JOB_DIR` names
+(`…/jobs/<8 hex>`). The entry is keyed by process, so a `/branch` that moves the
+conversation to a new id does not change it. A `claude -p` or a tool shell started
+inside a background session inherits `CLAUDE_JOB_DIR` but is another process, so it
+does not count.
 
 ## Requirements
 
@@ -36,8 +37,8 @@ the session to a new id that the job's `state.json` need not follow.
   viewing a background session, which needs it, and the focus check beside a
   session's own pane, which is skipped without it. Otherwise a session running in
   its own pane needs only Rex.
-- The engine's `CLAUDE_PID` (from `$.process.hookEnv()`): without it a session's
-  own pane cannot be told, and nothing opens.
+- The engine's `CLAUDE_PID` (from `$.process.hookEnv()`): without it neither a
+  session's own pane nor its registry entry can be told, and nothing opens.
 
 ## Install
 
@@ -94,17 +95,17 @@ What opens:
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`. A fork id opens a pane once per
   conversation: an id is recorded as handled once its pane opened (the split
-  exited 0), in plugin state that lasts with the conversation
+  exited 0), in the process and in plugin state that lasts with the conversation
   (`lasts: "transcript"`), so a resume or a fork of it brings the record back. A
   row that found nowhere to open, or whose split failed, stays unrecorded, so a
-  later replay of it may still open its pane. While a fork id's pane is being
-  opened, another row of the same id is skipped.
+  later replay of it may still open its pane; so does a row met while the kept
+  record cannot be read, which opens nothing then. From the moment a row is seen
+  until its pane opens or fails, another row of the same id is skipped.
 - **After `/branch`:** a split with `--focus=false`, so focus stays where you
   typed. Beside its own pane; for a background session, beside the pane viewing
   it, but only when `/branch` was typed at a terminal (origin `composer`). From
   anywhere else (Remote Control, a peer session, a schedule, the SDK), a
-  background session opens nothing. Whether a session is a background session is
-  read before `/branch` moves it to a new id.
+  background session opens nothing.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` shows as a toast. Where a sandbox around the mod's
   `process.run` calls blocks the Rex socket (`connect: operation not permitted`),
@@ -114,7 +115,10 @@ What opens:
 The new pane starts in the session's project root, in Rex's login-shell
 environment, with the session's `CLAUDE_CONFIG_DIR` copied in (absent there when
 the session has none), so `claude attach` and `claude --resume` look in the same
-account.
+account. It runs `claude` through a short `sh` script: Rex closes a pane as soon
+as its command exits, whatever the exit status, so when `claude` fails or exits
+within 3 seconds the script keeps the pane, shows the exit, and waits for Enter.
+A session that ran and ended normally closes its pane.
 
 ## How it finds the session
 
@@ -157,8 +161,8 @@ account.
   `npx claude`, `uv run … claude`) is not recognised in its own pane: the pane's
   foreground process is the wrapper, not this Claude, so nothing opens there.
 - After `/cd` or a worktree move, `/branch`'s pane runs from the moved session
-  root and can show Claude's own hint, `cd … && claude --resume …`; follow it
-  there.
+  root and can show Claude's own hint, `cd … && claude --resume …`; the pane stays
+  open on it (Enter closes it), so follow it in a pane of your own.
 - New panes run `claude` with default options; flags the original session was
   launched with are not reproduced. Of the launch environment only
   `CLAUDE_CONFIG_DIR` is carried; provider or base-URL variables are not.

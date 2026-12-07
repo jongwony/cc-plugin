@@ -21,22 +21,30 @@ export const ownership = (proc: Json, pid: number | undefined): boolean => {
   return typeof fg === 'number' && pid !== undefined && Number.isInteger(pid) && pid > 0 && fg === pid
 }
 
-// Whether the job directory `path` with its state file text `stateText` is this session's: `path` is absolute and ends
-// in `jobs/<8 lowercase hex>`, and the state names `sessionId`. Only a session the Claude daemon runs has one; a
-// `claude -p` or tool shell started inside it inherits CLAUDE_JOB_DIR but is another session.
-export const jobOwns = (path: string, stateText: string, sessionId: string): boolean => {
-  const trimmed = path.replace(/\/+$/, '')
+// The job id `jobDir` names: its last segment when it is an absolute `…/jobs/<8 lowercase hex>` path; else undefined.
+export const jobIdOf = (jobDir: string): string | undefined => {
+  const trimmed = jobDir.replace(/\/+$/, '')
   const parts = trimmed.split('/')
-  if (!trimmed.startsWith('/') || parts.length < 3) return false
-  if (parts[parts.length - 2] !== 'jobs' || !/^[0-9a-f]{8}$/.test(parts[parts.length - 1] ?? '')) return false
-  let state: Json
+  if (!trimmed.startsWith('/') || parts.length < 3) return undefined
+  const id = parts[parts.length - 1] ?? ''
+  return parts[parts.length - 2] === 'jobs' && /^[0-9a-f]{8}$/.test(id) ? id : undefined
+}
+
+// Whether this process is a session the Claude daemon runs, read from its own session registry entry
+// (`<config>/sessions/<pid>.json`, text `entryText`): the entry names `pid`, its kind is `bg`, and its job id is the one
+// `jobDir` (CLAUDE_JOB_DIR) names. The registry is keyed by process, so a /branch that moves the conversation to a new
+// id does not change it; a `claude -p` or tool shell started inside a background session inherits CLAUDE_JOB_DIR but
+// has its own entry (or none) under its own pid.
+export const registryDaemon = (entryText: string, pid: number, jobDir: string): boolean => {
+  const jobId = jobIdOf(jobDir)
+  if (jobId === undefined) return false
+  let entry: Json
   try {
-    state = JSON.parse(stateText)
+    entry = JSON.parse(entryText)
   } catch {
     return false
   }
-  const owner = field(state, 'sessionId')
-  return typeof owner === 'string' && owner !== '' && owner === sessionId
+  return field(entry, 'pid') === pid && field(entry, 'kind') === 'bg' && field(entry, 'jobId') === jobId
 }
 
 // `proc` as in ownership: true when the pane's foreground program is a `claude` client, false when it is another
@@ -126,10 +134,18 @@ export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
 // Which command a pane is for: /fork, or /branch with the mode its origin gave.
 export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 
-// Whether a session may look for the pane viewing it: only a daemon-run session (its job directory names it, as
-// `jobOwns` reads) is viewed through a Rex pane at all, and among commands only /fork and a /branch typed at a terminal
-// look. A session in another terminal or a `claude -p` run opens nothing this way.
-export const viewerAllowed = (c: Command, daemonRun: boolean) => daemonRun && (c.cmd === 'fork' || c.mode === 'foreground')
+// Whether a command may open beside the pane viewing a background session, judged by the command alone: /fork, and a
+// /branch typed at a terminal. Which sessions search for a viewer at all (daemon-run ones) is the caller's.
+export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'foreground'
+
+// The script a new pane runs `claude` through: it holds the pane open, showing the exit, when claude fails or exits
+// within 3 seconds (Rex closes a pane as soon as its command exits, whatever the status), and lets a normal session's
+// pane close. Fixed text: the claude arguments arrive as positional parameters, never interpolated.
+export const HOLD =
+  's=$(date +%s); claude "$@"; c=$?; if [ "$c" -ne 0 ] || [ $(( $(date +%s) - s )) -lt 3 ]; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+
+// The argv a new pane runs for `claude <args…>`: `claude` through HOLD.
+export const paneCommand = (args: readonly string[]): string[] => ['sh', '-c', HOLD, 'sh', ...args]
 
 // Where a pane opens, from the anchor the caller found: `own` is this session's own pane, with `focus` whether the user
 // is at it now; `viewer` the pane viewing a background session, which the caller supplies only where `viewerAllowed`

@@ -39,18 +39,26 @@ test("this Claude's ancestry is read one pid per line; a failed lookup throws", 
   expect(() => ancestors({ exitCode: 0, stdout: '', stderr: '' })).toThrow('process ancestry')
 })
 
-test('REX_BLOCK is the own pane only while its foreground is a claude this Claude runs as or under', async () => {
+test('REX_BLOCK is the own pane only while its foreground is this Claude, the shell parent or through a helper', async () => {
   const { rex, calls } = stub(() => ok(claudeProc))
+  expect(await ownPane(rex, 'b1', [4242, 100])).toBe(true)
   expect(await ownPane(rex, 'b1', [9001, 4242, 100])).toBe(true)
   expect(calls[0]).toEqual(['block', 'call', '-b', 'b1', 'process'])
-  expect(await ownPane(rex, 'b1', [9001, 100])).toBe(false)
+  // A nested claude: the pane's claude (4242) is further up, the outer session, not this one.
+  expect(await ownPane(rex, 'b1', [9001, 9000, 333, 4242])).toBe(false)
   expect(await ownPane(stub(() => ok({ foreground: { pid: 100, argv0: 'wrapper' } })).rex, 'b1', [4242, 100])).toBe(false)
   await expect(ownPane(stub(() => fail('Error: block not found')).rex, 'b1', [4242])).rejects.toThrow('Error: block not found')
 })
 
-test('the command runs through env on this session account, whatever the new shell sets', () => {
+test('the command runs through env on this session account; the account value is never typed', () => {
   expect(onAccount(undefined, 'claude attach x')).toBe('env -u CLAUDE_CONFIG_DIR claude attach x')
-  expect(onAccount("/Users/x/.claude-alt's", 'claude attach x')).toBe(`env CLAUDE_CONFIG_DIR='/Users/x/.claude-alt'\\''s' claude attach x`)
+  expect(onAccount('/tmp/alt!acc', 'claude attach x')).toBe('env CLAUDE_CONFIG_DIR="$REX_SPLIT_CONFIG" claude attach x')
+})
+
+test('split carries the account value to the new pane as an argument, not as typed text', async () => {
+  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : ok(null)))
+  await rexSplit(rex, 'b1', '/repo', 'right', 'c', false, "/tmp/alt!it's")
+  expect(calls[0]).toEqual(['split', '-b', 'b1', '--split=right', '-c', '/repo', '--env', "REX_SPLIT_CONFIG=/tmp/alt!it's", '--json', '--focus=false'])
 })
 
 test('split: unfocused, the command typed into the pane split returned, then focused unless focus is kept', async () => {

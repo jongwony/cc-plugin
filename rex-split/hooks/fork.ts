@@ -13,20 +13,20 @@ const sh = ($: EngineInterface, script: string, args: readonly string[] = []) =>
 // Never rejects.
 const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   const rex: Rex = args => sh($, REX_SH, args)
-  let block: string | undefined, line: string
+  let block: string | undefined, config: string | undefined
   try {
     block = paneOf({
       program: await $.env.get('TERM_PROGRAM'),
       block: await $.env.get('REX_BLOCK'),
       job: await $.env.get('CLAUDE_JOB_DIR'),
     })
-    line = onAccount(await $.env.get('CLAUDE_CONFIG_DIR'), command)
+    config = (await $.env.get('CLAUDE_CONFIG_DIR')) || undefined
     if (!block || !(await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))) return
   } catch {
     return
   }
   try {
-    await rexSplit(rex, block, cwd, direction, line, keepFocus)
+    await rexSplit(rex, block, cwd, direction, onAccount(config, command), keepFocus, config)
   } catch (err) {
     try {
       $.ui.toast(err instanceof Error ? err.message : String(err))

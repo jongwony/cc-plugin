@@ -85,7 +85,8 @@ test('a session on another account runs the new pane on that account', async ($,
   const { runs } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', CLAUDE_CONFIG_DIR: '/Users/x/.claude-alt' }, rexPane(4242))
   await $.session.append(forkRow())
   await settle()
-  expect(rexArgs(runs)[2]).toEqual(['send', '-b', 'b-new', "env CLAUDE_CONFIG_DIR='/Users/x/.claude-alt' claude attach 37473ad2"])
+  expect(rexArgs(runs)[1]).toEqual(['split', '-b', 'b1', '--split=right', '-c', '/repo', '--env', 'REX_SPLIT_CONFIG=/Users/x/.claude-alt', '--json', '--focus=false'])
+  expect(rexArgs(runs)[2]).toEqual(['send', '-b', 'b-new', 'env CLAUDE_CONFIG_DIR="$REX_SPLIT_CONFIG" claude attach 37473ad2'])
 })
 
 test('/branch in a Rex pane resumes the original session on the left and keeps focus', async ($, on) => {

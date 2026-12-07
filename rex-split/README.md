@@ -36,9 +36,10 @@ Then `/reload-plugins` in a running session.
 ## Domain
 
 - **A session in a Rex pane** (`TERM_PROGRAM=rex`) splits the pane `REX_BLOCK`
-  names, only while that pane's foreground process is this Claude, or a claude
-  this one runs inside. Inside screen or zellij, or in another terminal started
-  from a Rex pane that keeps `TERM_PROGRAM=rex`, it is not, and no split opens.
+  names, only while that pane's foreground process is this Claude. Inside
+  screen or zellij, in a claude started by another claude in that pane, or in
+  another terminal started from a Rex pane that keeps `TERM_PROGRAM=rex`, it is
+  not, and no split opens.
   The new pane opens unfocused in the session's project root, the mod types the
   command and Return into its shell, and then, after `/fork`, focuses it. The
   shell stays after `claude` exits.
@@ -72,8 +73,9 @@ follow it there.
   opens with `claude attach <id>`. If it never lands in the conversation, no
   pane opens and nothing is shown.
 - New panes start in Rex's own shell environment rather than the environment the
-  session was launched with, except the account: the typed command runs
-  `claude` through `env` with this session's `CLAUDE_CONFIG_DIR`, or with it
+  session was launched with, except the account: the split sets
+  `REX_SPLIT_CONFIG` to this session's `CLAUDE_CONFIG_DIR`, and the typed
+  command runs `claude` through `env` with `CLAUDE_CONFIG_DIR` taken from it, or
   cleared when the session has none, so the new shell's own startup cannot move
   `claude` to another account.
 

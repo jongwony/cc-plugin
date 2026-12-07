@@ -14,7 +14,7 @@ An item is in the brief because this run verified it against its source's curren
 
 - `<dir>`: `${user_config.output_dir}` where the host substituted a non-empty value for it; otherwise `${CLAUDE_PLUGIN_DATA}`.
 - `<language>`: `${user_config.language}` on the same test; otherwise the language this session answers the user in, or with no user turn, the language of the user's own messages in the sources. The whole brief is in `<language>`: headings, labels, dates and times as that language writes them.
-- `<session link>`: `${user_config.session_link}` on the same test; otherwise none.
+- `<session link>`: `${user_config.session_link}` on the same test; otherwise none. Only the page uses it (`references/visual.md` §Layout); the saved brief and the reply carry no session address.
 - `<areas>`: the areas the user's own instructions divide their work into, each with the sources, tools and accounts that belong to it, in the order those instructions name them, each labeled in `<language>`. Where the instructions name fewer than two, the brief has one area and no area parts, and nothing in it names or estimates an area.
 - `--no-save` skips the page in steps 4 and 5, and steps 6 and 7.
 

@@ -13,14 +13,16 @@ const field = (value: Json, key: string): Json =>
 const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
-// leader: true when it is one of `ids` (this Claude's pid, and its wrapper's pid as `ownIds` admits it). NaN ids match
-// nothing.
-export const ownsPane = (proc: Json, ids: readonly number[]) => {
+// leader: true when it is one of `ids` (this Claude's pid, and its wrapper's pid as `ownIds` admits it), false when it
+// is readable and none of them, undefined when ownership cannot be told — no foreground pid in the read, or no id.
+export const ownership = (proc: Json, ids: readonly number[]): boolean | undefined => {
   const fg = field(foreground(proc), 'pid')
-  return typeof fg === 'number' && ids.includes(fg)
+  const known = ids.filter(id => Number.isInteger(id) && id > 0)
+  if (typeof fg !== 'number' || known.length === 0) return undefined
+  return known.includes(fg)
 }
 
-// `proc` as in ownsPane: true when the pane's foreground program is a `claude` client, false when it is another
+// `proc` as in ownership: true when the pane's foreground program is a `claude` client, false when it is another
 // program, undefined when the read names no foreground program (no `foreground`, or no string `argv0`).
 export const runsClaude = (proc: Json): boolean | undefined => {
   const argv0 = field(foreground(proc), 'argv0')
@@ -28,14 +30,16 @@ export const runsClaude = (proc: Json): boolean | undefined => {
   return argv0.split('/').pop() === 'claude'
 }
 
-// `clients` is `rex client ls --json` output: the sessions connected Rex apps (not CLIs, not a client Rex keeps
-// after losing its connection) are attached to, each once.
+// `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — not
+// a CLI, not a client Rex keeps after losing its connection, not a Rex app on another device (iPhone, iPad), whose
+// focus the front-app check on this Mac cannot see.
 export const appSessionIds = (clients: Json) => {
   const list = field(clients, 'clients')
   if (!Array.isArray(list)) return []
   const ids: string[] = []
   for (const client of list) {
-    if (field(field(client, 'info'), 'kind') !== 'app') continue
+    const info = field(client, 'info')
+    if (field(info, 'kind') !== 'app' || field(info, 'platform') !== 'macos') continue
     if (field(client, 'connection_state') !== 'connected') continue
     const sessions = field(client, 'session_ids')
     if (!Array.isArray(sessions)) continue
@@ -56,7 +60,7 @@ export const focusedBlock = (inspect: Json) => {
   return typeof block === 'string' ? block : undefined
 }
 
-// The ids `ownsPane` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
+// The ids `ownership` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
 // leads its process group and is not itself `claude` (a wrapper that launched it), that parent.
 export const ownIds = (line: string) =>
   line

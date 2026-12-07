@@ -6,8 +6,8 @@ import {
   isRexFront,
   mode,
   NO_LSAPPINFO,
+  ownership,
   ownIds,
-  ownsPane,
   place,
   pushPending,
   runsClaude,
@@ -36,18 +36,25 @@ test('ownIds: this Claude, and its parent only where the shell line names it', (
   expect(ownIds('x 12')).toEqual([12])
 })
 
-test('ownsPane: the pane is this process when its foreground group leader is this Claude or the wrapper that launched it', () => {
-  expect(ownsPane(proc(5315, 'claude'), [5315])).toBe(true)
+test('ownership: the pane is this process when its foreground group leader is this Claude or the wrapper that launched it', () => {
+  expect(ownership(proc(5315, 'claude'), [5315])).toBe(true)
   // A wrapper (caffeinate -i claude) leads the foreground group and is this Claude's parent.
-  expect(ownsPane(proc(68253, 'caffeinate'), [68306, 68253])).toBe(true)
+  expect(ownership(proc(68253, 'caffeinate'), [68306, 68253])).toBe(true)
   // A Claude in another Claude's group whose parent is not the leader (spawned by a tool or server of that Claude):
   // the shell line names only itself, so the leader does not match.
-  expect(ownsPane(proc(5315, 'claude'), ownIds('7001'))).toBe(false)
-  expect(ownsPane(proc(5315, 'claude'), [24130, 24085])).toBe(false)
-  expect(ownsPane({ child: { pid: 5315 } }, [5315])).toBe(false)
-  expect(ownsPane(undefined, [5315])).toBe(false)
-  expect(ownsPane(proc(5315, 'claude'), [NaN, NaN])).toBe(false)
-  expect(ownsPane(proc(5315, 'claude'), [])).toBe(false)
+  expect(ownership(proc(5315, 'claude'), ownIds('7001'))).toBe(false)
+  expect(ownership(proc(5315, 'claude'), [24130, 24085])).toBe(false)
+})
+
+test('ownership: a read that cannot tell is unknown, not "not mine"', () => {
+  // No foreground pid in the read (a failed or partial process read).
+  expect(ownership({ child: { pid: 5315 } }, [5315])).toBe(undefined)
+  expect(ownership(undefined, [5315])).toBe(undefined)
+  expect(ownership({ foreground: { pid: '5315' } }, [5315])).toBe(undefined)
+  // No usable id for this Claude.
+  expect(ownership(proc(5315, 'claude'), [NaN, NaN])).toBe(undefined)
+  expect(ownership(proc(5315, 'claude'), [])).toBe(undefined)
+  expect(ownership(proc(5315, 'claude'), ownIds(''))).toBe(undefined)
 })
 
 const layout = {
@@ -68,17 +75,21 @@ test('runsClaude: reads argv0, by basename, not the versioned name; no argv0 is 
   expect(runsClaude(null)).toBe(undefined)
 })
 
-test('appSessionIds: sessions of connected app clients, each once; CLI, lost clients and missing fields are skipped', () => {
+test('appSessionIds: sessions of this Mac’s connected Rex app, each once; CLI, lost, other-device clients and missing fields are skipped', () => {
   const clients = {
     clients: [
       { client_id: 'client:a', principal: { pid: 1 }, connection_state: 'connected' },
-      { client_id: 'client:b', info: { kind: 'app', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:1', 'session:2'] },
-      { client_id: 'client:c', info: { kind: 'cli', name: 'rex' }, connection_state: 'connected', session_ids: ['session:3'] },
-      { client_id: 'client:d', info: { kind: 'app' }, connection_state: 'connected', session_ids: ['session:2', 7] },
-      { client_id: 'client:e', info: { kind: 'app' }, connection_state: 'connected' },
+      { client_id: 'client:b', info: { kind: 'app', platform: 'macos', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:1', 'session:2'] },
+      { client_id: 'client:c', info: { kind: 'cli', platform: 'macos', name: 'rex' }, connection_state: 'connected', session_ids: ['session:3'] },
+      { client_id: 'client:d', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected', session_ids: ['session:2', 7] },
+      { client_id: 'client:e', info: { kind: 'app', platform: 'macos' }, connection_state: 'connected' },
       // An app Rex keeps for a while after losing its connection is not a destination.
-      { client_id: 'client:f', info: { kind: 'app' }, connection_state: 'lost', session_ids: ['session:4'] },
-      { client_id: 'client:g', info: { kind: 'app' }, session_ids: ['session:5'] },
+      { client_id: 'client:f', info: { kind: 'app', platform: 'macos' }, connection_state: 'lost', session_ids: ['session:4'] },
+      { client_id: 'client:g', info: { kind: 'app', platform: 'macos' }, session_ids: ['session:5'] },
+      // The Rex iPhone app (observed live: platform 'ios', over tailscale): its focus is not this Mac's.
+      { client_id: 'client:h', info: { kind: 'app', platform: 'ios', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:6'] },
+      // An app that does not say its platform is not known to be this Mac's.
+      { client_id: 'client:i', info: { kind: 'app' }, connection_state: 'connected', session_ids: ['session:7'] },
     ],
   }
   expect(appSessionIds(clients)).toEqual(['session:1', 'session:2'])

@@ -7,8 +7,8 @@ import {
   isRexFront,
   mode,
   NO_LSAPPINFO,
+  ownership,
   ownIds,
-  ownsPane,
   place,
   pushPending,
   soleViewer,
@@ -48,9 +48,10 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
 // This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group
-// and is not itself `claude` (a wrapper, not a parent Claude), that parent's pid.
+// and is not itself `claude` (a wrapper, not a parent Claude), that parent's pid. The parent's name is the basename of
+// the first word of its comm: Claude's daemon children read `claude bg-pty-host`, `claude bg-spare`.
 const IDS =
-  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c##*/}; if [ "$pp" = "$pg" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
+  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c%% *}; c=${c##*/}; if [ "$pp" = "$pg" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
 
 // This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent, also when the
 // engine cannot give it.
@@ -63,12 +64,19 @@ const claudePid = async ($: EngineInterface) => {
 }
 
 // This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
-// the wrapper that launched it.
-const ownPane = async ($: EngineInterface) => {
+// the wrapper that launched it. 'none' with no REX_BLOCK or a readable pane led by another process; 'unknown' when
+// REX_BLOCK is set but ownership cannot be read (a failed process read, no id for this Claude).
+const ownPane = async ($: EngineInterface): Promise<string | 'none' | 'unknown'> => {
   const own = await $.env.get('REX_BLOCK')
-  if (!own) return undefined
-  const ids = (await $.process.run(['/bin/sh', '-c', IDS, 'sh', await claudePid($)], { cwd: '/' })).stdout
-  return ownsPane(await processOf($, own), ownIds(ids)) ? own : undefined
+  if (!own) return 'none'
+  let ids: number[]
+  try {
+    ids = ownIds((await $.process.run(['/bin/sh', '-c', IDS, 'sh', await claudePid($)], { cwd: '/' })).stdout)
+  } catch {
+    return 'unknown'
+  }
+  const owned = ownership(await processOf($, own), ids)
+  return owned === undefined ? 'unknown' : owned ? own : 'none'
 }
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
@@ -106,12 +114,14 @@ const viewerPane = async ($: EngineInterface) => {
 }
 
 // The rex arguments that open `argv` for `m`, as `place` decides from the facts this mode needs, gathered in order and
-// only as far as needed. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset
-// here).
+// only as far as needed. Ownership that cannot be read opens nothing in either mode: the viewer search runs only for a
+// session known to have no own pane. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there
+// when unset here).
 const placement = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
-  if (own) return place(m, { own: { block: own, focus: m === 'foreground' && (await ownFocus($, own)) } }, tail)
+  if (own === 'unknown') return undefined
+  if (own !== 'none') return place(m, { own: { block: own, focus: m === 'foreground' && (await ownFocus($, own)) } }, tail)
   return m === 'foreground' ? place(m, { viewer: await viewerPane($) }, tail) : undefined
 }
 

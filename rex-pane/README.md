@@ -81,15 +81,20 @@ Two panes can serve as the anchor:
   Claude's process group and not itself `claude`, such as `caffeinate -i claude`;
   a parent Claude is not a wrapper). A Claude daemon started from a Rex pane (for
   example by `claude agents`) passes that pane's `REX_BLOCK` to the sessions it
-  runs; the process check is what rejects it there.
+  runs; the process check is what rejects it there. When `REX_BLOCK` is set but
+  the check cannot be read (a failed process read), ownership is unknown, and
+  nothing opens in either mode: the pane viewing it is looked for only in a
+  session known to have no pane of its own.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
   viewed through `claude agents` or `claude attach`) has no pane of its own. While
   Rex is the front app, the viewing pane is the focused pane of the active window,
   in a Rex session the Rex app is attached to, whose foreground program is
   `claude`. It must be exactly one such pane, and every read on the way must
   succeed: a session whose layout or process cannot be read, or a focused pane
-  whose foreground program cannot be named, leaves no viewer. Only Rex apps that
-  are connected count. That is the pane the command was just typed in.
+  whose foreground program cannot be named, leaves no viewer. Only this Mac's Rex
+  app counts, while it is connected: a Rex app on an iPhone or iPad attached to
+  the same server is left out, since the front-app check cannot see its focus.
+  That is the pane the command was just typed in.
 
 What opens:
 
@@ -143,7 +148,8 @@ account.
   terminal process: an empty window, or a non-terminal block.
 - The pane viewing a background session must run `claude` directly: a wrapper
   there (`caffeinate -i claude attach …`) is not recognised, though one around a
-  session's own pane is.
+  session's own pane is. Nor is a viewing pane whose foreground program is not
+  named `claude`: an npm-installed Claude runs as `node`.
 - A launcher more than one level above Claude (`npx claude`, `uv run … claude`) is
   not recognised as a wrapper: the session's own pane is then not found.
 - After `/cd` or a worktree move, `/branch`'s pane runs from the moved session

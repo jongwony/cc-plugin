@@ -11,9 +11,12 @@ added to the conversation.
   conversation as it was before the branch. The pane you typed in moves onto the
   new branch (built-in behaviour).
 
-A command typed at a terminal opens its pane in the foreground: on the right of the
-anchor pane, and focused while you are at that pane. A command from anywhere else (Remote Control, a peer
-session, a schedule, the SDK) opens it in the background, without moving focus.
+A command typed at a terminal opens its pane in **foreground mode**: on the right
+of the anchor pane, and focused while you are at that pane. A command from anywhere
+else (Remote Control, a peer session, a schedule, the SDK) opens it in
+**background mode**, without moving focus. Background mode is about where the
+command came from; a **background session** is a session with no pane of its own,
+one the Claude daemon runs (started by `/fork` or `--bg`).
 
 ## Requirements
 
@@ -28,8 +31,10 @@ session, a schedule, the SDK) opens it in the background, without moving focus.
   else the one on the Claude process's `PATH`. Check with `command -v rex` in a
   Rex pane.
 - `claude` on the `PATH` of the login shell Rex starts new panes with.
-- macOS, for the background-session case below (it reads the front app with
-  `lsappinfo`). A session running in its own pane needs only Rex.
+- macOS `lsappinfo`, which reads the front app, for two checks: finding the pane
+  viewing a background session, which needs it, and the focus check beside a
+  session's own pane, which is skipped without it. Otherwise a session running in
+  its own pane needs only Rex.
 
 ## Install
 
@@ -59,19 +64,24 @@ Every `rex` call passes `--autostart=false`, so a session on a machine with no R
 server running starts none, and nothing opens.
 
 The **mode** comes from the command's origin. `/fork` and `/branch` typed at a
-terminal (origin `composer`) are **foreground**; every other origin is
-**background**. `/fork`'s mode is read when the command runs and held as a
-pending mark for a short window (`PENDING_MS` in `hooks/pane.ts`, 10 s); its
-confirmation line, which arrives after the command, spends the oldest live mark,
-so marks are matched to lines in order. A confirmation line with no live mark
-opens nothing.
+terminal (origin `composer`) are in **foreground mode**; every other origin is in
+**background mode**. A `/fork` that succeeded (one that returned its note to the
+model; a failed one, such as "Nothing to fork yet", returns none and prints no
+confirmation line) leaves a pending mark with its mode once the command returns,
+live for a short window (`PENDING_MS` in `hooks/pane.ts`, 10 s). Its confirmation
+line, which arrives after the command, spends the oldest live mark: marks are
+matched to lines in completion order. The mark's mode applies only when it was the
+one live mark; with two or more live, which `/fork` the line belongs to is
+ambiguous, and the pane opens in background mode. A confirmation line with no live
+mark opens nothing.
 
 Two panes can serve as the anchor:
 
 - **Its own pane.** A session started in a Rex pane has `REX_BLOCK` naming that
   pane. It is the anchor while that pane's foreground process group is led by
   this Claude, or by the wrapper that launched it (Claude's parent leading
-  Claude's process group, such as `caffeinate -i claude`). Sessions the Claude daemon runs were observed to carry
+  Claude's process group and not itself `claude`, such as `caffeinate -i claude`;
+  a parent Claude is not a wrapper). Sessions the Claude daemon runs were observed to carry
   no `REX_BLOCK`; were one to carry a `REX_BLOCK` that is not its own, the process
   check rejects it.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
@@ -85,17 +95,18 @@ Two panes can serve as the anchor:
 
 What opens:
 
-- **Foreground:** a split beside its own pane, else beside the pane viewing it,
+- **Foreground mode:** a split beside its own pane, else beside the pane viewing it,
   and the new pane takes focus. Beside its own pane it takes focus only while
   you are at that pane: Rex is the front app (read with `lsappinfo`; without
   `lsappinfo`, as off macOS, that check does not apply) and the pane is the
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`.
-- **Background:** focus never moves. A split beside its own pane with
+- **Background mode:** focus never moves. A split beside its own pane with
   `--focus=false`; with no own pane, a new Rex window (`rex run --focus=false`)
   in the Rex app's session when the app is attached to exactly one.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` or `rex run` shows as a toast.
+- A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
 environment, with the session's `CLAUDE_CONFIG_DIR` copied in (absent there when
@@ -120,9 +131,13 @@ account.
   reached this hook: hooks below it on the stored row cannot change what it sees,
   but a hook above it that rewrites the row can. While a `/fork`'s mark is live,
   another command printing a line in that format would be taken for it.
-- A confirmation line that no `/fork` preceded within the pending window opens
-  nothing, so lines replayed when a session is resumed open no panes; a `/fork`
-  whose line takes longer than that opens none either.
+- A confirmation line that no succeeded `/fork` command preceded within the
+  pending window opens nothing: lines replayed when a session is resumed open no
+  panes, and neither would a fork started without the `/fork` command, if one
+  exists. A `/fork` whose line takes longer than the window opens none either.
+- `/fork`s are matched to their lines by completion order, and a pane takes focus
+  only when the match is unambiguous: with two `/fork`s pending at once, the
+  first line's pane opens without focus.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be

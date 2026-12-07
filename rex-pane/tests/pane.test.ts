@@ -182,9 +182,24 @@ test('takePending: a confirmation row opens only for a live /fork mark, and spen
   expect(takePending([], t)).toEqual({ mode: undefined, queue: [] })
 })
 
+test('takePending: with two or more live marks the row is ambiguous and never takes focus', () => {
+  const t = 1_000_000
+  const fg = { mode: 'foreground' as const, until: t + PENDING_MS }
+  const bg = { mode: 'background' as const, until: t + PENDING_MS }
+  // The head is a typed /fork, but another /fork's mark is live too: background, the head spent.
+  expect(takePending([fg, bg], t)).toEqual({ mode: 'background', queue: [bg] })
+  expect(takePending([fg, fg], t)).toEqual({ mode: 'background', queue: [fg] })
+  // The one live mark left afterwards is unambiguous.
+  expect(takePending([bg, fg], t).queue).toEqual([fg])
+  expect(takePending([fg], t).mode).toBe('foreground')
+  // An expired mark does not count towards the ambiguity.
+  expect(takePending([{ mode: 'background', until: t - 1 }, fg], t)).toEqual({ mode: 'foreground', queue: [] })
+})
+
 test('pending marks: matched to confirmation rows in order; an expired head is skipped', () => {
   const t = 1_000_000
-  // A background /fork, then a typed one, then their two rows in order.
+  // A background /fork, then a typed one, then their two rows in order: the first row finds two live marks (ambiguous,
+  // background); the second finds only its own.
   let q = pushPending([], { mode: 'background', until: t + PENDING_MS })
   q = pushPending(q, { mode: 'foreground', until: t + 5 + PENDING_MS })
   const a = takePending(q, t + 10)

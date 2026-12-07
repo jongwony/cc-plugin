@@ -13,8 +13,8 @@ const field = (value: Json, key: string): Json =>
 const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
-// leader: true when it is one of `ids` (this Claude's pid, and its parent's pid where that parent leads Claude's
-// process group). NaN ids match nothing.
+// leader: true when it is one of `ids` (this Claude's pid, and its wrapper's pid as `ownIds` admits it). NaN ids match
+// nothing.
 export const ownsPane = (proc: Json, ids: readonly number[]) => {
   const fg = field(foreground(proc), 'pid')
   return typeof fg === 'number' && ids.includes(fg)
@@ -57,7 +57,7 @@ export const focusedBlock = (inspect: Json) => {
 }
 
 // The ids `ownsPane` accepts, from the shell line `<pid> [<parent pid>]` that names this Claude and, where its parent
-// leads its process group (a wrapper that launched it), that parent.
+// leads its process group and is not itself `claude` (a wrapper that launched it), that parent.
 export const ownIds = (line: string) =>
   line
     .trim()
@@ -85,25 +85,27 @@ export const soleViewer = (
   return found.length === 1 ? found[0] : undefined
 }
 
-// A /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which a confirmation row
-// no longer counts as its own.
+// A succeeded /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which a
+// confirmation row no longer counts as its own.
 export type Pending = { mode: Mode; until: number }
 
-// How long a /fork's confirmation row may take to arrive after the command ran.
+// How long a /fork's confirmation row may take to arrive after the command returned.
 export const PENDING_MS = 10_000
 
-// The marks of /fork commands whose confirmation rows have not arrived, oldest first.
+// The marks of succeeded /fork commands whose confirmation rows have not arrived, in completion order.
 export type PendingQueue = readonly Pending[]
 
 // `queue` with one more /fork's mark at its end.
 export const pushPending = (queue: PendingQueue, mark: Pending): PendingQueue => [...queue, mark]
 
-// What a confirmation row arriving at `now` takes: marks expired by `now` are dropped, then the oldest
-// live mark is spent and its mode returned; `mode` is undefined when no live mark is left. Marks are matched to rows
-// in order.
+// What a confirmation row arriving at `now` takes: marks expired by `now` are dropped, then the oldest live mark is
+// spent. Its mode applies only when it was the one live mark; with two or more live, which /fork the row belongs to is
+// ambiguous, and the row opens in the background. `mode` is undefined when no live mark is left: the row opens nothing.
 export const takePending = (queue: PendingQueue, now: number): { mode: Mode | undefined; queue: PendingQueue } => {
-  const [oldest, ...rest] = queue.filter(mark => now <= mark.until)
-  return oldest === undefined ? { mode: undefined, queue: [] } : { mode: oldest.mode, queue: rest }
+  const live = queue.filter(mark => now <= mark.until)
+  const [oldest, ...rest] = live
+  if (oldest === undefined) return { mode: undefined, queue: [] }
+  return { mode: live.length === 1 ? oldest.mode : 'background', queue: rest }
 }
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.

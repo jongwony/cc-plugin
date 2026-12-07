@@ -48,12 +48,20 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
-// This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group,
-// that parent's pid.
-const IDS = 'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); if [ "$pp" = "$pg" ]; then echo "$p $pp"; else echo "$p"; fi'
+// This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group
+// and is not itself `claude` (a wrapper, not a parent Claude), that parent's pid.
+const IDS =
+  'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); c=$(ps -o comm= -p $pp); c=${c##*/}; if [ "$pp" = "$pg" ] && [ "$c" != claude ]; then echo "$p $pp"; else echo "$p"; fi'
 
-// This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent.
-const claudePid = async ($: EngineInterface) => (await $.process.hookEnv()).CLAUDE_PID ?? ''
+// This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent, also when the
+// engine cannot give it.
+const claudePid = async ($: EngineInterface) => {
+  try {
+    return (await $.process.hookEnv()).CLAUDE_PID ?? ''
+  } catch {
+    return ''
+  }
+}
 
 // This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
 // the wrapper that launched it.
@@ -128,14 +136,28 @@ const open = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly str
   }
 }
 
+// Starts `open` without holding up the caller, and has a headless run wait for it at its exit.
+const launch = ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
+  const work = open($, m, cwd, argv)
+  try {
+    $.session.waitUntil(work, { label: 'rex-pane' })
+  } catch {}
+}
+
 export const register: Register = on => {
-  // The pending marks of /fork commands, oldest first: each holds the mode its origin gave, live for PENDING_MS. A
-  // confirmation row arrives after command.run returns and spends the oldest live mark.
+  // The marks of /fork commands that succeeded (returned context), in completion order: each holds the mode its origin
+  // gave, live for PENDING_MS from the command's return. A confirmation row arrives after command.run returns and
+  // spends the oldest live mark. `pending` is read and written with no await between, so concurrent hooks never
+  // overwrite each other's change.
   let pending: PendingQueue = []
 
   on('command.run', { command: 'fork' }, async ($, e, next) => {
-    pending = pushPending(pending, { mode: mode(e.origin), until: (await $.clock.now()) + PENDING_MS })
-    return next(e)
+    const ran = await next(e)
+    if (Array.isArray(ran.context) && ran.context.length > 0) {
+      const now = await $.clock.now()
+      pending = pushPending(pending, { mode: mode(e.origin), until: now + PENDING_MS })
+    }
+    return ran
   }).catch(($, e, next) => next(e))
 
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored while a
@@ -145,9 +167,10 @@ export const register: Register = on => {
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id) {
-      const taken = takePending(pending, await $.clock.now())
+      const now = await $.clock.now()
+      const taken = takePending(pending, now)
       pending = taken.queue
-      if (taken.mode) void open($, taken.mode, await $.session.root(), ['claude', 'attach', id])
+      if (taken.mode) launch($, taken.mode, await $.session.root(), ['claude', 'attach', id])
     }
     return stored
   }).catch(($, e, next) => next(e))
@@ -159,7 +182,7 @@ export const register: Register = on => {
     const root = await $.session.root()
     const before = await $.session.id()
     const ran = await next(e)
-    if ((await $.session.id()) !== before) void open($, m, root, ['claude', '--resume', before])
+    if ((await $.session.id()) !== before) launch($, m, root, ['claude', '--resume', before])
     return ran
   }).catch(($, e, next) => next(e))
 }

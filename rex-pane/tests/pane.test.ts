@@ -3,6 +3,7 @@ import {
   appSessionIds,
   focusedBlock,
   frontApp,
+  HANDLED_CAP,
   HOLD,
   isRexFront,
   jobIdOf,
@@ -77,13 +78,18 @@ test('registryDaemon: a daemon-run process by its own registry entry (pid, kind 
   expect(registryDaemon(JSON.stringify({ kind: 'bg', jobId: '04afd162' }), 24130, dir)).toBe(false)
 })
 
-test('paneCommand: claude runs through the fixed HOLD script, its arguments as positional parameters', () => {
-  expect(paneCommand(['attach', '37473ad2'])).toEqual(['sh', '-c', HOLD, 'sh', 'attach', '37473ad2'])
-  expect(paneCommand(['--resume', 'x'])).toEqual(['sh', '-c', HOLD, 'sh', '--resume', 'x'])
+test('paneCommand: claude runs through the fixed HOLD script in an interactive sh, its arguments as positional parameters', () => {
+  expect(paneCommand(['attach', '37473ad2'])).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', 'attach', '37473ad2'])
+  expect(paneCommand(['--resume', 'x'])).toEqual(['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', '--resume', 'x'])
   // The script names no id: every id reaches claude as an argument, never as shell text.
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
   expect(HOLD.startsWith('set -m;')).toBe(true)
+  // A claude stopped by Ctrl-Z is resumed, and only a quick run or a non-signal failure holds the pane.
+  expect(HOLD.includes('jobs -s')).toBe(true)
+  expect(HOLD.includes('fg')).toBe(true)
+  expect(HOLD.includes('[ "$e" -le 3 ]')).toBe(true)
+  expect(HOLD.includes('[ "$c" -lt 128 ]')).toBe(true)
 })
 
 const layout = {
@@ -155,39 +161,20 @@ test('frontApp: tells Rex in front, another app in front, and no lsappinfo apart
   expect(frontApp(`${NO_LSAPPINFO}\n`)).toBe('unknown')
 })
 
-test('place: /fork goes beside the own pane, focused only while the user is there, else beside the viewer, focused', () => {
+test('place: beside the anchor the caller chose, focused only when it says so; no anchor, nothing', () => {
   const tail = ['-c', '/w', '--', 'claude', 'attach', 'x']
-  const fork = { cmd: 'fork' } as const
-  expect(place(fork, { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
-  expect(place(fork, { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place(fork, { own: { block: 'block:o', focus: true }, viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
-  expect(place(fork, { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', ...tail])
-  expect(place(fork, {}, tail)).toBe(undefined)
+  expect(place({ block: 'block:o', focus: true }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
+  expect(place({ block: 'block:o', focus: false }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place(undefined, tail)).toBe(undefined)
 })
 
-test('place: /branch never takes focus; beside the own pane, else the viewer it is given', () => {
-  // Whether a viewer is searched for at all is the caller's (viewerAllowed); place only builds argv from the anchor.
+test('place: what placement passes for /branch — focus false beside the own pane or the viewer — always carries --focus=false', () => {
+  // placement passes focus: c.cmd === 'fork' (viewer) and c.cmd === 'fork' && ownFocus (own pane): false for every /branch.
   const tail = ['-c', '/w', '--', 'claude', '--resume', 'x']
-  const typed = { cmd: 'branch', mode: 'foreground' } as const
-  const other = { cmd: 'branch', mode: 'background' } as const
-  expect(place(typed, { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place(typed, { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', '--focus=false', ...tail])
-  expect(place(typed, {}, tail)).toBe(undefined)
-  expect(place(other, { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place(other, {}, tail)).toBe(undefined)
-  // Every /branch argv carries --focus=false, whatever the anchors and mode.
-  const anchors = [
-    { own: { block: 'block:o', focus: true } },
-    { own: { block: 'block:o', focus: false } },
-    { own: { block: 'block:o', focus: true }, viewer: 'block:v' },
-    { viewer: 'block:v' },
-    {},
-  ]
-  for (const c of [typed, other])
-    for (const a of anchors) {
-      const argv = place(c, a, tail)
-      if (argv !== undefined) expect(argv.includes('--focus=false')).toBe(true)
-    }
+  for (const block of ['block:o', 'block:v']) {
+    const argv = place({ block, focus: false }, tail)
+    expect(argv).toEqual(['split', '-b', block, '--focus=false', ...tail])
+  }
 })
 
 test('withHandled: records a fork id once, leaving the given list unchanged', () => {
@@ -198,6 +185,18 @@ test('withHandled: records a fork id once, leaving the given list unchanged', ()
   expect(a).toEqual(['37473ad2'])
   // No list kept yet (the state was never written).
   expect(withHandled(undefined, '37473ad2')).toEqual(['37473ad2'])
+})
+
+test('withHandled: keeps only the most recent HANDLED_CAP ids', () => {
+  const ids = Array.from({ length: HANDLED_CAP }, (_, i) => i.toString(16).padStart(8, '0'))
+  expect(withHandled(ids.slice(0, -1), ids[HANDLED_CAP - 1]!)).toEqual(ids)
+  const next = withHandled(ids, 'ffffffff')
+  expect(next.length).toBe(HANDLED_CAP)
+  expect(next[0]).toBe(ids[1])
+  expect(next[HANDLED_CAP - 1]).toBe('ffffffff')
+  expect(next.includes(ids[0]!)).toBe(false)
+  // An id already kept leaves a full list as it is.
+  expect(withHandled(ids, ids[0]!)).toBe(ids)
 })
 
 test('socketBlocked: names a sandbox refusing the rex socket, and nothing else', () => {

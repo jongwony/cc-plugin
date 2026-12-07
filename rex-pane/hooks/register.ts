@@ -47,11 +47,12 @@ const noteBlocked = async ($: EngineInterface, stderr: string) => {
 }
 
 // Which Rex server a call reaches: `inherited` keeps this session's environment (its own pane's server); `local` drops
-// REX_SERVER so rex reaches this machine's default server, the one this Mac's Rex app and lsappinfo describe.
+// REX_SERVER and the session, block and client a daemon inherited from the pane it started in, so rex reaches this
+// machine's default server — the one this Mac's Rex app and lsappinfo describe — with no stale default target.
 type Server = 'inherited' | 'local'
 
 const rex = async ($: EngineInterface, args: readonly string[], server: Server = 'inherited') => {
-  const script = server === 'local' ? `unset REX_SERVER\n${REX}` : REX
+  const script = server === 'local' ? `unset REX_SERVER REX_SESSION REX_BLOCK REX_CLIENT\n${REX}` : REX
   const ran = await $.process.run(['/bin/sh', '-c', script, 'sh', ...args], { cwd: '/' })
   if (ran.exitCode !== 0) await noteBlocked($, ran.stderr)
   return ran
@@ -161,12 +162,14 @@ const placement = async (
     if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)
     if (viewer === undefined) return undefined
-    const args = place(c, { viewer }, tail)
+    // /fork beside the viewer takes focus; /branch never does.
+    const args = place({ block: viewer, focus: c.cmd === 'fork' }, tail)
     return args && { args, server: 'local' }
   }
   const own = await ownPane($)
   if (own === undefined) return undefined
-  const args = place(c, { own: { block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) } }, tail)
+  // /fork beside its own pane takes focus only while the user is at that pane; /branch never does.
+  const args = place({ block: own, focus: c.cmd === 'fork' && (await ownFocus($, own)) }, tail)
   return args && { args, server: 'inherited' }
 }
 
@@ -203,6 +206,15 @@ const launch = ($: EngineInterface, work: Promise<unknown>) => {
 // Fork ids whose pane opened in this process. Consulted before the kept record, and written even when keeping it fails.
 const opened = new Set<string>()
 
+// Fork ids whose pane is being opened now, reserved before any await: a second row of the same id meanwhile is skipped.
+// Module-wide, beside `opened`, so a copy registered again on a reload sees a split an earlier copy is still making.
+const inFlight = new Set<string>()
+
+// Whether this session can reach a Rex pane at all: it runs in one (REX_BLOCK) or the Claude daemon runs it
+// (CLAUDE_JOB_DIR). Neither: nothing is probed — no hookEnv, no registry read, no rex call.
+const inRexReach = async ($: EngineInterface) =>
+  Boolean((await $.env.get('REX_BLOCK')) || (await $.env.get('CLAUDE_JOB_DIR')))
+
 // Whether fork `id` was already handled (its pane opened) in this process or in the record kept with the transcript:
 // true, false, or undefined when the kept record cannot be read — the caller then opens nothing this time.
 const handled = async ($: EngineInterface, id: string): Promise<boolean | undefined> => {
@@ -224,24 +236,32 @@ const markHandled = async ($: EngineInterface, id: string) => {
 }
 
 export const register: Register = on => {
-  // Fork ids whose pane this module is opening now, reserved before any await: a second row of the same id meanwhile is
-  // skipped.
-  const inFlight = new Set<string>()
-
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, opens a
   // pane attached to the session it names, unless that fork id is already handled or in flight. The id is recorded as
-  // handled only once its pane opened, so a row that found nowhere to open, or whose split failed, may be retried.
+  // handled only once its pane opened, so a row that found nowhere to open, or whose split failed, may be retried. The
+  // pane starts in the session root as it stands when the row is stored.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id && !inFlight.has(id)) {
       inFlight.add(id)
+      let root: string
+      try {
+        if (!(await inRexReach($))) {
+          inFlight.delete(id)
+          return stored
+        }
+        root = await $.session.root()
+      } catch {
+        inFlight.delete(id)
+        return stored
+      }
       const work = (async () => {
         try {
           if ((await handled($, id)) !== false) return
           const daemon = await daemonRun($)
-          if (await open($, { cmd: 'fork' }, daemon, await $.session.root(), ['attach', id])) await markHandled($, id)
+          if (await open($, { cmd: 'fork' }, daemon, root, ['attach', id])) await markHandled($, id)
         } catch {
         } finally {
           inFlight.delete(id)
@@ -255,6 +275,7 @@ export const register: Register = on => {
   // Once /branch has moved this process onto the branch, opens a pane resuming the original session from the
   // session root, without taking focus.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
+    if (!(await inRexReach($))) return next(e)
     const c: Command = { cmd: 'branch', mode: mode(e.origin) }
     const root = await $.session.root()
     const before = await $.session.id()

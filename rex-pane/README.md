@@ -38,8 +38,9 @@ does not count.
   your login shell's equivalent).
 - macOS `lsappinfo`, which reads the front app, for two checks: finding the pane
   viewing a background session, which needs it, and the focus check beside a
-  session's own pane, which is skipped without it. Otherwise a session running in
-  its own pane needs only Rex.
+  session's own pane, whose front-app part alone is skipped without it (focus
+  still needs that pane to be the focused pane of its session's active window).
+  Otherwise a session running in its own pane needs only Rex.
 - The engine's `CLAUDE_PID` (from `$.process.hookEnv()`): without it neither a
   session's own pane nor its registry entry can be told, and nothing opens.
 
@@ -63,7 +64,9 @@ they keep the hooks they loaded until they restart.
 ## Domain
 
 Every `rex` call passes `--autostart=false`, so a session on a machine with no Rex
-server running starts none, and nothing opens.
+server running starts none, and nothing opens. A session that neither runs in a
+Rex pane (`REX_BLOCK`) nor is run by the Claude daemon (`CLAUDE_JOB_DIR`) is not
+probed at all: no `rex` call, no registry read.
 
 Two panes can serve as the anchor, one per kind of session:
 
@@ -94,13 +97,15 @@ What opens:
   beside the pane viewing it, and the new pane takes focus. Beside its own pane it
   takes focus only while
   you are at that pane: Rex is the front app (read with `lsappinfo`; without
-  `lsappinfo`, as off macOS, that check does not apply) and the pane is the
-  focused pane of its Rex session's active window. Otherwise, or when that cannot
-  be read, the split opens with `--focus=false`. A fork id opens a pane once: an
-  id is recorded as handled once its pane opened (the split exited 0), both for
-  the life of the process and in plugin state kept with the transcript
-  (`lasts: "transcript"`), so a resume or a fork of the conversation brings the
-  record back, and `/clear` in the same process does not reopen it. A
+  `lsappinfo`, as off macOS, only this front-app part is skipped) and the pane is
+  the focused pane of its Rex session's active window. Otherwise, or when that
+  cannot be read, the split opens with `--focus=false`. A fork id opens a pane
+  once: an id is recorded as handled once its pane opened (the split exited 0), in
+  two places — in the loaded module, until `/reload-plugins` or a restart, and in
+  plugin state kept with the transcript (`lasts: "transcript"`, the most recent 50
+  ids), which a resume or a fork of the conversation brings back and `/clear`
+  drops. Either record alone stops a replayed row; once both are gone (a `/clear`
+  and then a reload, in either order), a replayed row can open its pane again. A
   row that found nowhere to open, or whose split failed, stays unrecorded, so a
   later replay of it may still open its pane; so does a row met while the kept
   record cannot be read, which opens nothing then. From the moment a row is seen
@@ -119,14 +124,17 @@ What opens:
 The new pane starts in the session's project root, in Rex's login-shell
 environment, with the session's `CLAUDE_CONFIG_DIR` copied in (absent there when
 the session has none), so `claude attach` and `claude --resume` look in the same
-account. It runs `claude` through a short `sh` script: Rex closes a pane as soon
-as its command exits, whatever the exit status, so when `claude` fails or exits
-within 3 seconds the script keeps the pane, shows the exit, and waits for Enter.
-A session that ran and ended normally closes its pane; that is why the mod does
-not use `rex split --keep-open`, which would leave every finished pane open with
-nothing running. The script runs `claude` in its own process group (`set -m`),
-so Rex reports `claude`, not the script, as the pane's foreground process, and a
-`/fork` or `/branch` from inside that pane finds it like any other.
+account. It runs `claude` through a short script in an interactive `sh` (with
+`ENV` unset, so it reads no startup file). Rex closes a pane as soon as its
+command exits, whatever the exit status, so the script keeps the pane, shows the
+exit, and waits for Enter when the run was quick (3 seconds or less) or `claude`
+failed (an exit status from 1 to 127). A session that ran for longer and ended
+normally, or ended by a signal, closes its pane; that is why the mod does not use
+`rex split --keep-open`, which would leave every finished pane open with nothing
+running. The script runs `claude` in its own process group (`set -m`), so Rex
+reports `claude`, not the script, as the pane's foreground process, and a
+`/fork` or `/branch` from inside that pane finds it like any other. Ctrl-Z in such
+a pane has no shell to suspend to: a `claude` it stops is resumed at once.
 
 ## How it finds the session
 
@@ -148,11 +156,12 @@ so Rex reports `claude`, not the script, as the pane's foreground process, and a
   command prints a line in that format; if one does, a `claude attach` pane opens
   for it.
 - A replayed confirmation line opens nothing for a fork id whose pane already
-  opened in this process or in the conversation's kept record. The row carries no
-  timestamp the mod can read, so the guard is the id alone: after a restart, a
-  `/clear`ed conversation no longer carries the kept ids, and a line replayed
-  there could still open a pane for a stale fork; so could a replay of a fork
-  whose pane never opened.
+  opened while the loaded module or the conversation's kept record still holds
+  it. The row carries no timestamp the mod can read, so the guard is the id
+  alone: the module's record ends at `/reload-plugins` or a restart, the kept
+  record at `/clear` (and it holds the most recent 50 ids), and after both a line
+  replayed there could still open a pane for a stale fork; so could a replay of a
+  fork whose pane never opened.
 - A `/resume` into another conversation while a fork's pane is still opening can
   record that fork id under the conversation resumed into; this process keeps the
   id until it restarts.

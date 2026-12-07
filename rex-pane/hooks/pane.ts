@@ -109,11 +109,16 @@ export const soleViewer = (
   return found.length === 1 ? found[0] : undefined
 }
 
-// `handled` with fork `id` recorded, once: a fork id is recorded only after its pane opened, and a recorded id opens
-// nothing again. The list it was given is left unchanged.
+// How many handled fork ids the kept record holds: the most recent ones; a replay that matters is of a recent row.
+export const HANDLED_CAP = 50
+
+// `handled` with fork `id` recorded, once, keeping the most recent HANDLED_CAP ids: a fork id is recorded only after its
+// pane opened, and a recorded id opens nothing again. The list it was given is left unchanged.
 export const withHandled = (handled: readonly string[] | undefined, id: string): readonly string[] => {
   const list = handled ?? []
-  return list.includes(id) ? list : [...list, id]
+  if (list.includes(id)) return list
+  const next = [...list, id]
+  return next.length > HANDLED_CAP ? next.slice(next.length - HANDLED_CAP) : next
 }
 
 // Whether a rex call's stderr says its connection to the Rex socket was refused by a sandbox around process.run: the
@@ -138,31 +143,26 @@ export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 // /branch typed at a terminal. Which sessions search for a viewer at all (daemon-run ones) is the caller's.
 export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'foreground'
 
-// The script a new pane runs `claude` through: it holds the pane open, showing the exit, when claude fails or exits
-// within 3 seconds (Rex closes a pane as soon as its command exits, whatever the status), and lets a normal session's
-// pane close. `set -m` runs claude in its own process group, the pane's foreground one, so Rex reports claude — not
-// this sh — as the pane's foreground process (ownership and the viewer search read it). Fixed text: the claude
-// arguments arrive as positional parameters, never interpolated.
+// The script a new pane runs `claude` through (Rex closes a pane as soon as its command exits, whatever the status):
+// - `set -m` runs claude in its own process group, the pane's foreground one, so Rex reports claude — not this sh — as
+//   the pane's foreground process (ownership and the viewer search read it).
+// - A claude stopped by Ctrl-Z (status above 128 with a stopped job) is resumed with `fg` until it is no longer stopped:
+//   the pane has no shell to suspend to.
+// - The pane is held open, showing the exit, when the run was quick (whole seconds elapsed ≤ 3, which covers every run
+//   under 3 s despite rounding) or claude failed (0 < status < 128); a longer run ending 0 or by a signal closes it.
+// Fixed text: the claude arguments arrive as positional parameters, never interpolated.
 export const HOLD =
-  'set -m; s=$(date +%s); claude "$@"; c=$?; if [ "$c" -ne 0 ] || [ $(( $(date +%s) - s )) -lt 3 ]; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+  'set -m; s=$(date +%s); claude "$@"; c=$?; while [ "$c" -gt 128 ] && [ -n "$(jobs -s)" ]; do fg >/dev/null; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
 
-// The argv a new pane runs for `claude <args…>`: `claude` through HOLD.
-export const paneCommand = (args: readonly string[]): string[] => ['sh', '-c', HOLD, 'sh', ...args]
+// The argv a new pane runs for `claude <args…>`: `claude` through HOLD, in an interactive sh (`-i`; ENV unset, so it
+// reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever).
+export const paneCommand = (args: readonly string[]): string[] => ['env', '-u', 'ENV', 'sh', '-i', '-c', HOLD, 'sh', ...args]
 
-// Where a pane opens, from the anchor the caller found: `own` is this session's own pane, with `focus` whether the user
-// is at it now; `viewer` the pane viewing a background session, which the caller supplies only where `viewerAllowed`
-// admits a search. Returns the rex argv ending in `tail`, or undefined when there is no anchor.
-// - /fork: beside the own pane, focused only when `focus`; else beside the viewer, focused.
-// - /branch never takes focus: beside the own pane, else beside the viewer.
-export const place = (
-  c: Command,
-  a: { own?: { block: string; focus: boolean }; viewer?: string },
-  tail: readonly string[],
-): string[] | undefined => {
-  if (c.cmd === 'fork') {
-    if (a.own) return a.own.focus ? ['split', '-b', a.own.block, ...tail] : ['split', '-b', a.own.block, '--focus=false', ...tail]
-    return a.viewer ? ['split', '-b', a.viewer, ...tail] : undefined
-  }
-  const anchor = a.own?.block ?? a.viewer
-  return anchor ? ['split', '-b', anchor, '--focus=false', ...tail] : undefined
-}
+// The rex argv that opens a pane beside the anchor the caller chose, with `focus` whether it may take focus, ending in
+// `tail`; undefined when there is no anchor. The caller decides the anchor and the focus: a /branch pane never takes it.
+export const place = (anchor: { block: string; focus: boolean } | undefined, tail: readonly string[]): string[] | undefined =>
+  anchor === undefined
+    ? undefined
+    : anchor.focus
+      ? ['split', '-b', anchor.block, ...tail]
+      : ['split', '-b', anchor.block, '--focus=false', ...tail]

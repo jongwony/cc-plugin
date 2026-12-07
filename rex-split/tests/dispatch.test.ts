@@ -126,6 +126,7 @@ const viewer = (o: { viewing?: string; failSend?: boolean } = {}) => {
   const { viewing = 'claude attach abcd1234', failSend = false } = o
   return (argv: readonly string[]): Answer => {
     if (argv[2]?.startsWith('ps -o args=')) return argv[4] === '20' ? `${viewing}\n` : 'claude agents\n'
+    if (argv[2]?.includes('PPID')) return '4242\n100\n'
     const a = argv.slice(4)
     if (a[0] === 'whoami') return JSON.stringify({ host_id: 'h1' })
     if (a[0] === 'block' && a[1] === 'ls') return 'b-agents\nb-view\n'
@@ -151,6 +152,21 @@ test('/fork from a background job splits beside the pane attached to it, through
     ['focus', '-s', 's1', 'b-new'],
   ])
   expect(toasts).toEqual([])
+})
+
+test('/branch from a background job splits beside the pane that resumed its pre-branch id', async ($, on) => {
+  const { runs } = engine(on, { CLAUDE_JOB_DIR: '/Users/x/.claude/jobs/abcd1234' }, viewer({ viewing: 'claude --resume orig-id' }))
+  await branch($, on, true)
+  expect(rexArgs(runs)).toContainEqual(['split', '-s', 's1', '-b', 'b-view', '--split=left', '-c', '/repo', '--json', '--focus=false'])
+})
+
+test('a job whose inherited REX_BLOCK pane is not its own falls back to the pane attached to it', async ($, on) => {
+  const env = { CLAUDE_JOB_DIR: '/Users/x/.claude/jobs/abcd1234', TERM_PROGRAM: 'rex', REX_BLOCK: 'b-stale' }
+  const { runs } = engine(on, env, viewer())
+  on('session.id', () => ({ value: 'abcd1234-0000-4000-8000-000000000000' }))
+  await $.session.append(forkRow())
+  await settle()
+  expect(rexArgs(runs)).toContainEqual(['split', '-s', 's1', '-b', 'b-view', '--split=right', '-c', '/repo', '--json', '--focus=false'])
 })
 
 test('a background job that no pane names (viewed through `claude agents`) opens nothing', async ($, on) => {

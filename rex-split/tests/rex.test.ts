@@ -1,5 +1,17 @@
 import { expect, test } from 'claude-code/testing'
-import { ancestors, isClaude, ownPane, type Ran, type Rex, REX_LOCAL_SH, REX_SH, rexSplit, route, viewerBlock } from '../hooks/rex.ts'
+import {
+  ancestors,
+  isClaude,
+  namesSession,
+  ownPane,
+  type Ran,
+  type Rex,
+  REX_LOCAL_SH,
+  REX_SH,
+  rexSplit,
+  route,
+  viewerBlock,
+} from '../hooks/rex.ts'
 
 const ok = (value: unknown): Ran => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 const fail = (stderr: string): Ran => ({ exitCode: 1, stdout: '', stderr })
@@ -76,7 +88,31 @@ test('the viewer is the one local terminal block whose claude names this session
   ])
   const { rex, calls } = stub(s.answer)
   expect(await viewerBlock(rex, s.argsOf, ['abcd1234'])).toEqual({ block: 'b-view', session: 's1' })
-  expect(calls.filter(c => c[1] === 'call').map(c => c[c.length - 2])).toEqual(['b-shell', 'b-agents', 'b-other', 'b-view'])
+  // b-view is asked twice: once in the scan, once more right before it is returned.
+  expect(calls.filter(c => c[1] === 'call').map(c => c[c.length - 2])).toEqual(['b-shell', 'b-agents', 'b-other', 'b-view', 'b-view'])
+})
+
+test('only the operand of attach or --resume names the session', () => {
+  expect(namesSession('claude attach abcd1234', ['abcd1234'])).toBe(true)
+  expect(namesSession('claude --resume abcd1234-0000', ['abcd1234-0000'])).toBe(true)
+  expect(namesSession('claude -r abcd1234', ['abcd1234'])).toBe(true)
+  expect(namesSession('claude --resume=abcd1234', ['abcd1234'])).toBe(true)
+  expect(namesSession('claude --name abcd1234', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude attach abcd12345', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude agents', ['abcd1234'])).toBe(false)
+})
+
+test('a block that fails a lookup is passed over; a viewer that stops naming the session is not returned', async () => {
+  const s = server([
+    ['b-gone', 'h1', true, fg(9), 'claude attach abcd1234'],
+    ['b-view', 'h1', true, fg(4), 'claude attach abcd1234'],
+  ])
+  const flaky = stub(a => (a[1] === 'inspect' && a[2] === 'b-gone' ? fail('Error: block not found') : s.answer(a)))
+  expect(await viewerBlock(flaky.rex, s.argsOf, ['abcd1234'])).toEqual({ block: 'b-view', session: 's1' })
+  let asked = 0
+  const exits = async (pid: number) => (pid === 4 && ++asked > 1 ? '-zsh' : await s.argsOf(pid))
+  const one = server([['b-view', 'h1', true, fg(4), 'claude attach abcd1234']])
+  expect(await viewerBlock(stub(one.answer).rex, exits, ['abcd1234'])).toBe(undefined)
 })
 
 test('no viewer when none, or more than one, names this session', async () => {

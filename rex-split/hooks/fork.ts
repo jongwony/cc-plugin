@@ -20,9 +20,17 @@ const textOf = (content: readonly { type: string; text?: unknown }[]) =>
 const sh = ($: EngineInterface, script: string, args: readonly string[] = []) =>
   $.process.run(['/bin/sh', '-c', script, 'sh', ...args], { cwd: '/' })
 
-// Opens `command` beside the pane `route` picks (README §Domain). A session no route reaches sees nothing; every
-// later failure toasts. Never rejects.
-const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+// Opens `command` beside the pane `route` picks (README §Domain); a viewer must name the id `sessionOf` gives, the one
+// the session had when the command ran. A session no route reaches sees nothing; every later failure toasts. Never
+// rejects.
+const split = async (
+  $: EngineInterface,
+  sessionOf: () => Promise<string>,
+  cwd: string,
+  direction: Direction,
+  command: string,
+  keepFocus: boolean,
+) => {
   let block: string | undefined, job: string | undefined, to: Route
   try {
     block = await $.env.get('REX_BLOCK')
@@ -35,11 +43,12 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
     if (to === 'own' && block) {
       const rex = (args: readonly string[]) => sh($, REX_SH, args)
       if (await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))
-        await rexSplit(rex, { block }, cwd, direction, command, keepFocus)
+        return await rexSplit(rex, { block }, cwd, direction, command, keepFocus)
+      if (job) to = 'viewer'
     }
     if (to === 'viewer' && job) {
       const rex = (args: readonly string[]) => sh($, REX_LOCAL_SH, args)
-      const session = await $.session.id()
+      const session = await sessionOf()
       const names = [job.replace(/\/+$/, '').split('/').pop() ?? '', session, session.slice(0, 8)].filter(Boolean)
       const argsOf = async (pid: number) => {
         const ran = await sh($, ARGS_SH, [String(pid)])
@@ -70,8 +79,7 @@ export const register: Register = on => {
     if (!id) return next(e)
     const stored = await next(e)
     void Promise.resolve()
-      .then(() => $.session.root())
-      .then(root => split($, root, 'right', `claude attach ${id}`, false))
+      .then(async () => split($, () => $.session.id(), await $.session.root(), 'right', `claude attach ${id}`, false))
       .catch(() => {})
     return stored
   })
@@ -90,7 +98,7 @@ export const register: Register = on => {
     void Promise.resolve()
       .then(() => $.session.id())
       .then(after => {
-        if (after !== before) return split($, root, 'left', `claude --resume ${before}`, true)
+        if (after !== before) return split($, async () => before, root, 'left', `claude --resume ${before}`, true)
       })
       .catch(() => {})
     return ran

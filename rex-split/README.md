@@ -13,8 +13,9 @@ The original conversation always ends up on the left:
 
 ## Requirements
 
-- macOS, with Rex and its `rex` CLI, found inside the Rex server bundle under
-  `~/Library/Application Support/com.superlogical.rex/`, or else on `PATH`.
+- macOS, with the Rex app installed; its server bundle under
+  `~/Library/Application Support/com.superlogical.rex/` provides the `rex` CLI the
+  mod uses (else a `rex` on `PATH`).
 - Claude Code with function hooks (mods).
 - `claude` on the `PATH` of the shell a new pane starts.
 - That shell must not prompt at startup: the mod types the `claude` command into it.
@@ -30,7 +31,9 @@ claude plugin marketplace update cc-plugin
 claude plugin install rex-split@cc-plugin
 ```
 
-Then `/reload-plugins` in a running session.
+If the split plugin this one replaces is installed under its former name
+(`claude plugin list` shows it beside this one), uninstall it so its hooks do not
+also run. Then `/reload-plugins` in a running session.
 
 ## Domain
 
@@ -40,12 +43,13 @@ Then `/reload-plugins` in a running session.
   from a Rex pane that keeps `TERM_PROGRAM=rex`, it is not, and no split opens.
   The new pane opens unfocused in the session's project root, the mod types the
   command and Return into its shell, and the shell stays after `claude` exits.
-- **A background session** (`CLAUDE_JOB_DIR` set, no `TERM_PROGRAM`) has no pane
-  of its own. The mod splits beside the one pane on this Mac's Rex server whose
-  foreground `claude` names this session on its command line: `claude attach
-  <id>` or `claude --resume <id>`, with the job id (the `CLAUDE_JOB_DIR` folder
-  name) or the session id. A session viewed through `claude agents` has no such
-  pane, and nothing opens; with two such panes, nothing opens either.
+- **A background session** (`CLAUDE_JOB_DIR` set) has no pane of its own. The
+  mod splits beside the one pane on this Mac's Rex server whose foreground
+  `claude` names this session as the operand of `attach` or `--resume` on its
+  command line: the job id (the `CLAUDE_JOB_DIR` folder name) or the session id,
+  for `/branch` the id from before the branch. A session viewed through
+  `claude agents` has no such pane, and nothing opens; with two such panes,
+  nothing opens either.
 - **Any other session** is untouched: both commands run as built.
 - The mod types into, or splits from, only a pane that one of the rules above
   identified or that its own `rex split` returned; it never picks a pane by
@@ -70,8 +74,8 @@ follow it there.
   the trigger instead: when the conversation keeps a line
   `session running · <name> · <id>` or `session waiting for a prompt · <id>`
   (optionally followed by a note such as `edits this checkout`), the right pane
-  opens with `claude attach <id>`. Only `/fork` prints that line. If it never
-  lands in the conversation, no pane opens and nothing is shown.
+  opens with `claude attach <id>`. If it never lands in the conversation, no
+  pane opens and nothing is shown.
 - New panes start in Rex's own shell environment rather than the environment the
   session was launched with.
 
@@ -82,6 +86,8 @@ follow it there.
 - Claude started through a wrapper that does not exec it (a version-manager
   shim, a script without `exec`) may not be its pane's foreground process, and
   then nothing opens.
+- A claude run through node (an npm install) is not recognised as a pane's
+  foreground claude.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

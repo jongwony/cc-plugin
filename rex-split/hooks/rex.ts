@@ -26,10 +26,11 @@ export const ARGS_SH = 'ps -o args= -p "$1"'
 export type Route = 'own' | 'viewer' | 'none'
 
 // `program`, `block`, `job`: TERM_PROGRAM, REX_BLOCK, CLAUDE_JOB_DIR. A session in a Rex pane splits its own pane; a
-// background job (CLAUDE_JOB_DIR set, no TERM_PROGRAM) splits beside a Rex pane whose claude names it.
+// background job (CLAUDE_JOB_DIR set, no TERM_PROGRAM) splits beside a Rex pane whose claude names it. A job whose
+// REX_BLOCK pane turns out not to be its own falls back to the viewer route (fork.ts).
 export const route = (env: { program?: string; block?: string; job?: string }): Route => {
-  if (env.program === 'rex') return env.block ? 'own' : 'none'
-  return env.program || !env.job ? 'none' : 'viewer'
+  if (env.program === 'rex' && env.block) return 'own'
+  return env.job && (!env.program || env.program === 'rex') ? 'viewer' : 'none'
 }
 
 export const ancestors = (ran: Ran) => {
@@ -78,28 +79,46 @@ export const ownPane = async (rex: Rex, block: string, ancestry: readonly number
 // A block, with the session to name it in when the caller holds no REX_BLOCK in that session.
 export type Target = { block: string; session?: string }
 
-// The pane viewing this background session: on this Rex server's own host, a terminal block whose foreground process
-// is a claude client whose command line names this session (`claude attach <id>`, `claude --resume <id>`) by one of
-// `names`. Only a single such block is an answer; none, or several, is undefined. A failed rex call throws.
+// The command line names one of `names` as the session it attaches to or resumes: the operand of `attach`,
+// `--resume`/`-r`, or `--resume=<id>`.
+export const namesSession = (line: string, names: readonly string[]) => {
+  const words = line.trim().split(/\s+/)
+  return words.some(
+    (w, i) =>
+      (['attach', '--resume', '-r'].includes(w) && names.includes(words[i + 1] ?? '')) ||
+      (w.startsWith('--resume=') && names.includes(w.slice('--resume='.length))),
+  )
+}
+
+// The block's foreground process is a claude client whose command line names this session.
+const views = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: readonly string[], at: Required<Target>) => {
+  const proc = parse(await rex(['block', 'call', '-s', at.session, '-b', at.block, 'process']), 'block call')
+  const pid = (proc as { foreground?: { pid?: unknown } }).foreground?.pid
+  return isClaude(proc) && typeof pid === 'number' && namesSession(await argsOf(pid), names)
+}
+
+// The pane viewing this background session: on this Rex server's own host, a terminal block whose foreground claude
+// names this session by one of `names` (namesSession). Only a single such block is an answer, checked once more right
+// before it is returned; none, or several, is undefined. A block that fails a lookup is passed over; a failed
+// `whoami` or `block ls` throws.
 export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: readonly string[]) => {
   const host = id(parse(await rex(['whoami', '--json']), 'whoami').host_id)
   if (!host) return undefined
-  const ls = await rex(['block', 'ls', '-A', '-q'])
+  const ls = await rex(['block', 'ls', '-A', '-q', '--short=false'])
   const failed = failure(ls, 'block ls')
   if (failed) throw new Error(failed)
   if (ls.isStdoutTruncated) throw new Error('rex block ls output was truncated')
-  const found: Target[] = []
+  const found: Required<Target>[] = []
   for (const block of ls.stdout.split('\n').map(line => line.trim()).filter(Boolean)) {
-    const about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
-    const session = id(about.session_id)
-    if (!session || id(about.block?.host_id) !== host || !about.api?.methods?.process) continue
-    const proc = parse(await rex(['block', 'call', '-s', session, '-b', block, 'process']), 'block call')
-    const pid = (proc as { foreground?: { pid?: unknown } }).foreground?.pid
-    if (!isClaude(proc) || typeof pid !== 'number') continue
-    const words = (await argsOf(pid)).trim().split(/\s+/)
-    if (names.some(name => words.includes(name))) found.push({ block, session })
+    try {
+      const about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
+      const session = id(about.session_id)
+      if (!session || id(about.block?.host_id) !== host || !about.api?.methods?.process) continue
+      if (await views(rex, argsOf, names, { block, session })) found.push({ block, session })
+    } catch {}
   }
-  return found.length === 1 ? found[0] : undefined
+  const [only] = found
+  return found.length === 1 && only && (await views(rex, argsOf, names, only)) ? only : undefined
 }
 
 // Splits the target toward `direction` with a shell started in `cwd`, unfocused, types `command` and Return into the

@@ -125,19 +125,20 @@ The new pane starts in the session's project root, in Rex's login-shell
 environment, on the session's account: `env` sets the session's
 `CLAUDE_CONFIG_DIR` (or unsets it, where the session has none) after the login
 shell's environment, so a value the login shell exports cannot move `claude attach`
-or `claude --resume` to another account. It runs `claude` through a short script in an interactive `sh` (with
-`ENV` unset, so it reads no startup file). Rex closes a pane as soon as its
-command exits, whatever the exit status, so the script keeps the pane, shows the
-exit, and waits for Enter when the run was only a few seconds long or `claude`
-failed with an error of its own (not a signal). A session that ran for longer and
-ended normally, or ended by a signal, closes its pane; that is why the mod does
-not use `rex split --keep-open`, which would leave every finished pane open with
-nothing running. The script runs `claude` in its own process group (`set -m`), so
-Rex reports `claude`, not the script, as the pane's foreground process, and a
-`/fork` or `/branch` from inside that pane finds it like any other. Ctrl-Z in a
-`claude attach` pane detaches (the client exits 0), and the pane closes as after a
-normal session. Ctrl-Z in a `claude --resume` pane stops `claude`, and the pane
-has no shell to suspend to: the script resumes it at once, in `dash` as in `bash`.
+or `claude --resume` to another account. It runs `claude` through a short script
+in an interactive `sh` that reads no startup file. What you see in the pane:
+
+- When `claude` fails, or ends within a few seconds of the pane opening, the pane
+  stays open with a line such as `[rex-pane] claude attach 37473ad2 exited 1.
+  Press Enter to close.` A session that ran for a while and ended normally, or was
+  ended by a signal, closes its pane.
+- A `/fork` or `/branch` from inside a pane the mod opened works like one from any
+  other pane: Rex reports `claude` as the pane's program.
+- Ctrl-Z in a `claude attach` pane detaches. Right after the pane opened, the pane
+  then waits for Enter; after a while, it closes.
+- Ctrl-Z in a `claude --resume` pane has no shell to return to, so `claude` comes
+  straight back, however many times you press it. Only a `claude` that stops again
+  the instant it is resumed, over and over, ends with the pane held open.
 
 ## How it finds the session
 
@@ -172,13 +173,10 @@ has no shell to suspend to: the script resumes it at once, in `dash` as in `bash
   reading cannot tell which Rex window on this Mac you are in, nor whether the
   focus was last moved from another device attached to the same session (an
   iPhone, for one).
-- The pane wrapper reads an exit status in the stop-signal range as a stopped
-  `claude` and tries to resume it. When `claude` itself exited with such a status
-  there is nothing to resume: the shell's `fg` failure status replaces it, and the
-  pane is held showing that status. A `claude` that keeps stopping is resumed at
-  most three times, then the pane is held showing the stop status. A `claude` that
-  exits with any other status of 128 or more after a long run closes its pane as a
-  signal exit.
+- A `claude` that itself exits with a status that reads like a stop (one in the
+  range a stop signal gives) is taken for a stopped one: the pane is held showing
+  the shell's status instead of `claude`'s. A `claude` that exits with any other
+  status of 128 or more after a long run closes its pane as if a signal ended it.
 - The wrapper is an interactive shell, so it may print a job notice (for one,
   `Stopped` after Ctrl-Z in a `claude --resume` pane, or `exit`) before `claude`
   redraws over it.
@@ -191,7 +189,11 @@ has no shell to suspend to: the script resumes it at once, in `dash` as in `bash
 - The background-session case also gives up when more than one Rex session the
   Mac app is attached to — on screen or not — has a focused `claude` pane in its
   active window: the mod cannot tell which of them views this session. The search
-  reads the sessions one after another, each read giving up after 2 seconds.
+  reads the sessions one after another, and a session slow to answer is skipped
+  as unreadable, which opens nothing.
+- In a background session whose folder is not yet trusted, a session registry
+  reached through a symlinked config directory may not be readable; the session
+  is then not recognised as a background one, and nothing opens.
 - The pane viewing a background session must run `claude` directly: a wrapper
   there (`caffeinate -i claude attach …`) is not recognised, nor is a viewing pane
   whose foreground program is not named `claude` (an npm-installed Claude runs as

@@ -102,13 +102,16 @@ test('paneCommand: claude runs through the fixed HOLD script in an interactive s
   expect(HOLD.includes('37473ad2')).toBe(false)
   expect(HOLD.includes('claude "$@"')).toBe(true)
   expect(HOLD.startsWith('set -m;')).toBe(true)
-  // A claude stopped by Ctrl-Z (status 128 + a stop signal) is resumed, with no `jobs` option dash rejects, and only a
-  // quick run or a non-signal failure holds the pane.
+  // A stopped claude is resumed outside any `while` loop (bash ends a loop when a job stops inside it), by a recursive
+  // function; three instant re-stops in a row hold the pane; the hold message names every claude argument.
   expect(HOLD.includes('jobs')).toBe(false)
-  expect(HOLD.includes('[ "$c" -ge 145 ] && [ "$c" -le 150 ] && [ "$n" -lt 3 ]')).toBe(true)
+  expect(HOLD.includes('while')).toBe(false)
+  expect(HOLD.includes('r() {')).toBe(true)
   expect(HOLD.includes('fg >/dev/null 2>&1')).toBe(true)
-  expect(HOLD.includes('[ "$e" -le 3 ]')).toBe(true)
+  expect(HOLD.includes('[ "$n" -ge 3 ]; then h=1')).toBe(true)
+  expect(HOLD.includes('[ "$h" -eq 1 ] || [ "$e" -le 3 ]')).toBe(true)
   expect(HOLD.includes('[ "$c" -lt 128 ]')).toBe(true)
+  expect(HOLD.includes('"$*" "$c"')).toBe(true)
 })
 
 const layout = {

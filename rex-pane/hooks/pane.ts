@@ -15,7 +15,7 @@ const foreground = (proc: Json) => field(proc, 'foreground')
 
 // `proc` is `rex block call -b BLOCK process` output, whose foreground pid is the pane's foreground process-group
 // leader: true only when it is `pid` (this Claude's, as the engine names it). A read with no foreground pid, or no usable
-// pid for this Claude, is false: a pane this session cannot show is its own is not its own.
+// `pid`, is false.
 export const ownership = (proc: Json, pid: number | undefined): boolean => {
   const fg = field(foreground(proc), 'pid')
   return typeof fg === 'number' && pid !== undefined && Number.isInteger(pid) && pid > 0 && fg === pid
@@ -32,9 +32,7 @@ export const jobIdOf = (jobDir: string): string | undefined => {
 
 // Whether this process is a session the Claude daemon runs, read from its own session registry entry
 // (`<config>/sessions/<pid>.json`, text `entryText`): the entry names `pid`, its kind is `bg`, and its job id is the one
-// `jobDir` (CLAUDE_JOB_DIR) names. The registry is keyed by process, so a /branch that moves the conversation to a new
-// id does not change it; a `claude -p` or tool shell started inside a background session inherits CLAUDE_JOB_DIR but
-// has its own entry (or none) under its own pid.
+// `jobDir` (CLAUDE_JOB_DIR) names.
 export const registryDaemon = (entryText: string, pid: number, jobDir: string): boolean => {
   const jobId = jobIdOf(jobDir)
   if (jobId === undefined) return false
@@ -58,10 +56,9 @@ export const runsClaude = (proc: Json): boolean | undefined => {
   return name === 'claude'
 }
 
-// `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — not
-// a CLI, not a client Rex keeps after losing its connection, not a Rex app on another device (iPhone, iPad, another Mac
-// reaching the server over the network), whose focus the front-app check on this Mac cannot see. This Mac's app is a
-// local peer: its principal's transport is `unix`.
+// `clients` is `rex client ls --json` output: the sessions this Mac's connected Rex app is attached to, each once — a
+// client whose kind is `app`, platform `macos`, principal transport `unix` and state `connected`; no CLI, no app on
+// another device.
 export const appSessionIds = (clients: Json) => {
   const list = field(clients, 'clients')
   if (!Array.isArray(list)) return []
@@ -92,8 +89,7 @@ export const focusedBlock = (inspect: Json) => {
 
 // The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions, and
 // for each session its focused block and that block's process read, in order. Any failed read, a focused block whose
-// foreground program cannot be named, or anything but exactly one focused `claude` pane, leaves it undefined: a gap
-// never narrows the count to one.
+// foreground program cannot be named, or anything but exactly one focused `claude` pane, leaves it undefined.
 export const soleViewer = (
   sessions: readonly string[],
   reads: readonly { block: string | undefined; proc: Json }[],
@@ -136,26 +132,21 @@ export type Command = { cmd: 'fork' } | { cmd: 'branch'; mode: Mode }
 // /branch typed at a terminal. Which sessions search for a viewer at all (daemon-run ones) is the caller's.
 export const viewerAllowed = (c: Command) => c.cmd === 'fork' || c.mode === 'foreground'
 
-// The script a new pane runs `claude` through (Rex closes a pane as soon as its command exits, whatever the status):
-// - `set -m` runs claude in its own process group, the pane's foreground one, so Rex reports claude — not this sh — as
-//   the pane's foreground process (ownership and the viewer search read it).
-// - A claude stopped by Ctrl-Z is resumed with `fg` until it is no longer stopped: the pane has no shell to suspend to.
-//   A stop reads as status 128 + a stop signal (145–150 covers SIGSTOP, SIGTSTP, SIGTTIN and SIGTTOU on macOS and
-//   Linux; none of those signals kills, so no exit by signal lands there). The status is the test because dash runs
-//   `$(jobs)` in a subshell that sees no job and rejects `jobs -s`; an `fg` that finds no job fails and ends the loop.
-//   At most 3 `fg` attempts: a claude that keeps stopping (one that cannot get the terminal) ends at the hold prompt
-//   rather than spinning.
-// - The pane is held open, showing the exit, when the run was quick (whole seconds elapsed ≤ 3, which covers every run
-//   under 3 s despite rounding) or claude failed (0 < status < 128); a longer run ending 0 or by a signal closes it.
-// Fixed text: the claude arguments arrive as positional parameters, never interpolated.
+// The script a new pane runs `claude` through. Its claude arguments arrive as positional parameters, never as text in
+// the script. Contract:
+// - claude runs in its own process group, the pane's foreground one (`set -m`).
+// - A claude stopped by Ctrl-Z is resumed (`fg`); a stop reads as status 145–150. A stop that comes back within a
+//   second of its resume counts toward a run of instant re-stops; a resumed run of 2 s or more resets that count.
+//   After 3 instant re-stops in a row it stops resuming and holds the pane.
+// - The pane is held open, showing `claude <args> exited <status>` and waiting for Enter, when resuming gave up, when
+//   the whole run took 3 whole seconds or less, or when claude failed (0 < status < 128). Otherwise it closes.
+// - It exits with claude's last status.
 export const HOLD =
-  'set -m; s=$(date +%s); claude "$@"; c=$?; n=0; while [ "$c" -ge 145 ] && [ "$c" -le 150 ] && [ "$n" -lt 3 ]; do n=$((n + 1)); fg >/dev/null 2>&1; c=$?; done; e=$(( $(date +%s) - s )); if [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$1" "$c"; read -r _; fi; exit "$c"'
+  'set -m; r() { t=$(date +%s); fg >/dev/null 2>&1; c=$?; if [ $(( $(date +%s) - t )) -ge 2 ]; then n=0; else n=$((n + 1)); fi; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then if [ "$n" -ge 3 ]; then h=1; else r; fi; fi; }; s=$(date +%s); n=0; h=0; claude "$@"; c=$?; if [ "$c" -ge 145 ] && [ "$c" -le 150 ]; then r; fi; e=$(( $(date +%s) - s )); if [ "$h" -eq 1 ] || [ "$e" -le 3 ] || { [ "$c" -gt 0 ] && [ "$c" -lt 128 ]; }; then printf \'\\n[rex-pane] claude %s exited %s. Press Enter to close.\\n\' "$*" "$c"; read -r _; fi; exit "$c"'
 
-// The argv a new pane runs for `claude <args…>`: `claude` through HOLD, in an interactive sh (`-i`; ENV unset, so it
-// reads no startup file) — a non-interactive sh never sees a stopped child (measured: it waits on it forever). The
-// session's account is set by `env` after the login shell's environment, so a value the login shell exports cannot
-// move `claude` to another account: `configDir` set (an empty value included) → `CLAUDE_CONFIG_DIR=<value>` as one env
-// argument (not shell text); undefined → `-u CLAUDE_CONFIG_DIR`.
+// The argv a new pane runs for `claude <args…>`: `claude` through HOLD in an interactive sh (`-i`) that reads no
+// startup file (ENV unset). `env` sets the session's account after the login shell's environment: `configDir` set (an
+// empty value included) → `CLAUDE_CONFIG_DIR=<value>` as one env argument; undefined → `-u CLAUDE_CONFIG_DIR`.
 export const paneCommand = (args: readonly string[], configDir: string | undefined): string[] => [
   'env',
   '-u',

@@ -45,9 +45,8 @@ const noteBlocked = async ($: EngineInterface, stderr: string) => {
   if (first) $.ui.toast('rex-pane: a sandbox on process.run blocks the rex socket, so no pane opens')
 }
 
-// Which Rex server a call reaches: `inherited` keeps this session's environment (its own pane's server); `local` drops
-// REX_SERVER and the session, block and client a daemon inherited from the pane it started in, so rex reaches this
-// machine's default server — the one this Mac's Rex app and lsappinfo describe — with no stale default target.
+// Which Rex server a call reaches: `inherited` keeps this session's environment; `local` runs rex with REX_SERVER,
+// REX_SESSION, REX_BLOCK and REX_CLIENT unset — this machine's default server, with no default target.
 type Server = 'inherited' | 'local'
 
 const rex = async ($: EngineInterface, args: readonly string[], server: Server = 'inherited') => {
@@ -70,8 +69,7 @@ const rexJson = async ($: EngineInterface, args: readonly string[], server: Serv
 
 const sh = async ($: EngineInterface, script: string) => (await $.process.run(['/bin/sh', '-c', script], { cwd: '/' })).stdout
 
-// Discovery reads (process, layout, clients) give up after 2 s each, so a slow server cannot stretch a search over
-// several sessions; the split itself keeps rex's default.
+// Discovery reads (process, layout, clients) give up after 2 s each; the split itself keeps rex's default.
 const PROBE = '--timeout=2s'
 
 const processOf = ($: EngineInterface, block: string, server: Server = 'inherited') =>
@@ -99,8 +97,8 @@ const ownPane = async ($: EngineInterface): Promise<string | undefined> => {
 }
 
 // Whether this process is a session the Claude daemon runs, from its session registry entry
-// (`<CLAUDE_CONFIG_DIR or ~/.claude>/sessions/<CLAUDE_PID>.json`, as `registryDaemon` reads it). Such a session has no
-// pane of its own. False when any of it cannot be read.
+// (`<CLAUDE_CONFIG_DIR or ~/.claude>/sessions/<CLAUDE_PID>.json`, as `registryDaemon` reads it). False when any of it
+// cannot be read.
 const daemonRun = async ($: EngineInterface) => {
   const dir = await $.env.get('CLAUDE_JOB_DIR')
   if (!dir) return false
@@ -133,7 +131,7 @@ const ownFocus = async ($: EngineInterface, block: string) => {
 }
 
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions this Mac's Rex app is
-// attached to, read from this machine's default Rex server: the pane a daemon-run session's command was typed in.
+// attached to, read from this machine's default Rex server; undefined otherwise.
 const viewerPane = async ($: EngineInterface) => {
   if (!isRexFront(await front($))) return undefined
   const clients = await rexJson($, [PROBE, 'client', 'ls', '--json'], 'local')
@@ -148,12 +146,11 @@ const viewerPane = async ($: EngineInterface) => {
   return soleViewer(sessions, reads)
 }
 
-// The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to, as `place` decides from the
-// anchor found here. Whether to search for a viewer is decided here alone: a daemon-run session (`daemon`) has no own
-// pane, and searches for the pane viewing it where `viewerAllowed` admits the command, on the local server. Any other
-// session splits beside its own pane only. Every pane starts in `cwd` and runs claude through `paneCommand`, on this
-// session's account: its CLAUDE_CONFIG_DIR passed as an env argument when set (empty included), unset in the pane when
-// the session has none.
+// The rex arguments that open `claude <argv…>` for `c`, and the server the split goes to; undefined where there is
+// nowhere to open it. A daemon-run session (`daemon`) opens beside the viewing pane, on the local server, where
+// `viewerAllowed` admits the command; any other session opens beside its own pane only. The pane starts in `cwd` and
+// runs `paneCommand` with this session's CLAUDE_CONFIG_DIR as it stands (undefined when unset). Focus is `focusFor`'s:
+// beside the viewing pane `at` is true; beside its own pane, /fork asks `ownFocus`.
 const placement = async (
   $: EngineInterface,
   c: Command,
@@ -167,12 +164,10 @@ const placement = async (
     if (!viewerAllowed(c)) return undefined
     const viewer = await viewerPane($)
     if (viewer === undefined) return undefined
-    // The viewing pane is where the user is, by how it was found.
     return { args: place({ block: viewer, focus: focusFor(c.cmd, true) }, tail), server: 'local' }
   }
   const own = await ownPane($)
   if (own === undefined) return undefined
-  // Beside its own pane, the user is there only while the focus check says so; /branch never asks.
   const at = c.cmd === 'fork' && (await ownFocus($, own))
   return { args: place({ block: own, focus: focusFor(c.cmd, at) }, tail), server: 'inherited' }
 }
@@ -211,11 +206,9 @@ const inRexReach = async ($: EngineInterface) =>
   Boolean((await $.env.get('REX_BLOCK')) || (await $.env.get('CLAUDE_JOB_DIR')))
 
 export const register: Register = on => {
-  // Hooks the command door only (a hook that can run at the tool-result door marks every tool result
-  // screened_by_plugin). Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar
-  // is stored, opens a pane attached to the session it names, starting in the session root as it stands when the row
-  // is stored. The engine appends each row once and never on a load (a resume, a teleport, a subagent's saved
-  // transcript), so a row seen here is a fork that just happened.
+  // Hooks the command door only. Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation
+  // grammar is stored, opens a pane attached to the session it names, starting in the session root as it stands when
+  // the row is stored.
   on('session.append', { door: 'command' }, async ($, e, next) => {
     if (!forkRowCandidate(e)) return next(e)
     const stored = await next(e)

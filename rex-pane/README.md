@@ -1,9 +1,9 @@
 # rex-pane
 
 A Claude Code mod that opens the other side of `/fork` and `/branch` in a new
-Rex pane beside the session that ran the command,
-and focuses it. The built-in commands run unchanged, and nothing extra is added to
-the conversation.
+Rex pane beside the session that ran the command, focused when the command was
+typed at a terminal. The built-in commands run unchanged, and nothing extra is
+added to the conversation.
 
 - After `/fork`, the new pane runs `claude attach <id>`: the background session
   `/fork` started.
@@ -18,12 +18,15 @@ session, a schedule, the SDK) opens it in the background, without moving focus.
 ## Requirements
 
 - Claude Code with function hooks (mods).
-- Rex, the macOS terminal app (bundle id `com.superlogical.rex`). Its server
-  bundles the `rex` CLI, and Rex puts that on `PATH` inside its own panes
-  (`REX_BIN_DIR`). The mod uses the `rex` on the Claude process's `PATH`, else
-  the one in `REX_BIN_DIR`, else the one at the app's standard location
-  (`~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`).
-  Check with `command -v rex` in a Rex pane.
+- Rex, Superlogical's free terminal (bundle id `com.superlogical.rex`).
+  Download the macOS app from <https://www.superlogical.com>
+  ([announcement](https://www.superlogical.com/updates/rex-available-to-everyone)).
+  The app includes the Rex server and the `rex` CLI, which every Rex terminal has
+  on its `PATH` (`REX_BIN_DIR`). The mod uses the `rex` in `REX_BIN_DIR`, else the
+  one at the app's standard location
+  (`~/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex`),
+  else the one on the Claude process's `PATH`. Check with `command -v rex` in a
+  Rex pane.
 - `claude` on the `PATH` of the login shell Rex starts new panes with.
 - macOS, for the background-session case below (it reads the front app with
   `lsappinfo`). A session running in its own pane needs only Rex.
@@ -69,8 +72,10 @@ What opens:
 
 - **Foreground:** a split beside its own pane, else beside the pane viewing it,
   and the new pane takes focus. Beside its own pane it takes focus only while
-  that pane's window is its Rex session's active window; otherwise, or when that
-  cannot be read, the split opens with `--focus=false`.
+  that pane's window is its Rex session's active window and Rex is the front app
+  (read with `lsappinfo`; without `lsappinfo`, as off macOS, the front-app check
+  does not apply); otherwise, or when the window cannot be read, the split opens
+  with `--focus=false`.
 - **Background:** focus never moves. A split beside its own pane with
   `--focus=false`; with no own pane, a new tab (`rex run --focus=false`) in the
   Rex app's session when the app is attached to exactly one.

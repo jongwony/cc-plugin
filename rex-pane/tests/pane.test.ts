@@ -1,5 +1,17 @@
 import { expect, test } from 'claude-code/testing'
-import { appSessionIds, focusedBlock, inActiveWindow, isRexFront, mode, ownsPane, runsClaude, windowOf } from '../hooks/pane.ts'
+import {
+  appSessionIds,
+  focusedBlock,
+  frontApp,
+  inActiveWindow,
+  isRexFront,
+  mode,
+  NO_LSAPPINFO,
+  ownsPane,
+  place,
+  runsClaude,
+  windowOf,
+} from '../hooks/pane.ts'
 
 test('mode: only a command typed at a terminal is foreground', () => {
   expect(mode({ kind: 'composer' })).toBe('foreground')
@@ -94,4 +106,47 @@ test('isRexFront: matches the Rex bundle id in lsappinfo output', () => {
   expect(isRexFront('"Rex" ASN:0x0-0x75e95e2:\n    bundleID="com.superlogical.rex"\n')).toBe(true)
   expect(isRexFront('"Ghostty" ASN:0x0-0x1:\n    bundleID="com.mitchellh.ghostty"\n')).toBe(false)
   expect(isRexFront('')).toBe(false)
+})
+
+test('frontApp: tells Rex in front, another app in front, and no lsappinfo apart', () => {
+  expect(frontApp('"Rex" ASN:0x0-0x75e95e2:\n    bundleID="com.superlogical.rex"\n')).toBe('rex')
+  expect(frontApp('"Google Chrome" ASN:0x0-0x2:\n    bundleID="com.google.Chrome"\n')).toBe('other')
+  expect(frontApp('')).toBe('other')
+  expect(frontApp(`${NO_LSAPPINFO}\n`)).toBe('unknown')
+})
+
+test('place: the decision table over mode and the anchors found', () => {
+  const tail = ['-c', '/w', '--', 'claude', 'attach', 'x']
+  // Foreground
+  expect(place('foreground', { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
+  expect(place('foreground', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place('foreground', { own: { block: 'block:o', focus: true }, viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
+  expect(place('foreground', { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', ...tail])
+  expect(place('foreground', { session: 'session:1' }, tail)).toBe(undefined)
+  expect(place('foreground', {}, tail)).toBe(undefined)
+  // Background
+  expect(place('background', { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place('background', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
+  expect(place('background', { session: 'session:1' }, tail)).toEqual(['run', '-s', 'session:1', '--focus=false', ...tail])
+  expect(place('background', { viewer: 'block:v' }, tail)).toBe(undefined)
+  expect(place('background', {}, tail)).toBe(undefined)
+})
+
+test('place: background never takes focus and never uses the viewer', () => {
+  const tail = ['--', 'claude']
+  const anchors = [
+    { own: { block: 'block:o', focus: true } },
+    { own: { block: 'block:o', focus: false } },
+    { own: { block: 'block:o', focus: true }, viewer: 'block:v', session: 'session:1' },
+    { viewer: 'block:v' },
+    { viewer: 'block:v', session: 'session:1' },
+    { session: 'session:1' },
+    {},
+  ]
+  for (const a of anchors) {
+    const argv = place('background', a, tail)
+    if (argv === undefined) continue
+    expect(argv.includes('--focus=false')).toBe(true)
+    expect(argv.includes('block:v')).toBe(false)
+  }
 })

@@ -77,3 +77,29 @@ export const windowOf = (inspect: Json, block: string) => {
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
+
+// What the shell that reads the front app prints where `lsappinfo` does not exist (a machine other than macOS).
+export const NO_LSAPPINFO = 'no-lsappinfo'
+
+// The front-app read for the own pane's focus: `rex` when Rex is in front, `other` when another app is, `unknown`
+// where there is no `lsappinfo` to ask.
+export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
+  text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
+
+// Where a pane opens, as facts the caller gathered for its mode: `own` is this session's own pane, with `focus`
+// whether a split beside it may take focus; `viewer` the pane viewing a background session; `session` the only Rex
+// session the app is attached to. Returns the rex argv ending in `tail`, or undefined when there is nowhere to open
+// it. Foreground: beside the own pane (focused only when `focus`), else beside the viewer, focused. Background: beside
+// the own pane, else a new tab in `session`, never focused; the viewer is never used.
+export const place = (
+  m: Mode,
+  a: { own?: { block: string; focus: boolean }; viewer?: string; session?: string },
+  tail: readonly string[],
+): string[] | undefined => {
+  if (m === 'foreground') {
+    if (a.own) return a.own.focus ? ['split', '-b', a.own.block, ...tail] : ['split', '-b', a.own.block, '--focus=false', ...tail]
+    return a.viewer ? ['split', '-b', a.viewer, ...tail] : undefined
+  }
+  if (a.own) return ['split', '-b', a.own.block, '--focus=false', ...tail]
+  return a.session ? ['run', '-s', a.session, '--focus=false', ...tail] : undefined
+}

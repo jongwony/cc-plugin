@@ -1,15 +1,28 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-import { appSessionIds, focusedBlock, inActiveWindow, isRexFront, mode, ownsPane, runsClaude, type Mode } from './pane.ts'
+import {
+  appSessionIds,
+  focusedBlock,
+  frontApp,
+  inActiveWindow,
+  isRexFront,
+  mode,
+  NO_LSAPPINFO,
+  ownsPane,
+  place,
+  runsClaude,
+  type Mode,
+} from './pane.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
   content.map(block => (block.type === 'text' && typeof block.text === 'string' ? block.text : '')).join('')
 
-// Every rex call passes --autostart=false: it never starts a Rex server. rex is the one on PATH, else the one in
-// $REX_BIN_DIR, else the Rex app's standard location; exits 127 when none is executable.
-const REX = `r=$(command -v rex) || r=
-[ -n "$r" ] || { [ -n "$REX_BIN_DIR" ] && [ -x "$REX_BIN_DIR/rex" ] && r=$REX_BIN_DIR/rex; }
+// Every rex call passes --autostart=false: it never starts a Rex server. rex is the one in $REX_BIN_DIR, else the Rex
+// app's standard location, else the one on PATH; exits 127 when none is executable.
+const REX = `r=
+[ -n "$REX_BIN_DIR" ] && [ -x "$REX_BIN_DIR/rex" ] && r=$REX_BIN_DIR/rex
 [ -n "$r" ] || { a="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; [ -x "$a" ] && r=$a; }
+[ -n "$r" ] || r=$(command -v rex) || r=
 [ -n "$r" ] || exit 127
 exec "$r" --autostart=false "$@"`
 
@@ -45,11 +58,19 @@ const ownPane = async ($: EngineInterface) => {
 const inActive = async ($: EngineInterface, block: string) =>
   inActiveWindow(await rexJson($, ['session', 'inspect', block, '--json']), block)
 
+// `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
+const front = ($: EngineInterface) =>
+  sh($, `command -v lsappinfo >/dev/null || { echo ${NO_LSAPPINFO}; exit 0; }; lsappinfo info "$(lsappinfo front)"`)
+
+// Whether a split beside the own pane may take focus: its window is its Rex session's active window, and Rex is the
+// front app where lsappinfo can tell.
+const ownFocus = async ($: EngineInterface, block: string) =>
+  (await inActive($, block)) && frontApp(await front($)) !== 'other'
+
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions Rex apps are attached
 // to: the pane a background session's command was typed in.
 const viewerPane = async ($: EngineInterface) => {
-  if (!isRexFront(await sh($, 'command -v lsappinfo >/dev/null || exit 0; lsappinfo info "$(lsappinfo front)"')))
-    return undefined
+  if (!isRexFront(await front($))) return undefined
   const found: string[] = []
   for (const session of appSessionIds(await rexJson($, ['client', 'ls', '--json']))) {
     const block = focusedBlock(await rexJson($, ['session', 'inspect', session, '--json']))
@@ -64,21 +85,15 @@ const onlyAppSession = async ($: EngineInterface) => {
   return sessions.length === 1 ? sessions[0] : undefined
 }
 
-// The rex arguments that open `argv` for `m`, or undefined when there is nowhere to open it. Foreground: a split beside
-// the own pane, taking focus only while that pane's window is its session's active window; else beside the viewer
-// pane, taking focus. Background: a split beside the own pane, else a new tab in the only app-attached session, never
-// taking focus. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset here).
+// The rex arguments that open `argv` for `m`, as `place` decides from the facts this mode needs, gathered in order and
+// only as far as needed. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset
+// here).
 const placement = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[]) => {
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
-  if (m === 'foreground') {
-    if (own) return (await inActive($, own)) ? ['split', '-b', own, ...tail] : ['split', '-b', own, '--focus=false', ...tail]
-    const viewer = await viewerPane($)
-    return viewer ? ['split', '-b', viewer, ...tail] : undefined
-  }
-  if (own) return ['split', '-b', own, '--focus=false', ...tail]
-  const session = await onlyAppSession($)
-  return session ? ['run', '-s', session, '--focus=false', ...tail] : undefined
+  if (own) return place(m, { own: { block: own, focus: m === 'foreground' && (await ownFocus($, own)) } }, tail)
+  if (m === 'foreground') return place(m, { viewer: await viewerPane($) }, tail)
+  return place(m, { session: await onlyAppSession($) }, tail)
 }
 
 // Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call

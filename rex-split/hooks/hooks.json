@@ -1,0 +1,6 @@
+{
+  "description": "rex-split: opens the other side of /branch and /fork in a Rex split. Builds without function hooks ignore the modules key.",
+  "modules": [
+    "./fork.ts"
+  ]
+}

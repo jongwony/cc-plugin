@@ -100,8 +100,8 @@ reads as main until its edge is recorded.
 A session with no Stint relation still shows the line, with `0` for each side.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
-folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,
-e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while the band is shown and
+folds and unfolds the band. `⌥s` (meta+s; on macOS the terminal must send meta for the
+Option key) does the same from the prompt while the band is shown and
 nothing else binds that key; the toggle names it on the terminal only, and reads `stint ▸`
 elsewhere. `ctrl+x ctrl+a` is the engine's own key that collapses the whole band; while it is
 collapsed, or a survey holds the band, `⌥s` goes on as a plain key.

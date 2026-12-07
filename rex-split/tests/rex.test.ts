@@ -33,21 +33,32 @@ test('a claude client is recognised by the first of script, argv0 and name', () 
   expect(isClaude(null)).toBe(false)
 })
 
-test("this Claude's ancestry is read one pid per line; a failed lookup throws", () => {
-  expect(ancestors({ exitCode: 0, stdout: '33077\n25849\n25838\n', stderr: '' })).toEqual([33077, 25849, 25838])
-  expect(() => ancestors({ exitCode: 1, stdout: '33077\n', stderr: 'ps: Operation not permitted' })).toThrow('process ancestry')
+test("this Claude's first two ancestors are read with their commands; a failed lookup throws", () => {
+  expect(ancestors({ exitCode: 0, stdout: '29075 /bin/bash\n25849 claude bg-spare\n', stderr: '' })).toEqual([
+    { pid: 29075, claude: false },
+    { pid: 25849, claude: true },
+  ])
+  expect(ancestors({ exitCode: 0, stdout: '4242 /Users/x/.local/share/claude/versions/2.1.336\n', stderr: '' })).toEqual([
+    { pid: 4242, claude: true },
+  ])
+  expect(ancestors({ exitCode: 0, stdout: '7 /opt/claude-tools/run\n', stderr: '' })).toEqual([{ pid: 7, claude: false }])
+  expect(() => ancestors({ exitCode: 1, stdout: '33077 sh\n', stderr: 'ps: Operation not permitted' })).toThrow('process ancestry')
   expect(() => ancestors({ exitCode: 0, stdout: '', stderr: '' })).toThrow('process ancestry')
 })
 
-test('REX_BLOCK is the own pane only while its foreground is this Claude, the shell parent or through a helper', async () => {
+test('REX_BLOCK is the own pane only while its foreground is this Claude: the shell parent, or a helper parent', async () => {
   const { rex, calls } = stub(() => ok(claudeProc))
-  expect(await ownPane(rex, 'b1', [4242, 100])).toBe(true)
-  expect(await ownPane(rex, 'b1', [9001, 4242, 100])).toBe(true)
+  expect(await ownPane(rex, 'b1', [{ pid: 4242, claude: true }, { pid: 100, claude: false }])).toBe(true)
+  expect(await ownPane(rex, 'b1', [{ pid: 9001, claude: false }, { pid: 4242, claude: true }])).toBe(true)
   expect(calls[0]).toEqual(['block', 'call', '-b', 'b1', 'process'])
-  // A nested claude: the pane's claude (4242) is further up, the outer session, not this one.
-  expect(await ownPane(rex, 'b1', [9001, 9000, 333, 4242])).toBe(false)
-  expect(await ownPane(stub(() => ok({ foreground: { pid: 100, argv0: 'wrapper' } })).rex, 'b1', [4242, 100])).toBe(false)
-  await expect(ownPane(stub(() => fail('Error: block not found')).rex, 'b1', [4242])).rejects.toThrow('Error: block not found')
+  // A claude started directly by the pane's claude: its parent is a claude, so the grandparent is not this Claude.
+  expect(await ownPane(rex, 'b1', [{ pid: 5000, claude: true }, { pid: 4242, claude: true }])).toBe(false)
+  expect(await ownPane(rex, 'b1', [{ pid: 9001, claude: false }, { pid: 9000, claude: false }])).toBe(false)
+  const wrapper = stub(() => ok({ foreground: { pid: 100, argv0: 'wrapper' } }))
+  expect(await ownPane(wrapper.rex, 'b1', [{ pid: 100, claude: false }])).toBe(false)
+  await expect(ownPane(stub(() => fail('Error: block not found')).rex, 'b1', [{ pid: 4242, claude: true }])).rejects.toThrow(
+    'Error: block not found',
+  )
 })
 
 test('the command runs through env on this session account; the account value is never typed', () => {

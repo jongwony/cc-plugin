@@ -12,20 +12,28 @@ export const REX_SH =
   '[ -x "$r" ] || r=$(command -v rex) || { echo "rex-split: rex CLI not found" >&2; exit 127; }; ' +
   'exec "$r" --autostart=false "$@"'
 
-// The ancestor pids of a shell this Claude starts, parent first, one per line; exits 1 when a lookup fails.
+// The first two ancestors of a shell this Claude starts, parent first, one `<pid> <command>` per line; exits 1 when a
+// lookup fails.
 export const ANCESTORS_SH =
-  'p=$PPID; n=0; while [ "$p" -gt 1 ] 2>/dev/null && [ $n -lt 64 ]; do echo "$p"; ' +
-  'q=$(ps -o ppid= -p "$p") || exit 1; p=$(echo $q); n=$((n+1)); done'
+  'p=$PPID; n=0; while [ "$p" -gt 1 ] 2>/dev/null && [ $n -lt 2 ]; do ' +
+  'c=$(ps -o comm= -p "$p") || exit 1; echo "$p $c"; q=$(ps -o ppid= -p "$p") || exit 1; p=$(echo $q); n=$((n+1)); done'
 
 // The pane to split from: REX_BLOCK for a session in a Rex pane (TERM_PROGRAM=rex). A background job
 // (CLAUDE_JOB_DIR set) has no pane of its own, and gets none.
 export const paneOf = (env: { program?: string; block?: string; job?: string }) =>
   env.program === 'rex' && !env.job ? env.block || undefined : undefined
 
-export const ancestors = (ran: Ran) => {
-  const pids = ran.stdout.split('\n').map(Number).filter(n => Number.isInteger(n) && n > 1)
-  if (ran.exitCode !== 0 || !pids.length) throw new Error("rex-split: could not read this Claude's process ancestry")
-  return pids
+export type Ancestor = { pid: number; claude: boolean }
+
+// ANCESTORS_SH's output, each ancestor marked when its command is a claude binary.
+export const ancestors = (ran: Ran): Ancestor[] => {
+  const list = ran.stdout
+    .split('\n')
+    .map(line => line.trim().match(/^(\d+)\s+(.+)$/))
+    .filter((m): m is RegExpMatchArray => !!m && Number(m[1]) > 1)
+    .map(m => ({ pid: Number(m[1]), claude: isClaudeWord(m[2] ?? '') }))
+  if (ran.exitCode !== 0 || !list.length) throw new Error("rex-split: could not read this Claude's process ancestry")
+  return list
 }
 
 const failure = (ran: Ran, what: string) =>
@@ -44,7 +52,7 @@ const parse = (ran: Ran, what: string) => {
 
 const id = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 
-const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/]*$/
+const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/\s]*(\s|$)/
 
 // A block's foreground process, as `rex block call -b BLOCK process` prints it, is a claude client: the first of
 // script, argv0 and name present (Rex's own label order) is `claude` or a native versioned binary
@@ -52,17 +60,23 @@ const CLAUDE_VERSIONED = /\/claude\/versions\/\d[^/]*$/
 export const isClaude = (proc: unknown) => {
   const fg = (proc as { foreground?: { script?: unknown; argv0?: unknown; name?: unknown } } | null)?.foreground
   const label = [fg?.script, fg?.argv0, fg?.name].find(v => typeof v === 'string' && v !== '')
-  if (typeof label !== 'string') return false
-  const word = label.replace(/^-/, '')
-  return word.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(word)
+  return typeof label === 'string' && isClaudeWord(label)
+}
+
+// `claude`, or a native versioned binary, as a path's last segment, optionally followed by a process title
+// (`claude bg-spare`).
+function isClaudeWord(label: string) {
+  return /(^|\/)-?claude(\s|$)/.test(label) || CLAUDE_VERSIONED.test(label)
 }
 
 // `REX_BLOCK`'s pane is this Claude's own: its foreground process is a claude client and this Claude, the parent of
-// the shell it started or, through a helper, that parent's parent (the first two of `ancestry`).
-export const ownPane = async (rex: Rex, block: string, ancestry: readonly number[]) => {
+// the shell it started, or that parent's parent when the parent is a helper and not a claude itself.
+export const ownPane = async (rex: Rex, block: string, ancestry: readonly Ancestor[]) => {
   const proc = parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } }
   const fg = proc.foreground?.pid
-  return typeof fg === 'number' && ancestry.slice(0, 2).includes(fg) && isClaude(proc)
+  const [parent, grand] = ancestry
+  const self = fg === parent?.pid || (fg === grand?.pid && parent !== undefined && !parent.claude)
+  return typeof fg === 'number' && self && isClaude(proc)
 }
 
 // The variable the split sets in the new pane to carry this session's CLAUDE_CONFIG_DIR; its value is never typed.

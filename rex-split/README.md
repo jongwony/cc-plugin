@@ -19,6 +19,8 @@ The original conversation always ends up on the left:
 - Claude Code with function hooks (mods).
 - `claude` on the `PATH` of the shell a new pane starts.
 - That shell must not prompt at startup: the mod types the `claude` command into it.
+- That shell expands `"$VAR"` in a typed command (sh, bash, zsh, fish and tcsh
+  do; nushell does not).
 
 ## Install
 
@@ -86,8 +88,6 @@ follow it there.
 - Claude started through a wrapper that does not exec it (a version-manager
   shim, a script without `exec`) may not be its pane's foreground process, and
   then nothing opens.
-- A claude run through node (an npm install) is not recognised as its pane's
-  foreground claude, and nothing opens.
 - The new pane's `claude` is the one on the shell's `PATH`, reached through
   `env`; a shell alias or function named `claude` is not used.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or

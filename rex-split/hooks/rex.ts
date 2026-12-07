@@ -127,9 +127,12 @@ export const ownSplit = async (rex: Rex, anchor: string, cwd: string, direction:
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 
 // Splits the focused pane of the session this Mac's Rex app shows toward `direction` (a client action: it needs Rex's
-// Remote Control), returns focus to that pane, types `cd <cwd> && command` and Return into the new pane, and then
-// focuses it unless `keepFocus`. Nothing happens unless exactly one Rex app on this Mac (a local `app` client, not
-// `lost`) is connected. Throws on any failure.
+// Remote Control) and returns focus to that pane. The new pane counts as this split's only while it is the one new
+// block and the focused block of its window right after the split; the pane split from must then be that window's
+// focused block and run claude, or the new pane is closed and nothing more happens. Then `cd <cwd> && command` and
+// Return are typed into the new pane, which is focused unless `keepFocus`. Nothing happens unless exactly one Rex app
+// on this Mac (a local `app` client, not `lost`) is connected. Throws on any failure; once the pane exists, the error
+// names it.
 export const viewerSplit = async (rex: Rex, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   const apps = list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls').filter(
     c =>
@@ -144,19 +147,47 @@ export const viewerSplit = async (rex: Rex, cwd: string, direction: Direction, c
     const ran = await rex(['block', 'ls', '-A', '-q'])
     const failed = failure(ran, 'block ls')
     if (failed) throw new Error(failed)
+    if (ran.isStdoutTruncated) throw new Error('rex block ls output was truncated')
     return new Set(ran.stdout.split('\n').map(line => line.trim()).filter(Boolean))
   }
   const before = await blocks()
-  const split = await rex(['-C', client, 'do', 'pane.split', `direction=${direction}`])
-  const failed = failure(split, 'pane.split')
+  const failed = failure(await rex(['-C', client, 'do', 'pane.split', `direction=${direction}`]), 'pane.split')
   if (failed) throw new Error(failed)
-  const fresh = [...(await blocks())].filter(b => !before.has(b))
+  let fresh: string[]
+  try {
+    fresh = [...(await blocks())].filter(b => !before.has(b))
+  } catch (err) {
+    throw opened(err instanceof Error ? err.message : String(err))
+  }
   const block = fresh.length === 1 ? fresh[0] : undefined
   if (!block) throw opened('rex pane.split: the new pane could not be told apart')
-  const session = id(parse(await rex(['block', 'inspect', block, '--json']), 'block inspect').session_id)
-  if (!session) throw opened('rex block inspect returned no session')
+  const named = (err: unknown) => new Error(`${err instanceof Error ? err.message : String(err)} (new pane ${block})`)
+  // The focused block of the window the new pane sits in.
+  const focusedOf = async (session: string, window: string) =>
+    id(list(parse(await rex(['session', 'inspect', session, '--json']), 'session inspect').windows, 'session inspect').find(
+      w => w?.window_id === window,
+    )?.focused_block_id)
+  let session: string | undefined, window: string | undefined
+  try {
+    const about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
+    session = id(about.session_id)
+    window = id(about.block?.window_id)
+    if (!session || !window) throw new Error('rex block inspect returned no session or window')
+    if ((await focusedOf(session, window)) !== block) throw new Error('rex pane.split: the new pane is not the one focused')
+  } catch (err) {
+    throw named(err)
+  }
+  await run(rex, block, [['pane.focus', ['-C', client, 'do', 'pane.focus', `direction=${direction === 'left' ? 'right' : 'left'}`]]])
+  let anchor: string | undefined, viewer = false
+  try {
+    anchor = await focusedOf(session, window)
+    if (anchor && anchor !== block) viewer = isClaude(parse(await rex(['block', 'call', '-s', session, '-b', anchor, 'process']), 'block call'))
+  } catch (err) {
+    throw named(err)
+  }
+  if (anchor === block) throw named(new Error('rex pane.focus: focus did not return to the pane split from'))
+  if (!viewer) return run(rex, block, [['block close', ['block', 'close', '-s', session, block]]])
   const all: Step[] = [
-    ['pane.focus', ['-C', client, 'do', 'pane.focus', `direction=${direction === 'left' ? 'right' : 'left'}`]],
     ['send', ['send', '-s', session, '-b', block, `cd ${quote(cwd)} && ${command}`]],
     ['send-key', ['send-key', '-s', session, '-b', block, 'enter']],
   ]

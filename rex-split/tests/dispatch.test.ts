@@ -123,14 +123,18 @@ test('a row outside /fork grammar is stored once and starts nothing', async ($, 
 // A Rex server seen from a background job: Rex frontmost, this Mac's app client c1, a client split that adds b-new.
 const viewer = (failSend = false) => {
   let split = false
+  let focused = 'b1'
   return (argv: readonly string[]): Answer => {
     if (argv[2]?.includes('lsappinfo')) return 'bundleID="com.superlogical.rex"'
     const a = argv[4] === '-C' ? argv.slice(6) : argv.slice(4)
     if (a[0] === 'client')
       return JSON.stringify({ clients: [{ client_id: 'c1', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' } }] })
     if (a[0] === 'block' && a[1] === 'ls') return split ? 'b1\nb-new\n' : 'b1\n'
-    if (a[0] === 'do' && a[1] === 'pane.split') return (split = true), 'null'
-    if (a[0] === 'block' && a[1] === 'inspect') return JSON.stringify({ session_id: 's1' })
+    if (a[0] === 'do' && a[1] === 'pane.split') return (split = true), (focused = 'b-new'), 'null'
+    if (a[0] === 'do' && a[1] === 'pane.focus') return (focused = 'b1'), 'null'
+    if (a[0] === 'block' && a[1] === 'inspect') return JSON.stringify({ session_id: 's1', block: { window_id: 'w1' } })
+    if (a[0] === 'session') return JSON.stringify({ windows: [{ window_id: 'w1', focused_block_id: focused }] })
+    if (a[0] === 'block' && a[1] === 'call') return JSON.stringify({ foreground: { pid: 1, argv0: 'claude' } })
     if (a[0] === 'send' && failSend) return { exitCode: 1, stderr: 'Error: timed out' }
     return ''
   }

@@ -26,11 +26,14 @@ The marketplace's install-all script leaves this plugin out, since it drives a
 macOS-only facility. Install it deliberately:
 
 ```bash
-claude plugin marketplace add jongwony/cc-plugin
+claude plugin marketplace add jongwony/cc-plugin   # or, with it added already:
+claude plugin marketplace update cc-plugin
 claude plugin install rex-split@cc-plugin
 ```
 
-Then `/reload-plugins` in a running session.
+This plugin was `ghostty-split` before; where that is installed, remove it
+(`claude plugin uninstall ghostty-split@cc-plugin`) so its hooks do not run
+beside these. Then `/reload-plugins` in a running session.
 
 ## Domain
 
@@ -43,11 +46,13 @@ Then `/reload-plugins` in a running session.
 - **A background session** (`CLAUDE_JOB_DIR` set, no `TERM_PROGRAM`) has no pane
   of its own. While Rex is the frontmost app (`lsappinfo front`), the mod asks
   this Mac's Rex app (a client action, which needs Remote Control) to split the
-  focused pane of the session it shows, returns focus to that pane, and types
-  `cd <project root> && <command>` into the new pane. Focus is the signal: a
-  `/fork` sent from the mobile app, or a focus moved just before the hook fires,
-  splits whichever pane has focus. With more than one Rex app on this Mac
-  connected, nothing opens.
+  focused pane of the session it shows, and returns focus to that pane. It
+  types `cd <project root> && <command>` into the new pane only when the new
+  pane is the one new block and was focused by the split, and the pane split
+  from runs `claude`; otherwise it closes the new pane, or leaves it named in a
+  toast. Focus is the signal: a `/fork` sent from the mobile app, or a focus
+  moved just before the hook fires, splits beside whichever `claude` pane has
+  focus. With more than one Rex app on this Mac connected, nothing opens.
 - **Any other session** is untouched: both commands run as built.
 - A failed `rex` call shows as a toast with its error: a Rex server that does
   not answer, a pane that is gone, Remote Control off, or no `rex` CLI. Once a

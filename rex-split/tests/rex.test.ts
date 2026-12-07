@@ -117,21 +117,28 @@ test('own split failures: none typed when the split fails or its result is unrea
   await expect(ownSplit(rejecting, 'b1', '/r', 'right', 'c', false)).rejects.toThrow('spawn failed (rex send; new pane b-new)')
 })
 
-// A Rex server with this Mac's app client `c1` (plus `extra` clients); a client split adds block `b-new` in s1.
-const server = (extra: unknown[] = [], newBlocks = ['b-new']) => {
+// A Rex server with this Mac's app client `c1` (plus `extra` clients) showing window w1 of session s1, whose focused
+// pane b1 runs `anchor`; a client split adds `newBlocks` and focuses the first, and pane.focus returns focus to b1
+// unless `stuck`.
+const server = (o: { extra?: unknown[]; newBlocks?: string[]; anchor?: unknown; stuck?: boolean } = {}) => {
+  const { extra = [], newBlocks = ['b-new'], anchor = claudeProc, stuck = false } = o
+  let focused = 'b1'
   let split = false
   return (args: readonly string[]): Ran => {
     const a = args[0] === '-C' ? args.slice(2) : args
     if (a[0] === 'client')
       return ok({ clients: [{ client_id: 'c1', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'connected' }, ...extra] })
     if (a[0] === 'block' && a[1] === 'ls') return { exitCode: 0, stdout: ['b1', ...(split ? newBlocks : [])].join('\n') + '\n', stderr: '' }
-    if (a[0] === 'do' && a[1] === 'pane.split') return (split = true), { exitCode: 0, stdout: 'null', stderr: '' }
-    if (a[0] === 'block' && a[1] === 'inspect') return ok({ session_id: 's1', block: { block_id: a[2] } })
+    if (a[0] === 'do' && a[1] === 'pane.split') return (split = true), (focused = newBlocks[0] ?? 'b1'), { exitCode: 0, stdout: 'null', stderr: '' }
+    if (a[0] === 'do' && a[1] === 'pane.focus') return stuck || (focused = 'b1'), { exitCode: 0, stdout: 'null', stderr: '' }
+    if (a[0] === 'block' && a[1] === 'inspect') return ok({ session_id: 's1', block: { block_id: a[2], window_id: 'w1' } })
+    if (a[0] === 'session') return ok({ active_window_id: 'w1', windows: [{ window_id: 'w1', focused_block_id: focused }] })
+    if (a[0] === 'block' && a[1] === 'call') return ok(anchor)
     return ok(null)
   }
 }
 
-test('viewer split: the app splits its focused pane, focus returns, the command is typed with a cd, then focus moves', async () => {
+test('viewer split: the app splits its focused claude pane, focus returns, the command is typed with a cd, then focus moves', async () => {
   const { rex, calls } = stub(server())
   await viewerSplit(rex, "/re po's", 'right', 'claude attach 37473ad2', false)
   expect(calls).toEqual([
@@ -140,7 +147,10 @@ test('viewer split: the app splits its focused pane, focus returns, the command 
     ['-C', 'c1', 'do', 'pane.split', 'direction=right'],
     ['block', 'ls', '-A', '-q'],
     ['block', 'inspect', 'b-new', '--json'],
+    ['session', 'inspect', 's1', '--json'],
     ['-C', 'c1', 'do', 'pane.focus', 'direction=left'],
+    ['session', 'inspect', 's1', '--json'],
+    ['block', 'call', '-s', 's1', '-b', 'b1', 'process'],
     ['send', '-s', 's1', '-b', 'b-new', `cd '/re po'\\''s' && claude attach 37473ad2`],
     ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
     ['focus', '-s', 's1', 'b-new'],
@@ -151,26 +161,45 @@ test('viewer split for /branch goes left and keeps focus on the original pane', 
   const { rex, calls } = stub(server())
   await viewerSplit(rex, '/repo', 'left', 'claude --resume abc', true)
   expect(calls[2]).toEqual(['-C', 'c1', 'do', 'pane.split', 'direction=left'])
-  expect(calls[5]).toEqual(['-C', 'c1', 'do', 'pane.focus', 'direction=right'])
+  expect(calls[6]).toEqual(['-C', 'c1', 'do', 'pane.focus', 'direction=right'])
   expect(calls.some(c => c[0] === 'focus')).toBe(false)
+})
+
+test('a viewer split beside a pane that is not running claude closes the new pane and types nothing', async () => {
+  const { rex, calls } = stub(server({ anchor: { foreground: { pid: 7, argv0: 'nvim' } } }))
+  await viewerSplit(rex, '/r', 'right', 'c', false)
+  expect(calls.at(-1)).toEqual(['block', 'close', '-s', 's1', 'b-new'])
+  expect(calls.some(c => c[0] === 'send')).toBe(false)
+})
+
+test('a new block that is not the focused one, or a focus that does not return, types nothing and names the pane', async () => {
+  const answer = server()
+  const elsewhere = stub(args => (args[0] === 'session' && !args.includes('stop') ? ok({ windows: [{ window_id: 'w1', focused_block_id: 'b1' }] }) : answer(args)))
+  await expect(viewerSplit(elsewhere.rex, '/r', 'right', 'c', false)).rejects.toThrow('the new pane is not the one focused (new pane b-new)')
+  const stuck = stub(server({ stuck: true }))
+  await expect(viewerSplit(stuck.rex, '/r', 'right', 'c', false)).rejects.toThrow('focus did not return')
+  for (const s of [elsewhere, stuck]) expect(s.calls.some(c => c[0] === 'send')).toBe(false)
+  const answer2 = server()
+  const lost = stub(args => (args[0] === 'block' && args[1] === 'inspect' ? fail('Error: timed out') : answer2(args)))
+  await expect(viewerSplit(lost.rex, '/r', 'right', 'c', false)).rejects.toThrow('Error: timed out (new pane b-new)')
 })
 
 test('no viewer split unless exactly one Rex app on this Mac is connected', async () => {
   const phone = { client_id: 'c2', info: { kind: 'app', platform: 'ios' }, principal: { transport: 'tailscale' } }
   const lost = { client_id: 'c3', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' }, connection_state: 'lost' }
-  const counted = stub(server([phone, lost]))
+  const counted = stub(server({ extra: [phone, lost] }))
   await viewerSplit(counted.rex, '/r', 'right', 'c', false)
   expect(counted.calls.some(c => c[3] === 'pane.split')).toBe(true)
   const second = { client_id: 'c4', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' } }
-  const two = stub(server([second]))
+  const two = stub(server({ extra: [second] }))
   await viewerSplit(two.rex, '/r', 'right', 'c', false)
   expect(two.calls).toEqual([['client', 'ls', '--json']])
 })
 
 test('a viewer split whose new pane cannot be told apart, or that the app refuses, types nothing', async () => {
-  const none = stub(server([], []))
+  const none = stub(server({ newBlocks: [] }))
   await expect(viewerSplit(none.rex, '/r', 'right', 'c', false)).rejects.toThrow('could not be told apart')
-  const twoNew = stub(server([], ['b-x', 'b-y']))
+  const twoNew = stub(server({ newBlocks: ['b-x', 'b-y'] }))
   await expect(viewerSplit(twoNew.rex, '/r', 'right', 'c', false)).rejects.toThrow('could not be told apart')
   const answer = server()
   const refused = stub(args => (args[2] === 'do' ? fail('Error: remote control is off') : answer(args)))

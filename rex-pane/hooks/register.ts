@@ -11,10 +11,11 @@ import {
   ownsPane,
   PENDING_MS,
   place,
+  pushPending,
   soleViewer,
   takePending,
   type Mode,
-  type Pending,
+  type PendingQueue,
 } from './pane.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
@@ -47,16 +48,20 @@ const sh = async ($: EngineInterface, script: string) => (await $.process.run(['
 
 const processOf = ($: EngineInterface, block: string) => rexJson($, ['block', 'call', '-b', block, 'process'])
 
-// This Claude's pid (the parent of the shell process.run starts) and, where Claude's own parent leads Claude's process
-// group, that parent's pid.
-const IDS = 'p=$PPID; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); if [ "$pp" = "$pg" ]; then echo "$p $pp"; else echo "$p"; fi'
+// This Claude's pid ($1, else the parent of this shell) and, where Claude's own parent leads Claude's process group,
+// that parent's pid.
+const IDS = 'p=${1:-$PPID}; pp=$(ps -o ppid= -p $p | tr -d " "); pg=$(ps -o pgid= -p $p | tr -d " "); if [ "$pp" = "$pg" ]; then echo "$p $pp"; else echo "$p"; fi'
+
+// This Claude's pid as the engine names it (CLAUDE_PID), or "" to leave it to the shell's parent.
+const claudePid = async ($: EngineInterface) => (await $.process.hookEnv()).CLAUDE_PID ?? ''
 
 // This session's own pane: $REX_BLOCK, held only while that pane's foreground process group is led by this Claude or by
 // the wrapper that launched it.
 const ownPane = async ($: EngineInterface) => {
   const own = await $.env.get('REX_BLOCK')
   if (!own) return undefined
-  return ownsPane(await processOf($, own), ownIds(await sh($, IDS))) ? own : undefined
+  const ids = (await $.process.run(['/bin/sh', '-c', IDS, 'sh', await claudePid($)], { cwd: '/' })).stdout
+  return ownsPane(await processOf($, own), ownIds(ids)) ? own : undefined
 }
 
 // `lsappinfo info` of the front app, or NO_LSAPPINFO where there is no lsappinfo.
@@ -124,12 +129,12 @@ const open = async ($: EngineInterface, m: Mode, cwd: string, argv: readonly str
 }
 
 export const register: Register = on => {
-  // The latest /fork's pending mark: the mode its origin gave, live for PENDING_MS. Its confirmation row arrives after
-  // command.run returns and spends the mark.
-  let pending: Pending | undefined
+  // The pending marks of /fork commands, oldest first: each holds the mode its origin gave, live for PENDING_MS. A
+  // confirmation row arrives after command.run returns and spends the oldest live mark.
+  let pending: PendingQueue = []
 
   on('command.run', { command: 'fork' }, async ($, e, next) => {
-    pending = { mode: mode(e.origin), until: (await $.clock.now()) + PENDING_MS }
+    pending = pushPending(pending, { mode: mode(e.origin), until: (await $.clock.now()) + PENDING_MS })
     return next(e)
   }).catch(($, e, next) => next(e))
 
@@ -140,9 +145,9 @@ export const register: Register = on => {
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id) {
-      const m = takePending(pending, await $.clock.now())
-      pending = undefined
-      if (m) void open($, m, await $.session.root(), ['claude', 'attach', id])
+      const taken = takePending(pending, await $.clock.now())
+      pending = taken.queue
+      if (taken.mode) void open($, taken.mode, await $.session.root(), ['claude', 'attach', id])
     }
     return stored
   }).catch(($, e, next) => next(e))

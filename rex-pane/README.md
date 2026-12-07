@@ -43,13 +43,15 @@ claude plugin install rex-pane@cc-plugin
 ```
 
 The update step matters where the marketplace was added before `rex-pane`
-existed: `add` keeps that older checkout. Then `/reload-plugins` in a running
-session.
+existed: `add` keeps that older checkout.
 
-Moving from `ghostty-split`, uninstall it (`claude plugin uninstall
-ghostty-split@cc-plugin`). Sessions the Claude daemon runs keep
+Moving from `ghostty-split`, uninstall it first (`claude plugin uninstall
+ghostty-split@cc-plugin`): sessions the Claude daemon runs keep
 `TERM=xterm-ghostty` from a daemon started in Ghostty, so with both installed one
 `/fork` can open a Ghostty split and a Rex pane.
+
+Then `/reload-plugins` in each running session, and restart background sessions:
+they keep the hooks they loaded until they restart.
 
 ## Domain
 
@@ -59,8 +61,10 @@ server running starts none, and nothing opens.
 The **mode** comes from the command's origin. `/fork` and `/branch` typed at a
 terminal (origin `composer`) are **foreground**; every other origin is
 **background**. `/fork`'s mode is read when the command runs and held as a
-pending mark for 10 seconds; its confirmation line, which arrives after the
-command, spends the mark. A confirmation line with no live mark opens nothing.
+pending mark for a short window (`PENDING_MS` in `hooks/pane.ts`, 10 s); its
+confirmation line, which arrives after the command, spends the oldest live mark,
+so marks are matched to lines in order. A confirmation line with no live mark
+opens nothing.
 
 Two panes can serve as the anchor:
 
@@ -75,8 +79,9 @@ Two panes can serve as the anchor:
   Rex is the front app, the viewing pane is the focused pane of the active window,
   in a Rex session the Rex app is attached to, whose foreground program is
   `claude`. It must be exactly one such pane, and every read on the way must
-  succeed: a session whose layout or process cannot be read leaves no viewer.
-  That is the pane the command was just typed in.
+  succeed: a session whose layout or process cannot be read, or a focused pane
+  whose foreground program cannot be named, leaves no viewer. Only Rex apps that
+  are connected count. That is the pane the command was just typed in.
 
 What opens:
 
@@ -87,8 +92,8 @@ What opens:
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`.
 - **Background:** focus never moves. A split beside its own pane with
-  `--focus=false`; with no own pane, a new tab (`rex run --focus=false`) in the
-  Rex app's session when the app is attached to exactly one.
+  `--focus=false`; with no own pane, a new Rex window (`rex run --focus=false`)
+  in the Rex app's session when the app is attached to exactly one.
 - Nowhere to open it: both commands run as built, and nothing is shown.
 - A failed `rex split` or `rex run` shows as a toast.
 
@@ -113,15 +118,21 @@ account.
 - `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
   Code that prints it differently opens no pane. The mod reads the row as it
   reached this hook: hooks below it on the stored row cannot change what it sees,
-  but a hook above it that rewrites the row can. Within a `/fork`'s 10-second
-  mark, another command printing a line in that format would be taken for it.
-- A confirmation line that no `/fork` preceded within 10 seconds opens nothing,
-  so lines replayed when a session is resumed open no panes; a `/fork` whose line
-  takes longer than that opens none either.
+  but a hook above it that rewrites the row can. While a `/fork`'s mark is live,
+  another command printing a line in that format would be taken for it.
+- A confirmation line that no `/fork` preceded within the pending window opens
+  nothing, so lines replayed when a session is resumed open no panes; a `/fork`
+  whose line takes longer than that opens none either.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be
   another `claude` pane.
+- The background-session case opens nothing while any Rex session the app is
+  attached to has an active window whose focused block cannot be read as a
+  terminal process: an empty window, or a non-terminal block.
+- The pane viewing a background session must run `claude` directly: a wrapper
+  there (`caffeinate -i claude attach …`) is not recognised, though one around a
+  session's own pane is.
 - After `/cd` or a worktree move, `/branch`'s pane runs from the moved session
   root and can show Claude's own hint, `cd … && claude --resume …`; follow it
   there.

@@ -10,6 +10,7 @@ import {
   ownsPane,
   PENDING_MS,
   place,
+  pushPending,
   runsClaude,
   soleViewer,
   takePending,
@@ -59,22 +60,26 @@ const layout = {
   ],
 }
 
-test('runsClaude: reads argv0, by basename, not the versioned name', () => {
+test('runsClaude: reads argv0, by basename, not the versioned name; no argv0 is unknown', () => {
   expect(runsClaude(proc(1, 'claude'))).toBe(true)
   expect(runsClaude(proc(1, '/Users/u/.local/bin/claude'))).toBe(true)
   expect(runsClaude(proc(1, '-zsh'))).toBe(false)
-  expect(runsClaude({ foreground: { pid: 1, name: 'claude' } })).toBe(false)
-  expect(runsClaude(null)).toBe(false)
+  expect(runsClaude({ foreground: { pid: 1, name: 'claude' } })).toBe(undefined)
+  expect(runsClaude({ child: { pid: 1, argv0: 'claude' } })).toBe(undefined)
+  expect(runsClaude(null)).toBe(undefined)
 })
 
-test('appSessionIds: sessions of app clients, each once; CLI clients and missing fields are skipped', () => {
+test('appSessionIds: sessions of connected app clients, each once; CLI, lost clients and missing fields are skipped', () => {
   const clients = {
     clients: [
       { client_id: 'client:a', principal: { pid: 1 }, connection_state: 'connected' },
-      { client_id: 'client:b', info: { kind: 'app', name: 'Rex' }, session_ids: ['session:1', 'session:2'] },
-      { client_id: 'client:c', info: { kind: 'cli', name: 'rex' }, session_ids: ['session:3'] },
-      { client_id: 'client:d', info: { kind: 'app' }, session_ids: ['session:2', 7] },
-      { client_id: 'client:e', info: { kind: 'app' } },
+      { client_id: 'client:b', info: { kind: 'app', name: 'Rex' }, connection_state: 'connected', session_ids: ['session:1', 'session:2'] },
+      { client_id: 'client:c', info: { kind: 'cli', name: 'rex' }, connection_state: 'connected', session_ids: ['session:3'] },
+      { client_id: 'client:d', info: { kind: 'app' }, connection_state: 'connected', session_ids: ['session:2', 7] },
+      { client_id: 'client:e', info: { kind: 'app' }, connection_state: 'connected' },
+      // An app Rex keeps for a while after losing its connection is not a destination.
+      { client_id: 'client:f', info: { kind: 'app' }, connection_state: 'lost', session_ids: ['session:4'] },
+      { client_id: 'client:g', info: { kind: 'app' }, session_ids: ['session:5'] },
     ],
   }
   expect(appSessionIds(clients)).toEqual(['session:1', 'session:2'])
@@ -160,10 +165,41 @@ test('soleViewer: exactly one focused claude pane, and any failed read leaves it
   expect(soleViewer([], [])).toBe(undefined)
 })
 
-test('takePending: a confirmation row opens only for a live /fork mark', () => {
+test('soleViewer: a focused block whose foreground program cannot be named is unknown, not "not claude"', () => {
+  const claude = proc(1, 'claude')
+  // Session A's process read has no foreground; session B has a claude pane: B must not be chosen.
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { child: { pid: 2 } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
+  // Session A's foreground has no argv0.
+  expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
+})
+
+test('takePending: a confirmation row opens only for a live /fork mark, and spends it', () => {
   const t = 1_000_000
-  expect(takePending({ mode: 'foreground', until: t + PENDING_MS }, t)).toBe('foreground')
-  expect(takePending({ mode: 'background', until: t + PENDING_MS }, t + PENDING_MS)).toBe('background')
-  expect(takePending({ mode: 'foreground', until: t + PENDING_MS }, t + PENDING_MS + 1)).toBe(undefined)
-  expect(takePending(undefined, t)).toBe(undefined)
+  const fg = { mode: 'foreground' as const, until: t + PENDING_MS }
+  expect(takePending([fg], t)).toEqual({ mode: 'foreground', queue: [] })
+  expect(takePending([{ mode: 'background', until: t + PENDING_MS }], t + PENDING_MS)).toEqual({ mode: 'background', queue: [] })
+  expect(takePending([fg], t + PENDING_MS + 1)).toEqual({ mode: undefined, queue: [] })
+  expect(takePending([], t)).toEqual({ mode: undefined, queue: [] })
+})
+
+test('pending marks: matched to confirmation rows in order; an expired head is skipped', () => {
+  const t = 1_000_000
+  // A background /fork, then a typed one, then their two rows in order.
+  let q = pushPending([], { mode: 'background', until: t + PENDING_MS })
+  q = pushPending(q, { mode: 'foreground', until: t + 5 + PENDING_MS })
+  const a = takePending(q, t + 10)
+  expect(a.mode).toBe('background')
+  const b = takePending(a.queue, t + 20)
+  expect(b.mode).toBe('foreground')
+  expect(b.queue).toEqual([])
+  // A /fork whose row never arrived expires; the next /fork's row takes its own mark.
+  let r = pushPending([], { mode: 'foreground', until: t + PENDING_MS })
+  r = pushPending(r, { mode: 'background', until: t + 2 * PENDING_MS })
+  const c = takePending(r, t + PENDING_MS + 1)
+  expect(c.mode).toBe('background')
+  expect(c.queue).toEqual([])
+  // pushPending leaves the queue it was given unchanged.
+  const base = [{ mode: 'foreground' as const, until: t }]
+  pushPending(base, { mode: 'background', until: t })
+  expect(base.length).toBe(1)
 })

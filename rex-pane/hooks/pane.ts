@@ -20,19 +20,23 @@ export const ownsPane = (proc: Json, ids: readonly number[]) => {
   return typeof fg === 'number' && ids.includes(fg)
 }
 
-// `proc` as in ownsPane: true when the pane's foreground program is a `claude` client.
-export const runsClaude = (proc: Json) => {
+// `proc` as in ownsPane: true when the pane's foreground program is a `claude` client, false when it is another
+// program, undefined when the read names no foreground program (no `foreground`, or no string `argv0`).
+export const runsClaude = (proc: Json): boolean | undefined => {
   const argv0 = field(foreground(proc), 'argv0')
-  return typeof argv0 === 'string' && argv0.split('/').pop() === 'claude'
+  if (typeof argv0 !== 'string') return undefined
+  return argv0.split('/').pop() === 'claude'
 }
 
-// `clients` is `rex client ls --json` output: the sessions Rex apps (not CLIs) are attached to, each once.
+// `clients` is `rex client ls --json` output: the sessions connected Rex apps (not CLIs, not a client Rex keeps
+// after losing its connection) are attached to, each once.
 export const appSessionIds = (clients: Json) => {
   const list = field(clients, 'clients')
   if (!Array.isArray(list)) return []
   const ids: string[] = []
   for (const client of list) {
     if (field(field(client, 'info'), 'kind') !== 'app') continue
+    if (field(client, 'connection_state') !== 'connected') continue
     const sessions = field(client, 'session_ids')
     if (!Array.isArray(sessions)) continue
     for (const id of sessions) if (typeof id === 'string' && !ids.includes(id)) ids.push(id)
@@ -64,8 +68,8 @@ export const ownIds = (line: string) =>
 
 // The one pane viewing a background session, from the reads the caller gathered: `sessions` the Rex app's sessions
 // (undefined when that read failed), and for each session its focused block and that block's process read, in order.
-// Any failed read, or anything but exactly one focused `claude` pane, leaves it undefined: a gap never narrows the
-// count to one.
+// Any failed read, a focused block whose foreground program cannot be named, or anything but exactly one focused
+// `claude` pane, leaves it undefined: a gap never narrows the count to one.
 export const soleViewer = (
   sessions: readonly string[] | undefined,
   reads: readonly { block: string | undefined; proc: Json }[],
@@ -74,22 +78,33 @@ export const soleViewer = (
   const found: string[] = []
   for (const r of reads) {
     if (r.block === undefined || r.proc === undefined) return undefined
-    if (runsClaude(r.proc) && !found.includes(r.block)) found.push(r.block)
+    const claude = runsClaude(r.proc)
+    if (claude === undefined) return undefined
+    if (claude && !found.includes(r.block)) found.push(r.block)
   }
   return found.length === 1 ? found[0] : undefined
 }
 
-// A /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which its confirmation row
+// A /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which a confirmation row
 // no longer counts as its own.
 export type Pending = { mode: Mode; until: number }
 
 // How long a /fork's confirmation row may take to arrive after the command ran.
 export const PENDING_MS = 10_000
 
-// The mode a confirmation row arriving at `now` takes from `pending`, or undefined when no live /fork mark is there.
-// Either way the mark is spent: the caller clears it.
-export const takePending = (pending: Pending | undefined, now: number): Mode | undefined =>
-  pending !== undefined && now <= pending.until ? pending.mode : undefined
+// The marks of /fork commands whose confirmation rows have not arrived, oldest first.
+export type PendingQueue = readonly Pending[]
+
+// `queue` with one more /fork's mark at its end.
+export const pushPending = (queue: PendingQueue, mark: Pending): PendingQueue => [...queue, mark]
+
+// What a confirmation row arriving at `now` takes: marks expired by `now` are dropped, then the oldest
+// live mark is spent and its mode returned; `mode` is undefined when no live mark is left. Marks are matched to rows
+// in order.
+export const takePending = (queue: PendingQueue, now: number): { mode: Mode | undefined; queue: PendingQueue } => {
+  const [oldest, ...rest] = queue.filter(mark => now <= mark.until)
+  return oldest === undefined ? { mode: undefined, queue: [] } : { mode: oldest.mode, queue: rest }
+}
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
 export const isRexFront = (text: string) => text.includes('bundleID="com.superlogical.rex"')
@@ -106,7 +121,7 @@ export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
 // whether a split beside it may take focus; `viewer` the pane viewing a background session; `session` the only Rex
 // session the app is attached to. Returns the rex argv ending in `tail`, or undefined when there is nowhere to open
 // it. Foreground: beside the own pane (focused only when `focus`), else beside the viewer, focused. Background: beside
-// the own pane, else a new tab in `session`, never focused; the viewer is never used.
+// the own pane, else a new window in `session`, never focused; the viewer is never used.
 export const place = (
   m: Mode,
   a: { own?: { block: string; focus: boolean }; viewer?: string; session?: string },

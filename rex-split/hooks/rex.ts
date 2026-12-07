@@ -121,12 +121,22 @@ export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<str
   return found.length === 1 && only && (await views(rex, argsOf, names, only)) ? only : undefined
 }
 
-// Splits the target toward `direction` with a shell started in `cwd`, unfocused, types `command` and Return into the
-// pane that split returned, so the pane keeps its shell after the command ends, and then focuses it unless
-// `keepFocus`. Throws on any failure; once the pane exists, the error names it.
-export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+// Splits the target toward `direction` with a shell started in `cwd`, unfocused, with each variable in `keep` copied
+// from the caller's environment, types `command` and Return into the pane that split returned, so the pane keeps its
+// shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failure; once the pane exists,
+// the error names it.
+export const rexSplit = async (
+  rex: Rex,
+  at: Target,
+  cwd: string,
+  direction: Direction,
+  command: string,
+  keepFocus: boolean,
+  keep: readonly string[] = [],
+) => {
   const s = at.session ? ['-s', at.session] : []
-  const ran = await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, '--json', '--focus=false'])
+  const env = keep.flatMap(name => ['--env', name])
+  const ran = await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, ...env, '--json', '--focus=false'])
   const opened = (why: string) => new Error(`${why} (a new pane may be open with nothing typed in it)`)
   let made: { block_ids?: unknown }
   try {

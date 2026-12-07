@@ -31,11 +31,12 @@ const split = async (
   command: string,
   keepFocus: boolean,
 ) => {
-  let block: string | undefined, job: string | undefined, to: Route
+  let block: string | undefined, job: string | undefined, to: Route, keep: string[]
   try {
     block = await $.env.get('REX_BLOCK')
     job = await $.env.get('CLAUDE_JOB_DIR')
     to = route({ program: await $.env.get('TERM_PROGRAM'), block, job })
+    keep =(await $.env.get('CLAUDE_CONFIG_DIR')) ? ['CLAUDE_CONFIG_DIR'] : []
   } catch {
     return
   }
@@ -43,7 +44,7 @@ const split = async (
     if (to === 'own' && block) {
       const rex = (args: readonly string[]) => sh($, REX_SH, args)
       if (await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))
-        return await rexSplit(rex, { block }, cwd, direction, command, keepFocus)
+        return await rexSplit(rex, { block }, cwd, direction, command, keepFocus, keep)
       if (job) to = 'viewer'
     }
     if (to === 'viewer' && job) {
@@ -56,7 +57,7 @@ const split = async (
         return ran.stdout
       }
       const viewer = await viewerBlock(rex, argsOf, names)
-      if (viewer) await rexSplit(rex, viewer, cwd, direction, command, keepFocus)
+      if (viewer) await rexSplit(rex, viewer, cwd, direction, command, keepFocus, keep)
     }
   } catch (err) {
     try {

@@ -92,10 +92,10 @@ follow it there.
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can
   open.
-- A session that depends on variables set when it was launched (a custom
-  `CLAUDE_CONFIG_DIR`, provider or base-URL variables) is outside what the mod
-  reproduces: `claude --resume` and `claude attach` in the new pane run without
-  them.
+- The new pane carries this session's `CLAUDE_CONFIG_DIR` (its account), and no
+  other variable the session was launched with: provider or base-URL variables
+  are outside what the mod reproduces, and `claude --resume` and
+  `claude attach` in the new pane run without them.
 - If `/fork` prints no short id and the session name is itself 8 hex digits, that
   name is taken as the id. Claude Code's own reading of the line has the same
   ambiguity.

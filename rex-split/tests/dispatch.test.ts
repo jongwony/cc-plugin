@@ -64,6 +64,13 @@ const rexPane = (fg: number) => (argv: readonly string[]): Answer => {
   return ''
 }
 
+test('a session on another account carries CLAUDE_CONFIG_DIR into the new pane', async ($, on) => {
+  const { runs } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', CLAUDE_CONFIG_DIR: '/Users/x/.claude-alt' }, rexPane(4242))
+  await $.session.append(forkRow())
+  await settle()
+  expect(rexArgs(runs)[1]).toEqual(['split', '-b', 'b1', '--split=right', '-c', '/repo', '--env', 'CLAUDE_CONFIG_DIR', '--json', '--focus=false'])
+})
+
 test('/fork in a Rex pane splits that pane to the right and types the attach command', async ($, on) => {
   const { runs, toasts, stored } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, rexPane(4242))
   await $.session.append(forkRow())

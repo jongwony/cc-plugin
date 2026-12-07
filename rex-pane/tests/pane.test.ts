@@ -8,7 +8,6 @@ import {
   NO_LSAPPINFO,
   ownIds,
   ownsPane,
-  PENDING_MS,
   place,
   pushPending,
   runsClaude,
@@ -123,12 +122,10 @@ test('place: the decision table over mode and the anchors found', () => {
   expect(place('foreground', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
   expect(place('foreground', { own: { block: 'block:o', focus: true }, viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:o', ...tail])
   expect(place('foreground', { viewer: 'block:v' }, tail)).toEqual(['split', '-b', 'block:v', ...tail])
-  expect(place('foreground', { session: 'session:1' }, tail)).toBe(undefined)
   expect(place('foreground', {}, tail)).toBe(undefined)
   // Background
   expect(place('background', { own: { block: 'block:o', focus: true } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
   expect(place('background', { own: { block: 'block:o', focus: false } }, tail)).toEqual(['split', '-b', 'block:o', '--focus=false', ...tail])
-  expect(place('background', { session: 'session:1' }, tail)).toEqual(['run', '-s', 'session:1', '--focus=false', ...tail])
   expect(place('background', { viewer: 'block:v' }, tail)).toBe(undefined)
   expect(place('background', {}, tail)).toBe(undefined)
 })
@@ -138,14 +135,17 @@ test('place: background never takes focus and never uses the viewer', () => {
   const anchors = [
     { own: { block: 'block:o', focus: true } },
     { own: { block: 'block:o', focus: false } },
-    { own: { block: 'block:o', focus: true }, viewer: 'block:v', session: 'session:1' },
+    { own: { block: 'block:o', focus: true }, viewer: 'block:v' },
     { viewer: 'block:v' },
-    { viewer: 'block:v', session: 'session:1' },
-    { session: 'session:1' },
     {},
   ]
   for (const a of anchors) {
     const argv = place('background', a, tail)
+    // With no own pane, background opens nothing.
+    if (!a.own) {
+      expect(argv).toBe(undefined)
+      continue
+    }
     if (argv === undefined) continue
     expect(argv.includes('--focus=false')).toBe(true)
     expect(argv.includes('block:v')).toBe(false)
@@ -173,48 +173,41 @@ test('soleViewer: a focused block whose foreground program cannot be named is un
   expect(soleViewer(['session:a', 'session:b'], [{ block: 'block:a', proc: { foreground: { pid: 2, name: 'x' } } }, { block: 'block:b', proc: claude }])).toBe(undefined)
 })
 
-test('takePending: a confirmation row opens only for a live /fork mark, and spends it', () => {
-  const t = 1_000_000
-  const fg = { mode: 'foreground' as const, until: t + PENDING_MS }
-  expect(takePending([fg], t)).toEqual({ mode: 'foreground', queue: [] })
-  expect(takePending([{ mode: 'background', until: t + PENDING_MS }], t + PENDING_MS)).toEqual({ mode: 'background', queue: [] })
-  expect(takePending([fg], t + PENDING_MS + 1)).toEqual({ mode: undefined, queue: [] })
-  expect(takePending([], t)).toEqual({ mode: undefined, queue: [] })
+test('takePending: a row spends the oldest mark; an alone mark gives its mode; none opens nothing', () => {
+  expect(takePending([{ mode: 'foreground', alone: true }])).toEqual({ mode: 'foreground', queue: [] })
+  expect(takePending([{ mode: 'background', alone: true }])).toEqual({ mode: 'background', queue: [] })
+  expect(takePending([])).toEqual({ mode: undefined, queue: [] })
+  // A mark of an overlapping batch opens in the background, whatever its mode.
+  expect(takePending([{ mode: 'foreground', alone: false }])).toEqual({ mode: 'background', queue: [] })
 })
 
-test('takePending: with two or more live marks the row is ambiguous and never takes focus', () => {
-  const t = 1_000_000
-  const fg = { mode: 'foreground' as const, until: t + PENDING_MS }
-  const bg = { mode: 'background' as const, until: t + PENDING_MS }
-  // The head is a typed /fork, but another /fork's mark is live too: background, the head spent.
-  expect(takePending([fg, bg], t)).toEqual({ mode: 'background', queue: [bg] })
-  expect(takePending([fg, fg], t)).toEqual({ mode: 'background', queue: [fg] })
-  // The one live mark left afterwards is unambiguous.
-  expect(takePending([bg, fg], t).queue).toEqual([fg])
-  expect(takePending([fg], t).mode).toBe('foreground')
-  // An expired mark does not count towards the ambiguity.
-  expect(takePending([{ mode: 'background', until: t - 1 }, fg], t)).toEqual({ mode: 'foreground', queue: [] })
-})
-
-test('pending marks: matched to confirmation rows in order; an expired head is skipped', () => {
-  const t = 1_000_000
-  // A background /fork, then a typed one, then their two rows in order: the first row finds two live marks (ambiguous,
-  // background); the second finds only its own.
-  let q = pushPending([], { mode: 'background', until: t + PENDING_MS })
-  q = pushPending(q, { mode: 'foreground', until: t + 5 + PENDING_MS })
-  const a = takePending(q, t + 10)
-  expect(a.mode).toBe('background')
-  const b = takePending(a.queue, t + 20)
-  expect(b.mode).toBe('foreground')
-  expect(b.queue).toEqual([])
-  // A /fork whose row never arrived expires; the next /fork's row takes its own mark.
-  let r = pushPending([], { mode: 'foreground', until: t + PENDING_MS })
-  r = pushPending(r, { mode: 'background', until: t + 2 * PENDING_MS })
-  const c = takePending(r, t + PENDING_MS + 1)
-  expect(c.mode).toBe('background')
-  expect(c.queue).toEqual([])
+test('pushPending: a single /fork keeps its mode; a batch of overlapping /forks never grants focus', () => {
+  // In order, one at a time: each row takes its own mode.
+  const one = pushPending([], 'foreground')
+  expect(one).toEqual([{ mode: 'foreground', alone: true }])
+  expect(takePending(one).mode).toBe('foreground')
+  // A background /fork B, then a typed /fork F, both pending: whichever row lands first, both open in the background.
+  const batch = pushPending(pushPending([], 'background'), 'foreground')
+  const first = takePending(batch)
+  expect(first.mode).toBe('background')
+  const second = takePending(first.queue)
+  expect(second.mode).toBe('background')
+  expect(second.queue).toEqual([])
+  // A mark already spent does not leave the next /fork un-alone: an empty queue starts a fresh batch.
+  const after = pushPending(second.queue, 'foreground')
+  expect(takePending(after).mode).toBe('foreground')
+  // No member of any batch takes focus.
+  for (const modes of [['foreground', 'foreground'], ['foreground', 'background'], ['background', 'foreground', 'foreground']] as const) {
+    let q = pushPending([], modes[0])
+    for (const m of modes.slice(1)) q = pushPending(q, m)
+    while (q.length > 0) {
+      const t = takePending(q)
+      expect(t.mode).toBe('background')
+      q = t.queue
+    }
+  }
   // pushPending leaves the queue it was given unchanged.
-  const base = [{ mode: 'foreground' as const, until: t }]
-  pushPending(base, { mode: 'background', until: t })
-  expect(base.length).toBe(1)
+  const base = pushPending([], 'foreground')
+  pushPending(base, 'background')
+  expect(base).toEqual([{ mode: 'foreground', alone: true }])
 })

@@ -9,7 +9,6 @@ import {
   NO_LSAPPINFO,
   ownIds,
   ownsPane,
-  PENDING_MS,
   place,
   pushPending,
   soleViewer,
@@ -78,10 +77,17 @@ const front = ($: EngineInterface) =>
 
 // Whether a split beside the own pane may take focus: the user is at that pane now — Rex is the front app where
 // lsappinfo can tell, and the pane is the focused block of its Rex session's active window (a full block id names its
-// session). False when either cannot be read.
-const ownFocus = async ($: EngineInterface, block: string) =>
-  frontApp(await front($)) !== 'other' &&
-  focusedBlock(await rexJson($, ['session', 'inspect', block, '--json'])) === block
+// session). False when either cannot be read, a probe that throws included.
+const ownFocus = async ($: EngineInterface, block: string) => {
+  try {
+    return (
+      frontApp(await front($)) !== 'other' &&
+      focusedBlock(await rexJson($, ['session', 'inspect', block, '--json'])) === block
+    )
+  } catch {
+    return false
+  }
+}
 
 // While Rex is the front app, the one focused pane running a `claude` client among the sessions Rex apps are attached
 // to: the pane a background session's command was typed in.
@@ -99,12 +105,6 @@ const viewerPane = async ($: EngineInterface) => {
   return soleViewer(sessions, reads)
 }
 
-// The one session Rex apps are attached to, or undefined when there are none or several.
-const onlyAppSession = async ($: EngineInterface) => {
-  const sessions = appSessionIds(await rexJson($, ['client', 'ls', '--json']))
-  return sessions.length === 1 ? sessions[0] : undefined
-}
-
 // The rex arguments that open `argv` for `m`, as `place` decides from the facts this mode needs, gathered in order and
 // only as far as needed. Every pane starts in `cwd` with this session's CLAUDE_CONFIG_DIR (absent there when unset
 // here).
@@ -112,8 +112,7 @@ const placement = async ($: EngineInterface, m: Mode, cwd: string, argv: readonl
   const tail = ['-c', cwd, '--env', 'CLAUDE_CONFIG_DIR', '--json', '--', ...argv]
   const own = await ownPane($)
   if (own) return place(m, { own: { block: own, focus: m === 'foreground' && (await ownFocus($, own)) } }, tail)
-  if (m === 'foreground') return place(m, { viewer: await viewerPane($) }, tail)
-  return place(m, { session: await onlyAppSession($) }, tail)
+  return m === 'foreground' ? place(m, { viewer: await viewerPane($) }, tail) : undefined
 }
 
 // Opens `argv` as `placement` says. Nowhere to open it, or a failure while looking: nothing happens. A failed rex call
@@ -146,29 +145,24 @@ const launch = ($: EngineInterface, m: Mode, cwd: string, argv: readonly string[
 
 export const register: Register = on => {
   // The marks of /fork commands that succeeded (returned context), in completion order: each holds the mode its origin
-  // gave, live for PENDING_MS from the command's return. A confirmation row arrives after command.run returns and
-  // spends the oldest live mark. `pending` is read and written with no await between, so concurrent hooks never
-  // overwrite each other's change.
+  // gave, and whether it was alone. A confirmation row arrives after command.run returns and spends the oldest mark.
+  // `pending` is read and written in one synchronous step, so concurrent hooks never overwrite each other's change.
   let pending: PendingQueue = []
 
   on('command.run', { command: 'fork' }, async ($, e, next) => {
     const ran = await next(e)
-    if (Array.isArray(ran.context) && ran.context.length > 0) {
-      const now = await $.clock.now()
-      pending = pushPending(pending, { mode: mode(e.origin), until: now + PENDING_MS })
-    }
+    if (Array.isArray(ran.context) && ran.context.length > 0) pending = pushPending(pending, mode(e.origin))
     return ran
   }).catch(($, e, next) => next(e))
 
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored while a
-  // live /fork mark is pending, opens a pane attached to the session it names; a row with no live mark opens nothing.
+  // /fork mark is pending, opens a pane attached to the session it names; a row with no mark opens nothing.
   on('session.append', async ($, e, next) => {
     if (e.message.type !== 'system' || e.message.name !== 'local_command' || e.agentId) return next(e)
     const stored = await next(e)
     const id = forkId(textOf(e.message.content))
     if (id) {
-      const now = await $.clock.now()
-      const taken = takePending(pending, now)
+      const taken = takePending(pending)
       pending = taken.queue
       if (taken.mode) launch($, taken.mode, await $.session.root(), ['claude', 'attach', id])
     }

@@ -1,5 +1,5 @@
 {
-  "description": "rex-pane: opens the other side of /fork and /branch in a new Rex pane, focused when typed at a terminal. Builds without function hooks ignore the modules key.",
+  "description": "rex-pane hooks module. Builds without function hooks ignore the modules key.",
   "modules": [
     "./register.ts"
   ]

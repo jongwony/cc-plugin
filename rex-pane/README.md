@@ -67,13 +67,11 @@ The **mode** comes from the command's origin. `/fork` and `/branch` typed at a
 terminal (origin `composer`) are in **foreground mode**; every other origin is in
 **background mode**. A `/fork` that succeeded (one that returned its note to the
 model; a failed one, such as "Nothing to fork yet", returns none and prints no
-confirmation line) leaves a pending mark with its mode once the command returns,
-live for a short window (`PENDING_MS` in `hooks/pane.ts`, 10 s). Its confirmation
-line, which arrives after the command, spends the oldest live mark: marks are
-matched to lines in completion order. The mark's mode applies only when it was the
-one live mark; with two or more live, which `/fork` the line belongs to is
-ambiguous, and the pane opens in background mode. A confirmation line with no live
-mark opens nothing.
+confirmation line) leaves a pending mark with its mode once the command returns.
+Its confirmation line, which arrives after the command, spends the oldest mark. A
+mark keeps its mode only while no other `/fork`'s mark is pending beside it: every
+`/fork` of an overlapping batch opens in background mode. A confirmation line with
+no mark opens nothing.
 
 Two panes can serve as the anchor:
 
@@ -81,9 +79,9 @@ Two panes can serve as the anchor:
   pane. It is the anchor while that pane's foreground process group is led by
   this Claude, or by the wrapper that launched it (Claude's parent leading
   Claude's process group and not itself `claude`, such as `caffeinate -i claude`;
-  a parent Claude is not a wrapper). Sessions the Claude daemon runs were observed to carry
-  no `REX_BLOCK`; were one to carry a `REX_BLOCK` that is not its own, the process
-  check rejects it.
+  a parent Claude is not a wrapper). A Claude daemon started from a Rex pane (for
+  example by `claude agents`) passes that pane's `REX_BLOCK` to the sessions it
+  runs; the process check is what rejects it there.
 - **The pane viewing it.** A background session (one `/fork` or `--bg` started,
   viewed through `claude agents` or `claude attach`) has no pane of its own. While
   Rex is the front app, the viewing pane is the focused pane of the active window,
@@ -102,10 +100,10 @@ What opens:
   focused pane of its Rex session's active window. Otherwise, or when that cannot
   be read, the split opens with `--focus=false`.
 - **Background mode:** focus never moves. A split beside its own pane with
-  `--focus=false`; with no own pane, a new Rex window (`rex run --focus=false`)
-  in the Rex app's session when the app is attached to exactly one.
+  `--focus=false`; with no own pane, nothing opens, so a session outside Rex
+  (one reached over Remote Control, a `claude -p` run) never opens a Rex pane.
 - Nowhere to open it: both commands run as built, and nothing is shown.
-- A failed `rex split` or `rex run` shows as a toast.
+- A failed `rex split` shows as a toast.
 - A headless run (`claude -p`, an SDK run) waits at its exit for the pane to open.
 
 The new pane starts in the session's project root, in Rex's login-shell
@@ -129,15 +127,13 @@ account.
 - `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
   Code that prints it differently opens no pane. The mod reads the row as it
   reached this hook: hooks below it on the stored row cannot change what it sees,
-  but a hook above it that rewrites the row can. While a `/fork`'s mark is live,
-  another command printing a line in that format would be taken for it.
-- A confirmation line that no succeeded `/fork` command preceded within the
-  pending window opens nothing: lines replayed when a session is resumed open no
-  panes, and neither would a fork started without the `/fork` command, if one
-  exists. A `/fork` whose line takes longer than the window opens none either.
-- `/fork`s are matched to their lines by completion order, and a pane takes focus
-  only when the match is unambiguous: with two `/fork`s pending at once, the
-  first line's pane opens without focus.
+  but a hook above it that rewrites the row can. While a `/fork`'s mark is
+  pending, another command printing a line in that format would be taken for it.
+- A confirmation line that no succeeded `/fork` command preceded opens nothing:
+  lines replayed when a session is resumed open no panes, and neither would a fork
+  started without the `/fork` command, if one exists.
+- `/fork`s overlapping one another all open without focus, since their lines
+  cannot be told apart.
 - For the pane viewing a background session, focus is the signal: the pane is
   anchored where focus is when the hook runs. A queued command (typed while
   Claude is busy, run later) is anchored where focus is then, which may be
@@ -148,6 +144,8 @@ account.
 - The pane viewing a background session must run `claude` directly: a wrapper
   there (`caffeinate -i claude attach …`) is not recognised, though one around a
   session's own pane is.
+- A launcher more than one level above Claude (`npx claude`, `uv run … claude`) is
+  not recognised as a wrapper: the session's own pane is then not found.
 - After `/cd` or a worktree move, `/branch`'s pane runs from the moved session
   root and can show Claude's own hint, `cd … && claude --resume …`; follow it
   there.

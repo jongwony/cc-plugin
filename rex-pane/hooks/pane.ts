@@ -85,27 +85,26 @@ export const soleViewer = (
   return found.length === 1 ? found[0] : undefined
 }
 
-// A succeeded /fork's pending mark: the mode its origin gave and the time (ms since the epoch) after which a
-// confirmation row no longer counts as its own.
-export type Pending = { mode: Mode; until: number }
-
-// How long a /fork's confirmation row may take to arrive after the command returned.
-export const PENDING_MS = 10_000
+// A succeeded /fork's pending mark: the mode its origin gave, and `alone`, false once another /fork's mark was pending
+// beside it.
+export type Pending = { mode: Mode; alone: boolean }
 
 // The marks of succeeded /fork commands whose confirmation rows have not arrived, in completion order.
 export type PendingQueue = readonly Pending[]
 
-// `queue` with one more /fork's mark at its end.
-export const pushPending = (queue: PendingQueue, mark: Pending): PendingQueue => [...queue, mark]
+// `queue` with one more /fork's mark, of mode `m`, at its end. Pushed onto a non-empty queue, the new mark and every
+// mark already there are no longer alone: rows of overlapping /fork commands cannot be told apart.
+export const pushPending = (queue: PendingQueue, m: Mode): PendingQueue =>
+  queue.length === 0
+    ? [{ mode: m, alone: true }]
+    : [...queue.map(mark => ({ ...mark, alone: false })), { mode: m, alone: false }]
 
-// What a confirmation row arriving at `now` takes: marks expired by `now` are dropped, then the oldest live mark is
-// spent. Its mode applies only when it was the one live mark; with two or more live, which /fork the row belongs to is
-// ambiguous, and the row opens in the background. `mode` is undefined when no live mark is left: the row opens nothing.
-export const takePending = (queue: PendingQueue, now: number): { mode: Mode | undefined; queue: PendingQueue } => {
-  const live = queue.filter(mark => now <= mark.until)
-  const [oldest, ...rest] = live
+// What a confirmation row takes: the oldest mark, spent. Its mode applies only when it was alone; a mark of an
+// overlapping batch opens in the background. `mode` is undefined when no mark is pending: the row opens nothing.
+export const takePending = (queue: PendingQueue): { mode: Mode | undefined; queue: PendingQueue } => {
+  const [oldest, ...rest] = queue
   if (oldest === undefined) return { mode: undefined, queue: [] }
-  return { mode: live.length === 1 ? oldest.mode : 'background', queue: rest }
+  return { mode: oldest.alone ? oldest.mode : 'background', queue: rest }
 }
 
 // `text` is `lsappinfo info` of the front application: true when it is the Rex app.
@@ -120,19 +119,18 @@ export const frontApp = (text: string): 'rex' | 'other' | 'unknown' =>
   text.trim() === NO_LSAPPINFO ? 'unknown' : isRexFront(text) ? 'rex' : 'other'
 
 // Where a pane opens, as facts the caller gathered for its mode: `own` is this session's own pane, with `focus`
-// whether a split beside it may take focus; `viewer` the pane viewing a background session; `session` the only Rex
-// session the app is attached to. Returns the rex argv ending in `tail`, or undefined when there is nowhere to open
-// it. Foreground: beside the own pane (focused only when `focus`), else beside the viewer, focused. Background: beside
-// the own pane, else a new window in `session`, never focused; the viewer is never used.
+// whether a split beside it may take focus; `viewer` the pane viewing a background session. Returns the rex argv
+// ending in `tail`, or undefined when there is nowhere to open it. Foreground: beside the own pane (focused only when
+// `focus`), else beside the viewer, focused. Background: beside the own pane, never focused; with no own pane,
+// nowhere; the viewer is never used.
 export const place = (
   m: Mode,
-  a: { own?: { block: string; focus: boolean }; viewer?: string; session?: string },
+  a: { own?: { block: string; focus: boolean }; viewer?: string },
   tail: readonly string[],
 ): string[] | undefined => {
   if (m === 'foreground') {
     if (a.own) return a.own.focus ? ['split', '-b', a.own.block, ...tail] : ['split', '-b', a.own.block, '--focus=false', ...tail]
     return a.viewer ? ['split', '-b', a.viewer, ...tail] : undefined
   }
-  if (a.own) return ['split', '-b', a.own.block, '--focus=false', ...tail]
-  return a.session ? ['run', '-s', a.session, '--focus=false', ...tail] : undefined
+  return a.own ? ['split', '-b', a.own.block, '--focus=false', ...tail] : undefined
 }

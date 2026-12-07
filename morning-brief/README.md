@@ -66,7 +66,7 @@ flowchart TD
 | --- | --- | --- |
 | `output_dir` | 그날 브리프를 저장할 절대 경로 | 플러그인 데이터 디렉터리 (`~/.claude/plugins/data/<id>/`) |
 | `language` | 브리프 언어 (`ko`, `en` 등) | 세션이 답하는 언어 |
-| `session_link` | 데스크톱에서 페이지의 세션 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (aiward fleet이면 `http://127.0.0.1:8738/#/open/`). 휴대폰에서는 언제나 링크 없는 글입니다 | 세션은 어느 기기에서나 링크 없는 글 |
+| `session_link` | 데스크톱에서 페이지의 세션 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (aiward fleet이면 `http://127.0.0.1:8738/#/open/`). 휴대폰과 태블릿에서는 언제나 링크 없는 글입니다 | 세션은 어느 기기에서나 링크 없는 글 |
 
 스킬은 Opus에서 effort medium으로 돕니다. SKILL.md의 `model`과 `effort` frontmatter가 이를 정합니다. 확인 단계에서 서브에이전트를 띄워야 하므로, 스킬은 fork하지 않고 호출한 세션 안에서 돕니다.
 

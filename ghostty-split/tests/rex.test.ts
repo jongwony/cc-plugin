@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { frontBundle, isClaude, type Ran, type Rex, REX_SH, route, rexSplit, viewerBlock } from '../hooks/rex.ts'
+import { frontBundle, isClaude, ownPane, type Ran, type Rex, REX_SH, route, rexSplit, viewerBlock } from '../hooks/rex.ts'
 
 const ok = (value: unknown): Ran => ({ exitCode: 0, stdout: JSON.stringify(value), stderr: '' })
 
@@ -17,25 +17,31 @@ const app = (sessions: string[], extra: Record<string, unknown> = {}) => ({
   client_id: `client:${sessions.join(',')}`,
   info: { kind: 'app', platform: 'macos', name: 'Rex' },
   principal: { kind: 'peer', transport: 'unix' },
+  connection_state: 'connected',
   session_ids: sessions,
   ...extra,
 })
-const claudeProc = { foreground: { name: '2.1.336', argv0: 'claude', path: '/Users/x/.local/share/claude/versions/2.1.336' } }
-const zshProc = { foreground: { name: 'zsh', argv0: '-zsh', path: '/bin/zsh' } }
+const claudeProc = { foreground: { pid: 4242, name: '2.1.336', argv0: 'claude', path: '/Users/x/.local/share/claude/versions/2.1.336' } }
+const zshProc = { foreground: { pid: 7, name: 'zsh', argv0: '-zsh', path: '/bin/zsh' } }
 
-// A fleet of sessions, each with an active window whose focused block runs the given process; a block named in
-// `other` is not a terminal and has no `process` method.
-const fleet = (clients: unknown[], procs: Record<string, unknown>, other: string[] = []) => (args: readonly string[]): Ran => {
-  if (args[0] === 'client') return ok({ clients })
-  if (args[0] === 'session') {
-    const s = args[2]
-    return ok({ session_id: s, active_window_id: `w-${s}`, windows: [{ window_id: `w-other`, focused_block_id: 'b-other' }, { window_id: `w-${s}`, focused_block_id: `b-${s}` }] })
+// A fleet of sessions on host `h1`, each with an active window whose focused block runs the given process; a block
+// named in `other` is not a terminal, and one named in `remote` lives on host `h2`.
+const fleet =
+  (clients: unknown[], procs: Record<string, unknown>, other: string[] = [], remote: string[] = []) =>
+  (args: readonly string[]): Ran => {
+    if (args[0] === 'client') return ok({ clients })
+    if (args[0] === 'whoami') return ok({ host_id: 'h1' })
+    if (args[0] === 'session') {
+      const s = args[2]
+      return ok({ session_id: s, active_window_id: `w-${s}`, windows: [{ window_id: `w-other`, focused_block_id: 'b-other' }, { window_id: `w-${s}`, focused_block_id: `b-${s}` }] })
+    }
+    if (args[0] === 'block' && args[1] === 'inspect') {
+      const b = args[2] ?? ''
+      return ok({ block: { block_id: b, host_id: remote.includes(b) ? 'h2' : 'h1' }, api: { methods: other.includes(b) ? { open: {} } : { process: {}, write: {} } } })
+    }
+    if (args[0] === 'block' && args[1] === 'call') return ok(procs[args[args.indexOf('-b') + 1] ?? ''] ?? zshProc)
+    return { exitCode: 2, stdout: '', stderr: `unexpected ${args.join(' ')}` }
   }
-  if (args[0] === 'block' && args[1] === 'inspect')
-    return ok({ block: { block_id: args[2] }, api: { methods: other.includes(args[2] ?? '') ? { open: {} } : { process: {}, write: {} } } })
-  if (args[0] === 'block' && args[1] === 'call') return ok(procs[args[3] ?? ''] ?? zshProc)
-  return { exitCode: 2, stdout: '', stderr: `unexpected ${args.join(' ')}` }
-}
 
 // rexFront stubs that record whether they were asked.
 const front = (value: boolean) => {
@@ -98,14 +104,24 @@ test('the front app bundle id is read from lsappinfo output', () => {
   expect(frontBundle('')).toBe(undefined)
 })
 
-test('the viewer is the focused block of the active window, when it runs claude', async () => {
+test('the own pane is REX_BLOCK only while its foreground process is this Claude', async () => {
+  const { rex, calls } = stub(() => ok(claudeProc))
+  expect(await ownPane(rex, 'b1', 4242)).toBe(true)
+  expect(calls).toEqual([['block', 'call', '-b', 'b1', 'process']])
+  expect(await ownPane(rex, 'b1', 9999)).toBe(false)
+  const gone = stub(() => ({ exitCode: 1, stdout: '', stderr: 'Error: block not found' }))
+  await expect(ownPane(gone.rex, 'b1', 4242)).rejects.toThrow('Error: block not found')
+})
+
+test('the viewer is the focused block of the active window, named with its session, when it runs claude', async () => {
   const { rex, calls } = stub(fleet([app(['s1'])], { 'b-s1': claudeProc }))
-  expect(await viewerBlock(rex)).toBe('b-s1')
+  expect(await viewerBlock(rex)).toEqual({ block: 'b-s1', session: 's1' })
   expect(calls).toEqual([
     ['client', 'ls', '--json'],
     ['session', 'inspect', 's1', '--json'],
-    ['block', 'inspect', 'b-s1', '--json'],
-    ['block', 'call', '-b', 'b-s1', 'process'],
+    ['block', 'inspect', 'b-s1', '-s', 's1', '--json'],
+    ['whoami', '--json'],
+    ['block', 'call', '-s', 's1', '-b', 'b-s1', 'process'],
   ])
 })
 
@@ -113,6 +129,17 @@ test('a focused block that is not a terminal is no viewer, and its process is no
   const { rex, calls } = stub(fleet([app(['s1'])], {}, ['b-s1']))
   expect(await viewerBlock(rex)).toBe(undefined)
   expect(calls.some(c => c[1] === 'call')).toBe(false)
+})
+
+test('a focused block on another host is no viewer', async () => {
+  const { rex, calls } = stub(fleet([app(['s1'])], { 'b-s1': claudeProc }, [], ['b-s1']))
+  expect(await viewerBlock(rex)).toBe(undefined)
+  expect(calls.some(c => c[1] === 'call')).toBe(false)
+})
+
+test('a client whose connection is not live is not counted', async () => {
+  const { rex } = stub(fleet([app(['s0'], { connection_state: 'lost' }), app(['s1'])], { 'b-s1': claudeProc }))
+  expect(await viewerBlock(rex)).toEqual({ block: 'b-s1', session: 's1' })
 })
 
 test('a client list that is not an array throws naming rex; a null list is empty', async () => {
@@ -135,7 +162,7 @@ test('no viewer when the app is attached to several sessions, even with one clau
 
 test('a failed process lookup throws rather than leaving the viewer silently unknown', async () => {
   const answer = fleet([app(['s1'])], {})
-  const { rex } = stub(args => (args[0] === 'block' ? { exitCode: 1, stdout: '', stderr: 'Error: timed out' } : answer(args)))
+  const { rex } = stub(args => (args[0] === 'block' && args[1] === 'call' ? { exitCode: 1, stdout: '', stderr: 'Error: timed out' } : answer(args)))
   await expect(viewerBlock(rex)).rejects.toThrow('Error: timed out')
 })
 
@@ -151,10 +178,10 @@ test('only a local macOS app client counts: the CLI, a remote app and an iOS app
 })
 
 test('output that is not a JSON object throws naming rex', async () => {
-  const { rex } = stub(() => ({ exitCode: 0, stdout: '', stderr: '' }))
-  await expect(viewerBlock(rex)).rejects.toThrow('rex client ls returned unexpected output')
-  const nul = stub(() => ({ exitCode: 0, stdout: 'null', stderr: '' }))
-  await expect(viewerBlock(nul.rex)).rejects.toThrow('rex client ls returned unexpected output')
+  for (const stdout of ['', 'null', '[]']) {
+    const { rex } = stub(() => ({ exitCode: 0, stdout, stderr: '' }))
+    await expect(viewerBlock(rex)).rejects.toThrow('rex client ls returned unexpected output')
+  }
 })
 
 test('a failed client listing throws with rex stderr', async () => {
@@ -164,7 +191,7 @@ test('a failed client listing throws with rex stderr', async () => {
 
 test('/branch: a left split that keeps focus, then the command typed into its shell', async () => {
   const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ anchor_id: 'b-anchor', block_ids: ['b-new'] }) : ok(null)))
-  await rexSplit(rex, 'b-anchor', '/repo', 'left', 'claude --resume abc', true)
+  await rexSplit(rex, { block: 'b-anchor' }, '/repo', 'left', 'claude --resume abc', true)
   expect(calls).toEqual([
     ['split', '-b', 'b-anchor', '--split=left', '-c', '/repo', '--json', '--focus=false'],
     ['send', '-b', 'b-new', 'claude --resume abc'],
@@ -174,7 +201,7 @@ test('/branch: a left split that keeps focus, then the command typed into its sh
 
 test('/fork: a right split, unfocused until the command is typed, then focused', async () => {
   const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ anchor_id: 'b-anchor', block_ids: ['b-new'] }) : ok(null)))
-  await rexSplit(rex, 'b-anchor', '/repo', 'right', 'claude attach 37473ad2', false)
+  await rexSplit(rex, { block: 'b-anchor' }, '/repo', 'right', 'claude attach 37473ad2', false)
   expect(calls).toEqual([
     ['split', '-b', 'b-anchor', '--split=right', '-c', '/repo', '--json', '--focus=false'],
     ['send', '-b', 'b-new', 'claude attach 37473ad2'],
@@ -183,18 +210,29 @@ test('/fork: a right split, unfocused until the command is typed, then focused',
   ])
 })
 
+test('a viewer target names its session on every call', async () => {
+  const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: ['b-new'] }) : ok(null)))
+  await rexSplit(rex, { block: 'b-v', session: 's1' }, '/repo', 'right', 'claude attach 37473ad2', false)
+  expect(calls).toEqual([
+    ['split', '-s', 's1', '-b', 'b-v', '--split=right', '-c', '/repo', '--json', '--focus=false'],
+    ['send', '-s', 's1', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
+    ['focus', '-s', 's1', 'b-new'],
+  ])
+})
+
 test('a split result without a block array types nothing', async () => {
   const { rex, calls } = stub(args => (args[0] === 'split' ? ok({ block_ids: 'block:abc' }) : ok(null)))
-  await expect(rexSplit(rex, 'b-anchor', '/repo', 'right', 'claude attach x', false)).rejects.toThrow('rex split returned no block')
+  await expect(rexSplit(rex, { block: 'b-anchor' }, '/repo', 'right', 'claude attach x', false)).rejects.toThrow('rex split returned no block')
+  expect(calls.length).toBe(1)
+})
+
+test('a failed split throws and types nothing', async () => {
+  const { rex, calls } = stub(() => ({ exitCode: 1, stdout: '', stderr: 'Error: block not found' }))
+  await expect(rexSplit(rex, { block: 'gone' }, '/repo', 'right', 'claude attach x', false)).rejects.toThrow('Error: block not found')
   expect(calls.length).toBe(1)
 })
 
 test('the rex wrapper never starts a stopped server', () => {
   expect(REX_SH).toContain('exec "$r" --autostart=false "$@"')
-})
-
-test('a failed split throws and types nothing', async () => {
-  const { rex, calls } = stub(() => ({ exitCode: 1, stdout: '', stderr: 'Error: block not found' }))
-  await expect(rexSplit(rex, 'gone', '/repo', 'right', 'claude attach x', false)).rejects.toThrow('Error: block not found')
-  expect(calls.length).toBe(1)
 })

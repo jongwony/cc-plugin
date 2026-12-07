@@ -38,7 +38,7 @@ const parse = (ran: Ran, what: string) => {
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${what} exited ${ran.exitCode}`)
   try {
     const value = JSON.parse(ran.stdout)
-    if (value && typeof value === 'object') return value
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value
   } catch {}
   throw new Error(`rex ${what} returned unexpected output`)
 }
@@ -62,33 +62,46 @@ const list = (value: unknown, what: string): unknown[] => {
   throw new Error(`rex ${what} returned unexpected output`)
 }
 
-// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client) is
-// attached to exactly one session: that session's active window's focused block, when it is a terminal block whose
-// foreground process is claude. Anything else is undefined; a failed rex call throws.
-export const viewerBlock = async (rex: Rex) => {
+// A block, with the session to name it in when the caller holds no REX_BLOCK in that session.
+export type Target = { block: string; session?: string }
+
+// `REX_BLOCK`'s pane is this Claude's own: its foreground process is `pid`.
+export const ownPane = async (rex: Rex, block: string, pid: number) =>
+  (parse(await rex(['block', 'call', '-b', block, 'process']), 'block call') as { foreground?: { pid?: unknown } })
+    .foreground?.pid === pid
+
+// The block a background session is viewed in, answered only for a Mac whose Rex app (a local `app` client, connected)
+// is attached to exactly one session: that session's active window's focused block, when it is a terminal block on
+// this Rex server's own host whose foreground process is claude. Anything else is undefined; a failed rex call throws.
+export const viewerBlock = async (rex: Rex): Promise<Target | undefined> => {
   const sessions = new Set<string>()
   for (const c of list(parse(await rex(['client', 'ls', '--json']), 'client ls').clients, 'client ls') as any[]) {
     if (c?.info?.kind !== 'app' || c?.info?.platform !== 'macos' || c?.principal?.transport !== 'unix') continue
+    if (c?.connection_state !== undefined && c.connection_state !== 'connected') continue
     for (const s of list(c.session_ids, 'client ls')) if (typeof s === 'string') sessions.add(s)
   }
-  const [s, ...more] = sessions
-  if (s === undefined || more.length) return undefined
-  const inspected = parse(await rex(['session', 'inspect', s, '--json']), 'session inspect')
+  const [session, ...more] = sessions
+  if (session === undefined || more.length) return undefined
+  const inspected = parse(await rex(['session', 'inspect', session, '--json']), 'session inspect')
   const block = (list(inspected.windows, 'session inspect') as any[]).find(w => w?.window_id === inspected.active_window_id)
     ?.focused_block_id
   if (typeof block !== 'string') return undefined
-  if (!parse(await rex(['block', 'inspect', block, '--json']), 'block inspect').api?.methods?.process) return undefined
-  return isClaude(parse(await rex(['block', 'call', '-b', block, 'process']), 'block call')) ? block : undefined
+  const about = parse(await rex(['block', 'inspect', block, '-s', session, '--json']), 'block inspect')
+  if (!about.api?.methods?.process) return undefined
+  if (about.block?.host_id !== parse(await rex(['whoami', '--json']), 'whoami').host_id) return undefined
+  const proc = parse(await rex(['block', 'call', '-s', session, '-b', block, 'process']), 'block call')
+  return isClaude(proc) ? { block, session } : undefined
 }
 
-// Splits `anchor` toward `direction` with a shell started in `cwd`, unfocused, types `command` into it, so the pane
+// Splits the target toward `direction` with a shell started in `cwd`, unfocused, types `command` into it, so the pane
 // keeps its shell after the command ends, and then focuses it unless `keepFocus`. Throws on any failed rex call.
-export const rexSplit = async (rex: Rex, anchor: string, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
-  const made = parse(await rex(['split', '-b', anchor, `--split=${direction}`, '-c', cwd, '--json', '--focus=false']), 'split')
+export const rexSplit = async (rex: Rex, at: Target, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+  const s = at.session ? ['-s', at.session] : []
+  const made = parse(await rex(['split', ...s, '-b', at.block, `--split=${direction}`, '-c', cwd, '--json', '--focus=false']), 'split')
   const block = Array.isArray(made.block_ids) ? made.block_ids[0] : undefined
   if (typeof block !== 'string' || block === '') throw new Error('rex split returned no block')
-  const steps = [['send', '-b', block, command], ['send-key', '-b', block, 'enter']]
-  if (!keepFocus) steps.push(['focus', block])
+  const steps = [['send', ...s, '-b', block, command], ['send-key', ...s, '-b', block, 'enter']]
+  if (!keepFocus) steps.push(['focus', ...s, block])
   for (const step of steps) {
     const ran = await rex(step)
     if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${step[0]} exited ${ran.exitCode}`)

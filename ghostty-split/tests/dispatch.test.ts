@@ -43,14 +43,21 @@ const engine = (on: any, env: Record<string, string | undefined>, stdout: (argv:
 // The rex arguments of a run made through REX_SH (`/bin/sh -c REX_SH sh ARGS...`).
 const rexArgs = (runs: string[][]) => runs.filter(r => r[0] === '/bin/sh' && r[3] === 'sh').map(r => r.slice(4))
 
+// A Rex server whose pane b1 runs the process with pid `fg`, as seen by a Claude whose pid is 4242.
+const rexPane = (fg: number) => (argv: readonly string[]) => {
+  if (argv[2]?.includes('PPID')) return '4242\n'
+  if (argv.includes('call')) return JSON.stringify({ foreground: { pid: fg, argv0: 'claude' } })
+  if (argv.includes('split')) return JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] })
+  return ''
+}
+
 test('/fork in a Rex pane splits that pane to the right and types the attach command', async ($, on) => {
-  const { runs, toasts, stored } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', TERM: 'xterm-256color' }, argv =>
-    argv.includes('split') ? JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] }) : '',
-  )
+  const { runs, toasts, stored } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', TERM: 'xterm-256color' }, rexPane(4242))
   await $.session.append(forkRow())
   await settle()
   expect(stored.n).toBe(1)
   expect(rexArgs(runs)).toEqual([
+    ['block', 'call', '-b', 'b1', 'process'],
     ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
     ['send', '-b', 'b-new', 'claude attach 37473ad2'],
     ['send-key', '-b', 'b-new', 'enter'],
@@ -60,9 +67,7 @@ test('/fork in a Rex pane splits that pane to the right and types the attach com
 })
 
 test('/branch in a Rex pane resumes the original session on the left and keeps focus', async ($, on) => {
-  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, argv =>
-    argv.includes('split') ? JSON.stringify({ anchor_id: 'b1', block_ids: ['b-new'] }) : '',
-  )
+  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, rexPane(4242))
   let id = 'orig-id'
   on('session.id', () => ({ value: id }))
   on('command.run', () => {
@@ -72,10 +77,19 @@ test('/branch in a Rex pane resumes the original session on the left and keeps f
   await $.command.run({ command: 'branch', args: '' } as any)
   await settle()
   expect(rexArgs(runs)).toEqual([
+    ['block', 'call', '-b', 'b1', 'process'],
     ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--json', '--focus=false'],
     ['send', '-b', 'b-new', 'claude --resume orig-id'],
     ['send-key', '-b', 'b-new', 'enter'],
   ])
+  expect(toasts).toEqual([])
+})
+
+test('/fork whose REX_BLOCK pane runs another process (an inherited REX_BLOCK) splits nothing', async ($, on) => {
+  const { runs, toasts } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1' }, rexPane(777))
+  await $.session.append(forkRow())
+  await settle()
+  expect(rexArgs(runs)).toEqual([['block', 'call', '-b', 'b1', 'process']])
   expect(toasts).toEqual([])
 })
 

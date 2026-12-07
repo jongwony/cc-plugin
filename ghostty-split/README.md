@@ -43,7 +43,7 @@ claude plugin install ghostty-split@cc-plugin
 
 Then `/reload-plugins` in a running session.
 
-The first time the mod opens a split, macOS asks whether the terminal may control
+The first time the mod opens a Ghostty split, macOS asks whether the terminal may control
 Ghostty (System Settings → Privacy & Security → Automation). Allow it; until then
 no split opens and a toast shows the `osascript` error.
 
@@ -62,23 +62,23 @@ The first rule that applies picks the terminal:
 
 ### Rex
 
-- **Its own pane**: whatever runs in it now. tmux sets its own `TERM_PROGRAM`,
-  so a session inside tmux in a Rex pane opens no split. screen and zellij keep
-  `TERM_PROGRAM=rex` and `REX_BLOCK`, so a session inside them splits the pane
-  the multiplexer was started in, even after it is reattached elsewhere.
+- **Its own pane**: the `REX_BLOCK` pane, only while its foreground process is
+  this Claude (the pid match Ghostty uses). Inside tmux, screen or zellij, or in
+  another terminal started from a Rex pane, it is not, and no split opens.
 - **The pane viewing it**: a background session has no pane of its own, and its
   daemon's environment carries no Rex variable. Rex reports which sessions its
   app is attached to, not which one it shows, so the viewer rule applies only
-  while this Mac's Rex app (a local `app` client in `rex client ls`) is attached
-  to exactly one session. The split is made beside the focused block of that
-  session's active window, only when that block is a terminal whose foreground
-  process is `claude`. As in Ghostty, focus is the signal: any focused `claude` pane counts,
-  read when the hook fires, so a `/fork` sent from the mobile app, or a focus
-  moved during the lookup, puts the split beside whichever pane it finds.
-- The new pane opens unfocused with a shell, the mod types the `claude` command
-  into it (`rex send`, then Return), and after `/fork` focus then moves to it.
-  The shell stays after `claude` exits, as in Ghostty. No `rex` call starts a
-  stopped Rex server.
+  while this Mac's Rex app (a connected local `app` client in `rex client ls`)
+  is attached to exactly one session. The split is made beside the focused block
+  of that session's active window, only when that block is a terminal on this
+  Mac whose foreground process is `claude`. The active window is the session's,
+  so another client attached to it (Rex on a phone) can move it. As in Ghostty,
+  focus is the signal: any focused `claude` pane counts, read when the hook
+  fires, so a `/fork` sent from the mobile app, or a focus moved during the
+  lookup, puts the split beside whichever pane it finds.
+- The new pane opens unfocused with a shell, and the mod types the `claude`
+  command into it (`rex send`, then Return); the shell stays after `claude`
+  exits, as in Ghostty. No `rex` call starts a stopped Rex server.
 
 ### Ghostty
 

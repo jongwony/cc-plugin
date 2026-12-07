@@ -1,6 +1,17 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-import { type Direction, FRONT_SH, frontBundle, REX_BUNDLE, REX_SH, rexSplit, route, viewerBlock } from './rex.ts'
+import {
+  type Direction,
+  FRONT_SH,
+  frontBundle,
+  ownPane,
+  REX_BUNDLE,
+  REX_SH,
+  type Route,
+  rexSplit,
+  route,
+  viewerBlock,
+} from './rex.ts'
 
 export const SPLIT = `on run argv
   if application "Ghostty" is not running then return
@@ -60,18 +71,29 @@ const rexFront = async ($: EngineInterface) => {
   }
 }
 
-// Opens `command` beside the terminal `route` picks (README §Domain). Every failure toasts. Never rejects.
+// This Claude's pid: the parent of the shell it starts.
+const claudePid = async ($: EngineInterface) =>
+  Number((await $.process.run(['/bin/sh', '-c', 'echo "$PPID"'], { cwd: '/' })).stdout.trim())
+
+// Opens `command` beside the terminal `route` picks (README §Domain). A session no route reaches sees nothing; every
+// later failure toasts. Never rejects.
 const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
+  let block: string | undefined, to: Route
   try {
-    const block = await $.env.get('REX_BLOCK')
+    block = await $.env.get('REX_BLOCK')
     const env = {
       program: await $.env.get('TERM_PROGRAM'),
       block,
       term: await $.env.get('TERM'),
       job: await $.env.get('CLAUDE_JOB_DIR'),
     }
-    const to = await route(env, () => rexFront($))
-    if (to === 'rex-own' && block) await rexSplit(rexOf($), block, cwd, direction, command, keepFocus)
+    to = await route(env, () => rexFront($))
+  } catch {
+    return
+  }
+  try {
+    if (to === 'rex-own' && block && (await ownPane(rexOf($), block, await claudePid($))))
+      await rexSplit(rexOf($), { block }, cwd, direction, command, keepFocus)
     if (to === 'rex-viewer') {
       const viewer = await viewerBlock(rexOf($))
       if (viewer) await rexSplit(rexOf($), viewer, cwd, direction, command, keepFocus)

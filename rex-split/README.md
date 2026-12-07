@@ -31,27 +31,27 @@ claude plugin marketplace update cc-plugin
 claude plugin install rex-split@cc-plugin
 ```
 
-If the split plugin this one replaces is installed under its former name
-(`claude plugin list` shows it beside this one), uninstall it so its hooks do not
-also run. Then `/reload-plugins` in a running session.
+Then `/reload-plugins` in a running session.
 
 ## Domain
 
-- **A session in a Rex pane** (`TERM_PROGRAM=rex`) splits the pane `REX_BLOCK`
-  names, only while that pane's foreground process is this Claude, or a claude
-  this one runs inside. Inside screen or zellij, or in another terminal started
+- **A session in a Rex pane** (`TERM_PROGRAM=rex`, not a background job) splits
+  the pane `REX_BLOCK` names, only while that pane's foreground process is this
+  Claude, or a claude this one runs inside. Inside screen or zellij, or in another terminal started
   from a Rex pane that keeps `TERM_PROGRAM=rex`, it is not, and no split opens.
   The new pane opens unfocused in the session's project root, the mod types the
   command and Return into its shell, and then, after `/fork`, focuses it. The
   shell stays after `claude` exits.
 - **A background session** (`CLAUDE_JOB_DIR` set) has no pane of its own. The
   mod splits beside the one pane on this Mac's Rex server whose foreground
-  `claude` names this session as the operand of `attach` or `--resume` on its
-  command line: the job id (the `CLAUDE_JOB_DIR` folder name) or the session id,
-  for `/branch` the id from before the branch. A session viewed through
-  `claude agents` has no such pane, and nothing opens; with two such panes, or a
-  pane whose process cannot be read, nothing opens either. The new pane never
-  takes focus, since the user may be typing in another pane.
+  command line is exactly `claude attach <id>`, `claude --resume <id>`,
+  `claude -r <id>` or `claude --resume=<id>`, the forms this mod's own panes
+  run, with the job id (the `CLAUDE_JOB_DIR` folder name) or the session id, for
+  `/branch` the id from before the branch. A session viewed through
+  `claude agents`, or resumed with other options, has no such pane, and nothing
+  opens; with two such panes, or a pane that cannot be read, nothing opens
+  either. The new pane never takes focus, since the user may be typing in
+  another pane.
 - **Any other session** is untouched: both commands run as built.
 - The mod types into, or splits from, only a pane that one of the rules above
   identified or that its own `rex split` returned; it never picks a pane by
@@ -93,6 +93,8 @@ follow it there.
   then nothing opens.
 - A claude run through node (an npm install) is not recognised as a pane's
   foreground claude.
+- `ps` joins a command's arguments with spaces, so a claude started with a
+  single prompt that reads exactly `attach <id>` looks like `claude attach <id>`.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

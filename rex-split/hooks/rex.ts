@@ -25,12 +25,11 @@ export const ARGS_SH = 'ps -o args= -p "$1"'
 
 export type Route = 'own' | 'viewer' | 'none'
 
-// `program`, `block`, `job`: TERM_PROGRAM, REX_BLOCK, CLAUDE_JOB_DIR. A session in a Rex pane splits its own pane; a
-// background job (CLAUDE_JOB_DIR set, no TERM_PROGRAM) splits beside a Rex pane whose claude names it. A job whose
-// REX_BLOCK pane turns out not to be its own falls back to the viewer route (fork.ts).
+// `program`, `block`, `job`: TERM_PROGRAM, REX_BLOCK, CLAUDE_JOB_DIR. A background job (CLAUDE_JOB_DIR set) has no
+// pane of its own and splits beside a Rex pane whose claude names it; a session in a Rex pane splits its own pane.
 export const route = (env: { program?: string; block?: string; job?: string }): Route => {
-  if (env.program === 'rex' && env.block) return 'own'
-  return env.job && (!env.program || env.program === 'rex') ? 'viewer' : 'none'
+  if (env.job) return !env.program || env.program === 'rex' ? 'viewer' : 'none'
+  return env.program === 'rex' && env.block ? 'own' : 'none'
 }
 
 export const ancestors = (ran: Ran) => {
@@ -79,21 +78,15 @@ export const ownPane = async (rex: Rex, block: string, ancestry: readonly number
 // A block, with the session to name it in when the caller holds no REX_BLOCK in that session.
 export type Target = { block: string; session?: string }
 
-// The command line runs claude on one of `names` as the session it attaches to or resumes: `claude attach <id>`, or
-// `claude [options] --resume|-r <id>` / `--resume=<id>` with only options before it, and no `--fork-session` (which
-// starts a new session). `ps` joins argv with spaces, so text that is not an option or this operand disqualifies.
+// The command line is exactly one of the forms that attach to or resume a session named in `names`, as this mod types
+// them: `claude attach <id>`, `claude --resume <id>`, `claude -r <id>`, `claude --resume=<id>`.
 export const namesSession = (line: string, names: readonly string[]) => {
   const words = line.trim().split(/\s+/)
   const head = (words[0] ?? '').replace(/^-/, '')
-  if (!(head.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(head)) || words.includes('--fork-session')) return false
-  if (words[1] === 'attach') return names.includes(words[2] ?? '')
-  for (let i = 1; i < words.length; i++) {
-    const w = words[i] ?? ''
-    if (w === '--resume' || w === '-r') return names.includes(words[i + 1] ?? '')
-    if (w.startsWith('--resume=')) return names.includes(w.slice('--resume='.length))
-    if (!w.startsWith('-')) return false
-  }
-  return false
+  if (!(head.split('/').pop() === 'claude' || CLAUDE_VERSIONED.test(head))) return false
+  const [, verb = '', operand = ''] = words
+  if (words.length === 2) return verb.startsWith('--resume=') && names.includes(verb.slice('--resume='.length))
+  return words.length === 3 && ['attach', '--resume', '-r'].includes(verb) && names.includes(operand)
 }
 
 // The block's foreground process is a claude client whose command line names this session.
@@ -106,7 +99,7 @@ const views = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: 
 // The pane viewing this background session: on this Rex server's own host, a terminal block whose foreground claude
 // names this session by one of `names` (namesSession). Only a single such block is an answer, checked once more right
 // before it is returned; anything less certain is undefined, never an error: no server, no listing, several matches,
-// or a live terminal block whose process could not be read. A block that cannot be inspected is gone and passed over.
+// or a block whose inspection or process could not be read. Only a block Rex no longer finds is passed over.
 export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<string>, names: readonly string[]) => {
   try {
     const host = id(parse(await rex(['whoami', '--json']), 'whoami').host_id)
@@ -114,12 +107,9 @@ export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<str
     if (!host || failure(ls, 'block ls') || ls.isStdoutTruncated) return undefined
     const found: Required<Target>[] = []
     for (const block of ls.stdout.split('\n').map(line => line.trim()).filter(Boolean)) {
-      let about: any
-      try {
-        about = parse(await rex(['block', 'inspect', block, '--json']), 'block inspect')
-      } catch {
-        continue
-      }
+      const inspected = await rex(['block', 'inspect', block, '--json'])
+      if (inspected.exitCode !== 0 && /not found/i.test(inspected.stderr)) continue
+      const about = parse(inspected, 'block inspect')
       const session = id(about.session_id)
       if (!session || id(about.block?.host_id) !== host || !about.api?.methods?.process) continue
       if (await views(rex, argsOf, names, { block, session })) found.push({ block, session })
@@ -131,10 +121,10 @@ export const viewerBlock = async (rex: Rex, argsOf: (pid: number) => Promise<str
   }
 }
 
-// `command` run on the account CLAUDE_CONFIG_DIR names (`config`), or on the default one when it is unset, whatever
-// the new shell's own startup sets.
+// `command` run in a subshell on the account CLAUDE_CONFIG_DIR names (`config`), or on the default one when it is
+// unset, whatever the new shell's own startup sets; `claude` resolves the same way (alias, function or PATH) in both.
 export const onAccount = (config: string | undefined, command: string) =>
-  config ? `CLAUDE_CONFIG_DIR=${quote(config)} ${command}` : `env -u CLAUDE_CONFIG_DIR ${command}`
+  config ? `(export CLAUDE_CONFIG_DIR=${quote(config)}; ${command})` : `(unset CLAUDE_CONFIG_DIR; ${command})`
 
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 

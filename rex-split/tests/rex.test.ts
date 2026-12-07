@@ -144,19 +144,29 @@ test('a viewer lookup that cannot be sure finds nothing, without an error', asyn
   expect(await viewerBlock(slow.rex, s.argsOf, ['abcd1234'])).toBe(undefined)
 })
 
-test('a prompt or a forked resume does not name the session', () => {
+test('only the exact forms this mod types name the session', () => {
   expect(namesSession('claude please attach abcd1234 for me', ['abcd1234'])).toBe(false)
   expect(namesSession('claude "x --resume abcd1234"', ['abcd1234'])).toBe(false)
   expect(namesSession('claude --resume abcd1234 --fork-session', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude -p --resume abcd1234', ['abcd1234'])).toBe(false)
+  expect(namesSession('claude -- --resume abcd1234', ['abcd1234'])).toBe(false)
   expect(namesSession('vim attach abcd1234', ['abcd1234'])).toBe(false)
   expect(namesSession('claude --model opus --resume abcd1234', ['abcd1234'])).toBe(false)
-  expect(namesSession('claude --verbose --resume abcd1234', ['abcd1234'])).toBe(true)
   expect(namesSession('/Users/x/.local/share/claude/versions/2.1.336 attach abcd1234', ['abcd1234'])).toBe(true)
 })
 
-test('the command runs on this session account, whatever the new shell sets', () => {
-  expect(onAccount(undefined, 'claude attach x')).toBe('env -u CLAUDE_CONFIG_DIR claude attach x')
-  expect(onAccount("/Users/x/.claude-alt's", 'claude attach x')).toBe(`CLAUDE_CONFIG_DIR='/Users/x/.claude-alt'\\''s' claude attach x`)
+test('the command runs in a subshell on this session account, whatever the new shell sets', () => {
+  expect(onAccount(undefined, 'claude attach x')).toBe('(unset CLAUDE_CONFIG_DIR; claude attach x)')
+  expect(onAccount("/Users/x/.claude-alt's", 'claude attach x')).toBe(`(export CLAUDE_CONFIG_DIR='/Users/x/.claude-alt'\\''s'; claude attach x)`)
+})
+
+test('a block whose inspection fails other than "not found" ends the search', async () => {
+  const s = server([
+    ['b-view', 'h1', true, fg(4), 'claude attach abcd1234'],
+    ['b-slow', 'h1', true, fg(8), 'claude attach abcd1234'],
+  ])
+  const slow = stub(a => (a[1] === 'inspect' && a[2] === 'b-slow' ? fail('Error: timed out') : s.answer(a)))
+  expect(await viewerBlock(slow.rex, s.argsOf, ['abcd1234'])).toBe(undefined)
 })
 
 test('split: unfocused, the command typed into the pane split returned, then focused unless focus is kept', async () => {

@@ -7,11 +7,12 @@ import {
   type Direction,
   onAccount,
   ownPane,
+  type Rex,
   REX_LOCAL_SH,
   REX_SH,
-  type Route,
   rexSplit,
   route,
+  type Target,
   viewerBlock,
 } from './rex.ts'
 
@@ -33,28 +34,18 @@ const split = async (
   command: string,
   keepFocus: boolean,
 ) => {
-  let block: string | undefined, job: string | undefined, to: Route, line: string
+  let line: string, rex: Rex | undefined, target: Target | undefined, focus = keepFocus
   try {
-    block = await $.env.get('REX_BLOCK')
-    job = await $.env.get('CLAUDE_JOB_DIR')
-    to = route({ program: await $.env.get('TERM_PROGRAM'), block, job })
+    const block = await $.env.get('REX_BLOCK')
+    const job = await $.env.get('CLAUDE_JOB_DIR')
+    const to = route({ program: await $.env.get('TERM_PROGRAM'), block, job })
     line = onAccount(await $.env.get('CLAUDE_CONFIG_DIR'), command)
-  } catch {
-    return
-  }
-  try {
     if (to === 'own' && block) {
-      const rex = (args: readonly string[]) => sh($, REX_SH, args)
-      let own = false
-      try {
-        own = await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH)))
-      } catch {}
-      if (own) return await rexSplit(rex, { block }, cwd, direction, line, keepFocus)
-      if (!job) return
-      to = 'viewer'
+      rex = args => sh($, REX_SH, args)
+      if (await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH)))) target = { block }
     }
     if (to === 'viewer' && job) {
-      const rex = (args: readonly string[]) => sh($, REX_LOCAL_SH, args)
+      rex = args => sh($, REX_LOCAL_SH, args)
       const session = await sessionOf()
       const names = [job.replace(/\/+$/, '').split('/').pop() ?? '', session, session.slice(0, 8)].filter(Boolean)
       const argsOf = async (pid: number) => {
@@ -62,9 +53,15 @@ const split = async (
         if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `ps exited ${ran.exitCode}`)
         return ran.stdout
       }
-      const viewer = await viewerBlock(rex, argsOf, names)
-      if (viewer) await rexSplit(rex, viewer, cwd, direction, line, true)
+      target = await viewerBlock(rex, argsOf, names)
+      focus = true
     }
+  } catch {
+    return
+  }
+  if (!rex || !target) return
+  try {
+    await rexSplit(rex, target, cwd, direction, line, focus)
   } catch (err) {
     try {
       $.ui.toast(err instanceof Error ? err.message : String(err))

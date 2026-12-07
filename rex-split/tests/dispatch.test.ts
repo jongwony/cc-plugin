@@ -68,7 +68,7 @@ test('a session on another account runs the new pane on that account', async ($,
   const { runs } = engine(on, { TERM_PROGRAM: 'rex', REX_BLOCK: 'b1', CLAUDE_CONFIG_DIR: '/Users/x/.claude-alt' }, rexPane(4242))
   await $.session.append(forkRow())
   await settle()
-  expect(rexArgs(runs)[2]).toEqual(['send', '-b', 'b-new', "CLAUDE_CONFIG_DIR='/Users/x/.claude-alt' claude attach 37473ad2"])
+  expect(rexArgs(runs)[2]).toEqual(['send', '-b', 'b-new', "(export CLAUDE_CONFIG_DIR='/Users/x/.claude-alt'; claude attach 37473ad2)"])
 })
 
 test('/fork whose REX_BLOCK pane is gone does nothing and shows nothing', async ($, on) => {
@@ -89,7 +89,7 @@ test('/fork in a Rex pane splits that pane to the right and types the attach com
   expect(rexArgs(runs)).toEqual([
     ['block', 'call', '-b', 'b1', 'process'],
     ['split', '-b', 'b1', '--split=right', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude attach 37473ad2'],
+    ['send', '-b', 'b-new', '(unset CLAUDE_CONFIG_DIR; claude attach 37473ad2)'],
     ['send-key', '-b', 'b-new', 'enter'],
     ['focus', 'b-new'],
   ])
@@ -101,7 +101,7 @@ test('/branch in a Rex pane resumes the original session on the left and keeps f
   await branch($, on, true)
   expect(rexArgs(runs).slice(1)).toEqual([
     ['split', '-b', 'b1', '--split=left', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude --resume orig-id'],
+    ['send', '-b', 'b-new', '(unset CLAUDE_CONFIG_DIR; claude --resume orig-id)'],
     ['send-key', '-b', 'b-new', 'enter'],
   ])
 })
@@ -165,7 +165,7 @@ test('/fork from a background job splits beside the pane attached to it, through
   // The viewer's new pane never takes focus: the user may be typing in another pane.
   expect(rexArgs(runs).filter(a => !/^\d+$/.test(a[0] ?? '')).slice(-3)).toEqual([
     ['split', '-s', 's1', '-b', 'b-view', '--split=right', '-c', '/repo', '--json', '--focus=false'],
-    ['send', '-s', 's1', '-b', 'b-new', 'env -u CLAUDE_CONFIG_DIR claude attach 37473ad2'],
+    ['send', '-s', 's1', '-b', 'b-new', '(unset CLAUDE_CONFIG_DIR; claude attach 37473ad2)'],
     ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
   ])
   expect(toasts).toEqual([])

@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 import { forkId } from './fork-id.ts'
-import { type Direction, FRONT_SH, frontBundle, REX_BUNDLE, REX_SH, rexSplit, viewerBlock } from './rex.ts'
+import { type Direction, FRONT_SH, frontBundle, REX_BUNDLE, REX_SH, rexSplit, route, viewerBlock } from './rex.ts'
 
 export const SPLIT = `on run argv
   if application "Ghostty" is not running then return
@@ -51,33 +51,22 @@ const rexOf = ($: EngineInterface) => (args: readonly string[]) =>
   $.process.run(['/bin/sh', '-c', REX_SH, 'sh', ...args], { cwd: '/' })
 
 const rexFront = async ($: EngineInterface) => {
-  if ((await $.session.info()).platform !== 'macos') return false
   const ran = await $.process.run(['/bin/sh', '-c', FRONT_SH], { cwd: '/' })
   return ran.exitCode === 0 && frontBundle(ran.stdout) === REX_BUNDLE
 }
 
-// A session started in a Ghostty pane, or a background session whose daemon was: the daemon's environment keeps
-// TERM, never TERM_PROGRAM.
-const inGhostty = async ($: EngineInterface) =>
-  (await $.env.get('TERM_PROGRAM')) === 'ghostty' || (await $.env.get('TERM')) === 'xterm-ghostty'
-
-// Opens `command` in a pane beside the terminal this session is in or viewed in, the first that applies:
-// - a session in a Rex pane (TERM_PROGRAM=rex with REX_BLOCK): beside that block;
-// - a session in a Ghostty pane (TERM_PROGRAM=ghostty): ghosttySplit;
-// - with Rex frontmost: beside the Rex block viewing it (viewerBlock), or nowhere when there is not exactly one;
-// - where inGhostty holds: ghosttySplit.
-// Every failure toasts. Never rejects.
+// Opens `command` beside the terminal `route` picks (README §Domain). Every failure toasts. Never rejects.
 const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
   try {
-    const program = await $.env.get('TERM_PROGRAM')
-    const own = await $.env.get('REX_BLOCK')
-    if (program === 'rex' && own) return await rexSplit(rexOf($), own, cwd, direction, command, keepFocus)
-    if (program !== 'ghostty' && (await rexFront($))) {
+    const block = await $.env.get('REX_BLOCK')
+    const env = { program: await $.env.get('TERM_PROGRAM'), block, term: await $.env.get('TERM') }
+    const to = await route(env, () => rexFront($))
+    if (to === 'rex-own' && block) await rexSplit(rexOf($), block, cwd, direction, command, keepFocus)
+    if (to === 'rex-viewer') {
       const viewer = await viewerBlock(rexOf($))
       if (viewer) await rexSplit(rexOf($), viewer, cwd, direction, command, keepFocus)
-      return
     }
-    if (await inGhostty($)) await ghosttySplit($, cwd, direction, command, keepFocus)
+    if (to === 'ghostty') await ghosttySplit($, cwd, direction, command, keepFocus)
   } catch (err) {
     try {
       $.ui.toast(err instanceof Error ? err.message : String(err))
@@ -85,6 +74,8 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
   }
 }
 
+// Each hook calls `next(e)` exactly once and throws only where `next` does: its own reads fail into the row or the
+// command running as built.
 export const register: Register = on => {
   // Stores every row unchanged. Once a main-loop local_command row in /fork's confirmation grammar is stored, starts a
   // right split attached to the session it names.
@@ -93,17 +84,30 @@ export const register: Register = on => {
     const id = forkId(textOf(e.message.content))
     if (!id) return next(e)
     const stored = await next(e)
-    void split($, await $.session.root(), 'right', `claude attach ${id}`, false)
+    void $.session
+      .root()
+      .then(root => split($, root, 'right', `claude attach ${id}`, false))
+      .catch(() => {})
     return stored
-  }).catch(($, e, next) => next(e))
+  })
 
   // Starts the left split with the original session, from the session root, once /branch has moved this process onto
   // the branch.
   on('command.run', { command: 'branch' }, async ($, e, next) => {
-    const root = await $.session.root()
-    const before = await $.session.id()
+    let root: string, before: string
+    try {
+      root = await $.session.root()
+      before = await $.session.id()
+    } catch {
+      return next(e)
+    }
     const ran = await next(e)
-    if ((await $.session.id()) !== before) void split($, root, 'left', `claude --resume ${before}`, true)
+    void $.session
+      .id()
+      .then(after => {
+        if (after !== before) return split($, root, 'left', `claude --resume ${before}`, true)
+      })
+      .catch(() => {})
     return ran
-  }).catch(($, e, next) => next(e))
+  })
 }

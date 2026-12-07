@@ -55,25 +55,25 @@ The first rule that applies picks the terminal:
 
 1. A session in a Rex pane (`TERM_PROGRAM=rex` with `REX_BLOCK` set) splits that
    pane, the one `REX_BLOCK` names.
-2. A session in a Ghostty pane (`TERM_PROGRAM=ghostty`) follows the Ghostty rules
-   below.
-3. Any other session on macOS while Rex is the frontmost app (`lsappinfo front`)
-   follows the Rex viewer rule below, and Ghostty is not tried.
-4. Otherwise the Ghostty rules below apply.
+2. A session in any other terminal (`TERM_PROGRAM` set) follows the Ghostty rules
+   below, and is untouched unless it is a Ghostty candidate.
+3. A session with no `TERM_PROGRAM`, which is a background session (its daemon's
+   environment keeps `TERM` only), follows the Rex viewer rule below while Rex is
+   the frontmost app (`lsappinfo front`), and the Ghostty rules otherwise.
 
 ### Rex
 
 - **Its own pane**: `REX_BLOCK`, which Rex sets in every pane it starts. The
-  split is made from it whatever runs in it now, so Claude launched through tmux
-  or a wrapper inside that pane still splits it.
+  split is made from it whatever runs in it now. tmux sets its own
+  `TERM_PROGRAM`, so a session inside tmux in a Rex pane opens no split.
 - **The pane viewing it**: a background session has no pane of its own, and its
-  daemon's environment carries no Rex variable. While Rex is frontmost, the mod
-  looks at each session this Mac's Rex app is attached to (`rex client ls`, a
-  local `app` client), takes the focused block of that session's active window,
-  and keeps it when its foreground process is `claude`. The split is made only
-  when exactly one such block exists; with none or several, nothing opens.
-  Viewed from the mobile app with Rex frontmost on the Mac and a `claude` pane
-  focused there, the split opens beside that pane.
+  daemon's environment carries no Rex variable. Rex reports which sessions its
+  app is attached to, not which one it shows, so the viewer rule applies only
+  while this Mac's Rex app (a local `app` client in `rex client ls`) is attached
+  to exactly one session. The split is made beside the focused block of that
+  session's active window, only when that block's foreground process is
+  `claude`. Viewed from the mobile app with Rex frontmost on the Mac and a
+  `claude` pane focused there, the split opens beside that pane.
 - The new pane starts a shell in the session's project root, and the mod types
   the `claude` command into it (`rex send`, then Return), so the shell stays
   after `claude` exits, as in Ghostty.
@@ -137,9 +137,8 @@ After `/cd` or a worktree move, `/branch`'s left pane can show Claude's own hint
 
 - New panes run `claude` from the terminal's own shell `PATH` with default options;
   flags the original session was launched with are not reproduced.
-- Rex's viewer rule reads which sessions the Rex app is attached to, not which
-  one it shows; with several attached sessions each focused on a `claude` pane,
-  no pane opens.
+- With the Rex app attached to more than one session, a background session's
+  `/fork` and `/branch` open no Rex pane.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

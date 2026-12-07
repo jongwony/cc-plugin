@@ -7,14 +7,30 @@ export type Rex = (args: readonly string[]) => Promise<Ran>
 
 export const REX_BUNDLE = 'com.superlogical.rex'
 
-// The Rex CLI on PATH, else the one inside the Rex server bundle; exits 127 when neither exists.
+// The Rex CLI inside the Rex server bundle, else `rex` on PATH; exits 127 when neither exists.
 export const REX_SH =
-  'r=$(command -v rex) || r="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; ' +
-  '[ -x "$r" ] || { echo "ghostty-split: rex CLI not found" >&2; exit 127; }; exec "$r" "$@"'
+  'r="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"; ' +
+  '[ -x "$r" ] || r=$(command -v rex) || { echo "ghostty-split: rex CLI not found" >&2; exit 127; }; exec "$r" "$@"'
 
-// The bundle id in `lsappinfo info -only bundleid <front ASN>` output, or undefined.
-export const FRONT_SH = 'lsappinfo info -only bundleid "$(lsappinfo front)"'
+// The bundle id in `lsappinfo info -only bundleid <front ASN>` output, or undefined. Without lsappinfo (not macOS)
+// it exits 1.
+export const FRONT_SH = 'command -v lsappinfo >/dev/null || exit 1; lsappinfo info -only bundleid "$(lsappinfo front)"'
 export const frontBundle = (text: string) => text.match(/bundleID="([^"]*)"/i)?.[1]
+
+export type Route = 'rex-own' | 'ghostty' | 'rex-viewer' | 'none'
+
+// Which terminal a split goes to. `program`, `block`, `term`: TERM_PROGRAM, REX_BLOCK, TERM. A session with no
+// TERM_PROGRAM has no terminal of its own (a background session: its daemon keeps TERM only); `rexFront` is read for
+// it alone. Ghostty's candidates (TERM_PROGRAM=ghostty or TERM=xterm-ghostty) are as before this module existed.
+export const route = async (
+  env: { program?: string; block?: string; term?: string },
+  rexFront: () => Promise<boolean>,
+): Promise<Route> => {
+  if (env.program === 'rex') return env.block ? 'rex-own' : 'none'
+  const ghostty: Route = env.program === 'ghostty' || env.term === 'xterm-ghostty' ? 'ghostty' : 'none'
+  if (env.program) return ghostty
+  return (await rexFront()) ? 'rex-viewer' : ghostty
+}
 
 const parse = (ran: Ran, what: string) => {
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `rex ${what} exited ${ran.exitCode}`)
@@ -29,9 +45,10 @@ export const isClaude = (proc: unknown) => {
   return word.replace(/^-/, '').split('/').pop() === 'claude'
 }
 
-// The block a background session is viewed in: across the sessions this Mac's Rex app (a local `app` client) is
-// attached to, the focused block of each session's active window whose foreground process is claude. Only a single
-// such block is an answer; none, or several, is undefined.
+// The block a background session is viewed in. Rex reports which sessions this Mac's Rex app (a local `app` client)
+// is attached to, not which one it shows, so only an app attached to exactly one session gives an answer: the focused
+// block of that session's active window, when its foreground process is claude. Anything else is undefined; a failed
+// rex call throws.
 export const viewerBlock = async (rex: Rex) => {
   const { clients = [] } = parse(await rex(['client', 'ls', '--json']), 'client ls')
   const sessions = new Set<string>()
@@ -39,16 +56,13 @@ export const viewerBlock = async (rex: Rex) => {
     if (c?.info?.kind !== 'app' || c?.info?.platform !== 'macos' || c?.principal?.transport !== 'unix') continue
     for (const s of c.session_ids ?? []) sessions.add(s)
   }
-  const found: string[] = []
-  for (const s of sessions) {
-    const inspected = parse(await rex(['session', 'inspect', s, '--json']), 'session inspect')
-    const block = (inspected.windows ?? []).find((w: { window_id?: string }) => w.window_id === inspected.active_window_id)
-      ?.focused_block_id
-    if (typeof block !== 'string') continue
-    const proc = await rex(['block', 'call', '-b', block, 'process'])
-    if (proc.exitCode === 0 && isClaude(JSON.parse(proc.stdout))) found.push(block)
-  }
-  return found.length === 1 ? found[0] : undefined
+  const [s, ...more] = sessions
+  if (s === undefined || more.length) return undefined
+  const inspected = parse(await rex(['session', 'inspect', s, '--json']), 'session inspect')
+  const block = (inspected.windows ?? []).find((w: { window_id?: string }) => w.window_id === inspected.active_window_id)
+    ?.focused_block_id
+  if (typeof block !== 'string') return undefined
+  return isClaude(parse(await rex(['block', 'call', '-b', block, 'process']), 'block call')) ? block : undefined
 }
 
 // Splits `anchor` toward `direction` with a shell started in `cwd` and types `command` into it, so the pane keeps its

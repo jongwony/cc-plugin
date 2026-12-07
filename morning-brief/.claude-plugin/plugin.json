@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, and today's calendar — in the user's language",
-  "version": "0.17.29",
+  "version": "0.18.0",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -13,6 +13,12 @@
       "type": "string",
       "title": "Brief language",
       "description": "Language of the brief, e.g. ko or en; leave empty to use the language the session answers in",
+      "required": false
+    },
+    "session_link": {
+      "type": "string",
+      "title": "Session link prefix",
+      "description": "Address that a session mention on the brief's page links to on a desktop, with the full session id appended, e.g. http://127.0.0.1:8738/#/open/ for aiward's fleet page; leave empty to show session mentions as text",
       "required": false
     }
   },

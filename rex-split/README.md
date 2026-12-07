@@ -9,7 +9,7 @@ The original conversation always ends up on the left:
 | Command | New pane | The pane you typed in |
 | --- | --- | --- |
 | `/branch` | on the **left**: `claude --resume <original session id>`, the conversation as it was before the branch | on the right, moved onto the new branch (built-in behaviour); it keeps focus |
-| `/fork` | on the **right**: `claude attach <id>`, the new background session `/fork` started; it takes focus when split from the session's own pane | on the left, still the original conversation |
+| `/fork` | on the **right**: `claude attach <id>`, the new background session `/fork` started; it takes focus | on the left, still the original conversation |
 
 ## Requirements
 
@@ -35,31 +35,23 @@ Then `/reload-plugins` in a running session.
 
 ## Domain
 
-- **A session in a Rex pane** (`TERM_PROGRAM=rex`, not a background job) splits
-  the pane `REX_BLOCK` names, only while that pane's foreground process is this
-  Claude, or a claude this one runs inside. Inside screen or zellij, or in another terminal started
+- **A session in a Rex pane** (`TERM_PROGRAM=rex`) splits the pane `REX_BLOCK`
+  names, only while that pane's foreground process is this Claude, or a claude
+  this one runs inside. Inside screen or zellij, or in another terminal started
   from a Rex pane that keeps `TERM_PROGRAM=rex`, it is not, and no split opens.
   The new pane opens unfocused in the session's project root, the mod types the
   command and Return into its shell, and then, after `/fork`, focuses it. The
   shell stays after `claude` exits.
-- **A background session** (`CLAUDE_JOB_DIR` set) has no pane of its own. The
-  mod splits beside the one pane on this Mac's Rex server whose foreground
-  command line is exactly `claude attach <id>`, `claude --resume <id>`,
-  `claude -r <id>` or `claude --resume=<id>`, the forms this mod's own panes
-  run, with the job id (the `CLAUDE_JOB_DIR` folder name) or the session id, for
-  `/branch` the id from before the branch. A session viewed through
-  `claude agents`, or resumed with other options, has no such pane, and nothing
-  opens; with two such panes, or a pane that cannot be read, nothing opens
-  either. The new pane never takes focus, since the user may be typing in
-  another pane.
+- **A background session** (`CLAUDE_JOB_DIR` set) has no pane of its own, and
+  nothing opens for it, whatever terminal views it.
 - **Any other session** is untouched: both commands run as built.
-- The mod types into, or splits from, only a pane that one of the rules above
-  identified or that its own `rex split` returned; it never picks a pane by
-  focus.
-- Finding the pane is silent: a Rex server that does not answer, a
-  `REX_BLOCK` pane that is gone, or no `rex` CLI means nothing opens. Once a
-  pane is chosen, a failed `rex` call shows as a toast with its error, naming
-  the new pane once it exists. No `rex` call starts a stopped Rex server.
+- The mod types into, or splits from, only `REX_BLOCK`'s pane once it is
+  confirmed, and the pane its own `rex split` returned; it never picks a pane
+  by focus.
+- Confirming the pane is silent: a Rex server that does not answer, a
+  `REX_BLOCK` pane that is gone, or no `rex` CLI means nothing opens. Once the
+  pane is confirmed, a failed `rex` call shows as a toast with its error,
+  naming the new pane once it exists. No `rex` call starts a stopped Rex server.
 
 `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
 Code that prints it differently opens no pane. The mod reads that row as `/fork`
@@ -80,9 +72,10 @@ follow it there.
   opens with `claude attach <id>`. If it never lands in the conversation, no
   pane opens and nothing is shown.
 - New panes start in Rex's own shell environment rather than the environment the
-  session was launched with, except the account: the typed command sets this
-  session's `CLAUDE_CONFIG_DIR`, or clears it when the session has none, so the
-  new shell's own startup cannot move `claude` to another account.
+  session was launched with, except the account: the typed command runs
+  `claude` through `env` with this session's `CLAUDE_CONFIG_DIR`, or with it
+  cleared when the session has none, so the new shell's own startup cannot move
+  `claude` to another account.
 
 ## Known limits
 
@@ -91,10 +84,10 @@ follow it there.
 - Claude started through a wrapper that does not exec it (a version-manager
   shim, a script without `exec`) may not be its pane's foreground process, and
   then nothing opens.
-- A claude run through node (an npm install) is not recognised as a pane's
-  foreground claude.
-- `ps` joins a command's arguments with spaces, so a claude started with a
-  single prompt that reads exactly `attach <id>` looks like `claude attach <id>`.
+- A claude run through node (an npm install) is not recognised as its pane's
+  foreground claude, and nothing opens.
+- The new pane's `claude` is the one on the shell's `PATH`, reached through
+  `env`; a shell alias or function named `claude` is not used.
 - Whether `claude --resume <id>` (the left pane after `/branch`) or
   `claude --resume <id> --fork-session` keeps old `/fork` confirmation rows again
   through the mod's hook was not verified; if it does, extra attach panes can

@@ -15,7 +15,6 @@ The original conversation always ends up on the left:
 
 - macOS, with Rex and its `rex` CLI, found inside the Rex server bundle under
   `~/Library/Application Support/com.superlogical.rex/`, or else on `PATH`.
-- Rex's Remote Control setting on, for a background session (see Domain).
 - Claude Code with function hooks (mods).
 - `claude` on the `PATH` of the shell a new pane starts.
 - That shell must not prompt at startup: the mod types the `claude` command into it.
@@ -31,9 +30,7 @@ claude plugin marketplace update cc-plugin
 claude plugin install rex-split@cc-plugin
 ```
 
-This plugin was `ghostty-split` before; where that is installed, remove it
-(`claude plugin uninstall ghostty-split@cc-plugin`) so its hooks do not run
-beside these. Then `/reload-plugins` in a running session.
+Then `/reload-plugins` in a running session.
 
 ## Domain
 
@@ -44,19 +41,18 @@ beside these. Then `/reload-plugins` in a running session.
   The new pane opens unfocused in the session's project root, the mod types the
   command and Return into its shell, and the shell stays after `claude` exits.
 - **A background session** (`CLAUDE_JOB_DIR` set, no `TERM_PROGRAM`) has no pane
-  of its own. While Rex is the frontmost app (`lsappinfo front`), the mod asks
-  this Mac's Rex app (a client action, which needs Remote Control) to split the
-  focused pane of the session it shows, and returns focus to that pane. It
-  types `cd <project root> && <command>` into the new pane only when the new
-  pane is the one new block and was focused by the split, and the pane split
-  from runs `claude`; otherwise it closes the new pane, or leaves it named in a
-  toast. Focus is the signal: a `/fork` sent from the mobile app, or a focus
-  moved just before the hook fires, splits beside whichever `claude` pane has
-  focus. With more than one Rex app on this Mac connected, nothing opens.
+  of its own. The mod splits beside the one pane on this Mac's Rex server whose
+  foreground `claude` names this session on its command line: `claude attach
+  <id>` or `claude --resume <id>`, with the job id (the `CLAUDE_JOB_DIR` folder
+  name) or the session id. A session viewed through `claude agents` has no such
+  pane, and nothing opens; with two such panes, nothing opens either.
 - **Any other session** is untouched: both commands run as built.
+- The mod types into, or splits from, only a pane that one of the rules above
+  identified or that its own `rex split` returned; it never picks a pane by
+  focus.
 - A failed `rex` call shows as a toast with its error: a Rex server that does
-  not answer, a pane that is gone, Remote Control off, or no `rex` CLI. Once a
-  pane was made, the toast names it. No `rex` call starts a stopped Rex server.
+  not answer, a pane that is gone, or no `rex` CLI. Once a pane was made, the
+  toast names it. No `rex` call starts a stopped Rex server.
 
 `/fork` detection relies on the format of `/fork`'s confirmation line; a Claude
 Code that prints it differently opens no pane. The mod reads that row as `/fork`

@@ -3,17 +3,15 @@ import { forkId } from './fork-id.ts'
 import {
   ANCESTORS_SH,
   ancestors,
+  ARGS_SH,
   type Direction,
-  FRONT_SH,
-  frontBundle,
   ownPane,
-  ownSplit,
-  REX_BUNDLE,
   REX_LOCAL_SH,
   REX_SH,
   type Route,
+  rexSplit,
   route,
-  viewerSplit,
+  viewerBlock,
 } from './rex.ts'
 
 const textOf = (content: readonly { type: string; text?: unknown }[]) =>
@@ -22,24 +20,14 @@ const textOf = (content: readonly { type: string; text?: unknown }[]) =>
 const sh = ($: EngineInterface, script: string, args: readonly string[] = []) =>
   $.process.run(['/bin/sh', '-c', script, 'sh', ...args], { cwd: '/' })
 
-// False wherever the front app cannot be read, a failed spawn included.
-const rexFront = async ($: EngineInterface) => {
-  try {
-    const ran = await sh($, FRONT_SH)
-    return ran.exitCode === 0 && frontBundle(ran.stdout) === REX_BUNDLE
-  } catch {
-    return false
-  }
-}
-
 // Opens `command` beside the pane `route` picks (README §Domain). A session no route reaches sees nothing; every
 // later failure toasts. Never rejects.
 const split = async ($: EngineInterface, cwd: string, direction: Direction, command: string, keepFocus: boolean) => {
-  let block: string | undefined, to: Route
+  let block: string | undefined, job: string | undefined, to: Route
   try {
     block = await $.env.get('REX_BLOCK')
-    const env = { program: await $.env.get('TERM_PROGRAM'), block, job: await $.env.get('CLAUDE_JOB_DIR') }
-    to = await route(env, () => rexFront($))
+    job = await $.env.get('CLAUDE_JOB_DIR')
+    to = route({ program: await $.env.get('TERM_PROGRAM'), block, job })
   } catch {
     return
   }
@@ -47,9 +35,20 @@ const split = async ($: EngineInterface, cwd: string, direction: Direction, comm
     if (to === 'own' && block) {
       const rex = (args: readonly string[]) => sh($, REX_SH, args)
       if (await ownPane(rex, block, ancestors(await sh($, ANCESTORS_SH))))
-        await ownSplit(rex, block, cwd, direction, command, keepFocus)
+        await rexSplit(rex, { block }, cwd, direction, command, keepFocus)
     }
-    if (to === 'viewer') await viewerSplit(args => sh($, REX_LOCAL_SH, args), cwd, direction, command, keepFocus)
+    if (to === 'viewer' && job) {
+      const rex = (args: readonly string[]) => sh($, REX_LOCAL_SH, args)
+      const session = await $.session.id()
+      const names = [job.replace(/\/+$/, '').split('/').pop() ?? '', session, session.slice(0, 8)].filter(Boolean)
+      const argsOf = async (pid: number) => {
+        const ran = await sh($, ARGS_SH, [String(pid)])
+        if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `ps exited ${ran.exitCode}`)
+        return ran.stdout
+      }
+      const viewer = await viewerBlock(rex, argsOf, names)
+      if (viewer) await rexSplit(rex, viewer, cwd, direction, command, keepFocus)
+    }
   } catch (err) {
     try {
       $.ui.toast(err instanceof Error ? err.message : String(err))

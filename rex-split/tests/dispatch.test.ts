@@ -120,48 +120,51 @@ test('a row outside /fork grammar is stored once and starts nothing', async ($, 
   expect(runs).toEqual([])
 })
 
-// A Rex server seen from a background job: Rex frontmost, this Mac's app client c1, a client split that adds b-new.
-const viewer = (failSend = false) => {
-  let split = false
-  let focused = 'b1'
+// A Rex server seen from background job abcd1234: block b-agents runs `claude agents`, and b-view runs a claude whose
+// command line is `viewing` (by default `claude attach abcd1234`).
+const viewer = (o: { viewing?: string; failSend?: boolean } = {}) => {
+  const { viewing = 'claude attach abcd1234', failSend = false } = o
   return (argv: readonly string[]): Answer => {
-    if (argv[2]?.includes('lsappinfo')) return 'bundleID="com.superlogical.rex"'
-    const a = argv[4] === '-C' ? argv.slice(6) : argv.slice(4)
-    if (a[0] === 'client')
-      return JSON.stringify({ clients: [{ client_id: 'c1', info: { kind: 'app', platform: 'macos' }, principal: { transport: 'unix' } }] })
-    if (a[0] === 'block' && a[1] === 'ls') return split ? 'b1\nb-new\n' : 'b1\n'
-    if (a[0] === 'do' && a[1] === 'pane.split') return (split = true), (focused = 'b-new'), 'null'
-    if (a[0] === 'do' && a[1] === 'pane.focus') return (focused = 'b1'), 'null'
-    if (a[0] === 'block' && a[1] === 'inspect') return JSON.stringify({ session_id: 's1', block: { window_id: 'w1' } })
-    if (a[0] === 'session') return JSON.stringify({ windows: [{ window_id: 'w1', focused_block_id: focused }] })
-    if (a[0] === 'block' && a[1] === 'call') return JSON.stringify({ foreground: { pid: 1, argv0: 'claude' } })
+    if (argv[2]?.startsWith('ps -o args=')) return argv[4] === '20' ? `${viewing}\n` : 'claude agents\n'
+    const a = argv.slice(4)
+    if (a[0] === 'whoami') return JSON.stringify({ host_id: 'h1' })
+    if (a[0] === 'block' && a[1] === 'ls') return 'b-agents\nb-view\n'
+    if (a[0] === 'block' && a[1] === 'inspect') return JSON.stringify({ session_id: 's1', block: { host_id: 'h1' }, api: { methods: { process: {} } } })
+    if (a[0] === 'block' && a[1] === 'call') return JSON.stringify({ foreground: { pid: a.includes('b-view') ? 20 : 10, argv0: 'claude' } })
+    if (a[0] === 'split') return JSON.stringify({ block_ids: ['b-new'] })
     if (a[0] === 'send' && failSend) return { exitCode: 1, stderr: 'Error: timed out' }
     return ''
   }
 }
 
-test('/fork from a background job viewed in Rex splits the shown pane through the local server', async ($, on) => {
-  const { runs, toasts } = engine(on, { CLAUDE_JOB_DIR: '/jobs/x' }, viewer())
+test('/fork from a background job splits beside the pane attached to it, through the local server', async ($, on) => {
+  const { runs, toasts } = engine(on, { CLAUDE_JOB_DIR: '/Users/x/.claude/jobs/abcd1234' }, viewer())
+  on('session.id', () => ({ value: 'abcd1234-0000-4000-8000-000000000000' }))
   await $.session.append(forkRow())
   await settle()
-  const rex = runs.filter(r => r[3] === 'sh' && r.length > 4)
+  const rex = runs.filter(r => r[3] === 'sh' && r.length > 4 && !r[2]?.startsWith('ps '))
   expect(rex.every(r => r[2]?.startsWith('unset REX_SERVER; '))).toBe(true)
-  expect(rexArgs(runs)).toContainEqual(['-C', 'c1', 'do', 'pane.split', 'direction=right'])
-  expect(rexArgs(runs)).toContainEqual(['send', '-s', 's1', '-b', 'b-new', "cd '/repo' && claude attach 37473ad2"])
+  expect(rexArgs(runs).filter(a => !/^\d+$/.test(a[0] ?? '')).slice(-4)).toEqual([
+    ['split', '-s', 's1', '-b', 'b-view', '--split=right', '-c', '/repo', '--json', '--focus=false'],
+    ['send', '-s', 's1', '-b', 'b-new', 'claude attach 37473ad2'],
+    ['send-key', '-s', 's1', '-b', 'b-new', 'enter'],
+    ['focus', '-s', 's1', 'b-new'],
+  ])
   expect(toasts).toEqual([])
 })
 
-test('a background job with Rex not frontmost runs only the front check', async ($, on) => {
-  const { runs, toasts } = engine(on, { CLAUDE_JOB_DIR: '/jobs/x' }, () => 'bundleID="com.google.Chrome"')
+test('a background job that no pane names (viewed through `claude agents`) opens nothing', async ($, on) => {
+  const { runs, toasts } = engine(on, { CLAUDE_JOB_DIR: '/Users/x/.claude/jobs/abcd1234' }, viewer({ viewing: 'claude agents' }))
+  on('session.id', () => ({ value: 'abcd1234-0000-4000-8000-000000000000' }))
   await $.session.append(forkRow())
   await settle()
-  expect(runs.length).toBe(1)
-  expect(runs[0]?.[2]).toContain('lsappinfo')
+  expect(rexArgs(runs).some(a => a[0] === 'split' || a[0] === 'send')).toBe(false)
   expect(toasts).toEqual([])
 })
 
 test('a failed rex call on a chosen route shows one toast naming the step and the pane', async ($, on) => {
-  const { toasts } = engine(on, { CLAUDE_JOB_DIR: '/jobs/x' }, viewer(true))
+  const { toasts } = engine(on, { CLAUDE_JOB_DIR: '/Users/x/.claude/jobs/abcd1234' }, viewer({ failSend: true }))
+  on('session.id', () => ({ value: 'abcd1234-0000-4000-8000-000000000000' }))
   await $.session.append(forkRow())
   await settle()
   expect(toasts.length).toBe(1)

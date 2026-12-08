@@ -14,8 +14,8 @@ carries what changes when the creator holds shell but no tool.
   needs no terminal, and it covers the self-round wake, whose only requirement
   is a session that runs. `claude --cloud` cannot create a session from Codex:
   creating one requires an interactive terminal.
-- **A `--bg` spawn does not retire on its own.** Its session stops after the
-  turn, but its job and worktree stay until `claude rm` — so a Codex-driven
+- **A `--bg` spawn does not retire on its own.** Its session goes idle after
+  the turn, but its job and worktree stay until `claude rm` — so a Codex-driven
   launch names who runs `claude rm` once its work is done: the brief, or the
   Codex creator after its launch check (`references/harness.md`).
 - **`claude -p "<msg>" --cloud <session_id|url>` sends one message to a cloud

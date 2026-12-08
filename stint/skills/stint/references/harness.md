@@ -230,9 +230,8 @@ reading that `--bg` runs "without a PTY" was wrong on the worker's side.
 (2.1.280, a tool-less prompt), the job reached `state: done`, `status: idle`
 with its answer written, and its pid stayed alive until `claude stop`, after
 which the row read `state: done`, `status: null`. The process was a pre-warmed
-`claude bg-spare` the daemon handed over. So `--bg` plus `claude stop` does what
-`claude -p` does; `claude logs` gives TUI frames, not a stream-json result or an
-exit status, so the answer is read from the transcript.
+`claude bg-spare` the daemon handed over. `claude logs` gives TUI frames, not a
+stream-json result or an exit status, so the answer is read from the transcript.
 
 **`--worktree <surface>` cuts branch `worktree-<surface>` from
 `origin/<default>`, or reuses it.** It is find-or-create, so a second Stint

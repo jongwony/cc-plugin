@@ -95,8 +95,7 @@ Independent work needs something to start it. Route to exactly one.
   `.claude/worktrees/`.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
-  without one stays app-unreachable for the life of that run, and nothing attaches a bridge
-  mid-flight.
+  without one gets one mid-run only as §Resuming says.
 - **Some launch paths do not carry the flag and the command's shape does not say which.** Read
   `bridgeSessionId` in `<config>/sessions/<pid>.json` after launching — non-null exactly when
   the bridge registered, and present-and-`null` on a session that never got one, so test the
@@ -281,6 +280,20 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   case it hit. `--fork-session` forks on purpose.
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
+- **An offline Remote Control row (`ListAgents`) for a background session that ran on this
+  machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
+  where the `remoteControlAtStartup` setting is on, it reconnects under its old
+  `bridgeSessionId` and receives the messages queued for it. A title set in the Claude app is
+  not in the local record: find the session by its work — `aiTitle` / `away_summary` in
+  `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of its
+  `claude agents --json --all` row, stopped jobs included. Once what it was woken for is done,
+  `claude stop <jobId>` again unless the user wants it kept on.
+- **A running session whose `bridgeSessionId` is null gets a bridge only from
+  `/remote-control` typed into it**: attach and type it, following first any reconnect step the
+  "Remote Control disconnected" line in its transcript gives — a `/login` there is the user's to
+  run. With no terminal (the screen locked, no terminal app window), drive `claude attach` under
+  `expect`, reading output between sends, and Ctrl+Z to detach. Type nothing into a session whose
+  input box holds text or that waits on a permission prompt — both are the user's.
 - **Resume restores the conversation, not the working directory**, so the same `cd` applies.
   `claude agents --json` reports each session's `cwd`.
 - `claude daemon status` reaches the supervisor hosting every background session.

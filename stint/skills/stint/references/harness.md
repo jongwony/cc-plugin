@@ -257,9 +257,9 @@ having a delegated task in flight alike; `waiting` means an unanswered dialog
 exists. How long `statusUpdatedAt` has been frozen is what judges a stall.
 
 **Restarts happen on a binary update or the next attach.** Nothing revives a
-crashed worker on its own. Both the messaging socket and the app bridge are
-decided at launch, so after a restart re-read `ListAgents` and re-check
-`bridgeSessionId` before relying on either.
+crashed worker on its own. The messaging socket is decided at launch, and the
+app bridge at launch or later as SKILL.md §Resuming says, so after a restart
+re-read `ListAgents` and re-check `bridgeSessionId` before relying on either.
 
 ## The peer socket, and what to stand on instead
 

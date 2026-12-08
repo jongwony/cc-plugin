@@ -283,8 +283,9 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
   machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
-  where `remoteControlAtStartup` is on, it reconnects under its old `bridgeSessionId` and
-  receives the messages queued for it. A title set in the Claude app is not in the local
+  where the `remoteControlAtStartup` setting is on, it reconnects under its old
+  `bridgeSessionId` and receives the messages queued for it, and `bridgeSessionId` read after
+  the restart says whether it did. A title set in the Claude app is not in the local
   record: find the session by its work — `aiTitle` / `away_summary` in
   `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of the
   `claude agents --json --all` row carrying that `sessionId`. Once what it was woken for is
@@ -293,8 +294,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   disconnected" reconnects only on `/remote-control` typed into it**: attach and type it. Type
   nothing into a session whose input box holds text or that waits on a permission prompt —
   both are the user's.
-- **With no terminal, drive `claude attach` under `expect`**, reading output between sends, and
-  Ctrl+Z to detach.
+- **Where no terminal app window can host `claude attach`** (the screen is locked, or none is
+  open), drive it under `expect`, reading output between sends, and Ctrl+Z to detach.
 - **Resume restores the conversation, not the working directory**, so the same `cd` applies.
   `claude agents --json` reports each session's `cwd`.
 - `claude daemon status` reaches the supervisor hosting every background session.

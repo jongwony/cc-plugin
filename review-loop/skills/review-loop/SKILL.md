@@ -589,14 +589,13 @@ ground settles the root or where that judgment goes (in PR scope a verified root
 removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 
-A failure case Phase 2 exercised is read under `premise/specification-and-judgment.md`
-§Unobserved Failure Cases before a repair is shaped: the root-or-local judgment brought forward
-to its first case. Where the contract places the condition in the declared input domain of what
-the obligation governs, that domain settles where the judgment goes: the repair, derived from
-the obligation across it, states the obligation, the mechanism that produces the failure and
-the condition under which its direction fails. Where the contract does not settle it, a settled
-decision that covers the condition applies, the starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
-finds, and otherwise it is a decision: one per independently unresolved boundary, carrying the
+A failure case Phase 2 exercised and did not reproduce on the operating path is read under
+`premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
+the root-or-local judgment brought forward to its first case. Where the contract places the
+condition in the declared input domain of what the obligation governs, that domain settles
+where the judgment goes, and the repair is derived from the obligation across it. Where the
+contract does not settle it, a settled decision that covers the condition applies, and
+otherwise it is a decision: one per independently unresolved boundary, carrying the
 scenarios its answer settles; an earlier answer whose terms cover this boundary at this
 consequence is reused instead of asking again. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
@@ -620,8 +619,9 @@ Mechanical and is rewritten once in the next apply pass with the recurrence hist
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
 with it in place, no further fix written for it while the loop goes on with what is settled.
-That decision asks to reconsider the approach — narrowing the domain, removing the root (a
-surrogate for a judgment another surface already carries, the premise layer included), or
+That decision leads with the driving session's own proposal and asks to reconsider the
+approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
+already carries, the premise layer included, named where the driving session found it), or
 redesigning — with the directions tried and the failure case each left open. A contested design decision becomes a
 decision with the recurrence history. History carries from A rounds into B rounds; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through

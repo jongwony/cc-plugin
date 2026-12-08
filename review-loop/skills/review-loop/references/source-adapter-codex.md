@@ -24,7 +24,8 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
   needs-attention`, `EXERCISED:`, and `DIRECTION:`, and the mission-based severity calibration.
 - The Source Interface's reading ask, sized for codex: output reaches the reviewer cut to a
   per-output cap — about 10,000 tokens on codex-cli 0.174.0, shown as `…N tokens truncated…` —
-  so it reads the diff and changed files in pieces under that cap, one large output per call.
+  so it reads the diff, and what it opens of a changed file, in pieces under that cap, one
+  large output per call.
   Searches, logs and probe output it opens further only as the review needs them.
 
 ## Execution and collection

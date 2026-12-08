@@ -363,8 +363,8 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: since this arrival at `ready`, an answer arrived or a sheet item made a
-    repair writable. -/
+/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item made a
+    repair writable, or the direction the loop conveys to reviewers changed. -/
 axiom Reentered : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
@@ -420,7 +420,7 @@ inductive Move : Session → Stage → Session → Stage → Prop
       Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- a `Reentered` answer or item goes through `route` -/
+  /-- a `Reentered` answer, item or direction change goes through `route` -/
   | answered {s t : Session} : sameRound s t → Reentered t → ¬ Defeated t →
       Move s .ready t (route t)
   /-- the exit's fit pass, on the head it read, wherever `answered` does not apply -/
@@ -591,12 +591,11 @@ too, even when each isolated fix looks mechanical.
 
 A failure case Phase 2 exercised is read under `premise/specification-and-judgment.md`
 §Unobserved Failure Cases before a repair is shaped: the root-or-local judgment brought forward
-to its first case. Where the contract places the
-condition in its declared input domain, that domain settles where the judgment goes: the repair,
-derived from the obligation across it, states the obligation, the mechanism that produces the
-failure and the condition under which its direction fails, and is a case patch where a second
-case from that mechanism bypasses it. Where the contract does not settle it, a commitment that
-covers the condition applies, the starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
+to its first case. Where the contract places the condition in the declared input domain of what
+the obligation governs, that domain settles where the judgment goes: the repair, derived from
+the obligation across it, states the obligation, the mechanism that produces the failure and
+the condition under which its direction fails. Where the contract does not settle it, a settled
+decision that covers the condition applies, the starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
 finds, and otherwise it is a decision: one per independently unresolved boundary, carrying the
 scenarios its answer settles; an earlier answer whose terms cover this boundary at this
 consequence is reused instead of asking again. A narrowing names
@@ -757,7 +756,7 @@ At every exit, present the clearance `exitAs` gives and, beside it, the rounds t
 stop, a stop the procedure makes, or an outside interruption; the open decisions,
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
-head or working-tree state (for `withheld`, edits and answers that changed the conveyed direction since it, and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
+head or working-tree state (for `withheld`, edits and changes to the conveyed direction since it, and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run or did not finish, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.

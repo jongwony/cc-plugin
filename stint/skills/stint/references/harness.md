@@ -258,8 +258,7 @@ exists. How long `statusUpdatedAt` has been frozen is what judges a stall.
 
 **Restarts happen on a binary update or the next attach.** Nothing revives a
 crashed worker on its own. Both the messaging socket and the app bridge are
-decided at launch — a bridge that dropped mid-run comes back only on
-`/remote-control` typed into the session (SKILL.md §Resuming) — so after a
+decided at launch (a bridge added mid-run: SKILL.md §Resuming), so after a
 restart re-read `ListAgents` and re-check `bridgeSessionId` before relying on
 either.
 

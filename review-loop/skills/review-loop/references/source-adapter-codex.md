@@ -22,6 +22,11 @@ Write the prompt to a unique temporary directory (`mktemp -d`). Include:
   pointer or the recorded absence of a declared goal.
 - The Source Interface's asks and output, with the labels `VERDICT: approve |
   needs-attention`, `EXERCISED:`, and `DIRECTION:`, and the mission-based severity calibration.
+- The Source Interface's reading ask, sized for codex: output reaches the reviewer cut to a
+  per-output cap — about 10,000 tokens on codex-cli 0.174.0, shown as `…N tokens truncated…` —
+  so it reads the diff, and what it opens of a changed file, in pieces under that cap, one
+  large output per call.
+  Searches, logs and probe output it opens further only as the review needs them.
 
 ## Execution and collection
 
@@ -49,7 +54,11 @@ empty. On every outcome, locate the rollout file from stderr's `session id: <uui
 `find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds the
 full event record where the outcome is unclear. Put on the round's `Call:` line the
 `payload.multi_agent_version` of its last line whose `type` is `"turn_context"`, or "unread" wherever that value cannot be read; it does not bear
-on the verdict. Capture the results before removing the temporary directory; the rollout file
+on the verdict. Read the rollout's model-facing tool-output items (`response_item` payloads of
+type `custom_tool_call_output` or `function_call_output`, not `event_msg` stored output) for
+the `…N tokens truncated…` markers codex inserted where it cut, told apart from marker text the
+output quotes, for the same line, as a lower bound: a recorded output can still have reached
+the model cut. Capture the results before removing the temporary directory; the rollout file
 stays in codex's session store, the user's to remove. A terminal failure follows Phase 1's
 no-review path.
 

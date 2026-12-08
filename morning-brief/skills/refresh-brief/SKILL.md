@@ -107,7 +107,8 @@ inductive Act
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
       item whose record moved -/
   | checkArrivals
-  /-- the page's record: read from the live page, this checkpoint merged into it -/
+  /-- the page's record: read from the live page, this checkpoint merged into it, its `rc`
+      read as `references/visual.md` §Layout states -/
   | updateRecord
   /-- the whole page redrawn from that record: the overlay, then each item in place -/
   | redraw

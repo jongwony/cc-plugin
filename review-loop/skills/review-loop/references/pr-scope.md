@@ -38,7 +38,8 @@ follows the work's issue links as [exit handover](exit-handover.md) says.
 Where a starting session apart from the driving session holds a delegation Phase 0 rule 4's
 harvest found reaching a decision, none assumed (`premise/recognition-and-authority.md`
 §Judgment Across Delegation), its answer settles it; a repair resting on a value only the user
-holds, Phase 4 step 2's risk, the beyond-the-ask batch and the chain decisions §Chains and the state file reserves take the user's own even then. An answer is recorded when
+holds, placing a silent wrong result, an unrecoverable consequence or an authority escape outside
+the contract, Phase 4 step 2's risk, the beyond-the-ask batch and the chain decisions §Chains and the state file reserves take the user's own even then. An answer is recorded when
 given, with who answered, its ground and the alternatives it set aside, its commits attached
 when they land.
 

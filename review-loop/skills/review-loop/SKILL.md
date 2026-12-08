@@ -301,9 +301,9 @@ axiom RecurrencePending : Session → Prop
 /-- **Your reading**: an edit has landed since the latest review. -/
 axiom EditedSinceReview : Session → Prop
 
-/-- **Your reading**: an answer recorded since the latest review changed the direction the loop
-    conveys to reviewers (Phase 0 rule 5); an answer that only sets a decision's merge-blocking
-    flag or leaves it open does not. A round reviewing with that direction clears it. -/
+/-- **Your reading**: an answer changed the direction the loop conveys to reviewers (Phase 0
+    rule 5) from the one the latest round's reviewers were given; an answer that only sets a
+    decision's merge-blocking flag or leaves it open does not. -/
 axiom IntentChangedSinceReview : Session → Prop
 
 /-- **Your reading**: the trace records the latest round's goal reading of the current reviewed
@@ -525,7 +525,7 @@ condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](refe
 
 A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
 no failure observed, is read by that failure condition, whatever severity its source gave it.
-Where a declared standing premise of the repository or a settled decision already places the
+Where a settled decision, a declared standing premise of the repository included, already places the
 condition outside the contract, Phase 3's drop applies before anything is exercised. Otherwise
 the driving session exercises it here, reusing a reviewer's probe once verified, and stops
 where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
@@ -533,7 +533,7 @@ it cannot reach. It records the trigger and the consequence apart, as one of: no
 the operating path; reproduced on the operating path; a producer exists, its timing
 unexercised; the condition reached and the claimed consequence refuted, which is a refutation;
 unestablished, the evidence out of reach. A synthetic reproduction shows reachability and
-cost, not an observed failure. What it observed of this head stays on the round's trace.
+cost, not an observed failure.
 
 ### Phase 3 — Read the cause and settle disposition
 
@@ -591,16 +591,15 @@ too, even when each isolated fix looks mechanical.
 
 A failure case Phase 2 exercised is read under `premise/specification-and-judgment.md`
 §Unobserved Failure Cases before a repair is shaped: the root-or-local judgment brought forward
-to its first case, so it takes no default Mechanical repair. Where the contract places the
-condition in its declared input domain, the repair states the obligation, the shared cause and
-the condition under which its direction fails, and is a case patch where a second case from the
-same mechanism bypasses it; it names the triggering case and a preserved anchor for Phase 4's
-check. Where the contract does not settle it, a commitment that covers the condition applies, the
-starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
+to its first case, so a case patch is not its default repair. Where the contract places the
+condition in its declared input domain, that domain settles where the judgment goes: the repair,
+derived from the obligation across it, states the obligation, the mechanism that produces the
+failure and the condition under which its direction fails, and is a case patch where a second
+case from that mechanism bypasses it. Where the contract does not settle it, a commitment that
+covers the condition applies, the starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
 finds, and otherwise it is a decision: one per independently unresolved boundary, carrying the
-scenarios its answer settles, asked only for a new exclusion or a materially changed consequence,
-an earlier answer reused as far as its terms cover both. A silent wrong result, an unrecoverable
-consequence or an authority escape is excluded only on the user's own answer. A narrowing names
+scenarios its answer settles; an earlier answer whose terms cover this boundary at this
+consequence is reused instead of asking again. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
 is covered instead; it may stay off the artifact, enters the design-decision ledger only under
 Phase 0 rule 4's admission, and a later drop citing it rechecks its basis on the current artifact.
@@ -640,8 +639,8 @@ its apply pass. For PR scope, follow [PR scope](references/pr-scope.md) before t
 The driving session takes the first writer route that applies: for a pass holding a risk action the
 driving session keeps, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
-where it offers a fresh-context delegate, the driving session scans and hands the predicate and
-screened sites over in a self-contained brief, and the delegate writes and checks; otherwise
+where it offers a fresh-context delegate, the driving session scans and hands the predicate,
+screened sites and each repair's failure case and anchor over in a self-contained brief, and the delegate writes and checks; otherwise
 the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A writer returns whenever it
 stops — at a gate it cannot settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
@@ -654,8 +653,9 @@ so the driving session records rather than re-derives it.
    finding names, transitions, interleavings and absence paths included
    (`premise/verification-discipline.md` §Verify Before Done), and states the observation
    that would falsify the repair, selecting bounded checks from it. Each repair carries the
-   failure case that required it and its preserved anchor — a constituted decision, or an
-   earlier failure case on the same clause or chain. A live judgment about
+   failure case that required it and its preserved anchor — a constituted decision, an
+   earlier failure case on the same clause or chain, or else the ordinary behavior the
+   specification already fixes there. A live judgment about
    consistency or evidence support returns to Phase 3 before its dependent repair. Every
    site is semantically verified and risk-screened before it is written; a new unscreened
    site returns for screening. Matching sites are swept in this pass within the settled
@@ -692,8 +692,7 @@ so the driving session records rather than re-derives it.
 Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4; `ready` runs
 [the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit through `route`; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
-dispositions that landed no edit too; an answer that changed the direction conveyed to
-reviewers (`IntentChangedSinceReview`) sends the unit there with no edit. For PR scope, use the pointer
+dispositions that landed no edit too. For PR scope, use the pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
@@ -743,7 +742,8 @@ Landing: repair destination (PR only)
 Fit: each fit pass that ran — its sheet, and the stage it returned the unit to or why the exit stands or is withheld
 ```
 
-Each verified finding carries base provenance; an applied fix also carries its predicate,
+Each verified finding carries base provenance and, where Phase 2 exercised it, the outcome
+recorded; an applied fix also carries its failure case and anchor, its predicate,
 sweep side effects, check artifact, evidence, unexercised limits, unavailable-check reasons,
 and, where its ground left the shape open, the shape taken and the alternative set aside, all
 with that repair's entry and apart from the source-reported `Exercised` line. Each finding has

@@ -35,11 +35,11 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
 
   Each that differs from the designation, or that the transcript cannot confirm, is a source
   mismatch under Phase 1.
-- Read the same transcript's tool results for output delivered cut — a `<persisted-output>`
-  preview ("Output too large … Full output saved to:"), a Read stopped short — and put on the
-  round's `Call:` line what they withheld. A span of the captured diff or of a changed file the
-  child opened that no call before its verdict delivered uncut is read against `Full`
-  (SKILL.md).
+- Read the tool results of the child's transcript, and of any worker it delegated reading to,
+  for output delivered cut — a `<persisted-output>` preview ("Output too large … Full output
+  saved to:") whose saved file it did not then read, a Read whose returned lines end before the
+  file's last line at head — and put on the round's `Call:` line what they withheld. That record
+  is read against `Full` (SKILL.md).
 
 Preserve the native result, then normalize only a completed review:
 

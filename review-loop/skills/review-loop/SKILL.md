@@ -60,6 +60,9 @@ the change, or running state it could not read. Ask equally what the artifact ca
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
 which clause the [editing rule](references/editing-rule.md)'s reading would reshape.
+Ask each source for the reading `Full` requires: the captured diff whole, in working-tree scope
+with its untracked files, and whatever it opens of a changed file un-elided, read again before
+its verdict wherever output reached it cut, and any span it did not see named in `exercised`.
 Distinguish source analysis from executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither
 reach nor a source direction by inference.
@@ -223,8 +226,9 @@ axiom head : Session → Artifact
 
 /-- **Your reading**: this source's usable return in this round is a full review of the round's
     artifact, whether the round's first review or a re-review: one whose reach covered that
-    artifact — it saw the captured diff whole and each changed file it opened with no elided
-    span left unseen, and its verdict rests on no output it did not see. -/
+    artifact — it saw the captured diff whole, in working-tree scope with its untracked files,
+    and each changed file it opened with no elided span left unseen, and its verdict rests on no
+    output it did not see. -/
 axiom Full : Session → Round → Source → Prop
 
 /-- **Your reading**: this source's usable return in this round returned `approve` or zero new
@@ -655,8 +659,8 @@ dispositions that landed no edit too. For PR scope, use the pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
-Unreached axes, missing reach reports, output beyond what `Full` asks a source to see that it
-did not see and its verdict does not rest on, what `/inquire` could not reach, an unavailable split
+Unreached axes, missing reach reports, output beyond `Full`'s floor that a source did not
+see and its verdict does not rest on, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
 owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.

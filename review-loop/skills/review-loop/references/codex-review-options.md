@@ -17,7 +17,8 @@ another discovery surface, not proof of installation.
 When requested and available, the installed reviewer template is the fresh codex child's
 review brief, its requirements and base/head filled with this loop's harvested intent and
 captured pointer, or for working-tree scope the captured-base diff and untracked paths, and
-carrying the [Codex CLI](source-adapter-codex.md) adapter's reading ask. The
+carrying the Source Interface's reading ask with the [Codex CLI](source-adapter-codex.md)
+adapter's sizing of it. The
 child reviews and returns; this loop's verification and disposition phases stay in force
 over the template's own scheduling and repair workflow. Say which recipe ran; where it is
 unavailable, use the ordinary adapter if the user elects it.

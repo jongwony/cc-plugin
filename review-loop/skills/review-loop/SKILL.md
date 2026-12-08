@@ -655,8 +655,8 @@ dispositions that landed no edit too. For PR scope, use the pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
-Unreached axes, missing reach reports, output a source did not see that its verdict does not
-rest on, what `/inquire` could not reach, an unavailable split
+Unreached axes, missing reach reports, output beyond what `Full` asks a source to see that it
+did not see and its verdict does not rest on, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
 owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.

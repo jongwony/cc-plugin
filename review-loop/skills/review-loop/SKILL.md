@@ -525,8 +525,8 @@ condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](refe
 
 A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
 no failure observed, is read by that failure condition, whatever severity its source gave it.
-Where a settled decision, a declared standing premise of the repository included, already places the
-condition outside the contract, Phase 3's drop applies before anything is exercised. Otherwise
+Where Phase 3's drop already places the condition, at the consequence the finding claims,
+outside the contract, it applies before anything is exercised. Otherwise
 the driving session exercises it here, reusing a reviewer's probe once verified, and stops
 where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
 it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
@@ -571,7 +571,7 @@ could take it back — and whether it blocks the merge: it does where merging wi
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
+settled decision, a declared standing premise of the repository included, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
@@ -601,8 +601,8 @@ finds, and otherwise it is a decision: one per independently unresolved boundary
 scenarios its answer settles; an earlier answer whose terms cover this boundary at this
 consequence is reused instead of asking again. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
-is covered instead; it may stay off the artifact, enters the design-decision ledger only under
-Phase 0 rule 4's admission, and a later drop citing it rechecks its basis on the current artifact.
+is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
+on the current artifact.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
@@ -757,7 +757,7 @@ At every exit, present the clearance `exitAs` gives and, beside it, the rounds t
 stop, a stop the procedure makes, or an outside interruption; the open decisions,
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
-head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
+head or working-tree state (for `withheld`, edits and answers that changed the conveyed direction since it, and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run or did not finish, with no cause; and the
 accumulated dispositions and residual, standing source limits included. Read [exit
 handover](references/exit-handover.md) before offering durable recording.

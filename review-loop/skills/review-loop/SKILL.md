@@ -620,7 +620,8 @@ Mechanical and is rewritten once in the next apply pass with the recurrence hist
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
 with it in place, no further fix written for it while the loop goes on with what is settled.
-That decision asks to reconsider the approach — narrowing the domain, removing the root, or
+That decision asks to reconsider the approach — narrowing the domain, removing the root (a
+surrogate for a judgment another surface already carries, the premise layer included), or
 redesigning — with the directions tried and the failure case each left open. A contested design decision becomes a
 decision with the recurrence history. History carries from A rounds into B rounds; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through

@@ -133,6 +133,6 @@ end MorningBriefDaily
 
 ## The brief Stint's initial prompt
 
-The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID`, and today's `<dir>/<YYYY-MM-DD>.md` path:
+The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the `sessionId` of its own entry in `sessions/<pid>.json`; where neither gives one, the parenthetical is left out), and today's `<dir>/<YYYY-MM-DD>.md` path:
 
 > You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief. Invoke the skill through the Skill tool (`morning-brief:morning-brief`, no arguments) and follow it fully. COMPLETION: the skill's saved brief file for today exists at `<path>`; send the spawning peer one line with that file's path, the page link, the page failure, or that no page was made, and how long the run took. Then stay open: the user will join this session by Remote Control to talk through today's to-dos; until the user writes, do nothing further. The skill's own boundaries govern the run.

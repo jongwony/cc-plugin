@@ -95,8 +95,7 @@ Independent work needs something to start it. Route to exactly one.
   `.claude/worktrees/`.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
-  without one stays app-unreachable for the life of that run, and nothing attaches a bridge
-  mid-flight.
+  without one gets a bridge mid-run only from `/remote-control` typed into it (§Resuming).
 - **Some launch paths do not carry the flag and the command's shape does not say which.** Read
   `bridgeSessionId` in `<config>/sessions/<pid>.json` after launching — non-null exactly when
   the bridge registered, and present-and-`null` on a session that never got one, so test the

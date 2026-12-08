@@ -288,12 +288,11 @@ daemon from an unknown thread.
 
 **The reverse direction goes through the `--bg` spawn and `--resume`.** The
 `claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, retired with `claude rm` once done — which covers what
-`claude -p` does, that being a run that disconnects after its first stop — and a
-stopped session takes a message through `claude --resume <sessionId> --
-"<msg>"`. Those are the slow layer. A running session's inbound path is the fast
-one: a resume of it starts a copy (the classifier above), and every peer-origin
-message is forced to `skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —
+with a `--bg` spawn, and a stopped session takes a message through
+`claude --resume <sessionId> -- "<msg>"`. Those are the slow layer. A running
+session's inbound path is the fast one: a resume of it starts a copy (the
+classifier above), and every peer-origin message is forced to
+`skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —
 guarded against injection and still moving. That, not the socket's framing, is
 why a Codex-driven launch is fire-and-forget and is confirmed by a launch check
 rather than an ACK; `references/codex.md` carries which check fits which route.

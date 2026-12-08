@@ -27,8 +27,7 @@ carries what changes when the creator holds shell but no tool.
 - **Verify the launch with `claude agents --json`**: the row under the returned
   jobId is live and carries the expected name. That check replaces the ACK.
 - **Codex reaches a Claude session through the CLI.** New work is the `--bg`
-  spawn line above — `claude rm <jobId>` once its work is done covers what
-  `claude -p` would — and `claude --resume <sessionId> -- "<msg>"` continues a
+  spawn line above, and `claude --resume <sessionId> -- "<msg>"` continues a
   session that has stopped. Those cover what a Codex creator needs, so a
   session's messaging socket (`/tmp/cc-socks/<pid>.sock`) stays with the
   `SendMessage` tool that speaks it.

@@ -281,20 +281,22 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
-  machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
-  where the `remoteControlAtStartup` setting is on (user or managed settings), it reconnects
-  under its old `bridgeSessionId` and receives the messages queued for it. A title set in the
-  Claude app is not in the local record: find the session by its work — `aiTitle` /
-  `away_summary` in `<config>/projects/*/*.jsonl`, where the matching `<sessionId>.jsonl` names
-  its `sessionId` — and its jobId as the `id` of the `claude agents --json --all` row carrying
-  that `sessionId`. Where the job was not running before the attach — its row had no `pid`, or
-  none whose process is alive — `claude stop <jobId>` once what it was woken for is done,
-  unless the user wants it kept on.
-- **A running session whose `bridgeSessionId` is null gets a bridge only from
-  `/remote-control` typed into it**, as the "Remote Control disconnected" line in its
-  transcript directs: where it names `/login`, hand that sign-in to the user first; where it
-  says another connection took the session over or it was ended or archived elsewhere, type it
-  only if the user wants the session back. Type nothing into a session whose input box holds
+  machine is woken with `claude attach <jobId>`.** A title set in the Claude app is not in the
+  local record: find the session by its work — `aiTitle` / `away_summary` in
+  `<config>/projects/*/*.jsonl`, where the matching `<sessionId>.jsonl` names its `sessionId`,
+  its human turns deciding between several matches or else the user — and its row in
+  `claude agents --json --all`, under the account that spawned it (§Under another account),
+  whose `id` is the jobId. Where that row has no `pid`, or none with a live `claude` process,
+  the job is stopped or finished: the attach restarts it; where the `remoteControlAtStartup`
+  setting is on (user or managed settings), it reconnects under its old `bridgeSessionId` and
+  receives the messages queued for it. Once what it was woken for is done, `claude stop <jobId>`
+  again unless the user wants it kept on. A row with a live process is running: the next bullet
+  applies.
+- **A running session whose `bridgeSessionId` is null gets a bridge from `/remote-control`
+  typed into it**: attach and type it. Where its transcript has a "Remote Control disconnected"
+  line, that line directs first: where it names `/login`, hand that sign-in to the user; where
+  it says another connection took the session over or it was ended or archived elsewhere, type
+  it only if the user wants the session back. Type nothing into a session whose input box holds
   text or that waits on a permission prompt — both are the user's.
 - **`claude attach` from a tool shell runs under `expect`**, reading output between sends, and
   Ctrl+Z to detach.

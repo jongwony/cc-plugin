@@ -594,10 +594,9 @@ A failure case Phase 2 exercised and did not reproduce on the operating path is 
 the root-or-local judgment brought forward to its first case. Where the contract places the
 condition in the declared input domain of what the obligation governs, that domain settles
 where the judgment goes, and the repair is derived from the obligation across it. Where the
-contract does not settle it, a settled decision that covers the condition applies, and
-otherwise it is a decision: one per independently unresolved boundary, carrying the
-scenarios its answer settles; an earlier answer whose terms cover this boundary at this
-consequence is reused instead of asking again. A narrowing names
+contract does not settle it, a settled decision that covers the condition at this consequence
+applies, and otherwise it is a decision: one per independently unresolved boundary, carrying
+the scenarios its answer settles. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
 is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
 on the current artifact.

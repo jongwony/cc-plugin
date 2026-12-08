@@ -692,7 +692,7 @@ Round k — A | B — host / sources in force / scheduled sources → usable ret
 Challenge: `challenge` readings and their basis, and the repairs held for round 2 (round 1, where the sources in force are staged)
 Frozen: outstanding at the previous A round → this round (none before round 1) — next round A (confirmation | shrinking) | B (discharged | stalled | recurred | other judgment | challenge | sources changed) (A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
-Call: observed settings or diagnostics, when present
+Call: observed settings or diagnostics, when present; per source, what stayed unseen at its verdict — the record `Full` is read against
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason

@@ -36,8 +36,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   Each that differs from the designation, or that the transcript cannot confirm, is a source
   mismatch under Phase 1.
 - Read the tool results of the child's transcript, and of any worker it delegated reading to,
-  for output that reached it cut, and put on the round's `Call:` line what stayed unseen at its
-  verdict; that record is read against `Full` (SKILL.md).
+  for output that reached it cut, for the round's `Call:` line.
 
 Preserve the native result, then normalize only a completed review:
 

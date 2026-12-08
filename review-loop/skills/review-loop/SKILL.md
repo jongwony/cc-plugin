@@ -301,6 +301,11 @@ axiom RecurrencePending : Session → Prop
 /-- **Your reading**: an edit has landed since the latest review. -/
 axiom EditedSinceReview : Session → Prop
 
+/-- **Your reading**: an answer recorded since the latest review changed the direction the loop
+    conveys to reviewers (Phase 0 rule 5); an answer that only sets a decision's merge-blocking
+    flag or leaves it open does not. A round reviewing with that direction clears it. -/
+axiom IntentChangedSinceReview : Session → Prop
+
 /-- **Your reading**: the trace records the latest round's goal reading of the current reviewed
     artifact against the project's stated goal, an empty reading included; or no declared goal
     was found. -/
@@ -343,8 +348,8 @@ axiom AllHandled : Session → Prop
 def ReadyToExit (s : Session) : Prop :=
   match inForce s with
   | none   => False
-  | some d => ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ GoalRead s ∧ ¬ Writable s ∧
-      AllHandled s ∧ Reviewed s d
+  | some d => ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ ¬ IntentChangedSinceReview s ∧
+      GoalRead s ∧ ¬ Writable s ∧ AllHandled s ∧ Reviewed s d
 
 /-! ── EXIT ── -/
 
@@ -518,6 +523,18 @@ following moves and renames: `preExisting` where the issue already held; `introd
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
 
+A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
+no failure observed, is read by that failure condition, whatever severity its source gave it.
+Where a declared standing premise of the repository or a settled decision already places the
+condition outside the contract, Phase 3's drop applies before anything is exercised. Otherwise
+the driving session exercises it here, reusing a reviewer's probe once verified, and stops
+where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
+it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
+the operating path; reproduced on the operating path; a producer exists, its timing
+unexercised; the condition reached and the claimed consequence refuted, which is a refutation;
+unestablished, the evidence out of reach. A synthetic reproduction shows reachability and
+cost, not an observed failure. What it observed of this head stays on the round's trace.
+
 ### Phase 3 — Read the cause and settle disposition
 
 Once per round, even when the sources found nothing, examine the artifact against the
@@ -572,6 +589,22 @@ ground settles the root or where that judgment goes (in PR scope a verified root
 removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 
+A failure case Phase 2 exercised is read under `premise/specification-and-judgment.md`
+§Unobserved Failure Cases before a repair is shaped: the root-or-local judgment brought forward
+to its first case, so it takes no default Mechanical repair. Where the contract places the
+condition in its declared input domain, the repair states the obligation, the shared cause and
+the condition under which its direction fails, and is a case patch where a second case from the
+same mechanism bypasses it; it names the triggering case and a preserved anchor for Phase 4's
+check. Where the contract does not settle it, a commitment that covers the condition applies, the
+starting session settles it within the delegation [PR scope](references/pr-scope.md) §Delegation
+finds, and otherwise it is a decision: one per independently unresolved boundary, carrying the
+scenarios its answer settles, asked only for a new exclusion or a materially changed consequence,
+an earlier answer reused as far as its terms cover both. A silent wrong result, an unrecoverable
+consequence or an authority escape is excluded only on the user's own answer. A narrowing names
+the ordinary use it must preserve, and where it would cut an essential obligation the condition
+is covered instead; it may stay off the artifact, enters the design-decision ledger only under
+Phase 0 rule 4's admission, and a later drop citing it rechecks its basis on the current artifact.
+
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
 within a direction the user answered or entrusted, and writable where it is Mechanical and on the change's side or a citable scope license takes it
@@ -588,7 +621,9 @@ requires diagnosis before the loop ends. Outside a PR-scope chain, a still-self-
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
-with it in place, no further fix written for it while the loop goes on with what is settled. A contested design decision becomes a
+with it in place, no further fix written for it while the loop goes on with what is settled.
+That decision asks to reconsider the approach — narrowing the domain, removing the root, or
+redesigning — with the directions tried and the failure case each left open. A contested design decision becomes a
 decision with the recurrence history. History carries from A rounds into B rounds; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through
 repair or constituted direction, not reviewer suppression.
@@ -618,7 +653,9 @@ so the driving session records rather than re-derives it.
    transfer, invalidation and consumption to every recipient it reaches, not only the one the
    finding names, transitions, interleavings and absence paths included
    (`premise/verification-discipline.md` §Verify Before Done), and states the observation
-   that would falsify the repair, selecting bounded checks from it. A live judgment about
+   that would falsify the repair, selecting bounded checks from it. Each repair carries the
+   failure case that required it and its preserved anchor — a constituted decision, or an
+   earlier failure case on the same clause or chain. A live judgment about
    consistency or evidence support returns to Phase 3 before its dependent repair. Every
    site is semantically verified and risk-screened before it is written; a new unscreened
    site returns for screening. Matching sites are swept in this pass within the settled
@@ -639,7 +676,8 @@ so the driving session records rather than re-derives it.
    first link is repaired by re-deriving the clause once from the obligation its invariant
    serves, with the chain's history in the writer's hand.
 4. Read every written and swept site against its disposition and exercise the repaired
-   invariant along what the scan traced; a check offered as a guard shows that it rejects
+   invariant along what the scan traced and against the failure case and anchor the repair
+   carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
    re-check the affected bundle before hand-forward; a live judgment returns to Phase 3.
    Record unavailable checks with their reason and consequence for confidence.
@@ -654,7 +692,8 @@ so the driving session records rather than re-derives it.
 Once a round is recorded, `route` gives the next stage: `writing` goes to Phase 4; `ready` runs
 [the exit's fit pass](#the-exits-fit-pass), which exits or returns the unit through `route`; `reviewing` refreshes changed files and design
 intent and obtains a **full** re-review from each source the next round schedules, after
-dispositions that landed no edit too. For PR scope, use the pointer
+dispositions that landed no edit too; an answer that changed the direction conveyed to
+reviewers (`IntentChangedSinceReview`) sends the unit there with no edit. For PR scope, use the pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
@@ -714,7 +753,7 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh.
 
-At every exit, present the clearance `exitAs` gives and, beside it, what ended the loop: its own end, the user's
+At every exit, present the clearance `exitAs` gives and, beside it, the rounds this invocation ran and what ended the loop: its own end, the user's
 stop, a stop the procedure makes, or an outside interruption; the open decisions,
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed

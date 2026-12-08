@@ -19,6 +19,8 @@ instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False�
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyRecurrencePending : Nonempty (type_of% @RecurrencePending) := ⟨fun _ => False⟩
 instance instNonemptyEditedSinceReview : Nonempty (type_of% @EditedSinceReview) := ⟨fun _ => False⟩
+instance instNonemptyIntentChangedSinceReview :
+    Nonempty (type_of% @IntentChangedSinceReview) := ⟨fun _ => False⟩
 instance instNonemptyGoalRead : Nonempty (type_of% @GoalRead) := ⟨fun _ => False⟩
 instance instNonemptyWritable : Nonempty (type_of% @Writable) := ⟨fun _ => False⟩
 instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
@@ -81,7 +83,7 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
 private theorem ready_reviewed {s : Session} {d : Sources} (hi : inForce s = some d)
     (h : ReadyToExit s) : ¬ EditedSinceReview s ∧ Reviewed s d := by
   simp only [ReadyToExit, hi] at h
-  exact ⟨h.2.1, h.2.2.2.2.2⟩
+  exact ⟨h.2.1, h.2.2.2.2.2.2⟩
 
 /-- With two or more sources in force, the loop is not ready to exit after an A round, so the
     clearance is `withheld`. -/
@@ -308,6 +310,7 @@ info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,
  EditedSinceReview,
  Full,
  GoalRead,
+ IntentChangedSinceReview,
  RecurrencePending,
  Session,
  Writable,

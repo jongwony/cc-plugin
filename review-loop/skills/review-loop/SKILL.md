@@ -301,9 +301,9 @@ axiom RecurrencePending : Session → Prop
 /-- **Your reading**: an edit has landed since the latest review. -/
 axiom EditedSinceReview : Session → Prop
 
-/-- **Your reading**: an answer changed the direction the loop conveys to reviewers (Phase 0
-    rule 5) from the one the latest round's reviewers were given; an answer that only sets a
-    decision's merge-blocking flag or leaves it open does not. -/
+/-- **Your reading**: the direction the loop conveys to reviewers (Phase 0 rule 5) differs from
+    the one the latest round's reviewers were given; an answer that only sets a decision's
+    merge-blocking flag or leaves it open does not change it. -/
 axiom IntentChangedSinceReview : Session → Prop
 
 /-- **Your reading**: the trace records the latest round's goal reading of the current reviewed
@@ -591,7 +591,7 @@ too, even when each isolated fix looks mechanical.
 
 A failure case Phase 2 exercised is read under `premise/specification-and-judgment.md`
 §Unobserved Failure Cases before a repair is shaped: the root-or-local judgment brought forward
-to its first case, so a case patch is not its default repair. Where the contract places the
+to its first case. Where the contract places the
 condition in its declared input domain, that domain settles where the judgment goes: the repair,
 derived from the obligation across it, states the obligation, the mechanism that produces the
 failure and the condition under which its direction fails, and is a case patch where a second

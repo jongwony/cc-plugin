@@ -290,9 +290,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 - **A running session whose `bridgeSessionId` is null gets a bridge only from
   `/remote-control` typed into it**: attach and type it, following first any reconnect step the
   "Remote Control disconnected" line in its transcript gives — a `/login` there is the user's to
-  run. With no terminal (the screen locked, no terminal app window), drive `claude attach` under
-  `expect`, reading output between sends, and Ctrl+Z to detach. Type nothing into a session whose
-  input box holds text or that waits on a permission prompt — both are the user's.
+  run. Type nothing into a session whose input box holds text or that waits on a permission
+  prompt — both are the user's.
 - **Resume restores the conversation, not the working directory**, so the same `cd` applies.
   `claude agents --json` reports each session's `cwd`.
 - `claude daemon status` reaches the supervisor hosting every background session.

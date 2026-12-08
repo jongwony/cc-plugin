@@ -107,13 +107,14 @@ inductive Act
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
       item whose record moved -/
   | checkArrivals
-  /-- the page's record: read from the live page, this checkpoint merged into it -/
+  /-- the page's record: read from the live page, this checkpoint merged into it, its `rc`
+      read as `references/visual.md` §Layout states -/
   | updateRecord
   /-- the whole page redrawn from that record: the overlay, then each item in place -/
   | redraw
   /-- re-read what is about to go out against `references/visual.md` and the morning-brief
       skill's step 5: times from the clock, every link this checkpoint adds to a record this run
-      read; the morning's links stay as the morning read them -/
+      read; the morning's links stay pointed at the records the morning read -/
   | selfCheck
   /-- republish the page at its address -/
   | publish
@@ -158,7 +159,7 @@ end MorningBriefRefreshBrief
 
 ## The page
 
-Where the host has an artifact tool and the page at `<dir>/artifact-url` declares the contract of `references/visual.md` §The page's contract with refresh and carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it, and redraw the whole page through the page's own renderer, which draws the overlay too. The morning page's layout, order, masthead and Today's schedule stay as the morning set them, apart from what `references/visual.md` lets a redraw change; the bullets below are what the redraw shows. Where this checkpoint adds a session link, `<session link>` is set, and the page's renderer has no session-link handling (`references/visual.md` §Layout), those links stay text until the next morning run, and this checkpoint's closing says so once. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
+Where the host has an artifact tool and the page at `<dir>/artifact-url` declares the contract of `references/visual.md` §The page's contract with refresh and carries a record dated today, read that record (`references/visual.md` §Figures), merge this checkpoint into it, and redraw the whole page through the page's own renderer, which draws the overlay too. The morning page's layout, order, masthead and Today's schedule stay as the morning set them, apart from what `references/visual.md` lets a redraw change; the bullets below are what the redraw shows. Where the page's renderer cannot draw a link or a Claude app link that `references/visual.md` §Layout gives the merged record — a session link's `href` where `<session link>` is set and the renderer has no session-link handling, or a Claude app link where the root's `data-brief-contract` does not hold `rc` — that part is drawn only once a morning run writes the page again, and this checkpoint's closing says so once. Republish at the same address. After a refusal that hands back a newer live page, merge into that page's record and redraw again. Without such a page, the refresh lives in the saved file and the reply. `references/visual.md` governs figures, colors and density.
 
 - **Overlay.** Directly under the masthead; on a brief without area parts, the items share one lane and one summary group:
   - A day axis: a lane for each area in the day's area sequence and one for the calendar; a mark at the brief's time and at this checkpoint's; and a mark where each item moved, labelled with its time, its actor, and its standing's glyph and word. Marks too close to read apart become one cluster that shows a glyph and word count for each standing it holds, and opens a short list of times, titles and item links.

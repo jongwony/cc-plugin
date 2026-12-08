@@ -286,8 +286,7 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   `bridgeSessionId` and receives the messages queued for it. A title set in the Claude app is
   not in the local record: find the session by its work — `aiTitle` / `away_summary` in
   `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of its
-  `claude agents --json --all` row, stopped jobs included. Once what it was woken for is done,
-  `claude stop <jobId>` again unless the user wants it kept on.
+  `claude agents --json --all` row, stopped jobs included.
 - **A running session whose `bridgeSessionId` is null gets a bridge only from
   `/remote-control` typed into it**: attach and type it, following first any reconnect step the
   "Remote Control disconnected" line in its transcript gives — a `/login` there is the user's to

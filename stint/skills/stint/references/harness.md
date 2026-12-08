@@ -231,9 +231,8 @@ reading that `--bg` runs "without a PTY" was wrong on the worker's side.
 with its answer written, and its pid stayed alive until `claude stop`, after
 which the row read `state: done`, `status: null`. The process was a pre-warmed
 `claude bg-spare` the daemon handed over. So `--bg` plus `claude stop` does what
-`claude -p` does, but only once someone runs the stop; `claude logs` gives TUI
-frames, not a stream-json result or an exit status, so the answer is read from
-the transcript.
+`claude -p` does; `claude logs` gives TUI frames, not a stream-json result or an
+exit status, so the answer is read from the transcript.
 
 **`--worktree <surface>` cuts branch `worktree-<surface>` from
 `origin/<default>`, or reuses it.** It is find-or-create, so a second Stint
@@ -290,7 +289,7 @@ daemon from an unknown thread.
 
 **The reverse direction goes through the `--bg` spawn and `--resume`.** The
 `claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, stopped with `claude stop` once done — which covers what
+with a `--bg` spawn, retired with `claude rm` once done — which covers what
 `claude -p` does, that being a run that disconnects after its first stop — and a
 stopped session takes a message through `claude --resume <sessionId> --
 "<msg>"`. Those are the slow layer. A running session's inbound path is the fast

@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, and today's calendar — in the user's language",
-  "version": "0.18.27",
+  "version": "0.18.28",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -24,7 +24,7 @@
     "phone_session_link": {
       "type": "string",
       "title": "Phone session link prefix",
-      "description": "Address that a Claude Code session's source link on the brief's page opens on a phone or tablet, with the full session id appended, e.g. aiward's fleet page on the tailnet ending in #/session/; leave empty to show those links as text there",
+      "description": "Address that a Claude Code session's source link on the brief's page opens on a phone or tablet, with the full session id appended, e.g. the full address the phone opens aiward's fleet page at on the tailnet, query included, followed by #/session/; leave empty to show those links as text there",
       "required": false
     }
   },

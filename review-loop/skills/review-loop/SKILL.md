@@ -659,7 +659,7 @@ dispositions that landed no edit too. For PR scope, use the pointer
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
 Unreached axes, missing reach reports, output beyond what `Full` requires a source to have seen
-that it did not see and its verdict does not rest on, what `/inquire` could not reach, an unavailable split
+that it did not see, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
 owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.

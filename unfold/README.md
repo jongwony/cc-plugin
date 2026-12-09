@@ -11,7 +11,7 @@ The theorems prove these properties:
 - A project closes only when it held at least one issue and holds none open.
 - A closed project reopens only when an issue that serves the same promise attaches.
 - A merge or deploy that reaches production runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
-- A verification closes Done only on its evidence. A cancel after a refusal closes it Canceled, and that cancel traces to choi's refusal of a step the issue is gated by.
+- A verification closes Done only on its evidence. A cancel closes it Canceled only after choi refused a step it is gated by, and only on choi's recorded word.
 
 Negative controls show that each convention the rule replaces breaks one of these properties.
 

@@ -1,4 +1,4 @@
-# Promise unit — transition table (single source for the diagram and the Lean model)
+# Promise unit — transition table (single source for the Lean model)
 
 This table is what `PromiseUnit/Model.lean` reads; its docstrings cite rows as P#, I#, S#, N#.
 
@@ -8,7 +8,7 @@ Source of the rule: Delphi-converged draft, brief 8 (facilitating sessions 0671f
 
 Actors: choi · session (a Claude session or Stint) · git (Linear's Git automation on merge) · aiward · morningBrief.
 Parameters (Linear team settings, not judgments): parentAutoClose, subIssueAutoClose.
-Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced, choiWord (choi's recorded word to cancel a withdrawn issue).
+Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced, choiWord (choi's recorded word to cancel a withdrawn issue).
 Scope: personal workspace. Work team FD: planned separately (ROO-425).
 
 ## Pace layering, two scales
@@ -45,8 +45,9 @@ Rules carried by the table:
 - Where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue: a verification closes only on its evidence, and evidence of a production change cannot exist before the deploy.
 - An index a kind carries names an issue of the right kind: a verification's blocker is an implementation or deploy issue, a deploy follows an implementation issue, a go-ahead names an implementation or deploy step. Opening (P1) and attaching (P2, P5) an issue check none of this. The model gives a verification one blocker; I2's "all blockedBy" reads that one.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
+- Open: a go-ahead no step waits on — one a newer go-ahead for the same step superseded, or one filed for a step already closed — holds the project Active, and no signal (S2, S6, S7) reaches choi. How it closes is not settled.
 - P4's close check runs in the same pass as the close; that timing is the session's obligation, not a transition's. A check the session misses leaves the project for S6.
-- Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
+- Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the last implementation issue merged was the project's last open issue and the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
 
 ## M2 — Issue pair (implementation issue + post-merge verification sibling, `blockedBy` edge)
 
@@ -68,7 +69,7 @@ The verification sibling is never a sub-issue. A verification closes Done only o
 | S3 | verification sibling not Closed, all blockers Done, and no live session working it (judged by live sessions, not by status Held/Unblocked) | morningBrief ("push forward") |
 | S4 | chart open question naming choi as decider, still unsettled after later decision comments, blocking no named step | morningBrief ("push forward") |
 | S6 | project Active with ≥1 issue and none open (the close was missed off-session: choi closed the last act's issue, an issue moved or was canceled, a session ended) | morningBrief ("closable project") |
-| S7 | a go-ahead for a step closed Canceled and an issue it gates still open (the step, or an issue the cancel would cascade to) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled. Open: once some gated issues are cancelled, whether a re-ask ends S7 is not settled |
+| S7 | a go-ahead for a step closed Canceled and an issue it gates still open (the step, or an issue the cancel would cascade to) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled. Open: once some gated issues are cancelled, whether a re-ask ends S7 is not settled; until it is, the model keeps S7 on the morning brief while a withdrawn issue stays open |
 | S5 | anything else | silent |
 
 Closing needs no act of choi. A blocking question naming choi reaches S2 by being filed as a decision issue (M1 rules); left unfiled it would fall to S5.
@@ -79,5 +80,5 @@ Closing needs no act of choi. A blocking question naming choi reaches S2 by bein
 |---|---|---|---|
 | N1 | chart issue id on the branch (old cc-plugin/stint branch naming) | merge → Git automation moves the chart issue to Done while other issues of the promise stay open | "a promise closes only when it holds no open issue" — witness ROO-315 |
 | N2 | parent issue as the promise, parentAutoClose = true | last child merges (every implementation child closed Done) → parent Done while a verification sibling (not a child) stays open | same |
-| N3 | verification as a sub-issue, subIssueAutoClose = true | parent Done → verification Done | "verification closes only on evidence" — cf. ROO-317, ROO-323, FD-2699 |
+| N3 | verification as a sub-issue, subIssueAutoClose = true | parent Done → verification Done | "verification closes only on evidence" — cf. ROO-317, ROO-323 |
 | N4 | a project allowed to exist with no issue | close check on an empty project → Closed vacuously | "closed ⇒ held ≥1 issue" — prevented by P1 and P4's guard (M1 rules) |

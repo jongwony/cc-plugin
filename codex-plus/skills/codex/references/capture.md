@@ -16,11 +16,10 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - When the prompt refers to "what we just built", give that phrase a referent in the same
   codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
   step 6 says, or name the target's path or URL in the capture prompt.
-- When choosing the sandbox, use the default `workspace-write`. Recording needs an
-  escalation request, and `-s read-only` makes the wrapper pass `approval_policy=never`,
-  under which no request can be granted. The codex config's
-  `approval_policy = "on-request"` with `approvals_reviewer = "auto_review"` granted it
-  without a person.
+- When choosing the sandbox, use the default `workspace-write` with a codex config whose
+  `approval_policy = "on-request"` and `approvals_reviewer = "auto_review"`: under those
+  the recording's escalation request was granted without a person. `-s read-only` makes
+  the wrapper pass `approval_policy=never`, under which no request can be granted.
 
 ## What the child prompt carries
 
@@ -29,26 +28,25 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   instead of working around it.
 - Web target loaded from its path or URL: launch Chromium headless through Playwright and
   record with the plugin's Chromium helper. A headless launch opens no window on the
-  screen and needs no macOS Screen Recording consent.
+  screen.
 - Output: keep the files local, copy the video and its adjacent JSON into the run's
-  working directory, and set the copied JSON's `recording.path` to the copied video.
-  Leave out `share-demo-video` and any upload unless the task asks for one; attachment
-  links can be reachable outside a private repository
+  working directory, set the copied JSON's `recording.path` to the copied video, and
+  report both copies' absolute paths. Leave out `share-demo-video` and any upload
+  unless the task asks for one; attachment links can be reachable outside a private
+  repository
   (https://help.openai.com/ko-kr/articles/20001731-capturing-screenshots-and-videos-in-codex).
 
 ## After the run
 
 - When codex reports a video, check the file outside codex before reporting it:
   `ffprobe` for codec and duration, and one frame extracted with `ffmpeg` and read back.
-- When the browser launch dies with `kill EPERM` and SIGABRT or SIGTRAP — the headless
-  shell also printing
+- When a headless-shell launch the child ran without an escalation request dies with
   `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`
-  — the command ran inside Codex's sandbox without an escalation request, not without
-  macOS consent: resume asking for the escalation above on that command.
-- When `cua.createBrowserTab` returns `The browser access host is unavailable`, the
-  in-app and Chrome browser tools are unreachable from that run; record through the
-  Chromium helper instead where the target's state can be rebuilt from its path or URL,
-  and otherwise report that the browser host was unavailable.
+  and SIGTRAP, it ran inside Codex's sandbox, not without macOS consent: resume asking
+  for the escalation above on that command.
+- When `cua.createBrowserTab` returns `The browser access host is unavailable`, record
+  through the Chromium helper instead where the target's state can be rebuilt from its
+  path or URL, and otherwise report that the browser host was unavailable.
 
 ## Case — 2026-12-09
 
@@ -64,7 +62,7 @@ codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ul
    Playwright's `chrome-headless-shell`. Both browser launches for the helper died:
    installed Google Chrome with `kill EPERM` and SIGABRT, the headless shell with Mach
    port `Permission denied (1100)`, SIGTRAP and `kill EPERM`. `cua.createBrowserTab`
-   returned `The browser access host is unavailable`, and no file was written.
+   returned `The browser access host is unavailable`, and no video was written.
 3. Turn 3 (`-S`), the same recording with `require_escalated` on the two record commands:
    `auto_review` let both run, and headless Chromium with the helper plus
    `cirro encode-capture` wrote `tally-demo.webm`: VP9, 1280×714, 7.666 s, with the mid

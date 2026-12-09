@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the promise-unit model. The Lean workflow finds a package by this file
+# Build the promise-unit model and run the Lean gate over it
+# (scripts/lean-gate/gate.sh). The Lean workflow finds a package by this file
 # and runs it; unfold has no SKILL.md Lean block, so there is no contract to
 # extract and the model is the package's one source. A SKILL.md that gains a
 # Lean block fails this script: the package then needs contract extraction.
@@ -16,4 +17,4 @@ for skill in "$here"/../skills/*/SKILL.md; do
   fi
 done
 cd "$here"
-lake build --wfail
+bash "$here/../../scripts/lean-gate/gate.sh" model:PromiseUnit.Model

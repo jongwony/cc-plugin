@@ -1,0 +1,16 @@
+{"version": "1.2.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/jongwony/epistemic-protocols",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "ec085e34ed5577d4ceb898412339400ad4ae5154",
+   "name": "«epistemic-protocols»",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "ec085e34ed5577d4ceb898412339400ad4ae5154",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "lean_gate",
+ "lakeDir": ".lake",
+ "fixedToolchain": false}

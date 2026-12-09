@@ -5,9 +5,9 @@
 # building between base and head. A package builds when anything under it changed,
 # when the ```lean block of a skills/*/SKILL.md of its plugin differs between the
 # two revisions (a SKILL.md present on one side only counts as differing), or when
-# this gate or the Lean workflow changed. An all-zero or unreachable base builds
-# every package. An unresolvable head, or a package directory name outside
-# [A-Za-z0-9._-], fails the gate.
+# this gate, the Lean workflow or the shared Lean gate (scripts/lean-gate) changed.
+# An all-zero or unreachable base builds every package. An unresolvable head, or a
+# package directory name outside [A-Za-z0-9._-], fails the gate.
 set -euo pipefail
 base="$1"
 head="$2"
@@ -39,7 +39,7 @@ done < <(git ls-tree -r --name-only "$head" | grep -E '^[^/]+/lean/extract\.sh$'
 all=false
 if [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
   all=true
-elif changed .github/workflows/lean.yml .github/scripts/lean-changed.sh; then
+elif changed .github/workflows/lean.yml .github/scripts/lean-changed.sh scripts/lean-gate; then
   all=true
 fi
 

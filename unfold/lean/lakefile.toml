@@ -8,3 +8,8 @@ warningAsError = true
 [[lean_lib]]
 name = "PromiseUnit"
 globs = ["PromiseUnit.+"]
+
+# The Lean gate gate.sh runs after the build (scripts/lean-gate).
+[[require]]
+name = "lean_gate"
+path = "../../scripts/lean-gate"

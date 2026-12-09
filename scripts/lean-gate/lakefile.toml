@@ -1,0 +1,17 @@
+name = "lean_gate"
+defaultTargets = ["gate"]
+
+[leanOptions]
+warningAsError = true
+
+# The audit read from the elaborated environment: epistemic-protocols' `Audit.Check`,
+# consumed at a pinned revision rather than copied.
+[[require]]
+name = "epistemic-protocols"
+git = "https://github.com/jongwony/epistemic-protocols"
+rev = "ec085e34ed5577d4ceb898412339400ad4ae5154"
+
+[[lean_exe]]
+name = "gate"
+root = "Main"
+supportInterpreter = true

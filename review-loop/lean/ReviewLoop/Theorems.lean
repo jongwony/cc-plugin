@@ -1,7 +1,7 @@
-import Contract.ReviewLoop
+import SkillContract.ReviewLoop
 
 /-! The guarantees the /review-loop contract makes, each stated and proved here against
-    `Contract.ReviewLoop`, which extract.sh generates from the SKILL.md Lean block. None of them
+    `SkillContract.ReviewLoop`, which extract.sh generates from the SKILL.md Lean block. None of them
     claims that the loop as a whole terminates. -/
 
 namespace ReviewLoop

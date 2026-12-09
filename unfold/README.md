@@ -1,10 +1,14 @@
 # unfold
 
-unfold writes to a unit's chart in Linear at two moments. When the direction changes, it records the decision. When open questions pile up, it groups them into axes and names what each axis absorbed. It asks the user what they settled instead of guessing. It reads the unit's chart before the first write. It writes only structure and decisions, never status, except that it closes a post-merge issue after it has verified every criterion of that issue.
+unfold writes to a unit's chart in Linear at two moments. When the direction changes, it records the decision. When open questions pile up, it groups them into axes and names what each axis absorbed. It asks the user what they settled instead of guessing. It reads the unit's chart before the first write.
+
+A unit is one promise, and one promise is one Linear project, unless the host's rule gives it another shape. The chart is the project's description and its decision comments. A chart that still sits on an issue — an old root issue or a unit's project-less issue — is read and written there until a one-time migration moves it to the project description.
+
+unfold writes only structure and decisions, never status, with three exceptions. It sets a backfilled issue's first state. It closes an issue no PR completes once its every criterion is verified. It makes the state writes the host's promise-unit rule grants a session. The rule decides which, when and by which session; unfold carries the writes for closing and reopening the project (with a 종료 line and the reopen record the host names) and the dated status update (Pulse).
 
 ## Lean model
 
-`lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule for managing work in Linear: one promise is one Linear project. The skill as it ships still keeps a unit's chart on the root issue of its project; the model describes the rule, not the skill. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
+`lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule for managing work in Linear: one promise is one Linear project. The model describes the rule; the skill carries the writes the rule calls for. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
 
 The main theorems, each stated against the table's rows:
 

@@ -112,15 +112,16 @@ def wrap_segs(segs, width):
     lines, cur, w = [], [], 0.0
 
     def push(text, style):
-        # A space between two runs ends the earlier run as a no-break space:
-        # renderers drop a plain space at a tspan's edge.
+        # A space between two runs of different styles ends the earlier run as
+        # a no-break space (\u00a0), a marker tspans() strips and replaces with
+        # dx: renderers disagree on a space at a tspan's edge.
         nonlocal w
         w += tw(text, style == "mono")
         if cur and cur[-1][1] == style:
             cur[-1] = (cur[-1][0] + text, style)
             return
         if cur and text.startswith(" "):
-            cur[-1] = (cur[-1][0] + " ", cur[-1][1])
+            cur[-1] = (cur[-1][0] + "\u00a0", cur[-1][1])
             text = text[1:]
         cur.append((text, style))
 
@@ -164,10 +165,19 @@ def tspans(line, strike=False):
         attr = (f' font-family="{MONO}"' if style == "mono"
                 else ' font-style="italic" fill-opacity="0.8"' if style == "italic" else "")
         attr += ' text-decoration="line-through"' if strike else ""
-        attr += ' dx="0.3em"' if gap else ""        # the space between runs, which renderers drop as text
-        gap = text.endswith(" ")
-        out.append(f'<tspan{attr}>{esc(text.rstrip(chr(0xa0)))}</tspan>')
+        attr += ' dx="0.3em"' if gap else ""        # the one gap between runs
+        gap = text.endswith("\u00a0")
+        out.append(f'<tspan{attr}>{esc(text[:-1] if gap else text)}</tspan>')
     return "".join(out)
+
+
+def val_segs(v, label):
+    """A field value as styled runs: '—' for absent, `""` for the empty string."""
+    if v is None:
+        return [("—", "plain")]
+    if v == "":
+        return [('""', "plain")]
+    return (label_segs(v) or [('""', "plain")]) if label else [(fmt(v), "plain")]
 
 
 def fmt(v):
@@ -274,14 +284,11 @@ def main():
             lines += wrap_segs([(meaning, "italic")], 260)
         return lines
 
-    def side(label, v):
-        return [("—", "plain")] if v is None else label_segs(v) if label else [(fmt(v), "plain")]
-
     def edge_lines(r, st, diffs):
         lines = head_lines(r, st, any(k == "kind" for k, _, _ in diffs))
         for k, old, new in diffs:
             lab = k == "label"
-            lines += wrap_segs([(f"{k}:", "plain")] + side(lab, old) + [("→", "plain")] + side(lab, new), 260)
+            lines += wrap_segs([(f"{k}:", "plain")] + val_segs(old, lab) + [("→", "plain")] + val_segs(new, lab), 260)
         return lines or [[("", "plain")]]
 
     for key, st in rel_items:
@@ -331,9 +338,7 @@ def main():
             for k, old, new in diffs:
                 rows.append(("key", k))
                 for tag, v in (("old", old), ("new", new)):
-                    segs = ([("—", "plain")] if v is None else
-                            label_segs(v) if k == "label" else [(fmt(v), "plain")])
-                    vl = wrap_segs(segs, W - 2 * PAD - 12)
+                    vl = wrap_segs(val_segs(v, k == "label"), W - 2 * PAD - 12)
                     rows += [(tag, vl[0])] + [(tag if tag == "old" else "new+", ln) for ln in vl[1:]]
         rows.append(("badge", t[st]))
         rows_of[u] = (rows, PAD + len(rows) * LINE + PAD // 2)
@@ -540,15 +545,20 @@ def main():
                         (tx - 2, yt, 4, ty - yt)]
             lab = (lane[i] + 6, (yb + yt) / 2, (yt, yb))
         else:
+            # Straight down to the bottom of u's layer first, so the curve never
+            # runs behind a taller box beside u.
             c = chain[i]
             sx, sy = port_out[i], xy[u][1] + hu
+            ylb = lay_y[layer[u]] + lay_h[layer[u]]
             tx, ty = port_in[i], xy[v][1]
-            pts = [(sx, sy)]
+            if ylb > sy:
+                strokes.append((sx - 2, sy, 4, ylb - sy))
+            pts = [(sx, ylb)]
             for q in c[1:-1]:
                 qx = center(q)
                 pts += [(qx, lay_y[layer[q]]), (qx, lay_y[layer[q]] + lay_h[layer[q]])]
             pts.append((tx, ty - 2))
-            d = f"M{pts[0][0]:.1f},{pts[0][1]:.1f}"
+            d = f"M{sx:.1f},{sy:.1f} L{pts[0][0]:.1f},{pts[0][1]:.1f}"
             for n in range(0, len(pts) - 1, 2):
                 (x1, y1), (x2, y2) = pts[n], pts[n + 1]
                 m = (y1 + y2) / 2
@@ -606,8 +616,11 @@ def main():
             ry = r[1] + 18 * n
             svg.append(f'<rect x="{r[0]:.1f}" y="{ry:.1f}" width="{lw:.1f}" height="16" rx="8" fill="#fbfaf7" stroke="{stroke}" stroke-width="0.8"/>')
             svg.append(f'<text x="{r[0] + lw / 2:.1f}" y="{ry + 12:.1f}" font-size="11" text-anchor="middle" fill="{stroke}">{tspans(s)}</text>')
-    width = max([width] + [x + w + MARGIN for x, _, w, _ in placed])
-    height = max([height] + [y + h + MARGIN for _, y, _, h in placed])
+    # The footer notes take a band of their own below everything placed.
+    notes = [t["hidden"].format(n=hidden)] if hidden > 0 else []
+    notes += [t["undrawn"].format(n=len(undrawn))] if undrawn else []
+    width = max([width] + [x + w + MARGIN for x, _, w, _ in placed] + [tw(s) + 2 * MARGIN for s in notes])
+    height = max([height] + [y + h + MARGIN for _, y, _, h in placed]) + 16 * len(notes)
 
     # Boxes.
     for u, st in nodes.items():
@@ -636,8 +649,6 @@ def main():
             elif kind == "badge":
                 svg.append(f'<text x="{x + W - PAD:.1f}" y="{cy:.1f}" font-size="11" font-weight="600" text-anchor="end" fill="{stroke}">{esc(txt)}</text>')
             cy += LINE
-    notes = [t["hidden"].format(n=hidden)] if hidden > 0 else []
-    notes += [t["undrawn"].format(n=len(undrawn))] if undrawn else []
     for n, s in enumerate(reversed(notes)):
         svg.append(f'<text x="{width - MARGIN:.0f}" y="{height - 14 - 16 * n:.0f}" font-size="12" text-anchor="end" fill="#6b7680">{esc(s)}</text>')
     head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '

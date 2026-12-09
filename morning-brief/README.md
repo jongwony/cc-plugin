@@ -118,3 +118,18 @@ Invoke the morning-brief:daily skill through the Skill tool and follow it.
 - 일하는 날에는 브리프를 만드는 백그라운드 세션 `brief::<YYYY-MM-DD>`를 Remote Control을 켜서 띄웁니다. 브리프가 저장되면 "브리프 준비됨" 푸시를 보내고, 푸시를 누르면 그 세션이 열려 오늘 할 일을 이어서 이야기할 수 있습니다.
 - 반복 작업은 그것을 만든 세션 안에만 있습니다. 그 세션이 다시 시작되면 작업이 있는지 보고, 없으면 다시 만듭니다.
 - 절차를 바꾸는 일은 이 스킬을 고치는 커밋입니다. 반복 작업의 프롬프트는 바뀌지 않습니다.
+
+## 계약의 보장 확인하기
+
+`daily`와 `refresh-brief` 스킬은 SKILL.md에 Lean 블록으로 계약을 적어 둡니다. `lean/MorningBrief/MorningBriefDaily.lean`과 `lean/MorningBrief/MorningBriefRefreshBrief.lean`은 이 블록에서 만든 모듈을 놓고 계약의 보장을 증명합니다.
+
+- `daily`: 영업일이 아니면 실행이 브리프를 시작하지 않고 반복 작업만 갱신합니다(`fire_off_day`). 오늘 브리프가 이미 저장돼 있어도 반복 작업만 갱신합니다(`fire_after_saved`). 브리프 세션을 띄우는 실행은 반드시 마감 확인을 함께 예약합니다(`fire_spawn_has_deadline`). 오늘 이미 한 번 다시 띄웠다면 세 번째로 띄우지 않습니다(`settle_no_third_spawn`).
+- `refresh-brief`: 오늘 브리프가 없거나 사용자가 요청하지 않았으면 갱신하지 않고 거절만 합니다(`refresh_declines`). 체크포인트는 오늘 브리프가 있고 사용자가 요청했을 때만 덧붙입니다(`checkpoint_needs_brief_and_request`). 페이지는 오늘 페이지가 게시를 받을 수 있을 때, 그리고 자체 점검을 마친 뒤에만 게시합니다(`publish_after_self_check`).
+
+확인하려면 elan을 설치합니다. elan은 툴체인 버전을 `lean/lean-toolchain`에서 읽습니다. 첫 빌드는 감사 코드를 가져오려고 GitHub에서 epistemic-protocols를 clone하므로 네트워크가 필요합니다.
+
+```bash
+curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # elan(lean + lake) 설치
+source "$HOME/.elan/env"   # 이 셸에서 lean과 lake를 PATH에 올림
+morning-brief/lean/extract.sh   # SKILL.md 블록마다 lean/.contract/를 만들고 Lean 관문(scripts/lean-gate)을 돌림: lake build --wfail, axiom과 import 감사, 커널 재검사
+```

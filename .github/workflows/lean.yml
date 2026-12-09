@@ -2,23 +2,28 @@ name: Lean
 
 # Builds the Lean packages (<plugin>/lean) .github/scripts/lean-changed.sh selects;
 # that script's header states the rule.
-# Each package's extract.sh builds it with `lake build --wfail` against its pinned
-# lean-toolchain, and states in its header what it does with a SKILL.md Lean block.
+# Each package's extract.sh runs the shared Lean gate (scripts/lean-gate/gate.sh)
+# against its pinned lean-toolchain, and states in its header what it does with a
+# SKILL.md Lean block.
 
 on:
   pull_request:
     paths:
-      - '*/skills/*/SKILL.md'
+      - '*/skills'
+      - '*/skills/**'
       - '*/lean/**'
       - '.github/workflows/lean.yml'
       - '.github/scripts/lean-changed.sh'
+      - 'scripts/lean-gate/**'
   push:
     branches: [main]
     paths:
-      - '*/skills/*/SKILL.md'
+      - '*/skills'
+      - '*/skills/**'
       - '*/lean/**'
       - '.github/workflows/lean.yml'
       - '.github/scripts/lean-changed.sh'
+      - 'scripts/lean-gate/**'
 
 permissions:
   contents: read

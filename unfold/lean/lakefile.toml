@@ -7,4 +7,9 @@ warningAsError = true
 # The promise-unit state machines of transitions.md and their theorems.
 [[lean_lib]]
 name = "PromiseUnit"
-globs = ["PromiseUnit.+"]
+roots = ["PromiseUnit.Model"]
+
+# The Lean gate gate.sh runs after the build (scripts/lean-gate).
+[[require]]
+name = "lean_gate"
+path = "../../scripts/lean-gate"

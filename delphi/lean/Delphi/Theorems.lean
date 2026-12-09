@@ -1,7 +1,7 @@
-import Contract.Delphi
+import SkillContract.Delphi
 
 /-! The guarantees the /delphi contract makes, each stated and proved here against
-    `Contract.Delphi`, which extract.sh generates from the SKILL.md Lean block. -/
+    `SkillContract.Delphi`, which extract.sh generates from the SKILL.md Lean block. -/
 
 namespace Delphi
 

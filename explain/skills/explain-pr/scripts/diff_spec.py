@@ -23,16 +23,15 @@ its from/to in fields; its old end is drawn as context. No changed item gives
 an empty spec.
 
 Exit: 0 wrote OUT.json, replacing any earlier one (or printed --help); 1 it
-could not, stderr naming the cause and the step to revisit: not a comparison
-(the compare output file); changes outside the drawn domain, each named (the
-extractor); a write failure (the output path); 2 refused before reading (bad
-arguments, missing input). A traceback while deriving from a comparison
-Projections wrote is a defect of this script.
+could not, stderr naming the cause and the step to revisit: a missing or
+unreadable input, or not a comparison (the compare output file); changes
+outside the drawn domain, each named (the extractor's previousIds or volatile
+declarations); a write failure (the output path); 2 bad arguments. A traceback
+while deriving from a comparison Projections wrote is a defect of this script.
 """
 
 import argparse
 import json
-import os
 import sys
 
 COLLS = ("entities", "relationships")
@@ -110,13 +109,7 @@ def main():
     ap = argparse.ArgumentParser(description="Turn a Projections comparison into a drawing spec.")
     ap.add_argument("comparison")
     ap.add_argument("out")
-    try:
-        a = ap.parse_args()
-    except SystemExit as e:
-        return 0 if e.code == 0 else 2
-    if not os.path.isfile(a.comparison):
-        print(f"no such file: {a.comparison}", file=sys.stderr)
-        return 2
+    a = ap.parse_args()
     try:
         doc = json.load(open(a.comparison, encoding="utf-8"))
         if not isinstance(doc, dict) or doc.get("format") != "projections.comparison":
@@ -127,8 +120,8 @@ def main():
         return 1
     spec, refused = derive(doc)
     if refused:
-        print("changes outside the drawn domain: revisit the extractor, which is to emit no previousIds, "
-              "no volatile declarations and no confidence:\n  " + "\n  ".join(refused), file=sys.stderr)
+        print("changes outside the drawn domain: revisit the extractor, which is to emit no previousIds "
+              "and no volatile declarations:\n  " + "\n  ".join(refused), file=sys.stderr)
         return 1
     try:
         with open(a.out, "w", encoding="utf-8") as f:

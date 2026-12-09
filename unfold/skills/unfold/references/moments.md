@@ -8,20 +8,19 @@ are never read from Linear — go to their source.
 ## Shared: read the chart before writing
 
 A line cannot be laid on a chart whose contents are unknown. Before any write,
-a moment's or a procedure's, read the selected project's description (`get_project`; the five
+a moment's or a procedure's, read the selected project's description (`get_project` with `query`; the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision lines — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
 to newest. A decision line is a top-level comment (`parentId` null, no
 `quotedText`) that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled; a
-top-level comment that records a close or a reopen is a lifecycle line and
-sets no direction, whatever its lead; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
+top-level comment that records a close or a reopen — a `종료:` or `재개:` line,
+or one led `결정: 재개 —` — is a lifecycle line and sets no direction; any
+other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
-This is the one chart loaded. Issue bodies stay unread except in these reads:
-finding the issue that carries a chart, an issue a carried chart's read takes
-in (below), and the close's read of closed issues' attachments (§Close and
-reopen). `list_issues`, every
+This is the one chart loaded; an issue body is read only where a procedure
+names the read. Finding the issue that carries a chart: `list_issues`, every
 page, with `includeArchived: true` and `fields` including `project` and
 `description`, lists candidates —
 scoped by `project` for an issue of the project, or by a `query` built from
@@ -122,7 +121,7 @@ section, and it changes no direction.
      read takes in (§Shared), settles it. It leaves the Open questions
      section only where that settlement is still on the chart after the
      rewrite — one of its decision lines, or a section the rewrite keeps;
-     otherwise it stays where it is.
+     otherwise it stays, marked answered, with a pointer to the decision.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -189,8 +188,9 @@ the reopen (재개) comment, or names no form, the 재개 line —
 
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
-— and where it names a decision comment naming the issue, the same line led by
-`결정:` in place of `재개:`, with no 이유 or 배제 slot. `save_comment` with
+— and where it names a decision comment naming the issue,
+`결정: 재개 — <the issue> — <the part of the Proposed outcome it serves>.`, with
+no 이유 or 배제 slot. `save_comment` with
 `projectId` and that `body` — or `issueId` where the host's rule records the
 reopen on the issue carrying the chart (§Shared) — then `save_project` with
 `id` and `state: "started"`.
@@ -199,18 +199,14 @@ reopen on the issue carrying the chart (§Shared) — then `save_project` with
 
 Where the host's instructions call for one, they also say what it reports.
 The latest prior update is the one with the greatest `createdAt`
-(`get_status_updates` with `type: project` and `project`, every page); the
-cutoff is its `createdAt` — where there is none, nothing bounds the reads —
-and it only bounds them: that update's body is read to tell what is new since
-it. Issues closed since are the project's issues whose `completedAt` or
-`canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
-set to the cutoff where there is one, `includeArchived: true`, `fields`
+(`get_status_updates` with `type: project` and `project`, every page); its
+body decides what is new — where there is none, everything is. The project's
+closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out one the chart judges to serve another unit's chart in the same
-project — a candidate read whole with `get_issue` where that judgment needs it;
-with the decision lines since the
-cutoff from the chart read (§Shared), they are what got settled, the body's
-inputs; anything else the host's report needs is read from its source
+project — a candidate read whole with `get_issue` where that judgment needs it
+— and the decision lines of the chart read (§Shared), as far as that body has
+not reported them, are what got settled, the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`
 and `health` set to the latest prior update's value, read immediately before

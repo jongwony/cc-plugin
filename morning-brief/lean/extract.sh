@@ -4,8 +4,9 @@
 # over each as a contract with its guarantees in MorningBrief/NS.lean. A block with
 # no such module fails this script; a module under MorningBrief/ with no block
 # fails the gate.
-# Every SKILL.md is read by the shared block reader (scripts/lean-gate/lean-block.sh);
-# one it refuses fails this script.
+# Every SKILL.md, as scripts/lean-gate/skill-paths.sh lists them, is read by the shared
+# block reader (scripts/lean-gate/lean-block.sh); a path or a SKILL.md either refuses
+# fails this script.
 # The SKILL.md blocks are the one source; .contract/ is generated and gitignored.
 # Needs elan (lean + lake), pinned by lean-toolchain.
 set -euo pipefail
@@ -14,8 +15,9 @@ rm -rf "$here/.contract"
 mkdir -p "$here/.contract/SkillContract"
 reader="$here/../../scripts/lean-gate/lean-block.sh"
 units=()
-for skill in "$here"/../skills/*/SKILL.md; do
-  [ -e "$skill" ] || continue
+paths="$(bash "$here/../../scripts/lean-gate/skill-paths.sh" "$here/..")"
+while IFS= read -r skill; do
+  [ -n "$skill" ] || continue
   state="$(bash "$reader" "$skill" < "$skill")"
   [ "${state%%$'\n'*}" = present ] || continue
   block="$(printf '%s\n' "$state" | tail -n +2)"
@@ -40,7 +42,7 @@ for skill in "$here"/../skills/*/SKILL.md; do
   [ -e "$here/MorningBrief/$ns.lean" ] || { echo "extract.sh: the lean block in $skill has no MorningBrief/$ns.lean" >&2; exit 1; }
   printf '%s\n' "$block" > "$out"
   units+=("contract:$ns:SkillContract.$ns:MorningBrief.$ns")
-done
+done <<< "$paths"
 [ "${#units[@]}" -gt 0 ] || { echo "extract.sh: no skill of this plugin carries a lean block" >&2; exit 1; }
 cd "$here"
 bash "$here/../../scripts/lean-gate/gate.sh" "${units[@]}"

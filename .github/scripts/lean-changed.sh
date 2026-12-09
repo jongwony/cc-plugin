@@ -8,7 +8,9 @@
 # this gate, the Lean workflow or the shared Lean gate (scripts/lean-gate) changed.
 # An all-zero or unreachable base builds every package. An unresolvable head, a
 # package directory name or a skills/*/SKILL.md path segment outside [A-Za-z0-9._-],
-# a skills/*/SKILL.md at head that
+# a skill directory whose name starts with `.` (the extractors list those too, as
+# scripts/lean-gate/skill-paths.sh, so the two inventories agree), a symlinked skill
+# directory or SKILL.md, a skills/*/SKILL.md at head that
 # carries a ```lean block in a plugin with no lean/extract.sh, or one the shared block
 # reader (scripts/lean-gate/lean-block.sh) refuses, fails the gate. Blocks are read by
 # that reader alone, here and in every extract.sh; a block's presence counts as well as
@@ -44,16 +46,23 @@ while IFS= read -r pkg; do
   packages+=("$pkg")
 done < <(git ls-tree -r --name-only "$head" | grep -E '^[^/]+/lean/extract\.sh$' | sed 's#/extract\.sh$##' || true)
 
-# Every skills/*/SKILL.md at head, NUL-delimited, read by the shared block reader: one
+# Every entry at head, NUL-delimited with its mode; each skills/*/SKILL.md is read by
+# the shared block reader: one
 # it refuses fails here, and one carrying a block needs its plugin's lean/extract.sh.
 # A git failure listing the tree fails closed.
 skillpaths="$(mktemp)"
 trap 'rm -f "$skillpaths"' EXIT
-git ls-tree -r -z --name-only "$head" > "$skillpaths"
-while IFS= read -r -d '' skill; do
+git ls-tree -r -z "$head" > "$skillpaths"
+while IFS= read -r -d '' entry; do
+  mode="${entry%% *}"
+  skill="${entry#*$'\t'}"
+  if [ "$mode" = 120000 ] && [[ "$skill" =~ ^[^/]+/skills/[^/]+(/SKILL\.md)?$ ]]; then
+    echo "lean-changed.sh: $skill is a symlink — a skill directory and its SKILL.md are files of their own" >&2
+    exit 1
+  fi
   [[ "$skill" =~ ^[^/]+/skills/[^/]+/SKILL\.md$ ]] || continue
-  [[ "$skill" =~ ^[A-Za-z0-9._-]+/skills/[A-Za-z0-9._-]+/SKILL\.md$ ]] \
-    || { echo "lean-changed.sh: skill path not allowed: $skill — each segment is [A-Za-z0-9._-]" >&2; exit 1; }
+  [[ "$skill" =~ ^[A-Za-z0-9._-]+/skills/[A-Za-z0-9_-][A-Za-z0-9._-]*/SKILL\.md$ ]] \
+    || { echo "lean-changed.sh: skill path not allowed: $skill — each segment is [A-Za-z0-9._-], and a skill directory's name does not start with ." >&2; exit 1; }
   state="$(git show "$head:$skill" | bash "$reader" "$skill")" \
     || { echo "lean-changed.sh: $skill is refused by the lean block reader" >&2; exit 1; }
   [ "${state%%$'\n'*}" = present ] || continue

@@ -6,6 +6,9 @@
 # or more markers; a fence's content is not read for fences). A fence whose info string begins
 # with `lean` must be exactly ```lean at column 0, closed by ``` at column 0; any other such
 # fence, an unclosed Lean block, or a second Lean block fails, naming <label> and the line.
+# Any line holding ```lean or ~~~lean (any case) other than that opening fence fails as well,
+# wherever it stands — in a blockquote, a list item, an indent, or inside another fence — so
+# no reading of the file's Markdown can find a Lean block this reader did not.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "lean-block.sh: usage: lean-block.sh <label> < SKILL.md" >&2; exit 2; }
 LC_ALL=C awk -v label="$1" '
@@ -27,6 +30,9 @@ LC_ALL=C awk -v label="$1" '
   }
   BEGIN { open = 0; lean = 0; count = 0; bad = 0 }
   {
+    low = tolower($0)
+    if ((index(low, "```lean") || index(low, "~~~lean")) && (open || $0 != "```lean"))
+      fail("a line holds ```lean or ~~~lean but is not the opening fence of the lean block (exactly ```lean at column 0, outside any other fence)")
     if (open) {
       if (fence($0) && f_ch == o_ch && f_n >= o_n && f_info == "") {
         if (lean && $0 != "```") fail("the lean block closes with a fence that is not exactly ``` at column 0")

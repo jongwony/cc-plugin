@@ -88,14 +88,13 @@ def derive(doc):
     for i, st in changed["relationships"].items():
         for s in {"modified": (B, A), "removed": (B,), "added": (A,)}[st]:
             ends |= {s["relationships"][i]["from"], s["relationships"][i]["to"]}
-    for s in (B, A):
-        for r in s["relationships"].values():
-            if r["from"] in changed["entities"]:
-                ends.add(r["to"])
-            if r["to"] in changed["entities"]:
-                ends.add(r["from"])
+    for r in A["relationships"].values():
+        if r["from"] in changed["entities"]:
+            ends.add(r["to"])
+        if r["to"] in changed["entities"]:
+            ends.add(r["from"])
     for x in sorted(ends - set(nodes)):
-        src = A["entities"].get(x) or B["entities"][x]
+        src = A["entities"][x]
         nodes[x] = {"id": x, "state": "context", "kind": src.get("kind", ""), "label": src.get("label", ""), "fields": []}
     for i, r in A["relationships"].items():
         if i not in edges and r["from"] in nodes and r["to"] in nodes:

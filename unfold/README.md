@@ -2,7 +2,7 @@
 
 unfold writes to a unit's chart in Linear at two moments. When the direction changes, it records the decision. When open questions pile up, it groups them into axes and names what each axis absorbed. It asks the user what they settled instead of guessing. It reads the unit's chart before the first write.
 
-A unit is one promise, and one promise is one Linear project. The chart is the project's description and its decision comments. A chart that still sits on an issue — an old root issue or a unit's project-less issue — is read and written there, and its project does not close, until a one-time migration moves it to the project description.
+A unit is one promise, and one promise is one Linear project. The chart is the project's description and its decision comments. A chart that still sits on an issue — an old root issue or a unit's project-less issue — is read and written there until a one-time migration moves it to the project description.
 
 unfold writes only structure and decisions, never status, with three exceptions. It sets a backfilled issue's first state. It closes a post-merge issue after it has verified every criterion of that issue. It makes the state writes the host's promise-unit rule grants a session. The rule decides which, when and by which session; unfold carries the writes for closing and reopening the project (with a 종료 or 재개 line) and the dated status update (Pulse).
 

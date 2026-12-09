@@ -138,11 +138,14 @@ words), `addTeams` (the team of the issue the work tracks; where no issue
 exists yet, ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels`; the case with none is the host rule's),
 `description` carrying the chart only where the promise gets its first chart —
-a chart an attached issue already carries stays there (§Core rule) — and
-`state: "started"`; a retry first looks for the project already created
-(`list_projects` by name) and reuses it only where its description holds this
-chart. Then the issues: `save_issue` with `id` and `project` for each existing
-one, or `team`, `title` and `project` for a new one.
+a chart an attached issue already carries stays there (§Core rule) —
+`state: "started"`, and `lead` where the host names the promise's lead. A retry
+first looks for the project already created (`list_projects` by name): one
+whose description holds this chart is reused, and any other found is asked
+about before another is created. Then the issues: `save_issue` with `id` and
+`project` for each existing one, or `team`, `title` and `project` for a new one,
+with what §Core rule sets at its creation (a backfill's `state`, a post-merge
+sibling's `blockedBy`).
 
 ## Tool loading
 
@@ -167,13 +170,14 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | `references/moments.md` §Close and reopen | `save_comment`, `save_project` | a 종료 or 재개 line and the project's state |
-| status update | `references/moments.md` §Status update | `save_status_update` | a dated briefing, where the host calls for one |
+| close and reopen | `references/moments.md` §Close and reopen | `references/moments.md` §Close and reopen | a 종료 or 재개 line and the project's state |
+| status update | `references/moments.md` §Status update | `references/moments.md` §Status update | a dated briefing, where the host calls for one |
 
 ## Output discipline
 
-- Every write moment drafts first and culls the draft before anything is
-  written. Where the adopting host's always-loaded surface grants standing
+- Every write moment, and each write of the close, reopen and status-update
+  procedures, drafts first and culls the draft before anything is written.
+  Where the adopting host's always-loaded surface grants standing
   authorization for that write — an approval given when the work was set up,
   or a class of writes the host lets proceed — the session applies the cull,
   writes, and reports what was written. Otherwise the draft is shown and

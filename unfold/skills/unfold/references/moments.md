@@ -13,18 +13,23 @@ sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision lines — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
 to newest. A decision line is a top-level comment (`parentId` null, no
-`quotedText`) opening with `결정`, with or without a parenthetical decider; a
+`quotedText`) that records a direction chosen — the `decide` template's line in
+whatever emphasis, or an earlier comment recording what was settled; a
 top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
 direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded. Issue bodies stay unread, with one exception:
-finding the issue that carries a chart reads descriptions (`list_issues` with
+finding the issue that carries a chart reads descriptions. `list_issues` (with
 `fields` including `description`, every page — scoped by `project`, or, for a
-project-less issue, by `query` on a chart section heading). The restriction is
-on charts: a body a write is about to change is read in that write's own step.
+project-less issue, by `query` on the chart's first heading, `Problem` or its
+translation where charts are written in another language) returns each
+description cut short, so it lists candidates, and each candidate whose opening
+shows a chart heading is read whole with `get_issue`. The restriction is on
+charts: a body a write is about to change is read in that write's own step.
 
-A description holds the chart when it carries the chart's sections, an empty
-one possibly omitted — for the project and an issue alike. The chart's owner
+A description holds the chart when it carries the chart's sections, under these
+names or their translation, an empty one possibly omitted — for the project and
+an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — an issue of the project, or the
 unit's project-less issue, whose chart is this unit's; where more than one
@@ -140,11 +145,10 @@ Write template for one axis:
 
 ## Close and reopen — the writes
 
-The writes for a close or reopen (SKILL.md §Core rule). Each goes out on
-confirmation, or directly where standing authorization covers it.
+The writes for a close or reopen (SKILL.md §Core rule).
 
-**Close.** A project whose description does not yet hold its chart (§Shared)
-does not close. Otherwise read the chart (§Shared) and the project's issues
+**Close.** Read the chart (§Shared), where the project has one, and the
+project's issues
 (`list_issues` with `project`, `includeArchived: true`, every page), then the
 종료 line:
 
@@ -179,8 +183,9 @@ there is none. Issues closed since are those whose `completedAt` or
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
 cutoff, they are what got settled, which the body reports. Immediately before
-the write, read the latest update again: whether a prior update exists is
-decided at that read (`get_project` does not return health). Then
+the write, read the latest update again: where it is newer than the one the
+cutoff came from, the body is redrafted from its `createdAt`; whether a prior
+update exists is decided at that read (`get_project` does not return health). Then
 `save_status_update` with `type: project`, `project`, `body` and `health` set
 to that update's value, unless the host's instructions give the value for this
 update; only where no prior update exists then is `health` omitted.

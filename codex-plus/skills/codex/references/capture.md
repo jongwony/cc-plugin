@@ -10,9 +10,9 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   shows `capture@openai-curated-remote` as `installed, enabled`; where it does not,
   report that and stop.
 - When the prompt asks for a capture, open it with the `@Capture` mention, e.g.
-  `@Capture Record a demo of what we just built` (the plugin's own default prompt). The
-  mention adds the plugin's skills to that turn's skill list; the same session's earlier
-  turn, without the mention, listed none.
+  `@Capture Record a demo of what we just built` (the plugin's default prompt with the
+  mention added). The mention adds the plugin's skills to that turn's skill list; the
+  same session's earlier turn, without the mention, listed none.
 - When the prompt refers to "what we just built", give that phrase a referent in the same
   codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
   step 6 says, or name the target's path or URL in the capture prompt.
@@ -26,13 +26,14 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - Recording commands: request `sandbox_permissions: "require_escalated"` for the
   browser-launch or recording command only, and report a declined escalation verbatim
   instead of working around it.
-- Web target: prefer the plugin's headless Chromium helper. It opens no window on the
-  screen and needs no macOS Screen Recording consent.
-- Native window or screen target: `cirro record` needs the escalation above and also
-  macOS Screen Recording consent for the app macOS names; the child does not request the
-  macOS consent prompt (`record --list --request-permission`) and reports
-  `permission_required` as it appears.
-- Output: keep the files local and copy the video and its adjacent JSON into the `-C`
+- Web target: prefer launching Chromium headless through Playwright and recording with
+  the plugin's Chromium helper. A headless launch opens no window on the screen and needs
+  no macOS Screen Recording consent.
+- Native window or screen target: `cirro record`, its source listing included, needs the
+  escalation above and also macOS Screen Recording consent for the app macOS names; the
+  child does not request the macOS consent prompt (`record --list --request-permission`)
+  and reports `permission_required` as it appears.
+- Output: keep the files local and copy the video and its adjacent JSON into its working
   directory. Leave out `share-demo-video` and any upload unless the task asks for one;
   attachment links can be reachable outside a private repository
   (https://help.openai.com/ko-kr/articles/20001731-capturing-screenshots-and-videos-in-codex).
@@ -58,13 +59,13 @@ codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ul
 1. Turn 1 built a one-page counter app (`app/index.html`). The skill list had no Capture
    skills.
 2. Turn 2 (`-S`), `@Capture Record a demo of what we just built`: the Capture skills
-   appeared in the skill list, and codex read them. Both Chromium helper launches died
-   with Mach port `Permission denied (1100)`, `cua.createBrowserTab` returned
+   appeared in the skill list, and codex read them. Both Chromium launches for the helper
+   died with Mach port `Permission denied (1100)`, `cua.createBrowserTab` returned
    `The browser access host is unavailable`, and no file was written.
 3. Turn 3 (`-S`), the same recording with `require_escalated` on the two record commands:
-   `auto_review` let both run, and the headless helper plus `cirro encode-capture` wrote
-   `tally-demo.webm`: VP9, 1280×714, 7.666 s, with the mid frame showing the count at 5.
-   `cirro encode-capture` first refused odd-height frames
+   `auto_review` let both run, and headless Chromium with the helper plus
+   `cirro encode-capture` wrote `tally-demo.webm`: VP9, 1280×714, 7.666 s, with the mid
+   frame showing the count at 5. `cirro encode-capture` first refused odd-height frames
    (`Capture dimensions must be positive and even; do not crop`); codex padded one row.
 
 The case did not exercise `-s read-only` (its `approval_policy=never` effect is read from

@@ -117,10 +117,11 @@ section, and it changes no direction.
    relocation write will carry, not just where it goes. Cull it under
    SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
-   §Shared (`save_issue` with `id`); the read immediately before the owner's
-   write checks it again and compares the Open questions section and the
-   decision lines with what the draft was built on, and where the chart has
-   moved or either has changed, the regrouping restarts from step 0. On
+   §Shared (`save_issue` with `id`); the read immediately before the first
+   write, a relocation included, and again before the owner's write, checks it
+   again and compares the Open questions section and the decision lines with
+   what the draft was built on, and where the chart has moved or either has
+   changed, the regrouping restarts from step 0. On
    confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's

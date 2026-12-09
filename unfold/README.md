@@ -4,14 +4,16 @@ unfold writes to a unit's chart in Linear at two moments. When the direction cha
 
 ## Lean model
 
-`lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule that unfold's charts follow. One promise is one Linear project. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
+`lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule for managing work in Linear: one promise is one Linear project. The skill as it ships still keeps a unit's chart on the root issue of its project; the model describes the rule, not the skill. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
 
 The theorems prove these properties:
 
 - A project closes only when it held at least one issue and holds none open.
 - A closed project reopens only when an issue that serves the same promise attaches.
 - A merge or deploy that reaches production runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
-- A verification closes Done only on its evidence. A cancel closes it Canceled only after choi refused a step it is gated by, and only on choi's recorded word.
+- A verification, a deploy or an implementation issue closes Canceled only through its own cancel event on choi's recorded word, and a verification closes Done only on its evidence.
+
+The cancel's guard also requires that choi refused a step the issue is gated by; runs pin that guard (`cancel_needs_refusal`, `unrelated_refusal_cannot_cancel`), but no general theorem states it.
 
 Negative controls show that each convention the rule replaces breaks one of these properties.
 

@@ -9,7 +9,7 @@ Source of the rule: Delphi-converged draft, brief 8 (facilitating sessions 0671f
 Actors: choi · session (a Claude session or Stint) · git (Linear's Git automation on merge) · aiward · morningBrief.
 Parameters (Linear team settings, not judgments): parentAutoClose, subIssueAutoClose.
 Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced, choiWord (choi's recorded word to cancel a withdrawn issue).
-Scope: personal workspace. Work team FD: planned separately (ROO-425).
+Scope: personal workspace. The work team's application is planned separately (ROO-425).
 
 ## Pace layering, two scales
 
@@ -38,14 +38,15 @@ Issue kinds: implementation · verification (post-merge, blockedBy an implementa
 | P9 | Active | cancelGated | session, on choi's recorded word | choi's recorded word to cancel exists, and the issue is open and withdrawn: an implementation or deploy step whose latest go-ahead is closed Canceled; a deploy whose implementation issue is closed Canceled; a verification whose blocker (an implementation or deploy issue) is closed Canceled (the cancel cascades) | Active; the issue closes Canceled |
 
 Rules carried by the table:
-- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open. A question naming choi that blocks a named step is filed as a decision issue, never left as a chart question.
+- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open. A question naming choi that blocks a named step is filed as a decision issue, never left as a chart question. A decision issue holds the project open; whether it also gates its step is the session's, not modelled (only go-aheads gate a step).
 - choi closes a go-ahead Done for approval and Canceled for refusal. A Canceled go-ahead is closed; the step it gated, and the issues gated on that step, stay open until choi re-asks (a new go-ahead issue) or the session cancels them on his word (P9). Meanwhile S7 sends them to the morning brief.
 - The go-ahead gate of a step (P7 rule, merge or deploy alike): the go-ahead keys on the step that reaches production — the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys — and the latest go-ahead filed for the step decides it. Open blocks; closed Done by choi admits; Canceled blocks whatever prodEffect the step is judged to have. With no go-ahead for the step, its prodEffect must be none. A re-ask after a refusal is a new go-ahead issue (issues never reopen).
 - A gated issue withdrawn by a refusal closes Canceled (P9); Canceled is the step's withdrawal, Done its completion. A Canceled blocker withdraws what it blocks rather than leaving it Blocked forever.
 - Where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue: a verification closes only on its evidence, and evidence of a production change cannot exist before the deploy.
 - An index a kind carries names an issue of the right kind: a verification's blocker is an implementation or deploy issue, a deploy follows an implementation issue, a go-ahead names an implementation or deploy step. Opening (P1) and attaching (P2, P5) an issue check none of this. The model gives a verification one blocker; I2's "all blockedBy" reads that one.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
-- Open: a go-ahead no step waits on — one a newer go-ahead for the same step superseded, or one filed for a step already closed — holds the project Active, and no signal (S2, S6, S7) reaches choi. How it closes is not settled.
+- Open: a go-ahead no step waits on — one a newer go-ahead for the same step superseded, or one filed for a step already closed — holds the project Active, and neither S6 nor S7 flags it (S2 depends on the session's judgment that a step waits on it). How it closes is not settled.
+- Open: choi refuses a deploy step's go-ahead before its implementation issue merges. The deploy and its verification can be cancelled (P9), but the implementation issue is not withdrawn by the deploy's refusal, so it holds the project Active with no signal. Whether the deploy's refusal withdraws its unmerged implementation is not settled.
 - P4's close check runs in the same pass as the close; that timing is the session's obligation, not a transition's. A check the session misses leaves the project for S6.
 - Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the last implementation issue merged was the project's last open issue and the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
 
@@ -69,7 +70,7 @@ The verification sibling is never a sub-issue. A verification closes Done only o
 | S3 | verification sibling not Closed, all blockers Done, and no live session working it (judged by live sessions, not by status Held/Unblocked) | morningBrief ("push forward") |
 | S4 | chart open question naming choi as decider, still unsettled after later decision comments, blocking no named step | morningBrief ("push forward") |
 | S6 | project Active with ≥1 issue and none open (the close was missed off-session: choi closed the last act's issue, an issue moved or was canceled, a session ended) | morningBrief ("closable project") |
-| S7 | a go-ahead for a step closed Canceled and an issue it gates still open (the step, or an issue the cancel would cascade to) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled. Open: once some gated issues are cancelled, whether a re-ask ends S7 is not settled; until it is, the model keeps S7 on the morning brief while a withdrawn issue stays open |
+| S7 | the latest go-ahead for a step closed Canceled, and an issue gated on that step still open (the step, a deploy after it, or a verification blocked by either) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled. A re-ask ends S7 even after some gated issues were cancelled; a verification left open then, withdrawn by its cancelled blocker, can still be cancelled (P9) but has no signal (open, with the go-ahead gap in the M1 rules) |
 | S5 | anything else | silent |
 
 Closing needs no act of choi. A blocking question naming choi reaches S2 by being filed as a decision issue (M1 rules); left unfiled it would fall to S5.

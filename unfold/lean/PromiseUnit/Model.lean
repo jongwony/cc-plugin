@@ -7,13 +7,10 @@ What this file is. A model: every `def` below is a reading of `transitions.md` (
 P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
 conventions the rule replaces are `Config` parameters; the judgments `transitions.md` lists are
 inputs carried on events or on the M3 items observed (blocksNextStep sits on the `question` item
-and `fileQuestion` as `blocksNamedStep`), opaque to the model. What the model assumes and
-what it leaves to the session are the M1 rules of `transitions.md`: the kind-index assumption
-(neither `firstIssue` nor `attachIssue` checks an index a kind carries), the single-blocker
-abstraction (a verification names one blocker), the deploy-blocker rule, and P4's same-pass
-timing (`closeCheck` may come later or not at all; S6 catches a missed one). P6 is outside this
-single-project model. An issue's identity is its list index. What Linear and sessions actually do
-is outside it.
+and `fileQuestion` as `blocksNamedStep`), opaque to the model. What the model assumes, and what
+it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`.
+P6 is outside this single-project model. An issue's identity is its list index. What Linear and
+sessions actually do is outside it.
 -/
 namespace PromiseUnit
 
@@ -277,23 +274,6 @@ theorem idx_append {l : List Issue} {a : Issue} {P : Nat → Issue → Prop}
       rw [hk] at hj
       simp at hj
 
-/-- A closed issue keeps its index when another (open) issue is written. -/
-theorem closed_kept_by_set {l : List Issue} {i k : Nat} {x0 a y : Issue}
-    (hi : l[i]? = some x0) (ho : x0.isOpen = true) (hk : l[k]? = some y)
-    (hy : y.isOpen = false) : (l.set i a)[k]? = some y := by
-  have hne : i ≠ k := by
-    intro hik; subst hik; rw [hi] at hk; cases hk; rw [ho] at hy; cases hy
-  rw [List.getElem?_set_ne hne]; exact hk
-
-/-- An issue keeps its index when another is appended. -/
-theorem kept_by_append {l : List Issue} {k : Nat} {a y : Issue} (hk : l[k]? = some y) :
-    (l ++ [a])[k]? = some y := by
-  have hlt : k < l.length := by
-    rcases Nat.lt_or_ge k l.length with h | h
-    · exact h
-    · rw [List.getElem?_eq_none_iff.mpr h] at hk; cases hk
-  rw [List.getElem?_append_left hlt]; exact hk
-
 theorem latestGoAheadIdx_spec {l : List Issue} {j k : Nat} (h : latestGoAheadIdx l j = some k) :
     ∃ y, l[k]? = some y ∧ y.kind = .goAhead j := by
   have hm := List.mem_of_getLast? h
@@ -338,7 +318,8 @@ theorem closing_step (c : Config) (hc : c.compliant) (p p' : Proj) (e : Ev)
   obtain ⟨h1, h2, _, h4⟩ := hc
   cases e <;> simp only [next] at hs <;> step_cases <;> simp_all [List.all_eq_true]
 
-/-- P1 makes P4's "held ≥1 issue" guard redundant: an active compliant project is never empty. -/
+/-- P1 overlaps P4's "held ≥1 issue" guard, and both are kept (M1 rules): an active compliant
+    project is never empty. -/
 theorem active_nonempty (c : Config) (hc : c.compliant) {p : Proj} {h : List Ev}
     (hr : Reach c p h) (ha : p.st = .active) : p.issues ≠ [] :=
   (closed_invariant c hc hr).1 ha
@@ -725,8 +706,8 @@ inductive VEv
 
 def vnext (c : Config) (s : Pair) : VEv → Option Pair
   | .blockersDone =>
-      if s.blockersDone = false ∧ s.v ≠ .closed then
-        some { s with blockersDone := true, v := if s.v = .blocked then .unblocked else s.v }
+      if s.blockersDone = false ∧ s.v = .blocked then
+        some { s with blockersDone := true, v := .unblocked }
       else none
   | .take => if s.v = .unblocked then some { s with v := .held } else none
   | .release => if s.v = .held then some { s with v := .unblocked } else none
@@ -754,12 +735,7 @@ theorem verif_closes_on_evidence (c : Config) (hc : c.verifAsSubIssue = false) :
     | blockersDone =>
       simp only [vnext] at hs; split at hs
       · cases hs
-        refine ⟨fun _ => rfl, fun hcl => ?_⟩
-        by_cases hb : s.v = .blocked
-        · simp [hb] at hcl
-        · simp [hb] at hcl
-          obtain ⟨e1, e2⟩ := ih2 hcl
-          exact ⟨e1, List.mem_append_left _ e2⟩
+        exact ⟨fun _ => rfl, fun hcl => by simp at hcl⟩
       · simp at hs
     | take =>
       simp only [vnext] at hs; split at hs
@@ -793,7 +769,7 @@ inductive Item
   | verification (v : VState) (blockersDone liveSessionWorking : Bool) -- S3
   | question (namesChoi settled blocksNamedStep : Bool)               -- S4
   | project (active heldAny anyOpen : Bool)                            -- S6
-  | refusal (active withdrawnOpen : Bool)                              -- S7
+  | refusal (active refusedOpen : Bool)                                -- S7
   deriving DecidableEq, Repr
 
 /-- Where one observation goes. `route` classifies a single observation; S2's "once per state
@@ -864,8 +840,8 @@ theorem open_choi_act_issue_pushes (p : Proj) (i : Nat) {x : Issue} (hx : p.issu
     route (choiActItem p i true true) = .push := by
   simp [choiActItem, hx, ho, hk, route]
 
-/-- Filing a blocking question in M1 (`attachIssue .decision`) holds the project open — the close
-    check cannot fire while the decision is open — and the filed issue pushes (S2). -/
+/-- Filing a blocking question in M1 (`attachIssue .decision`): in the state just after the
+    decision attaches, the close check cannot fire, and the filed issue pushes (S2). -/
 theorem filed_decision_holds_open (c : Config) {p p' : Proj}
     (hs : next c p (.attachIssue .decision true) = some p') :
     next c p' .closeCheck = none ∧ route (choiActItem p' p.issues.length true true) = .push := by
@@ -929,15 +905,32 @@ theorem closable_flagged_by_s6 (c : Config) (hc : c.compliant) (p : Proj)
     simp [projectItem, route, ha, hany, hn']
   · simp at h
 
-/-- Some open issue of the project is withdrawn by a refusal (P9 could cancel it now). -/
-def withdrawnOpen (p : Proj) : Bool :=
-  (List.range p.issues.length).any fun k =>
-    match p.issues[k]? with
-    | some y => y.isOpen && withdrawn p.issues k y.kind
+/-- The issue at index `j` is gated on step `s`: `s` itself, a deploy after `s`, a verification
+    blocked by `s`, or a verification blocked by a deploy after `s`. -/
+def gatedOn (l : List Issue) (s j : Nat) : Bool :=
+  j == s ||
+    match l[j]? with
+    | some y =>
+      match y.kind with
+      | .deploy a => a == s
+      | .verif b =>
+        b == s ||
+          match l[b]? with
+          | some d => d.kind == .deploy s
+          | none => false
+      | _ => false
     | none => false
 
+/-- S7: some step is refused (`refused`: its latest go-ahead closed Canceled by choi) while an
+    issue gated on it is open. A re-ask files a newer go-ahead, so the step is no longer refused. -/
+def refusedOpen (p : Proj) : Bool :=
+  (List.range p.issues.length).any fun s =>
+    refused p.issues s &&
+      (List.range p.issues.length).any fun j =>
+        gatedOn p.issues s j && (p.issues[j]?.any (·.isOpen))
+
 /-- The S7 item a project yields. -/
-def refusalItem (p : Proj) : Item := .refusal (p.st == .active) (withdrawnOpen p)
+def refusalItem (p : Proj) : Item := .refusal (p.st == .active) (refusedOpen p)
 
 /-! ## 4. Runs and non-vacuity -/
 
@@ -1002,10 +995,14 @@ theorem happy_path_reopens :
     exists_reach_of_run ruleConfig (happy.take 8) Proj.st .active (by decide)
   exact ⟨p, hr, hp⟩
 
-/-- Without choi's go-ahead the production merge cannot occur. -/
+/-- With the step's go-ahead filed and still open, the production merge cannot occur. -/
 theorem prod_merge_blocked_without_go_ahead :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .mergeImpl 0 .prod]
       = none := by decide
+
+/-- With no go-ahead filed for the step, the production merge cannot occur. -/
+theorem prod_merge_blocked_with_no_go_ahead :
+    run ruleConfig [.firstIssue .impl true, .mergeImpl 0 .prod] = none := by decide
 
 /-- S6 is reachable: the state just before the session's `closeCheck` is flagged. -/
 theorem s6_reachable :
@@ -1125,21 +1122,25 @@ theorem verification_waits_for_done_blocker :
     run ruleConfig (refusedRun ++ [.cancelGated 0 true, .closeOnEvidence 1 true]) = none := by
   decide
 
-/-- S7: a re-ask (a new open go-ahead for the refused step) silences S7 while none of the step's
-    gated issues is cancelled. -/
+/-- S7: a re-ask (a new open go-ahead for the refused step) silences S7. -/
 theorem reask_silences_s7 :
     ∃ p, Reach ruleConfig p (refusedRun ++ [.attachIssue (.goAhead 0) true]) ∧
       route (refusalItem p) = .silent :=
   exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .silent (by decide)
 
-/-- S7, the reading the model takes while the question stays open (S7 row): after the refused
-    implementation is cancelled, a re-ask leaves S7 on the morning brief, because the open
-    verification is still withdrawn by its cancelled blocker. -/
-theorem reask_after_partial_cancel_keeps_s7 :
-    ∃ p, Reach ruleConfig p
+/-- S7 and P9 read different things: after the refused implementation is cancelled, a re-ask
+    silences S7 (the step is no longer refused), while the open verification stays withdrawn by
+    its cancelled blocker and P9 can still cancel it. That leftover verification has no signal
+    (S7 row, open). -/
+theorem reask_after_partial_cancel_silences_s7 :
+    (∃ p, Reach ruleConfig p
       (refusedRun ++ [.cancelGated 0 true, .attachIssue (.goAhead 0) true]) ∧
-      route (refusalItem p) = .morningBrief :=
-  exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide)
+      route (refusalItem p) = .silent) ∧
+    run ruleConfig
+      (refusedRun ++ [.cancelGated 0 true, .attachIssue (.goAhead 0) true, .cancelGated 1 true])
+      ≠ none :=
+  ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .silent (by decide),
+   by decide⟩
 
 /-- An open go-ahead that no step waits on: one a newer go-ahead for the same step superseded
     (`supersededGoAhead`), or one filed for a step already merged (`lateGoAhead`). -/
@@ -1151,7 +1152,8 @@ def lateGoAhead : List Ev :=
   [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.goAhead 0) true]
 
 /-- The open gap the M1 rules record: either open go-ahead holds the project Active, the close
-    check cannot fire, and neither S6 nor S7 flags it. -/
+    check cannot fire, and neither S6 nor S7 flags it. S2 is not proved silent: it reads the
+    session's judgments (`namesWaitingStep`, `stillPending`), which the model does not compute. -/
 theorem orphan_go_ahead_holds_project_silently :
     (∃ p, Reach ruleConfig p supersededGoAhead ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧

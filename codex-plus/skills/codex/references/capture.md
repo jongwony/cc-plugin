@@ -44,8 +44,8 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - When an installed Google Chrome launch the child ran without an escalation request dies
   with `kill EPERM` and SIGABRT, resume asking for the escalation above on that command.
 - When `cua.createBrowserTab` returns `The browser access host is unavailable`, record
-  through the Chromium helper instead where the target's state can be rebuilt from its
-  path or URL, and otherwise report that the browser host was unavailable.
+  the local page file through the Chromium helper instead, as the Local page file bullet
+  says.
 
 ## Case — 2026-12-09
 

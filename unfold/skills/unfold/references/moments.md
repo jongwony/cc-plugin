@@ -111,8 +111,9 @@ section, and it changes no direction.
    not an axis.
 2. **Every axis names what it absorbed and who settles it.** Under each axis,
    list the original items it took. The absorbed list is written to the
-   chart, not just shown in the draft. Who settles the axis — a person or a
-   team — is carried over from what the absorbed items and the chart record;
+   chart, not just shown in the draft. Who settles the axis — a person, a
+   team or the session — is carried over from what the absorbed items and the
+   chart record;
    where they name no one, or name different holders, it is asked before
    drafting, as `decide` asks an unfilled slot.
 3. **Classify every item that is not an axis by *why* it is not, and give
@@ -159,7 +160,7 @@ Write template for one axis:
 
 > **축 N — <the question this axis decides>**
 > 흡수: <original item>; <original item>; <original item>
-> 정하는 쪽: <the person or team who settles this axis>
+> 정하는 쪽: <who settles this axis — a person, a team or the session, as the chart names>
 > 값: <projection written as a value of this axis>
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>

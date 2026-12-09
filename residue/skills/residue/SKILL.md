@@ -17,8 +17,9 @@ agrees.
 
 - **Epharmoge** (`/contextualize`) — called in step 1; the epistemic-protocols
   `epharmoge` plugin must be installed.
-- **unfold** (this marketplace) and a Linear MCP — step 4's chart proposals are
-  written through them; without them the run ends at the proposal.
+- **unfold** (this marketplace) and a Linear MCP — step 0 reads the chart
+  through them and step 4's chart proposals are written through them; without
+  them the run ends at the proposal.
 
 ## Procedure
 
@@ -38,10 +39,11 @@ settled, a finding the request did not ask for — and where each one goes.
    - The session's record. Where the conversation was compacted or resumed, the
      summary names items without their turns: read the transcript it points to
      for those turns.
-   - The unit's chart, where the session has one — the root issue of the
-     unit's Linear project: its Open questions section, its decision comments,
-     and its status, as they are now. A session with no chart skips this and
-     says so.
+   - The unit's chart, where the session has one — from the issue the work
+     implements to its Linear project, whose description and decision
+     comments are the chart, resolved through `unfold`'s project resolution:
+     its Open questions section, its decision comments, and its status, as
+     they are now. A session with no chart skips this and says so.
 1. **Pull out everything this session opened or took on and has not closed**,
    unfiltered, in three kinds:
    - **Owed** — an act the session said it would take, or was given, and has
@@ -68,7 +70,7 @@ settled, a finding the request did not ask for — and where each one goes.
    - **Stays in the session** — with the next act named.
    - **Proposed for the chart** — a settled direction through `/unfold decide`,
      the open set through `/unfold group`, once the user agrees to the move. A
-     chart whose status is Done or Canceled is closed and takes no write: read
+     chart in a completed or canceled status is closed and takes no write: read
      the status immediately before proposing, say the unit is closed, and leave
      the destination to the user.
    - **Needs the user's decision** — whether it leaves the session is itself

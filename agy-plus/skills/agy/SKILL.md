@@ -49,12 +49,12 @@ When the delegated task is image generation:
      3. `usage`, `denied_actions`, and warning details if any occurred.
    - **Single model**: one subagent call.
    - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
-5. **Record each returned `SESSION_ID`** against its purpose, model, and `-C` directory. This `{purpose → SESSION_ID}` map is the only resume handle.
+5. **Record each returned `SESSION_ID`** against its purpose and the options its latest turn ran with — `-m`, `-r`, `-M`, `-s`, `-C` — marking those it omitted. This record is the only resume handle.
 6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a step 4 subagent running:
-   `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> [-m <SAME_MODEL>] [-C <SAME_DIR>] <scratchpad>/agy_prompt_<suffix>.txt`
+   `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> <RECORDED_OPTIONS> <scratchpad>/agy_prompt_<suffix>.txt`, with the options step 5 recorded for that `SESSION_ID`, omitting those it marks omitted.
    - Resume is always by explicit `SESSION_ID` (`--conversation`), never `--continue`, so parallel sessions never race.
-   - **Model on resume**: pass the `-m` recorded for that `SESSION_ID` in step 5 again — `agy` does not keep a session's model, and a resume without `-m` runs on `agy`'s configured default. Where the first run omitted `-m`, omit it again. Pass a different `-m` only if the caller asks to switch models mid-session.
-   - **Working directory on resume**: pass `-C <SAME_DIR>` again so relative file pointers in the conversation still resolve against the same tree.
+   - **Model on resume**: `agy` does not keep a session's model, and a resume without `-m` runs on `agy`'s configured default. Pass a different `-m` only if the caller asks to switch models mid-session.
+   - **Working directory on resume**: the recorded `-C` keeps relative file pointers in the conversation resolving against the same tree.
 7. **Summarize each outcome** to the user; for parallel work, surface which `SESSION_ID` maps to which model/branch. Inform the user: "Resume anytime with 'agy resume'."
 
 ### Quick Reference
@@ -63,7 +63,7 @@ Each command below runs **inside a step 4 subagent**, which returns what step 4'
 Base patterns:
 - Default (`auto` mode, JSON output) — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt`
 - Explicit model & effort — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -m <FAMILY> -r <EFFORT> -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt` (e.g., `-m gemini-4-neon -r xhigh`)
-- Resume a session — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> [-m <SAME_MODEL>] -C <SAME_DIR> <scratchpad>/agy_prompt_<suffix>.txt`
+- Resume a session — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> <RECORDED_OPTIONS> <scratchpad>/agy_prompt_<suffix>.txt`, with the options step 5 recorded for that id (step 6)
 
 Modifiers (added to any base pattern):
 - Terminal sandbox inside `agy` — `-s`

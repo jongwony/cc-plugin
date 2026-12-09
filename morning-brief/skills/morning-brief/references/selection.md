@@ -37,6 +37,8 @@ Two more kinds go to push forward as promise items, in an area this section appl
 1. **A closable project** — a project gathered for its promise, in a status other than completed or canceled, that keeps its chart in its description, has held at least one issue and holds no open issue. Framed as the close as its next step, made by whoever the area's instructions assign it to. Where the area's instructions hold its closing scope open for a decision not yet made, none within the scope held open.
 2. **A closed project still holding an issue** — a project gathered for its promise, in a completed or canceled status, found holding an open issue. Framed as the user's review of that close, with the issue: the close may have been the user's own act.
 
+Where the user's instructions make the brief the way into an area's promise projects, one more kind goes to that area's push forward as a promise item: **a promise project's line**, for each project gathered for its promise whose promise is the user's and whose status is other than completed or canceled. The line quotes the TL;DR its latest status update opens with, or that update's first sentence where it opens with none, attributed to the update with its time; it links the project's overview page. Framed as where the promise stands. The area's other push-forward items of that project directly follow its line.
+
 An item with a condition unreached — session records the host does not offer — is not placed; the closing names it with the missing condition.
 
 ## Shape

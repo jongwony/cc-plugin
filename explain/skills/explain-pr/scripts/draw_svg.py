@@ -16,13 +16,16 @@ changed field (kind, label, data.<key>) as before -> after, context = grey. A
 modified relationship whose ends moved also draws its before edge dashed red,
 and its changed fields go on its label. A label written as `name : meaning`
 draws the name in monospace (extracted) and the meaning in lighter italic text
-(the explainer's reading).
+(the explainer's reading), on boxes, edge labels and label rows alike.
 
 Exit: 0 wrote OUT.svg (or printed --help); 1 the input could not be drawn or
-OUT.svg could not be written (not a comparison; no changes in it; or changes
-outside the drawn domain — a declared, split or merge correspondence, or
-volatile variation — each named on stderr); 2 refused before reading (bad
-arguments, missing input, OUT.svg already exists or its directory does not).
+OUT.svg could not be written, stderr naming the cause and the step to revisit:
+not a comparison (the compare output file); no changes in it (the revisions, or
+a structure the change leaves as it was, which gets no figure); changes outside
+the drawn domain — a declared, split or merge correspondence, or volatile
+variation, each named (the extractor); a write failure (the output path); 2
+refused before reading (bad arguments, missing input, OUT.svg already exists or
+its directory does not).
 """
 
 import argparse
@@ -95,8 +98,75 @@ def wrap(text, width, mono=False):
     return lines or [""]
 
 
+MONO = "ui-monospace, Menlo, monospace"
+
+
+def label_segs(label):
+    """A `name : meaning` label as styled runs: the name monospace, the meaning light italic."""
+    name, _, meaning = str(label).partition(" : ")
+    return ([(name, "mono")] if name else []) + ([(meaning, "italic")] if meaning else [])
+
+
+def wrap_segs(segs, width):
+    """Wrap styled runs [(text, style)] into lines of runs, breaking as wrap() does."""
+    lines, cur, w = [], [], 0.0
+
+    def push(text, style):
+        # A space between two runs ends the earlier run as a no-break space:
+        # renderers drop a plain space at a tspan's edge.
+        nonlocal w
+        w += tw(text, style == "mono")
+        if cur and cur[-1][1] == style:
+            cur[-1] = (cur[-1][0] + text, style)
+            return
+        if cur and text.startswith(" "):
+            cur[-1] = (cur[-1][0] + " ", cur[-1][1])
+            text = text[1:]
+        cur.append((text, style))
+
+    for text, style in segs:
+        mono = style == "mono"
+        for word in str(text).replace("\n", " ").split(" "):
+            if not word:
+                continue
+            sep = " " if cur else ""
+            if w + tw(sep + word, mono) <= width:
+                push(sep + word, style)
+                continue
+            if cur:
+                lines.append(cur)
+                cur, w = [], 0.0
+            if tw(word, mono) <= width:
+                push(word, style)
+                continue
+            for c in word:                  # a token wider than a line: hard-break it
+                if cur and w + cw(c, mono) > width:
+                    lines.append(cur)
+                    cur, w = [], 0.0
+                push(c, style)
+    if cur:
+        lines.append(cur)
+    return lines or [[("", "plain")]]
+
+
+def seg_w(line):
+    return sum(tw(text, style == "mono") for text, style in line)
+
+
 def esc(s):
     return html.escape(str(s), quote=True)
+
+
+def tspans(line):
+    """One line of styled runs as SVG tspans: monospace names, light italic meanings."""
+    out, gap = [], False
+    for text, style in line:
+        attr = (f' font-family="{MONO}"' if style == "mono"
+                else ' font-style="italic" fill-opacity="0.8"' if style == "italic" else "")
+        attr += ' dx="0.3em"' if gap else ""        # the space between runs, which renderers drop as text
+        gap = text.endswith(" ")
+        out.append(f'<tspan{attr}>{esc(text.rstrip(chr(0xa0)))}</tspan>')
+    return "".join(out)
 
 
 def fmt(v):
@@ -150,7 +220,7 @@ def main():
         RB = {r["id"]: r for r in before.get("relationships", [])}
         RA = {r["id"]: r for r in after.get("relationships", [])}
     except (OSError, ValueError, KeyError, TypeError) as e:
-        print(f"not a projections comparison: {e}", file=sys.stderr)
+        print(f"not a projections comparison ({e}): revisit the compare step's --json --output file", file=sys.stderr)
         return 1
 
     # Only exact-ID changes are drawn. A change that pairs different IDs, or that
@@ -173,8 +243,8 @@ def main():
         (ent_items if coll == "entities" else rel_items).append((ch["id"], status))
         covered[coll].add(ch["id"])
     if refused:
-        print("changes outside the drawn domain (the extractor is to emit no previousIds and no "
-              "volatile declarations):\n  " + "\n  ".join(refused), file=sys.stderr)
+        print("changes outside the drawn domain: revisit the extractor, which is to emit no previousIds "
+              "and no volatile declarations:\n  " + "\n  ".join(refused), file=sys.stderr)
         return 1
 
     nodes = {}
@@ -191,19 +261,27 @@ def main():
     undrawn = set()
 
     def head_lines(r, st, kind_changed=False):
-        """The pill's opening lines: kind and the label's name, then its meaning in italic."""
+        """The pill's opening lines, wrapped: kind and the label's name (monospace), then,
+        on a changed edge, its meaning (light italic)."""
         name, _, meaning = (r.get("label") or "").partition(" : ")
-        first = " · ".join(s for s in ((r.get("kind", "") if not kind_changed else ""), name) if s)
-        lines = [first] if first else []
+        kind = r.get("kind", "") if not kind_changed else ""
+        segs = [(kind, "plain")] if kind else []
+        if name:
+            segs += ([("·", "plain")] if segs else []) + [(name, "mono")]
+        lines = wrap_segs(segs, 260) if segs else []
         if meaning and st != "context":
-            lines += [(ln, "meaning") for ln in wrap(meaning, 260)]
+            lines += wrap_segs([(meaning, "italic")], 260)
         return lines
+
+    def side(label, v):
+        return [("—", "plain")] if v is None else label_segs(v) if label else [(fmt(v), "plain")]
 
     def edge_lines(r, st, diffs):
         lines = head_lines(r, st, any(k == "kind" for k, _, _ in diffs))
         for k, old, new in diffs:
-            lines += wrap(f"{k}: {'—' if old is None else fmt(old)} → {'—' if new is None else fmt(new)}", 260)
-        return lines or [""]
+            lab = k == "label"
+            lines += wrap_segs([(f"{k}:", "plain")] + side(lab, old) + [("→", "plain")] + side(lab, new), 260)
+        return lines or [[("", "plain")]]
 
     for key, st in rel_items:
         r = (RA if st != "removed" else RB).get(key)
@@ -216,7 +294,7 @@ def main():
             diffs = [(k, rb[k], r[k]) for k in ("from", "to") if rb[k] != r[k]] + field_diff(rb, r)
             if (rb["from"], rb["to"]) != (r["from"], r["to"]):
                 edges[("before", key)] = {"from": rb["from"], "to": rb["to"], "kind": rb.get("kind", ""),
-                                          "state": "removed", "lines": head_lines(rb, "removed") or [""]}
+                                          "state": "removed", "lines": head_lines(rb, "removed") or [[("", "plain")]]}
         edges[key] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""), "state": st,
                       "lines": edge_lines(r, st, diffs)}
     for i, e in list(edges.items()):
@@ -229,10 +307,11 @@ def main():
     for i, r in RA.items():
         if i not in covered["relationships"] and r["from"] in nodes and r["to"] in nodes:
             edges[i] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""),
-                        "state": "context", "lines": head_lines(r, "context") or [""]}
+                        "state": "context", "lines": head_lines(r, "context") or [[("", "plain")]]}
     if not nodes:
-        print("no changed items to draw: the comparison is empty (the revision range, or a structure "
-              "the change leaves as it was) or names no item its extractions hold", file=sys.stderr)
+        print("no changed items to draw: the comparison is empty or names no item its extractions hold; "
+              "revisit the revisions, or the structure: one the change leaves as it was has no figure",
+              file=sys.stderr)
         return 1
     shown_e = covered["entities"] | set(nodes)
     shown_r = covered["relationships"] | {i for i, e in edges.items() if e["state"] == "context"}
@@ -242,7 +321,7 @@ def main():
     rows_of = {}
     for u, st in nodes.items():
         e = (EB if st == "removed" else EA).get(u) or ent(u)
-        name, _, meaning = e.get("label", u).partition(" : ")
+        name, _, meaning = (e.get("label") or u).partition(" : ")
         rows = [("kind", e.get("kind", ""))]
         rows += [("name", ln) for ln in wrap(name, W - 2 * PAD, mono=True)]
         rows += [("meaning", ln) for ln in wrap(meaning, W - 2 * PAD)] if meaning else []
@@ -250,19 +329,17 @@ def main():
             diffs = field_diff(EB[u], e) if u in EB else []
             for k, old, new in diffs:
                 rows.append(("key", k))
-                if old is not None:
-                    rows += [("old", ln) for ln in wrap(fmt(old), W - 2 * PAD - 12)]
-                if new is not None:
-                    nl = wrap(fmt(new), W - 2 * PAD - 12)
-                    rows += [("new", nl[0])] + [("new+", ln) for ln in nl[1:]]
+                for tag, v in (("old", old), ("new", new)):
+                    if v is None:
+                        continue
+                    segs = label_segs(v) if k == "label" else [(fmt(v), "plain")]
+                    vl = wrap_segs(segs, W - 2 * PAD - 12)
+                    rows += [(tag, vl[0])] + [(tag if tag == "old" else "new+", ln) for ln in vl[1:]]
         rows.append(("badge", t[st]))
         rows_of[u] = (rows, PAD + len(rows) * LINE + PAD // 2)
 
-    def text_of(line):
-        return line[0] if isinstance(line, tuple) else line
-
     def label_w(lines):
-        return max(tw(text_of(s)) for s in lines) + 10
+        return max(seg_w(s) for s in lines) + 10
 
     # Layers: longest path over the drawn edges, cycles broken by DFS order.
     loops = [i for i, e in edges.items() if e["from"] == e["to"]]
@@ -393,16 +470,9 @@ def main():
         edge_x = lane[i] + 6 + label_w(edges[i]["lines"]) + 12
         width = max(width, edge_x + MARGIN)
 
-    svg_head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
-                f'width="{width:.0f}" height="{height:.0f}" style="max-width:100%;height:auto" '
-                f'font-family="Inter, -apple-system, \'Apple SD Gothic Neo\', sans-serif">',
-                '<defs>']
-    for st, (_, stroke) in COLORS.items():
-        svg_head.append(f'<marker id="arr-{st}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
-                        f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{stroke}"/></marker>')
-    svg_head.append('</defs>')
-    svg_head.append('<rect width="100%" height="100%" fill="#fbfaf7"/>')
-    svg = svg_head
+    # Every edge label counts toward the picture's size, so none is cut off.
+    width = max(width, max((label_w(e["lines"]) for e in edges.values()), default=0) + 2 * MARGIN)
+    svg = []
 
     lx, ly = MARGIN, MARGIN
     if title:
@@ -528,9 +598,10 @@ def main():
         placed.append(r)
         for n, s in enumerate(lines):
             ry = r[1] + 18 * n
-            style = ' font-style="italic" fill-opacity="0.8"' if isinstance(s, tuple) else ""
             svg.append(f'<rect x="{r[0]:.1f}" y="{ry:.1f}" width="{lw:.1f}" height="16" rx="8" fill="#fbfaf7" stroke="{stroke}" stroke-width="0.8"/>')
-            svg.append(f'<text x="{r[0] + lw / 2:.1f}" y="{ry + 12:.1f}" font-size="11" text-anchor="middle" fill="{stroke}"{style}>{esc(text_of(s))}</text>')
+            svg.append(f'<text x="{r[0] + lw / 2:.1f}" y="{ry + 12:.1f}" font-size="11" text-anchor="middle" fill="{stroke}">{tspans(s)}</text>')
+    width = max([width] + [x + w + MARGIN for x, _, w, _ in placed])
+    height = max([height] + [y + h + MARGIN for _, y, _, h in placed])
 
     # Boxes.
     for u, st in nodes.items():
@@ -550,12 +621,12 @@ def main():
             elif kind == "key":
                 svg.append(f'<text x="{x + PAD:.1f}" y="{cy:.1f}" font-size="11" font-weight="600" fill="#5b4a1c">{esc(txt)}</text>')
             elif kind == "old":
-                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#c62828" text-decoration="line-through">{esc(txt)}</text>')
+                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#c62828" text-decoration="line-through">{tspans(txt)}</text>')
             elif kind == "new":
                 svg.append(f'<text x="{x + PAD:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">→ </text>'
-                           f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">{esc(txt)}</text>')
+                           f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">{tspans(txt)}</text>')
             elif kind == "new+":
-                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">{esc(txt)}</text>')
+                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">{tspans(txt)}</text>')
             elif kind == "badge":
                 svg.append(f'<text x="{x + W - PAD:.1f}" y="{cy:.1f}" font-size="11" font-weight="600" text-anchor="end" fill="{stroke}">{esc(txt)}</text>')
             cy += LINE
@@ -563,12 +634,19 @@ def main():
     notes += [t["undrawn"].format(n=len(undrawn))] if undrawn else []
     for n, s in enumerate(reversed(notes)):
         svg.append(f'<text x="{width - MARGIN:.0f}" y="{height - 14 - 16 * n:.0f}" font-size="12" text-anchor="end" fill="#6b7680">{esc(s)}</text>')
-    svg.append("</svg>")
+    head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
+            f'width="{width:.0f}" height="{height:.0f}" style="max-width:100%;height:auto" '
+            f'font-family="Inter, -apple-system, \'Apple SD Gothic Neo\', sans-serif">', '<defs>']
+    for st, (_, stroke) in COLORS.items():
+        head.append(f'<marker id="arr-{st}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+                    f'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{stroke}"/></marker>')
+    head += ['</defs>', '<rect width="100%" height="100%" fill="#fbfaf7"/>']
+    svg = head + svg + ["</svg>"]
     try:
         with open(a.out, "x", encoding="utf-8") as f:
             f.write("\n".join(svg))
     except OSError as e:
-        print(f"cannot write {a.out}: {e}", file=sys.stderr)
+        print(f"cannot write {a.out} ({e}): revisit the output path", file=sys.stderr)
         return 1
     return 0
 

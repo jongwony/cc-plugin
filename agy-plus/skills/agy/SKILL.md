@@ -44,9 +44,9 @@ When the delegated task is image generation:
 4. **Delegate execution to a `general-purpose` subagent (Agent tool) that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
    - The exact command, which the subagent runs as given, once, with `run_in_background: true`, reading its output file once it finishes: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-m MODEL` / `-r EFFORT` / `-M MODE` / `-C DIR` (or `-S <SESSION_ID>` to resume).
    - **Return contract**: read the raw JSON output directly (the wrapper passes stdout/stderr through without parsing), and return ONLY:
-     1. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks), or on a non-zero exit or a `"status":"ERROR"` payload the failure output verbatim,
+     1. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks), or on a non-zero exit or a `"status":"ERROR"` payload `EXIT: <code>` (on an ERROR payload with exit 0, the payload's error) and the lines that report the failure, verbatim,
      2. `SESSION_ID: <conversation_id>` extracted verbatim from the JSON `conversation_id` field — with `-f stream-json`, from the `"event":"result"` line's `result.conversation_id` when that line is present, otherwise from the top-level `conversation_id` of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line),
-     3. `usage`, `denied_actions`, and error / warning details if any occurred.
+     3. `usage`, `denied_actions`, and warning details if any occurred.
    - **Single model**: one subagent call.
    - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
 5. **Record each returned `SESSION_ID`** against its purpose, model, and `-C` directory. This `{purpose → SESSION_ID}` map is the only resume handle.

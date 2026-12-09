@@ -113,9 +113,10 @@ the issue the branch or pull request names, before the catalog. The reads:
 1. A named project: `get_project` (name, ID, URL, or slug).
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
-3. **Catalog match**: the workspace's projects (`list_projects` with `fields`
-   including `name` and `description` and `includeArchived: true`, every page, whose descriptions come back cut short, so each plausible one is read whole
-   with `get_project`) — for one whose description holds no chart, the issues
+3. **Catalog match**: the workspace's projects (`list_projects` with
+   `includeArchived: true` and `fields` including `name` and `description`,
+   every page, whose descriptions come back cut short, so each plausible one is
+   read whole with `get_project`) — for one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
    against that catalog; one match opens that

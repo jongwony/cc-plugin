@@ -1,0 +1,11 @@
+{
+  "name": "rex-pane",
+  "description": "Opens the other side of /fork and /branch in a new Rex pane.",
+  "version": "0.2.15",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Jongwon Choi",
+    "url": "https://github.com/jongwony"
+  },
+  "license": "MIT"
+}

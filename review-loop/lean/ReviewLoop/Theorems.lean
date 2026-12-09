@@ -19,6 +19,8 @@ instance instNonemptyHeld : Nonempty (type_of% @Held) := ⟨fun _ _ _ => False�
 instance instNonemptyChallenge : Nonempty (type_of% @challenge) := ⟨fun _ => false⟩
 instance instNonemptyRecurrencePending : Nonempty (type_of% @RecurrencePending) := ⟨fun _ => False⟩
 instance instNonemptyEditedSinceReview : Nonempty (type_of% @EditedSinceReview) := ⟨fun _ => False⟩
+instance instNonemptyIntentChangedSinceReview :
+    Nonempty (type_of% @IntentChangedSinceReview) := ⟨fun _ => False⟩
 instance instNonemptyGoalRead : Nonempty (type_of% @GoalRead) := ⟨fun _ => False⟩
 instance instNonemptyWritable : Nonempty (type_of% @Writable) := ⟨fun _ => False⟩
 instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ => False⟩
@@ -79,9 +81,10 @@ theorem split_consult_only_in_B {s : Session} {r : Round} (h : SplitConsult s r)
 /-! ── Ready and exit ── -/
 
 private theorem ready_reviewed {s : Session} {d : Sources} (hi : inForce s = some d)
-    (h : ReadyToExit s) : ¬ EditedSinceReview s ∧ Reviewed s d := by
+    (h : ReadyToExit s) :
+    ¬ EditedSinceReview s ∧ ¬ IntentChangedSinceReview s ∧ Reviewed s d := by
   simp only [ReadyToExit, hi] at h
-  exact ⟨h.2.1, h.2.2.2.2.2⟩
+  exact ⟨h.2.1, h.2.2.1, h.2.2.2.2.2.2⟩
 
 /-- With two or more sources in force, the loop is not ready to exit after an A round, so the
     clearance is `withheld`. -/
@@ -90,19 +93,19 @@ theorem no_qualifying_exit_in_A {s : Session} {d : Sources} {r : Round}
     (ha : r.kind = .a) : ¬ ReadyToExit s ∧ exitAs s = .withheld := by
   have hnr : ¬ ReadyToExit s := by
     intro h
-    have hlb := (ready_reviewed hi h).2.1
+    have hlb := (ready_reviewed hi h).2.2.1
     simp [LatestB, hl, ha] at hlb
   have hm : ¬ Qualifies s := fun hm => hnr hm.1
   exact ⟨hnr, by simp [exitAs, hm]⟩
 
 /-- With two or more sources in force, readiness rests on a B round that is the latest round, on
-    the artifact standing now with no edit since, with a full usable return from every source in
-    force in that same round. -/
+    the artifact standing now with no edit since and the direction its reviewers were given still
+    the one conveyed, with a full usable return from every source in force in that same round. -/
 theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s = some d)
     (_hd : d.dual = true) (h : ReadyToExit s) :
     ∃ r, latest s = some r ∧ r.kind = .b ∧ r.artifact = head s ∧ ¬ EditedSinceReview s ∧
-      ∀ x ∈ d.toList, x ∈ r.returned ∧ Full s r x := by
-  obtain ⟨hE, hR⟩ := ready_reviewed hi h
+      ¬ IntentChangedSinceReview s ∧ ∀ x ∈ d.toList, x ∈ r.returned ∧ Full s r x := by
+  obtain ⟨hE, hI, hR⟩ := ready_reviewed hi h
   unfold Reviewed at hR
   obtain ⟨hlb, hall⟩ := hR
   cases hl : latest s with
@@ -110,7 +113,7 @@ theorem exit_requires_fresh_dual_B {s : Session} {d : Sources} (hi : inForce s =
   | some r =>
     have hfirst := hall d.first (by simp [Sources.toList])
     simp only [FullyReviewed, AtLatest, hl, Round.full] at hfirst
-    refine ⟨r, rfl, ?_, hfirst.1, hE, ?_⟩
+    refine ⟨r, rfl, ?_, hfirst.1, hE, hI, ?_⟩
     · simpa [LatestB, hl] using hlb
     · intro x hx
       have hx' := hall x hx
@@ -308,6 +311,7 @@ info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,
  EditedSinceReview,
  Full,
  GoalRead,
+ IntentChangedSinceReview,
  RecurrencePending,
  Session,
  Writable,

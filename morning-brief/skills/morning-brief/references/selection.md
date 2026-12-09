@@ -20,8 +20,8 @@ A to-do is listed only while all three hold at its source's current state:
 
 Every candidate that could be the user's open act gets an independent check, whatever its provisional verdict: a fresh-context subagent tests each condition both ways. Candidates that one record read settles share a check, and the steps of one chain are settled together. The checks run in parallel, and none is skipped to save time.
 
-- **Hand-off**: the three conditions and the read-to-latest-activity criterion; who the user is; the current time; the candidate with its source, its history and any mark the user left on it; and the chain it belongs to.
-- **Return**: for each condition, held, failed or unreached, with the link of the record read and that record's latest-activity time; and the action confirmed.
+- **Hand-off**: the three conditions and the read-to-latest-activity criterion; who the user is; the current time; the candidate with its source, its history and any mark the user left on it; the chain it belongs to; and the Return below, with the session-id rule of `gathering.md` §Candidates.
+- **Return**: for each condition, held, failed or unreached, with the link of the record read — for a Claude Code session, its reference as `gathering.md` §Candidates records it — and that record's latest-activity time; and the action confirmed.
 - A return counts only as far as it shows a record read to its latest activity.
 - All three held: a to-do, listed as the action confirmed. A step owed today because a later one is stands only as far as that later one stands.
 - Open and the user's, not owed today: push forward where what a later request to this assistant could produce would change what the user can do before the item's next dated point, or today where it has none; otherwise open, not today.
@@ -70,7 +70,7 @@ Today and Ahead carry no verdicts; another person's state appears only beside an
 - Wherever an item is restated, a figure included, it names the same act, the same owner of the remaining decision, and the same standing. A decision left to the user is not rewritten as an instruction, and a claim gains no certainty by being repeated.
 - A list holds only parallel entries that answer one question, numbered where their order matters. A course of events the reader must follow stays a short paragraph that keeps cause with result.
 - A thing is called by its name in `<language>`; an identifier sits beside the name where the reader needs it to act, and never replaces it, except for content its source restricts (`SKILL.md` §Boundaries).
-- Each item ends with a link to its source record.
+- Each item ends with a link to its source record. In the saved brief and the reply, a Claude Code session's source link is what `gathering.md` §Candidates records for it, as text with no address.
 
 ## Statement and estimate
 

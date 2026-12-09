@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, and today's calendar — in the user's language",
-  "version": "0.18.5",
+  "version": "0.19.0",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -13,6 +13,18 @@
       "type": "string",
       "title": "Brief language",
       "description": "Language of the brief, e.g. ko or en; leave empty to use the language the session answers in",
+      "required": false
+    },
+    "session_link": {
+      "type": "string",
+      "title": "Session link prefix",
+      "description": "Address that a Claude Code session's source link on the brief's page opens on a desktop, with the full session id appended, e.g. http://127.0.0.1:8738/#/open/ for aiward's fleet page; leave empty to show those links as text on a desktop (the Claude app link beside a session followed in the desktop app stays)",
+      "required": false
+    },
+    "phone_session_link": {
+      "type": "string",
+      "title": "Phone session link prefix",
+      "description": "Address that a Claude Code session's source link on the brief's page opens on a phone or tablet, with the full session id appended, e.g. https://<name>.<tailnet>.ts.net:8738/#/session/ for aiward's fleet page on the tailnet, which reads data only once fleet accepts tailnet reads without an access value (see the README); leave empty to show those links as text there",
       "required": false
     }
   },

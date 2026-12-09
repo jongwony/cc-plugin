@@ -11,9 +11,8 @@ can see, for that one step; every other step stays in `codex exec`.
 - **Open the session in a visible terminal**, from the session's directory, with the
   gated call as the only work of the turn:
   `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
-  Pass the session's model and sandbox again. As you hand the user the terminal, tell
-  them what each choice leaves for the work after it: after `Allow` the same call
-  returns `not approved` again in the headless run; after `Always allow` it succeeds
+  Pass the session's model and sandbox again. After `Allow` the same call returns
+  `not approved` again in the headless continuation; after `Always allow` it succeeds
   there and in a new `codex exec` session.
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in

@@ -40,7 +40,19 @@ issue could carry it, the session asks. That issue is the owner until the
 chart is moved to the project description, and its decision comments and
 chart-description writes go to it; its
 chart read is its description and its own decision lines (`list_comments` with
-`issueId`, `orderBy: createdAt`, every page). Where no issue carries a chart
+`issueId`, `orderBy: createdAt`, every page). On such a chart the read also
+takes decision lines recorded elsewhere that bear on this unit: on an issue the
+work or the chart names, and, where the carrier belongs to a project, on that
+project and those of its issues that share the subject the work or the chart
+names (`list_issues` with `project` and `includeArchived: true`, every page,
+then `list_comments` with `projectId` or `issueId`, `orderBy: createdAt`, every
+page) — another chart's issue only where the work or the chart names it. These
+lines stay apart from the chart's ordered history, and each is judged by what
+it settles for this unit. Where one conflicts with the chart, the conflict is
+shown before the write; where the write depends on a judgment the host
+reserves, its decider is asked (`/inquire` where that protocol is loaded, a
+direct question where it is not), or the dependent write is parked and
+reported where no one can answer. Where no issue carries a chart
 either, the moment says so and asks rather than writing.
 
 ## decide — decision log (write, one comment)

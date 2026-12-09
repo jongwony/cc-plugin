@@ -8,7 +8,7 @@ description: |
   without being named: when the accumulated context and the utterance show an
   intent to write to a repository, the unit's chart is read before the first
   write — found by the host's lookup over projects and project-less issues
-  carrying a chart, that one chart and nothing beside it. Writes ONLY structure and decisions, never
+  carrying a chart, that one chart. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
   completes, and the state writes the host's promise-unit rule gives a
   session. Invoked as /unfold [moment] [project].

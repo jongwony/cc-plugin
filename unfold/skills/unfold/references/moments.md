@@ -34,7 +34,8 @@ is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — an issue of the project, or the
 unit's project-less issue, whose chart is this unit's; where more than one
 issue could carry it, the session asks. That issue is the owner until the
-chart is moved to the project description, and every write goes to it; its
+chart is moved to the project description, and every `decide` and `group`
+write goes to it; its
 chart read is its description and its own decision lines (`list_comments` with
 `issueId`, `orderBy: createdAt`, every page). Where no issue carries a chart
 either, the moment says so and asks rather than writing.
@@ -117,11 +118,10 @@ section, and it changes no direction.
    relocation write will carry, not just where it goes. Cull it under
    SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
-   §Shared (`save_issue` with `id`); the read immediately before the first
-   write, a relocation included, and again before the owner's write, checks it
-   again and compares the Open questions section and the decision lines with
-   what the draft was built on, and where the chart has moved or either has
-   changed, the regrouping restarts from step 0. On
+   §Shared (`save_issue` with `id`); immediately before each write, a
+   relocation included, the chart is read again (§Shared) and compared with
+   the read the draft was built on, and where the chart has moved or changed,
+   the regrouping restarts from step 0. On
    confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
@@ -148,12 +148,12 @@ Write template for one axis:
 
 The writes for a close or reopen (SKILL.md §Core rule).
 
-**Close.** Read the chart (§Shared), where the project has one, and the
-project's issues
+**Close.** Read the chart wherever §Shared finds it, and the project's issues
 (`list_issues` with `project`, `includeArchived: true`, every page), then the
 종료 line:
 
-> 종료: <what landed — or, where the rule's terminal state is canceled, why>.
+> 종료: <what landed, and any step a refusal left canceled — or, where the
+> rule's terminal state is canceled, why>.
 > PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
@@ -183,7 +183,7 @@ there is none. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
-cutoff, they are what got settled, which the body reports. Immediately before
+cutoff from the chart read (§Shared), they are what got settled, which the body reports. Immediately before
 the write, read the latest update again: where it is newer than the one the
 cutoff came from, the body is redrafted from its `createdAt`; whether a prior
 update exists is decided at that read (`get_project` does not return health). Then

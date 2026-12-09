@@ -93,7 +93,7 @@ write needs first.
 - **Write-intent trigger.** When the accumulated context and the utterance
   show an intent to write to a repository — an edit, a branch, a worktree, a
   spawn — and no chart is open for that unit yet, the unit's chart is read
-  before the first write, resolved by catalog match (below). Recognizing that
+  before the first write, resolved as §Project resolution says (below). Recognizing that
   intent is the work, so the trigger belongs where the intent forms, not where
   a write executes: this skill states the trigger and delivers it nowhere, and
   a host that wants it to fire unasked binds it on an always-loaded surface of
@@ -114,9 +114,10 @@ the issue the branch or pull request names, before the catalog. The reads:
 1. A named project: `get_project` (name, ID, URL, or slug).
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
-3. **Catalog match**: the workspace's projects (`list_projects`) and
+3. **Catalog match**: the workspace's projects (`list_projects`, every page)
+   — for one whose description holds no chart, the issues carrying it — and
    project-less issues carrying a chart (`references/moments.md` §Shared names
-   that read), plus one the accumulated context and utterance make plainly
+   both reads), plus one the accumulated context and utterance make plainly
    relevant. Match the intent against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart
@@ -136,9 +137,11 @@ moved. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the team of the issue the work tracks; where no issue
 exists yet, ask), `labels` carrying the existing project label for the work's
-area (`list_project_labels`; the case with none is the host rule's),
+area (`list_project_labels` with `team`, the issue's team; the case with none
+is the host rule's),
 `description` carrying the chart only where the promise gets its first chart —
-a chart an attached issue already carries stays there (§Core rule) —
+a chart an attached issue already carries stays there
+(`references/moments.md` §Shared) —
 `state: "started"`, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. A retry
 first looks for the project already created (`list_projects` by name): one
@@ -171,8 +174,8 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | `references/moments.md` §Close and reopen | `references/moments.md` §Close and reopen | a 종료 or 재개 line and the project's state |
-| status update | `references/moments.md` §Status update | `references/moments.md` §Status update | a dated briefing, where the host calls for one |
+| close and reopen | the chart and the project's issues | `references/moments.md` §Close and reopen | a 종료 or 재개 line and the project's state |
+| status update | prior status updates, issues closed since, the chart's decision lines | `references/moments.md` §Status update | a dated briefing, where the host calls for one |
 
 ## Output discipline
 

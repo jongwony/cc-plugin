@@ -39,10 +39,10 @@ Issue kinds: implementation · verification (post-merge, blockedBy an implementa
 
 Rules carried by the table:
 - Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, so they hold the project open. A question naming choi that blocks a named step is filed as a decision issue, never left as a chart question. A decision issue holds the project open; whether it also gates its step is the session's, not modelled (only go-aheads gate a step).
-- choi closes a go-ahead Done for approval and Canceled for refusal. A Canceled go-ahead is closed; the step it gated, and the issues gated on that step, stay open; S7 flags them until choi re-asks (a new go-ahead issue) or the session cancels them (P9).
+- choi closes a go-ahead Done for approval and Canceled for refusal. A Canceled go-ahead is closed; the step it gated, and the issues gated on that step, stay open. S7 flags them (when it stops: the S7 row); the session cancels them under P9.
 - The go-ahead gate of a step (P7 rule, merge or deploy alike): the go-ahead keys on the step that reaches production — the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys — and the latest go-ahead filed for the step decides it. Open blocks; closed Done by choi admits; Canceled blocks whatever prodEffect the step is judged to have. With no go-ahead for the step, its prodEffect must be none. A re-ask after a refusal is a new go-ahead issue (issues never reopen).
-- A gated issue withdrawn by a refusal closes Canceled (P9); Canceled is the step's withdrawal, Done its completion. A Canceled blocker makes what it blocks cancellable on choi's word (P9).
-- Rule, not enforced by any transition: where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue — a verification closes Done only on its evidence, and evidence of a production change cannot exist before the deploy. A verification that names the implementation instead closes while the deploy is open (`deploy_blocker_is_convention`).
+- A gated issue withdrawn by a refusal closes Canceled (which issues are withdrawn: the P9 row); Canceled is the step's withdrawal, Done its completion.
+- Rule, not enforced by any transition: where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue — a verification closes Done only on its evidence (I5), and evidence of a production change cannot exist before the deploy. A verification that names the implementation instead closes while the deploy is open (`deploy_blocker_is_convention`).
 - An index a kind carries names an issue of the right kind: a verification's blocker is an implementation or deploy issue, a deploy follows an implementation issue, a go-ahead names an implementation or deploy step. Opening (P1) and attaching (P2, P5) an issue check none of this. The model gives a verification one blocker, the one it names; I2 and S3 read that one.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
 - Open — cases the model found, not settled by the rule. Each is pinned by its named run, and the run is its trace. No failure has been observed under any of them in a real promise project. The rule and the model are not extended for them in advance. The first three cases below are settled when a real promise project meets one, carried by ROO-466 "Lean 모델이 찾은 미관찰 경계 사례를 실제 약속 프로젝트에서 만났을 때 규칙에 반영한다"; the other cases wait on choi's decision. The runs record the model's reading, not a rule.
@@ -62,12 +62,12 @@ Rules carried by the table:
 | # | Issue | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|---|
 | I1 | impl | Open | merge | git | PR carries its id (a fact of the merge the model does not represent), and the step's go-ahead gate passes (P7 rules) | Done |
-| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | the blocker the verification names is closed Done (which issue it should name: M1 rules); a blocker closed Canceled makes the verification cancellable instead (P9) | Unblocked |
+| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | the blocker the verification names is closed Done (which issue it should name: M1 rules); for a blocker closed Canceled, see P9 | Unblocked |
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed Done |
 
-The verification sibling is never a sub-issue. A verification closes Done only on its evidence (I5); its Canceled close is P9's (M1 rules). M2 models the evidence close only. M1 abstracts Held: its evidence close needs no take; M2 models take and release (I3, I4). M2's blockersDone is the observation that the named blocker is Done, made once whether the blocker closed before or after the verification was filed.
+The verification sibling is never a sub-issue. Its Done close is I5's and its Canceled close P9's (M1 rules). M2 models the evidence close only. M1 abstracts Held: its evidence close needs no take; M2 models take and release (I3, I4). M2's blockersDone is the observation that the named blocker is Done, made once whether the blocker closed before or after the verification was filed.
 
 ## M3 — Signal routing (what reaches choi)
 

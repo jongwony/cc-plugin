@@ -10,7 +10,7 @@ The theorems prove these properties:
 
 - A project closes only when it held at least one issue and holds none open.
 - A closed project reopens only when an issue that serves the same promise attaches.
-- A merge or deploy that reaches production runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
+- A merge or deploy that reaches production, or whose production effect is unknown, runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
 - A verification, a deploy or an implementation issue closes Canceled only through its own cancel event on choi's recorded word, and a verification closes Done only on its evidence.
 
 When a cancel is admitted is row P9 of `lean/transitions.md`; `cancel_step_guard` states that guard for each cancel step.

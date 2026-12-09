@@ -6,8 +6,7 @@ verification sibling), and signal routing (what reaches choi). Core Lean 4 only.
 What this file is. A model: every `def` below is a reading of `transitions.md` (rows cited as
 P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
 conventions the rule replaces are `Config` parameters; the judgments `transitions.md` lists are
-inputs carried on events or on the M3 items observed (blocksNextStep sits on the `question` item
-and `fileQuestion` as `blocksNamedStep`), opaque to the model. What the model assumes, and what
+inputs carried on events or on the M3 items observed, opaque to the model. What the model assumes, and what
 it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`.
 P6 is outside this single-project model. An issue's identity is its list index. What Linear and
 sessions actually do is outside it.
@@ -33,7 +32,10 @@ structure Config where
   emptyAllowed         : Bool  -- N4: a project may exist with no issue
   deriving DecidableEq, Repr
 
-/-- The conventions the rule fixes. -/
+/-- The configuration the invariants need: no chart issue id on the branch, a parent issue as the
+    promise only with parent auto-close off, no verification filed as a sub-issue, no empty
+    project. The personal rule uses one project per promise (`ruleConfig`); the work team's
+    promise shape is planned separately. -/
 def Config.compliant (c : Config) : Prop :=
   c.chartOnBranch = false ∧ (c.promiseAsParentIssue = true → c.parentAutoClose = false) ∧
     c.verifAsSubIssue = false ∧ c.emptyAllowed = false
@@ -638,7 +640,7 @@ theorem impl_closed_by (c : Config) :
 /-! ### Invariant 4 — a verification issue closes Done only on evidence -/
 
 /-- A closed verification was closed by a session one of two ways, each through its own event
-    (I5, P9): Done on its evidence, or Canceled as the step's withdrawal. -/
+    (I5, P9): Done on its evidence, or Canceled through P9 (M1 rules). -/
 theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
       ∀ j x, p.issues[j]? = some x → x.kind.isVerif = true → x.isOpen = false →
@@ -1071,7 +1073,8 @@ theorem rule_deploy_path :
 theorem prod_deploy_blocked_by_open_go_ahead :
     run ruleConfig (deployRun.take 5 ++ [.deployStep 1 .prod]) = none := by decide
 
-/-- The deploy step waits for the implementation merge, go-ahead or not. -/
+/-- With its go-ahead closed Done, the deploy step still waits for the implementation merge;
+    `deploy_after_impl_closed` states this for every deploy step. -/
 theorem deploy_blocked_before_merge :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.deploy 0) true,
       .attachIssue (.goAhead 1) true, .choiCloses 2 .done, .deployStep 1 .prod] = none := by
@@ -1135,7 +1138,7 @@ theorem refused_deploy_cancellable :
 theorem refused_project_cannot_close :
     run ruleConfig (refusedRun ++ [.closeCheck]) = none := by decide
 
-/-- P9: cancelling the refused implementation withdraws its verification (the cascade); once both
+/-- P9: cancelling the refused implementation makes its verification cancellable; once both
     are cancelled S7 no longer flags the project while it is still Active, and the close check
     then closes it. -/
 theorem cancelled_refused_project_closes :
@@ -1327,12 +1330,33 @@ def twoRefusals : List Ev :=
    .attachIssue (.goAhead 0) true, .attachIssue (.goAhead 1) true, .choiCloses 3 .canceled,
    .choiCloses 4 .canceled, .attachIssue (.goAhead 0) true]
 
-/-- Pins the model's current reading of an open case (transitions.md, Open): with the deploy's
-    refusal standing and the shared verification open, S7 still sends the project to the morning
-    brief after the re-ask for the implementation. -/
+/-- Pins the model's current reading of an open case (transitions.md, Open): the verification is
+    gated on both steps; with the deploy's refusal standing, S7 still sends the project to the
+    morning brief after the re-ask for the implementation. -/
 theorem two_refusals_share_verification :
-    ∃ p, Reach ruleConfig p twoRefusals ∧ route (refusalItem p) = .morningBrief :=
-  exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide)
+    ∃ p, Reach ruleConfig p twoRefusals ∧ route (refusalItem p) = .morningBrief ∧
+      gatedOn p.issues 0 2 = true ∧ gatedOn p.issues 1 2 = true :=
+  exists_reach_of_run ruleConfig twoRefusals
+    (fun p => (route (refusalItem p), gatedOn p.issues 0 2, gatedOn p.issues 1 2))
+    (.morningBrief, true, true) (by decide)
+    |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all, by simp_all⟩
+
+/-- S7 through a deploy (settled S7 text): choi refuses the implementation's go-ahead, the
+    implementation and the deploy after it are cancelled, and the verification blocked by the
+    deploy is the only open gated issue. -/
+def verificationAlone : List Ev :=
+  [.firstIssue .impl true, .attachIssue (.deploy 0) true, .attachIssue (.verif 1) true,
+   .attachIssue (.goAhead 0) true, .choiCloses 3 .canceled, .cancelGated 0 true,
+   .cancelGated 1 true]
+
+/-- S7 still sends that project to the morning brief, through the verification alone. -/
+theorem verification_alone_keeps_s7 :
+    ∃ p, Reach ruleConfig p verificationAlone ∧ route (refusalItem p) = .morningBrief ∧
+      p.issues.map (·.isOpen) = [false, false, true, false] :=
+  exists_reach_of_run ruleConfig verificationAlone
+    (fun p => (route (refusalItem p), p.issues.map (·.isOpen)))
+    (.morningBrief, [false, false, true, false]) (by decide)
+    |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
 
 /-! ## 5. Negative controls — the conventions the rule replaces break the invariants -/
 

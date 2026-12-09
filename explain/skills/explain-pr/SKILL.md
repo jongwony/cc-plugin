@@ -1,6 +1,6 @@
 ---
 name: explain-pr
-description: "Explain one pull request to the reader in front of you. Use when the user asks to explain a PR or to see a change as a projection."
+description: "Explain one pull request to the reader in front of you. Use when the user asks to explain a PR, or to see a PR or two commits as a projection."
 ---
 
 # Explain a PR
@@ -35,7 +35,7 @@ All of it in a directory of its own, `<run>` (`mktemp -d` under the session's sc
 
 - `python3 <this skill's directory>/scripts/diff_spec.py <run>/cmp.json <run>/spec.json` writes what the figure shows (its docstring holds the shape and the exit codes); where it fails, stderr names the cause and the step to revisit. An empty spec leaves the figure nothing to draw: the board explains the change from the diff, without a figure.
 - Draw `<run>/<id>.svg` from the spec yourself, in the reader's language, titled with the PR number or the range and the structure:
-  - added green solid, removed red dashed (a rewired edge's old route, from its from/to fields, among them), modified amber with each changed field as before -> after, context grey;
+  - added green solid, removed red dashed (a rewired edge's old route, from its from/to fields, among them), modified amber, context grey; every field the spec gives an item is drawn — a modified item's as before -> after, an added item's on its after side, a removed item's on its before side;
   - a field's absent side as —, a removed value struck through;
   - each item's extracted name in monospace (an edge without a label is named by its kind), and beside it your one-line reading of it, written now, in light italic, so interpretation never passes as extracted fact;
   - a legend of those marks, and `hidden` as a footer note.

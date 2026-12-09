@@ -111,7 +111,8 @@ def main():
     ap.add_argument("out")
     a = ap.parse_args()
     try:
-        doc = json.load(open(a.comparison, encoding="utf-8"))
+        with open(a.comparison, encoding="utf-8") as f:
+            doc = json.load(f)
         if not isinstance(doc, dict) or doc.get("format") != "projections.comparison":
             raise ValueError("no projections.comparison format marker")
     except (OSError, ValueError) as e:

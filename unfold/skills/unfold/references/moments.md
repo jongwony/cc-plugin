@@ -173,8 +173,8 @@ the writes, the project's issues (`list_issues` with `project`,
 `includeArchived: true`, `fields` including `title` and `statusType`, every
 page): this is the rule's open-issue check. Then the 종료 line:
 
-> 종료: <what landed, and any step a refusal left canceled — or, where the
-> rule's terminal state is canceled, why>.
+> 종료: <what landed — or, where the rule's terminal state is canceled, why —
+> and any step a refusal left canceled>.
 > PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
@@ -198,15 +198,16 @@ reopen on the issue carrying the chart (§Shared) — then `save_project` with
 ## Status update (Pulse)
 
 Where the host's instructions call for one, they also say what it reports.
-The latest prior update is the one with the greatest `createdAt`
-(`get_status_updates` with `type: project` and `project`, every page); its
-body decides what is new — where there is none, everything is. The project's
+The prior updates (`get_status_updates` with `type: project` and `project`,
+every page) decide together what is new — what none of their bodies reported;
+where there is none, everything is; the latest prior update is the one with the
+greatest `createdAt`. The project's
 closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out one the chart judges to serve another unit's chart in the same
 project — a candidate read whole with `get_issue` where that judgment needs it
-— and the decision lines of the chart read (§Shared), as far as that body has
-not reported them, are what got settled, the body's inputs; anything else the host's report needs is read from its source
+— and the decision lines of the chart read (§Shared), as far as no prior body
+has reported them, are what got settled, the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`
 and `health` set to the latest prior update's value, read immediately before

@@ -7,7 +7,7 @@ description: |
   묶어줘" / "축 정리" / "collapse the open questions" (group). Also applies
   without being named: when the accumulated context and the utterance show an
   intent to write to a repository, the unit's chart is read before the first
-  write where the host's rule calls for it — found by the host's lookup over projects and project-less issues
+  write where the host's rule calls for it — found by the host's lookup over projects and the issues
   carrying a chart, that one chart. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
   completes once its every criterion is verified, and the state writes the

@@ -33,12 +33,20 @@ block() { # <rev> <path>: the reader's `absent`, or `present` and the block; a S
   { git show "$1:$2" 2>/dev/null | bash "$reader" "$2" 2>/dev/null; } || echo unreadable
 }
 
-changed() { # <path>...: anything under these paths changed between base and head
-  [ -n "$(git diff --name-only "$base" "$head" -- "$@")" ]
+changed() { # <path>...: anything under these paths changed between base and head; a git
+  # failure fails the script rather than reading as no change
+  local out
+  out="$(git diff --name-only "$base" "$head" -- "$@")" \
+    || { echo "lean-changed.sh: git diff $base $head failed" >&2; exit 1; }
+  [ -n "$out" ]
 }
 
-skills() { # <rev> <plugin>: that plugin's skills/*/SKILL.md paths at rev
-  git ls-tree -r --name-only "$1" -- "$2/skills" 2>/dev/null | grep -E '^[^/]+/skills/[^/]+/SKILL\.md$' || true
+skills() { # <rev> <plugin>: that plugin's skills/*/SKILL.md paths at rev; a git failure
+  # fails, no match is empty
+  local out
+  out="$(git ls-tree -r --name-only "$1" -- "$2/skills")" \
+    || { echo "lean-changed.sh: git ls-tree $1 -- $2/skills failed" >&2; exit 1; }
+  printf '%s\n' "$out" | grep -E '^[^/]+/skills/[^/]+/SKILL\.md$' || true
 }
 
 packages=()
@@ -94,6 +102,7 @@ for pkg in "${packages[@]+"${packages[@]}"}"; do
     out+=("$pkg")
     continue
   fi
+  list="$( { skills "$base" "$plugin"; skills "$head" "$plugin"; } | sort -u)"
   while IFS= read -r skill; do
     [ -n "$skill" ] || continue
     if ! exists "$base" "$skill" || ! exists "$head" "$skill" \
@@ -101,7 +110,7 @@ for pkg in "${packages[@]+"${packages[@]}"}"; do
       out+=("$pkg")
       break
     fi
-  done < <( { skills "$base" "$plugin"; skills "$head" "$plugin"; } | sort -u)
+  done <<< "$list"
 done
 
 printf '['

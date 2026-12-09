@@ -15,13 +15,13 @@ Read `references/run-brief.md` before writing the prompt file: the role every pr
 
 1. Generate a short unique suffix (e.g., `a3f9`, timestamp fragment, or task keyword) for this invocation.
 2. Write the prompt to `<scratchpad>/agy_prompt_<suffix>.txt` using the Write tool — `<scratchpad>` is the session's scratchpad directory (e.g. `/private/tmp/…/scratchpad` announced in the system prompt; fall back to `/private/tmp` when none is announced).
-3. Hand the wrapper command `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` to a Bash subagent to run (Running a Task, step 4).
+3. Hand the wrapper command `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` to a subagent to run (Running a Task, step 4).
 
 ## Image Generation Requests
 
 When the delegated task is image generation:
 
-- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, ask for the absolute path of each saved image, and add those paths to what the Bash subagent returns (Running a Task, step 4).
+- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, ask for the absolute path of each saved image, and add those paths to what the step 4 subagent returns (Running a Task).
 - A payload whose `response` only reports that the subagent was launched, with no result, is incomplete: resume the same `SESSION_ID` and ask for the result and those paths.
 - The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print can deny the agent the shell it would copy with (Error Handling). Claude copies the file to where the caller needs it.
 - Claude checks each property the caller asked for — transparency, size — against the saved file itself, not against a rendering of it or `agy`'s description, which can contradict the file.
@@ -41,7 +41,7 @@ When the delegated task is image generation:
    - Pass `-M accept-edits` when only file edits should be auto-accepted.
    - Pass `-s` (`--sandbox`) when terminal restrictions should be enforced inside `agy`.
 3. **Write the prompt** per `references/run-brief.md` to `<scratchpad>/agy_prompt_<suffix>.txt`.
-4. **Delegate execution to a Bash subagent** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
+4. **Delegate execution to a `general-purpose` subagent (Agent tool) that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
    - The exact command: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-m MODEL` / `-r EFFORT` / `-M MODE` / `-C DIR` (or `-S <SESSION_ID>` to resume).
    - **Return contract**: run the command, read the raw JSON output directly (the wrapper passes stdout/stderr through without parsing), and return ONLY:
      1. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks),
@@ -50,7 +50,7 @@ When the delegated task is image generation:
    - **Single model**: one subagent call.
    - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
 5. **Record each returned `SESSION_ID`** against its purpose, model, and `-C` directory. This `{purpose → SESSION_ID}` map is the only resume handle.
-6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a Bash subagent running:
+6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a step 4 subagent running:
    `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> [-m <SAME_MODEL>] [-C <SAME_DIR>] <scratchpad>/agy_prompt_<suffix>.txt`
    - Resume is always by explicit `SESSION_ID` (`--conversation`), never `--continue`, so parallel sessions never race.
    - **Model on resume**: pass the `-m` recorded for that `SESSION_ID` in step 5 again — `agy` does not keep a session's model, and a resume without `-m` runs on `agy`'s configured default. Where the first run omitted `-m`, omit it again. Pass a different `-m` only if the caller asks to switch models mid-session.
@@ -58,7 +58,7 @@ When the delegated task is image generation:
 7. **Summarize each outcome** to the user; for parallel work, surface which `SESSION_ID` maps to which model/branch. Inform the user: "Resume anytime with 'agy resume'."
 
 ### Quick Reference
-Each command below runs **inside a Bash subagent**, which reads the raw JSON output and returns the outcome plus `SESSION_ID: <conversation_id>`.
+Each command below runs **inside a step 4 subagent**, which reads the raw JSON output and returns the outcome plus `SESSION_ID: <conversation_id>`.
 
 Base patterns:
 - Default (`auto` mode, JSON output) — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt`

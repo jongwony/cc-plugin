@@ -13,14 +13,15 @@ not drawn; an identity-only change (`declared`, `split`, `merge`) is drawn as
 modified, with its IDs as before -> after.
 
 Marks: added = green solid, removed = red dashed, modified = amber with each
-changed field (id, kind, label, data) as before -> after, context = grey. A
+changed field (id, kind, label, data.<key>) as before -> after, context = grey. A
 modified relationship whose ends moved also draws its before edge dashed red,
 and its changed fields go on its label. A label written as `name : meaning`
 draws the name in monospace (extracted) and the meaning in lighter italic text
 (the explainer's reading).
 
-Exit: 0 wrote OUT.svg (or printed --help); 1 the input could not be drawn;
-2 refused before reading (bad arguments, missing input, OUT.svg already exists).
+Exit: 0 wrote OUT.svg (or printed --help); 1 the input could not be drawn
+(not a comparison, or no changes in it); 2 refused before reading (bad
+arguments, missing input, OUT.svg already exists or its directory does not).
 """
 
 import argparse
@@ -60,7 +61,7 @@ TEXT = {
 def cw(ch, mono):
     if unicodedata.east_asian_width(ch) in "WF":
         return 13.0
-    return 7.4 if mono else 6.8
+    return 7.9 if mono else 6.8
 
 
 def tw(text, mono=False):
@@ -100,17 +101,21 @@ def fmt(v):
     return v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
 
 
+OWN = ("kind", "label")
+
+
+def field_value(item, field):
+    """An item's own field (kind, label) or, as `data.<key>`, one of its data values; None marks absence."""
+    if field.startswith("data."):
+        return (item.get("data") or {}).get(field[5:])
+    return item.get(field)
+
+
 def field_diff(b, a):
-    """(field, before, after) for every compared field that differs; None marks absence."""
-    out = []
-    for k in ("kind", "label"):
-        if b.get(k) != a.get(k):
-            out.append((k, b.get(k), a.get(k)))
-    bd, ad = b.get("data") or {}, a.get("data") or {}
-    for k in sorted(set(bd) | set(ad)):
-        if bd.get(k) != ad.get(k):
-            out.append((k, bd[k] if k in bd else None, ad[k] if k in ad else None))
-    return out
+    """(field, before, after) for every compared field that differs. Own fields keep
+    their names; data keys are named `data.<key>`, so the two never collide."""
+    fields = list(OWN) + [f"data.{k}" for k in sorted(set(b.get("data") or {}) | set(a.get("data") or {}))]
+    return [(f, field_value(b, f), field_value(a, f)) for f in fields if field_value(b, f) != field_value(a, f)]
 
 
 def main():
@@ -128,6 +133,9 @@ def main():
         return 2
     if os.path.exists(a.out):
         print(f"refusing to overwrite {a.out}", file=sys.stderr)
+        return 2
+    if not os.path.isdir(os.path.dirname(os.path.abspath(a.out))):
+        print(f"no such directory for {a.out}", file=sys.stderr)
         return 2
     t = TEXT[a.lang]
     try:
@@ -169,8 +177,9 @@ def main():
         covered[coll].update(bids)
         covered[coll].update(aids)
 
-    # Entity nodes. A before ID paired into a drawn node resolves to that node.
-    nodes, boxes, alias = {}, {}, {}
+    # Entity nodes. A before ID paired into exactly one drawn node resolves to it;
+    # one split into several parts has no single successor and resolves to none.
+    nodes, boxes, succ_of = {}, {}, {}
     for key, st, bids, aids in ent_items:
         if (EA if st != "removed" else EB).get(key) is None:
             continue
@@ -178,7 +187,8 @@ def main():
         boxes[key] = (st, bids, aids)
         if st == "modified":
             for b in bids:
-                alias.setdefault(b, key)
+                succ_of.setdefault(b, set()).add(key)
+    alias = {b: (next(iter(s)) if len(s) == 1 else None) for b, s in succ_of.items()}
 
     def ent(i):
         return EA.get(i) or EB.get(i)
@@ -210,10 +220,11 @@ def main():
                 diffs += [(k, rb[k], r[k]) for k in ("from", "to") if rb[k] != r[k]]
                 diffs += field_diff(rb, r)
             ends = (r["from"], r["to"])
-            if rb is not None and (res(rb["from"]), res(rb["to"])) != ends:
-                edges[f"{key}~before"] = {"from": res(rb["from"]), "to": res(rb["to"]),
-                                          "kind": rb.get("kind", ""), "state": "removed",
-                                          "lines": [rb.get("kind", "")]}
+            # The before edge is drawn once per before ID, however many parts it split into.
+            if rb is not None and (res(rb["from"]), res(rb["to"])) != ends and f"{bids[0]}~before" not in edges:
+                edges[f"{bids[0]}~before"] = {"from": res(rb["from"]), "to": res(rb["to"]),
+                                              "kind": rb.get("kind", ""), "state": "removed",
+                                              "lines": [rb.get("kind", "")]}
             edges[key] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""), "state": st,
                           "lines": edge_lines(r.get("kind", ""), diffs)}
         else:
@@ -221,18 +232,19 @@ def main():
             edges[key] = {"from": f, "to": to, "kind": r.get("kind", ""), "state": st,
                           "lines": [r.get("kind", "")]}
     for i, e in list(edges.items()):
-        for end in (e["from"], e["to"]):
-            if end not in nodes and ent(end):
-                nodes[end] = "context"
-        if e["from"] not in nodes or e["to"] not in nodes:
+        if not all(end in nodes or ent(end) for end in (e["from"], e["to"])):
             undrawn += 1
             del edges[i]
+            continue
+        for end in (e["from"], e["to"]):
+            nodes.setdefault(end, "context")
     for i, r in RA.items():
         if i not in covered["relationships"] and r["from"] in nodes and r["to"] in nodes:
             edges[i] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""),
                         "state": "context", "lines": [r.get("kind", "")]}
     if not nodes:
-        print("no changed items to draw", file=sys.stderr)
+        print("no changed items to draw: the comparison is empty (check the revision range) "
+              "or names no item its extractions hold", file=sys.stderr)
         return 1
     shown_e = covered["entities"] | set(nodes)
     shown_r = covered["relationships"] | {i for i, e in edges.items() if e["state"] == "context"}
@@ -256,11 +268,10 @@ def main():
             elif len(bids) > 1:                 # merge: each before value, by its ID
                 per = {b: {k: o for k, o, _ in field_diff(EB[b], e)} for b in bids if b in EB}
                 keys = sorted({k for d in per.values() for k in d},
-                              key=lambda k: (k not in ("kind", "label"), k != "kind", k))
+                              key=lambda k: (k not in OWN, k != "kind", k))
                 for k in keys:
                     olds = [f"{b}: {fmt(d[k])}" for b, d in per.items() if k in d and d[k] is not None]
-                    newv = e.get(k) if k in ("kind", "label") else (e.get("data") or {}).get(k)
-                    diffs.append((k, " | ".join(olds) or None, newv))
+                    diffs.append((k, " | ".join(olds) or None, field_value(e, k)))
             for k, old, new in diffs:
                 rows.append(("key", k))
                 if old is not None:
@@ -346,14 +357,26 @@ def main():
     def row_w(row):
         return sum(width_of[u] for u in row) + (len(row) - 1) * GAP_X
 
+    # Back edges leave their source's layer through the gap below it and enter
+    # their target's layer through the gap above it. Each gap holds its own runs,
+    # numbered within that gap, and grows to fit them; gap k lies under layer k.
+    below, above = {}, {}
+    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], i)):
+        below.setdefault(layer[edges[i]["from"]], []).append(i)
+        above.setdefault(layer[edges[i]["to"]] - 1, []).append(i)
+
+    def gap_h(k):
+        return max(GAP_Y, 2 * 12 + LANE * (len(below.get(k, [])) + len(above.get(k, []))) + 36)
+
     # Legend: the title, then the four marks, then the reading key on its own line.
     title = a.title or doc["after"].get("projection", {}).get("title", "")
     marks_w = sum(28 + tw(t[st]) + 22 for st in ("added", "removed", "modified", "context"))
     key_w = tw(t["mono"], True) + 22 + tw(t["light"])
     legend_w = max(marks_w, key_w, tw(title) * 15 / 12 if title else 0)
-    legend_h = 84
+    legend_h = 84 + LANE * len(above.get(-1, []))
     width = MARGIN * 2 + max(legend_w, max(row_w(r) for r in layers.values()))
     xy, lay_y, lay_h, y = {}, {}, {}, MARGIN + legend_h
+    last = max(layers)
     for k in sorted(layers):
         row = layers[k]
         x = (width - row_w(row)) / 2
@@ -362,22 +385,25 @@ def main():
         for u in row:
             xy[u] = (x, y)
             x += width_of[u] + GAP_X
-        y += h + GAP_Y
-    height = y - GAP_Y + MARGIN + 24
+        y += h + (gap_h(k) if k != last else 0)
+    height = y + 12 + LANE * len(below.get(last, [])) + MARGIN + 24
 
     def center(u):
         return xy[u][0] + (W if u in nodes else width_of[u]) / 2
 
-    # Back edges run up a lane right of every slot in the layers they span.
-    lane = {}
-    for n, i in enumerate(sorted(backs)):
+    # Lanes stand right of every slot in the layers their edge spans, inner spans
+    # first, each far enough from the next to hold its own label between them.
+    lane, edge_x = {}, 0.0
+    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], i)):
         u, v = edges[i]["from"], edges[i]["to"]
         span = [q for q in layer if layer[v] <= layer[q] <= layer[u]]
-        lane[i] = max(xy[q][0] + width_of[q] for q in span) + 20 + LANE * n
-        width = max(width, lane[i] + 6 + label_w(edges[i]["lines"]) + MARGIN)
+        lane[i] = max(max(xy[q][0] + width_of[q] for q in span) + 20, edge_x)
+        edge_x = lane[i] + 6 + label_w(edges[i]["lines"]) + 12
+        width = max(width, edge_x + MARGIN)
 
     svg_head = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.0f} {height:.0f}" '
-                f'width="{width:.0f}" height="{height:.0f}" font-family="Inter, -apple-system, \'Apple SD Gothic Neo\', sans-serif">',
+                f'width="{width:.0f}" height="{height:.0f}" style="max-width:100%;height:auto" '
+                f'font-family="Inter, -apple-system, \'Apple SD Gothic Neo\', sans-serif">',
                 '<defs>']
     for st, (_, stroke) in COLORS.items():
         svg_head.append(f'<marker id="arr-{st}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
@@ -401,12 +427,18 @@ def main():
     lx2 += tw(t["mono"], True) + 22
     svg.append(f'<text x="{lx2}" y="{ly2}" font-size="12" font-style="italic" fill="#6b7680">{esc(t["light"])}</text>')
 
-    # Edges first, under the boxes. Ports on a box are spread in the order of
-    # where each edge goes next, so edges leaving one box do not cross there.
+    # Edges first, under the boxes. Every edge, forward or back, takes a port of
+    # its own on each box, spread in the order of where the edge goes next, so
+    # edges leaving or entering one box neither cross nor share a point there.
+    # Back edges take the right-hand ports, the outermost lane leftmost: its run
+    # lies farthest from the box, so no run crosses another back edge's stub.
     outs, ins = {}, {}
     for i, c in chain.items():
-        outs.setdefault(c[0], []).append((center(c[1]), i))
-        ins.setdefault(c[-1], []).append((center(c[-2]), i))
+        outs.setdefault(c[0], []).append(((0, center(c[1])), i))
+        ins.setdefault(c[-1], []).append(((0, center(c[-2])), i))
+    for i in lane:
+        outs.setdefault(edges[i]["from"], []).append(((1, -lane[i]), i))
+        ins.setdefault(edges[i]["to"], []).append(((1, -lane[i]), i))
     port_out, port_in = {}, {}
     for u, lst in outs.items():
         for n, (_, i) in enumerate(sorted(lst)):
@@ -415,7 +447,8 @@ def main():
         for n, (_, i) in enumerate(sorted(lst)):
             port_in[i] = xy[u][0] + W * (n + 1) / (len(lst) + 1)
 
-    labels = []                          # (anchor x, anchor y, lines, stroke, left-aligned)
+    labels = []                          # (anchor x, anchor y, lines, stroke, lane extent or None, state)
+    strokes = []                         # thin rectangles a label must not sit on
     for i in sorted(edges, key=lambda i: (edges[i]["state"] != "context", i)):
         e = edges[i]
         st, u, v = e["state"], e["from"], e["to"]
@@ -424,17 +457,21 @@ def main():
             x, yy = xy[u]
             x1, y1, y2 = x + W, yy + hu * 0.35, yy + hu * 0.65
             d = f"M{x1:.1f},{y1:.1f} C{x1 + LOOP:.1f},{y1 - 8:.1f} {x1 + LOOP:.1f},{y2 + 8:.1f} {x1 + 2:.1f},{y2:.1f}"
-            lab = (x1 + LOOP + 6, (y1 + y2) / 2, True)
+            strokes.append((x1, y1 - 8, LOOP, y2 - y1 + 16))
+            lab = (x1 + LOOP + 6, (y1 + y2) / 2, None)
         elif i in lane:
-            # Leave u's bottom, run below its layer to the lane, up past v's
-            # layer, and enter v's top: the channels lie between layers, clear of boxes.
-            n = sorted(lane).index(i)
-            sx, sy = xy[u][0] + W * 0.88, xy[u][1] + hu
-            tx, ty = xy[v][0] + W * 0.88, xy[v][1]
-            yb = lay_y[layer[u]] + lay_h[layer[u]] + 12 + 8 * n
-            yt = lay_y[layer[v]] - 12 - 8 * n
+            # Down from u into the gap below its layer, across to the lane, up to
+            # the gap above v's layer, across, and down into v: all clear of boxes.
+            gb, gt = layer[u], layer[v] - 1
+            sx, sy = port_out[i], xy[u][1] + hu
+            tx, ty = port_in[i], xy[v][1]
+            yb = lay_y[gb] + lay_h[gb] + 12 + LANE * below[gb].index(i)
+            yt = lay_y[gt + 1] - 12 - LANE * above[gt].index(i)
             d = f"M{sx:.1f},{sy:.1f} V{yb:.1f} H{lane[i]:.1f} V{yt:.1f} H{tx:.1f} V{ty - 2:.1f}"
-            lab = (lane[i] + 6, (yb + yt) / 2, True)
+            strokes += [(sx - 2, sy, 4, yb - sy), (min(sx, lane[i]), yb - 2, abs(lane[i] - sx), 4),
+                        (lane[i] - 2, yt, 4, yb - yt), (min(tx, lane[i]), yt - 2, abs(lane[i] - tx), 4),
+                        (tx - 2, yt, 4, ty - yt)]
+            lab = (lane[i] + 6, (yb + yt) / 2, (yt, yb))
         else:
             c = chain[i]
             sx, sy = port_out[i], xy[u][1] + hu
@@ -456,24 +493,38 @@ def main():
         dash = ' stroke-dasharray="7 5"' if st == "removed" else ""
         wdt = 1.2 if st == "context" else 2
         svg.append(f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{wdt}"{dash} marker-end="url(#arr-{st})"/>')
-        labels.append((lab[0], lab[1], e["lines"], stroke, lab[2]))
+        labels.append((lab[0], lab[1], e["lines"], stroke, lab[2], st))
 
-    # Labels go to the nearest free spot that overlaps neither a box nor another label.
+    # Labels of changed edges are placed first, each at the nearest spot inside
+    # the picture that overlaps no box, no back-edge stroke and no other label.
+    # A back edge's label stays beside its own lane, between it and the next one.
     solid = [(xy[u][0], xy[u][1], W, rows_of[u][1]) for u in nodes]
 
     def hits(r, others):
         x, y, w, h = r
         return any(x < ox + ow and ox < x + w and y < oy + oh and oy < y + h for ox, oy, ow, oh in others)
 
+    def clamp(x, y, w, h):
+        return (min(max(x, 2), width - w - 2), min(max(y, 2), height - h - 2), w, h)
+
     placed = []
-    for x, y, lines, stroke, left in labels:
+    for x, y, lines, stroke, extent, st in sorted(labels, key=lambda l: l[5] == "context"):
         lw, hb = label_w(lines), 16 + 18 * (len(lines) - 1)
-        x0 = x if left else x - lw / 2
-        spots = sorted(((dx, dy) for dy in (0, 18, -18, 36, -36, 54) for dx in (0, lw + 6, -(lw + 6))),
-                       key=lambda p: (abs(p[0]) > 0, abs(p[1])))
-        for dx, dy in spots + [(0, 0)]:
-            r = (x0 + dx, y - 10 + dy, lw, hb)
-            if not hits(r, solid) and not hits((r[0] - 2, r[1] - 2, lw + 4, hb + 4), placed):
+        if extent:                               # a lane: slide along it
+            yt, yb = extent
+            steps = range(0, int(yb - yt) + 18, 18)
+            spots = sorted({(0, s) for s in steps} | {(0, -s) for s in steps}, key=lambda p: abs(p[1]))
+            spots = [p for p in spots if yt <= y - 10 + p[1] and y - 10 + p[1] + hb <= yb] or [(0, 0)]
+            x0 = x
+        else:
+            x0 = x if extent is None else x - lw / 2
+            spots = sorted(((dx, dy) for dy in (0, 18, -18, 36, -36, 54, -54) for dx in (0, lw + 6, -(lw + 6))),
+                           key=lambda p: (abs(p[0]) > 0, abs(p[1])))
+        r = clamp(x0, y - 10, lw, hb)
+        for dx, dy in spots:
+            cand = clamp(x0 + dx, y - 10 + dy, lw, hb)
+            if not hits(cand, solid) and not hits(cand, strokes) and not hits((cand[0] - 2, cand[1] - 2, lw + 4, hb + 4), placed):
+                r = cand
                 break
         placed.append(r)
         for n, s in enumerate(lines):

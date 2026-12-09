@@ -14,10 +14,11 @@ see, for that one step; every other step stays in `agy --print`.
   `agy --conversation <SESSION_ID> -i '<prompt that repeats only the denied step>'`.
 - **In a folder agy has not trusted, the TUI first asks
   `Do you trust the contents of this project?`.** `Yes, I trust this folder` adds the
-  folder to `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`.
-- **The user answers the tool confirmation in that terminal.** An approval that stores
-  its grant adds the rule (e.g. `command(date)`) to `permissions.allow` in
-  `~/.gemini/antigravity-cli/settings.json`.
-- **Exit the TUI, then continue headless**: `agy-run.sh -S <SESSION_ID>` with the same
-  `-m` and `-C`. Under the stored grant the resumed run executes the step, with no
-  `denied_actions`.
+  folder to `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`, so
+  answering it is the user's call.
+- **The user answers the tool confirmation in that terminal**, and the step runs in the
+  TUI turn. An approval that stores its grant adds the rule (e.g. `command(date)`) to
+  `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`.
+- **Exit the TUI, then continue headless with the work after the step**: resume with
+  `agy-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. Under the stored grant the
+  resumed run executes the same tool, with no `denied_actions`.

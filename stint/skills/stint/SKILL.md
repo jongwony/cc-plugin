@@ -184,10 +184,9 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For judgment:** the governing instructions and authorized revisions that establish the
   Stint's discretion and retained decisions. For a decision it cannot make, name where to park
   it or a default those sources authorize. Independence supplies no additional decision grant.
-- **For the chart, where the work serves a promise (`rules/promise-unit.md`):** the promise's
-  project URL, and the clause that the Stint reads the chart there before its first write —
-  the project description, then its decision comments oldest first. A brief for an issue that
-  serves no promise carries no chart slot.
+- **For the chart, where the work serves a promise:** the promise's project URL, and the
+  clause that the Stint reads the chart there before its first write, as
+  `rules/promise-unit.md` says.
 - **Verify the ACK against the launched session, keyed by the jobId.** The row `claude agents
   --json` holds under that `id` is the session that launch started; its `pid` names
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.

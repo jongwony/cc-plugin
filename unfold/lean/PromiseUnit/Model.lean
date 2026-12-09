@@ -3,8 +3,8 @@ Promise unit: a model of the Linear management rule's three state machines — t
 (one Linear project holding a list of issues), the issue pair (implementation issue + post-merge
 verification sibling), and signal routing (what reaches choi). Core Lean 4 only.
 
-What this file is. A model: every `def` below is a reading of `transitions.md` (rows cited as
-P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
+What this file is. A model: the transition and routing defs below read `transitions.md` (rows
+cited as P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
 conventions the rule replaces are `Config` parameters; the judgments `transitions.md` lists are
 inputs carried on events or on the M3 items observed, opaque to the model. What the model assumes, and what
 it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`;
@@ -325,7 +325,8 @@ theorem closed_invariant (c : Config) (hc : c.compliant) :
     cases e <;> simp only [next] at hs <;> step_cases <;>
       simp_all [List.all_eq_true, List.set_eq_nil_iff]
 
-/-- The step into `closed` is `closeCheck`, with ≥1 issue and none open. -/
+/-- Under a compliant config, a step that yields a closed project is `closeCheck`, taken with
+    ≥1 issue and none open. -/
 theorem closing_step (c : Config) (hc : c.compliant) (p p' : Proj) (e : Ev)
     (hs : next c p e = some p') (hcl : p'.st = .closed) :
     e = .closeCheck ∧ p.issues ≠ [] ∧ ∀ x ∈ p.issues, x.isOpen = false := by
@@ -717,9 +718,10 @@ theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
 
 /-! ## 2. M2 — Issue pair status
 
-`blockersDone` is the close Done of the verification's one blocker (M1 rules) — the
-implementation merge (I1, git), or the deploy step (P8, session) where the blocker is a deploy
-issue. M1's `blockerDone` reads which issue that is. M2 models the close on evidence and the take
+`blockersDone` is the observation that the blocker the verification names (M1 rules) is Done —
+closed by the implementation merge (I1, git), or by the deploy step (P8, session) where the
+blocker is a deploy issue — made once, whether the blocker closed before or after the
+verification was filed. M1's `blockerDone` reads which issue that is. M2 models the close on evidence and the take
 and release M1 abstracts (I3–I5; the Held abstraction is in the notes under M2's table); a
 verification withdrawn by a refusal (P9) is M1's `cancelGated`. -/
 
@@ -735,7 +737,7 @@ structure Pair where
 def Pair.init : Pair := ⟨false, .blocked, false⟩
 
 inductive VEv
-  | blockersDone                         -- I2: last blocker closes Done (I1 git, or P8 session)
+  | blockersDone                         -- I2: named blocker observed Done (I1 git or P8 session)
   | take                                 -- I3 (session)
   | release                              -- I4 (session)
   | closeOnEvidence (allCriteria : Bool) -- I5 (session)
@@ -824,8 +826,8 @@ theorem verification_never_pushes (v : VState) (b l : Bool) :
     route (.verification v b l) ≠ .push := by
   cases v <;> cases b <;> cases l <;> simp [route]
 
-/-- S3 reads live sessions, not status: status `Held` or `Unblocked`, blockers done, no live
-    session working it → morning brief. -/
+/-- A verification Held or Unblocked, its named blocker Done and no live session working it,
+    routes to the morning brief: S3's input is the live-session judgment, whatever the status. -/
 theorem unworked_verification_to_brief (v : VState) (hv : v = .held ∨ v = .unblocked) :
     route (.verification v true false) = .morningBrief := by
   rcases hv with h | h <;> subst h <;> simp [route]
@@ -894,9 +896,10 @@ theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (pending : Bool) {x
   simp [choiActItem, fileQuestion, hx, hk, ho, Kind.isChoiAct]
 
 /-- Filing a blocking question in M1 (`attachIssue .decision`): in the state just after the
-    decision attaches, the close check cannot fire; the filed issue pushes (S2) only under S2's
-    judgments that a step waits on it and that it is still pending, as
-    `open_choi_act_issue_pushes` states for any open act of choi. -/
+    decision attaches, the close check cannot fire, and under S2's judgments that a step waits on
+    it and that it is still pending the filed issue pushes (S2). That it pushes only under those
+    judgments is `push_only_for_s2`; `open_choi_act_issue_pushes` is the push for any open act of
+    choi. -/
 theorem filed_decision_holds_open (c : Config) {p p' : Proj}
     (hs : next c p (.attachIssue .decision true) = some p') :
     next c p' .closeCheck = none ∧ route (choiActItem p' p.issues.length true true) = .push := by
@@ -1024,7 +1027,8 @@ def ruleConfig : Config := ⟨false, false, false, false, false, false⟩
 theorem rule_config_compliant : ruleConfig.compliant := by
   simp [Config.compliant, ruleConfig]
 
-/-- A promise closes with no act of choi in its history (P4: closing needs no act of choi). -/
+/-- Some history closes a promise with no act of choi in it (P4: closing needs no act of
+    choi). -/
 theorem close_needs_no_choi_act :
     ∃ p h, Reach ruleConfig p h ∧ p.st = .closed ∧ ∀ e ∈ h, e.actor ≠ .choi := by
   let h := [Ev.firstIssue .impl true, .mergeImpl 0 .none, .closeCheck]
@@ -1089,8 +1093,9 @@ theorem deploy_blocked_before_merge :
       .attachIssue (.goAhead 1) true, .choiCloses 2 .done, .deployStep 1 .prod] = none := by
   decide
 
-/-- A decision choi closes Canceled is closed: it does not hold the project open. (A go-ahead
-    closed Canceled is closed too, but the step it gated stays open: `refused_project_cannot_close`.) -/
+/-- In this run a decision choi closes Canceled does not hold the project open: it closes once
+    the implementation merges. (A go-ahead closed Canceled is closed too, but the step it gated
+    stays open: `refused_project_cannot_close`.) -/
 theorem canceled_decision_lets_project_close :
     ∃ p, Reach ruleConfig p [.firstIssue .impl true, .attachIssue .decision true,
       .choiCloses 1 .canceled, .mergeImpl 0 .none, .closeCheck] ∧ p.st = .closed :=
@@ -1143,7 +1148,7 @@ theorem refused_deploy_cancellable :
       .attachIssue (.goAhead 1) true, .mergeImpl 0 .none, .choiCloses 2 .canceled,
       .cancelGated 1 true] ≠ none := by decide
 
-/-- The refused project cannot close while its gated issues are open. -/
+/-- In `refusedRun`'s state, with its gated issues open, the close check fails. -/
 theorem refused_project_cannot_close :
     run ruleConfig (refusedRun ++ [.closeCheck]) = none := by decide
 
@@ -1160,9 +1165,8 @@ theorem cancelled_refused_project_closes :
       (by decide) |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩,
    exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)⟩
 
-/-- S7 holds while a gated issue of the refused step is open: with the refused implementation
-    cancelled and its verification still open, and no re-ask, the project still goes to the
-    morning brief. -/
+/-- With the refused implementation cancelled, its verification still open and no re-ask, S7
+    still sends the project to the morning brief. -/
 theorem refused_dependent_keeps_s7 :
     ∃ p, Reach ruleConfig p (refusedRun ++ [.cancelGated 0 true]) ∧
       route (refusalItem p) = .morningBrief :=
@@ -1186,17 +1190,19 @@ theorem deploy_after_cancelled_impl_cancellable :
       .attachIssue (.goAhead 0) true, .choiCloses 2 .canceled, .cancelGated 0 true,
       .cancelGated 1 true] ≠ none := by decide
 
-/-- P9 cancels only a withdrawn issue: without a refusal, the implementation cannot be cancelled. -/
+/-- P9 on an implementation: with its go-ahead open (no refusal), it cannot be cancelled. The
+    guard for every cancel is `cancel_step_guard`. -/
 theorem cancel_needs_refusal :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .cancelGated 0 true]
       = none := by decide
 
-/-- P9 cancels only on choi's recorded word: a refusal alone does not cancel the step. -/
+/-- P9 on the refused implementation of `refusedRun`: without choi's recorded word it cannot be
+    cancelled. The guard for every cancel is `cancel_step_guard`. -/
 theorem cancel_needs_choi_word :
     run ruleConfig (refusedRun ++ [.cancelGated 0 false]) = none := by decide
 
-/-- P9 reads the issue's own step: a refusal of another implementation's step does not withdraw
-    this one. -/
+/-- P9 reads the issue's own step: in this run a refusal of another implementation's step does
+    not withdraw this one. -/
 theorem unrelated_refusal_cannot_cancel :
     run ruleConfig [.firstIssue .impl true, .attachIssue .impl true,
       .attachIssue (.goAhead 0) true, .choiCloses 2 .canceled, .cancelGated 1 true] = none := by
@@ -1208,24 +1214,24 @@ theorem deploy_cancel_needs_refusal :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.deploy 0) true,
       .mergeImpl 0 .none, .cancelGated 1 true] = none := by decide
 
-/-- P9 on a verification: while its blocker is not closed Canceled, a verification cannot be
-    cancelled, even on choi's word — whether the blocker is open or merged. -/
+/-- P9 on a verification: with its blocker open, and with its blocker merged, the verification
+    cannot be cancelled, even on choi's word. -/
 theorem verif_cancel_needs_canceled_blocker :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.verif 0) true,
       .cancelGated 1 true] = none ∧
     run ruleConfig [.firstIssue .impl true, .attachIssue (.verif 0) true,
       .mergeImpl 0 .none, .cancelGated 1 true] = none := by decide
 
-/-- I2: a verification cannot close on evidence before its blocker is closed Done — neither while
-    the blocker is open nor after the blocker was cancelled. -/
+/-- I2: with its blocker open, and with its blocker cancelled, a verification cannot close on
+    evidence. -/
 theorem verification_waits_for_done_blocker :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.verif 0) true,
       .closeOnEvidence 1 true] = none ∧
     run ruleConfig (refusedRun ++ [.cancelGated 0 true, .closeOnEvidence 1 true]) = none := by
   decide
 
-/-- M2 under the rule (I2–I5): from `Pair.init`, the blockers close Done, a session takes the
-    verification, and it closes on evidence. -/
+/-- M2 under the rule (I2–I5): from `Pair.init`, the named blocker is observed Done, a session
+    takes the verification, and it closes on evidence. -/
 theorem verif_pair_closes_under_rule :
     VReach ruleConfig ⟨true, .closed, true⟩
       [.blockersDone, .take, .closeOnEvidence true] := by
@@ -1246,7 +1252,7 @@ theorem release_returns_to_unblocked :
     VReach.step (h := [.blockersDone, .take]) h2 (by decide)
   exact VReach.step (h := [.blockersDone, .take, .release]) h3 (by decide)
 
-/-- S7: a re-ask (a new open go-ahead for the refused step) silences S7. -/
+/-- In `refusedRun`, a re-ask (a new open go-ahead for the refused step) silences S7. -/
 theorem reask_silences_s7 :
     ∃ p, Reach ruleConfig p (refusedRun ++ [.attachIssue (.goAhead 0) true]) ∧
       route (refusalItem p) = .silent :=
@@ -1419,9 +1425,9 @@ theorem deploy_withdrawn_verification_cancels :
   exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)
 
 /-- Pins the model's current reading of an open case (transitions.md, Open): after the merge and
-    choi's Done go-ahead for the deploy, with no live session working the deploy, no signal
-    reaches choi — S2 (the go-ahead is closed), S3 (the verification's deploy blocker is not
-    Done), S6 (an issue is open) and S7 (nothing was refused) are all silent. -/
+    choi's Done go-ahead for the deploy, with no live session working the deploy, S2 for the
+    deploy's go-ahead (it is closed), S3 for the verification (its deploy blocker is not Done),
+    S6 (an issue is open) and S7 (nothing was refused) are all silent. -/
 theorem unworked_approved_deploy_silent :
     ∃ p, Reach ruleConfig p (deployRun.take 6) ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
@@ -1491,14 +1497,18 @@ theorem n2_parent_autoclose_closes_with_open_sibling :
   exact this
 
 /-- N2's auto-close fires on the merge that completes the last child, not on a lasting Done
-    state: once the promise is reopened by a serving issue, nothing closes it again without
-    another merge — no implementation is left to merge, and the close check waits on the open
-    verification. -/
+    state: the merge closes the promise; once a serving issue reopens it, the auto-close does not
+    fire again without another merge — no implementation is left to merge, and in that state the
+    close check fails on the open verification. The reopened promise may still close through P4
+    once its issues close. -/
 theorem n2_needs_a_last_merge :
+    (∃ q, Reach parentWithAutoClose q [.firstIssue .impl true, .mergeImpl 0 .none] ∧
+      q.st = .closed) ∧
     ∃ p, Reach parentWithAutoClose p
       [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true] ∧
       p.st = .active ∧ (∀ eff, next parentWithAutoClose p (.mergeImpl 0 eff) = none) ∧
       next parentWithAutoClose p .closeCheck = none := by
+  refine ⟨exists_reach_of_run parentWithAutoClose _ Proj.st .closed (by decide), ?_⟩
   obtain ⟨p, hr, hp⟩ := exists_reach_of_run parentWithAutoClose
     [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true]
     (fun p => (p.st, (p.issues[0]?).map (·.isOpen), (next parentWithAutoClose p .closeCheck).isNone))

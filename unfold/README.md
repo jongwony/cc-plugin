@@ -10,8 +10,8 @@ The main theorems, each stated against the table's rows:
 
 - `closed_invariant`, `reopen_only_by_attach` — when a project closes and reopens (P1–P5).
 - `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead`, `undone_latest_go_ahead_blocks`, `no_go_ahead_needs_no_effect` — the go-ahead gate (P7, P8); `deploy_after_impl_closed` — a deploy follows its implementation's merge (P8).
-- `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how each kind of issue closes (P8, P9, I1–I5).
-- `n1_…` to `n4_…` — the negative controls: each convention the rule replaces breaks one of these.
+- `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how implementation, deploy and verification issues close (P8, P9, I1–I5).
+- `n1_…` to `n4_…` — the negative controls: each shows a convention the rule replaces breaking an invariant.
 
 To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`, and run the build from the repository root:
 

@@ -66,6 +66,12 @@ flowchart TD
 | --- | --- | --- |
 | `output_dir` | 그날 브리프를 저장할 절대 경로 | 플러그인 데이터 디렉터리 (`~/.claude/plugins/data/<id>/`) |
 | `language` | 브리프 언어 (`ko`, `en` 등) | 세션이 답하는 언어 |
+| `session_link` | 데스크톱에서 페이지의 세션 출처 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (aiward fleet이면 `http://127.0.0.1:8738/#/open/`). 휴대폰과 태블릿에서는 `phone_session_link`를 씁니다 | 데스크톱에서 세션은 링크 없는 글. 데스크톱의 Claude 앱 링크는 그대로 남습니다 |
+| `phone_session_link` | 휴대폰과 태블릿에서 페이지의 세션 출처 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (tailnet에 띄운 aiward fleet이면 `https://<이름>.<tailnet>.ts.net:8738/#/session/`) | 휴대폰과 태블릿에서 세션은 링크 없는 글 |
+
+데스크톱 앱에서 만든 세션과, 브리프를 띄운 상주 세션(aiward 등)은 터미널이 아니라 Claude 데스크톱 앱에서 봅니다. 페이지는 데스크톱에서 이런 세션 옆에 Claude 앱 링크를 하나 더 그립니다. 이 링크는 세션의 Remote Control id로 `claude://claude.ai/code/<id>`를 엽니다. 이런 세션 가운데 그날 브리프나 refresh가 페이지를 쓸 때 살아 있고 Remote Control이 켜져 있던 세션이 이 id를 받습니다. 그 뒤 세션이 끝나거나 Remote Control이 끊겨도 그날 페이지에는 링크가 남습니다. 앱은 자기가 로그인한 계정의 세션만 엽니다. 다른 계정의 세션이면 앱이 그 세션을 찾을 수 없다고 알립니다. 휴대폰과 태블릿에는 이 링크가 없습니다.
+
+휴대폰의 Claude 앱 안에서 연 페이지는 `claude://` 링크를 열지 못하고, `https://claude.ai/code/…` 링크는 앱이 아니라 브라우저로 엽니다. 그래서 `phone_session_link`를 정하면 휴대폰에서는 세션 링크가 그 설정값이 가리키는 페이지(aiward fleet 등)를 브라우저로 엽니다. claude.ai가 아닌 이 페이지에서 `https://claude.ai/code/<id>`를 손으로 누르면 Claude 앱의 그 세션으로 들어갑니다. aiward fleet의 "앱에서 열기"가 이 링크입니다. fleet은 지금 목록에 있고 Remote Control id(`session_…`)가 있는 세션에만 이 링크를 그립니다. 목록에 없는 세션은 "목록에 없는 세션" 안내만 보이고, 그런 id가 없는 세션에는 앱으로 넘어가는 링크가 없습니다. fleet을 tailnet에 띄웠다면 휴대폰이 그 tailnet에 붙어 있어야 하고, fleet이 tailnet에서 온 읽기를 접속 값 없이 받아야 합니다(aiward 후속 변경). 그 전에는 fleet 페이지가 열려도 데이터를 읽지 못합니다. 이 문단의 앱과 브라우저 동작은 2026-12-07·08에 iPhone에서 확인했고, Android에서는 확인하지 않았습니다.
 
 스킬은 Opus에서 effort medium으로 돕니다. SKILL.md의 `model`과 `effort` frontmatter가 이를 정합니다. 확인 단계에서 서브에이전트를 띄워야 하므로, 스킬은 fork하지 않고 호출한 세션 안에서 돕니다.
 

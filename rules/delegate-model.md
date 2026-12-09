@@ -1,6 +1,6 @@
 # Delegate model
 
-- **A delegate's model and effort are judged at each delegation from the accumulated context and choi's words.** Effort stays `high` unless the work's complexity is plainly visible and that reading is held with high confidence; only then is it raised or lowered, and never below `medium`. A review loop runs each source at an effort judged from the change's size and risk — `high` where that cannot be told or is ambiguous. A Claude delegate runs on Fable or Opus. A fork inherits the parent's model and effort and ignores an override. An agent whose definition pins its own model keeps it.
+- **A delegate's model and effort are judged at each delegation from the accumulated context and choi's words.** Effort stays `high` unless the work's complexity is plainly visible and that reading is held with high confidence; only then is it raised or lowered, and never below `medium`. A review loop runs each source at an effort judged from the change's size and risk — `high` where that cannot be told or is ambiguous. A Claude delegate runs on Fable or Opus. An agent whose definition pins its own model keeps it.
 - **These cases show the pattern so far, drawn from the calls choi made; they do not fix it:**
   - gathering context, reading session history, or editing an artifact in a fresh context → Opus 5.5; a rehearsal → Opus 5.5 at `high`;
   - verifying a research result, or an advisor review before a merge → Fable 5.2;

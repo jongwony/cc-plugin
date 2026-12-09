@@ -23,9 +23,10 @@ section reads them: finding the issue that carries a chart, and an issue a
 carried chart's read takes in (below). `list_issues`, every
 page, with `includeArchived: true` and `fields` including `project` and
 `description`, lists candidates —
-scoped by `project` for an issue of the project, or, for a project-less issue,
-by a `query` built from the work's intent in the terms the work itself uses,
-keeping issues with no project. A listed description is cut short, so each
+scoped by `project` for an issue of the project, or by a `query` built from
+the work's intent in the terms the work itself uses; an issue that query finds
+inside a project leads to that project's chart home (its owner, below) and is
+judged there. A listed description is cut short, so each
 plausible candidate is read whole with `get_issue` and judged for whether its
 description carries this unit's chart. The restriction is on
 charts: a body a write is about to change is read in that write's own step.

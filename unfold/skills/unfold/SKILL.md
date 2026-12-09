@@ -123,8 +123,9 @@ the issue the branch or pull request names, before the catalog. The reads:
    `includeArchived: true` and `fields` including `name`, `description` and
    `status`, every page, whose descriptions come back cut short, so each
    plausible one is read whole with `get_project`) — for a plausible one whose description holds no chart, the issues
-   carrying it — and project-less issues carrying a chart
-   (`references/moments.md` §Shared names both reads). Match the intent
+   carrying it — and the issues an intent query finds carrying a chart, or
+   leading to their project's (`references/moments.md` §Shared names both
+   reads). Match the intent
    against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart

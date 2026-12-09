@@ -27,6 +27,6 @@ can see, for that one step; every other step stays in `codex exec`.
   `thread <SESSION_ID> already has an active writer`.
 - **Once the gated call has succeeded in the TUI turn, continue headless with the work
   after it**: resume the session with
-  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. The session keeps the
-  reviewer the codex config names, so the resumed run's escalation requests go to it
-  as before.
+  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
+  `auto_review` keeps it through this hand-off, so the resumed run's escalation
+  requests still go to it.

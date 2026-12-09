@@ -17,8 +17,10 @@ can see, for that one step; every other step stays in `codex exec`.
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
 - **The user approves the request in that terminal**, and the gated call runs in the
-  TUI turn. `Allow` approves that call only; `Always allow` keeps the approval for later
-  calls.
+  TUI turn. `Allow` approves that call only, and the same call returns `not approved`
+  again in the headless run after it; after `Always allow` it succeeds there and in a new
+  `codex exec` session. Where the work after it uses the same app again, tell the user it
+  needs `Always allow`.
 - **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
@@ -28,5 +30,4 @@ can see, for that one step; every other step stays in `codex exec`.
   after it**: resume the session with
   `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. The session keeps the
   reviewer the codex config names, so the resumed run's escalation requests go to it
-  as before. After `Always allow` the same call succeeds there and in a new
-  `codex exec` session; after `Allow` it returns `not approved` again.
+  as before.

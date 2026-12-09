@@ -7,7 +7,8 @@ What this file is. A model: the transition and routing defs below read `transiti
 cited as P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
 conventions the rule replaces are `Config` parameters; the judgments `transitions.md` lists are
 inputs carried on events or on the M3 items observed, opaque to the model. What the model assumes, and what
-it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`;
+it leaves to the session or leaves open, is listed once, in the rules and notes under each table
+of `transitions.md`;
 row P6 of that table says what this single-project model leaves out. An issue's identity is its
 list index. What Linear and sessions actually do is outside it.
 -/
@@ -1501,29 +1502,28 @@ theorem n2_parent_autoclose_closes_with_open_sibling :
     fire again without another merge — no implementation is left to merge, and in that state the
     close check fails on the open verification. The reopened promise may still close through P4
     once its issues close. -/
-theorem n2_needs_a_last_merge :
+theorem parent_autoclose_needs_a_last_merge :
     (∃ q, Reach parentWithAutoClose q [.firstIssue .impl true, .mergeImpl 0 .none] ∧
       q.st = .closed) ∧
     ∃ p, Reach parentWithAutoClose p
       [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true] ∧
-      p.st = .active ∧ (∀ eff, next parentWithAutoClose p (.mergeImpl 0 eff) = none) ∧
+      p.st = .active ∧ (∀ i eff, next parentWithAutoClose p (.mergeImpl i eff) = none) ∧
       next parentWithAutoClose p .closeCheck = none := by
   refine ⟨exists_reach_of_run parentWithAutoClose _ Proj.st .closed (by decide), ?_⟩
   obtain ⟨p, hr, hp⟩ := exists_reach_of_run parentWithAutoClose
     [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true]
-    (fun p => (p.st, (p.issues[0]?).map (·.isOpen), (next parentWithAutoClose p .closeCheck).isNone))
-    (.active, some false, true) (by decide)
+    (fun p => (p.st, p.issues, (next parentWithAutoClose p .closeCheck).isNone))
+    (.active, [⟨.impl, false, some .git, false, some .done⟩, Issue.new (.verif 0)], true)
+    (by decide)
   simp only [Prod.mk.injEq] at hp
-  obtain ⟨hst, h0, hcc⟩ := hp
+  obtain ⟨hst, hl, hcc⟩ := hp
   refine ⟨p, hr, hst, ?_, Option.isNone_iff_eq_none.mp hcc⟩
-  intro eff
-  simp only [next]
-  cases hx : p.issues[0]? with
-  | none => rfl
-  | some x =>
-    rw [hx] at h0
-    have hxo : x.isOpen = false := Option.some.inj h0
-    simp [hxo]
+  intro i eff
+  simp only [next, hl]
+  match i with
+  | 0 => simp
+  | 1 => simp [Issue.new]
+  | n + 2 => simp
 
 /-- N3 (cf. ROO-317, ROO-323): verification as a sub-issue, Sub-issue auto-close on —
     it closes without evidence, before its blockers were Done. -/

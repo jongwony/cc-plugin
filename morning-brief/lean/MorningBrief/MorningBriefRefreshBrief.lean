@@ -27,13 +27,15 @@ theorem checkpoint_needs_brief_and_request {o : Observed} (h : Act.appendCheckpo
     o.briefSaved = true ∧ o.requested = true := by
   cases hb : o.briefSaved <;> cases hr : o.requested <;> simp_all [refresh]
 
-/-- A refresh publishes the page only where the page can take it, and only after the self-check
-    has run on what goes out. -/
-theorem publish_after_self_check {o : Observed} (h : Act.publish ∈ refresh o) :
-    o.pageable = true ∧ ∃ pre post, refresh o = pre ++ .selfCheck :: post ∧ Act.publish ∈ post := by
+/-- A refresh publishes the page only where the page can take it, and every publication comes
+    after the self-check has run on what goes out: wherever `.publish` stands in the refresh,
+    `.selfCheck` stands before it. -/
+theorem publish_after_self_check {o : Observed} {pre post : List Act}
+    (h : refresh o = pre ++ .publish :: post) :
+    o.pageable = true ∧ Act.selfCheck ∈ pre := by
   cases hb : o.briefSaved <;> cases hr : o.requested <;> cases hp : o.pageable <;>
-    simp_all [refresh]
-  exact ⟨[.reread, .checkArrivals, .updateRecord, .redraw], [.publish, .appendCheckpoint, .reply],
-    rfl, by simp⟩
+    simp [refresh, hb, hr, hp] at h <;>
+    rcases pre with _ | ⟨a1, _ | ⟨a2, _ | ⟨a3, _ | ⟨a4, _ | ⟨a5, _ | ⟨a6, _ | ⟨a7, _ | ⟨a8, pre⟩⟩⟩⟩⟩⟩⟩⟩ <;>
+    simp_all
 
 end MorningBriefRefreshBrief

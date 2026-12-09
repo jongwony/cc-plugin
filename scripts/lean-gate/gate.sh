@@ -50,18 +50,18 @@ ep_rev() { # <lake-manifest.json>: the rev of its epistemic-protocols entry, or 
   }' "$1"
 }
 # The pin's one accepted form: in the one table of scripts/lean-gate/lakefile.toml holding the
-# line `name = "epistemic-protocols"`, exactly one rev line, and it reads
-# `rev = "<40-hex commit SHA>"`. Any other spelling fails, naming that form.
+# line `name = "epistemic-protocols"`, whose header is exactly `[[require]]`, exactly one rev
+# line, and it reads `rev = "<40-hex commit SHA>"`. Any other spelling fails, naming that form.
 pin_form='one line `rev = "<40-hex commit SHA>"` inside the [[require]] table holding `name = "epistemic-protocols"`'
 required_rev() { # <lakefile.toml>: that line's SHA, or nothing when the file is not in the form
   [ -r "$1" ] || return 0
-  local t=0 ep=() revs=() line
+  local t=0 ep=() revs=() headers=("") line
   while IFS= read -r line || [ -n "$line" ]; do
-    if [[ "$line" =~ ^[[:space:]]*\[ ]]; then t=$((t + 1)); continue; fi
+    if [[ "$line" =~ ^[[:space:]]*\[ ]]; then t=$((t + 1)); headers+=("$line"); continue; fi
     [ "$line" = 'name = "epistemic-protocols"' ] && ep+=("$t")
     if [[ "$line" =~ ^[[:space:]]*rev[[:space:]]*= ]]; then revs+=("$t	$line"); fi
   done < "$1"
-  [ "${#ep[@]}" -eq 1 ] || return 0
+  [ "${#ep[@]}" -eq 1 ] && [ "${headers[${ep[0]}]}" = '[[require]]' ] || return 0
   local mine=() r
   for r in "${revs[@]+"${revs[@]}"}"; do
     [ "${r%%	*}" = "${ep[0]}" ] && mine+=("${r#*	}")

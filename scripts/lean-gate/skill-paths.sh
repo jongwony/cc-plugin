@@ -11,13 +11,13 @@ set -euo pipefail
 [ ! -L "$1/skills" ] || { echo "skill-paths.sh: $1/skills is a symlink — a plugin's skills directory is a directory of its own" >&2; exit 1; }
 shopt -s dotglob nullglob
 for d in "$1"/skills/*; do
+  [ ! -L "$d" ] || { echo "skill-paths.sh: $d is a symlink — a skill directory is a directory of its own" >&2; exit 1; }
   [ -e "$d/SKILL.md" ] || [ -L "$d/SKILL.md" ] || continue
   name="${d##*/}"
   if ! [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || [[ "$name" == .* ]]; then
     echo "skill-paths.sh: skill directory not allowed: $d — its name is [A-Za-z0-9._-] and does not start with ." >&2
     exit 1
   fi
-  [ ! -L "$d" ] || { echo "skill-paths.sh: $d is a symlink — a skill directory is a directory of its own" >&2; exit 1; }
   [ ! -L "$d/SKILL.md" ] || { echo "skill-paths.sh: $d/SKILL.md is a symlink — a SKILL.md is a file of its own" >&2; exit 1; }
   printf '%s\n' "$d/SKILL.md"
 done

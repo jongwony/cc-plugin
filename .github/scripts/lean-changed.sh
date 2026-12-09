@@ -66,8 +66,9 @@ while IFS= read -r -d '' entry; do
   state="$(git show "$head:$skill" | bash "$reader" "$skill")" \
     || { echo "lean-changed.sh: $skill is refused by the lean block reader" >&2; exit 1; }
   [ "${state%%$'\n'*}" = present ] || continue
-  exists "$head" "${skill%%/*}/lean/extract.sh" \
-    || { echo "lean-changed.sh: $skill carries a lean block, but ${skill%%/*}/lean/extract.sh does not exist" >&2; exit 1; }
+  # The same set the package list above takes: a file (blob) at <plugin>/lean/extract.sh.
+  [ "$(git cat-file -t "$head:${skill%%/*}/lean/extract.sh" 2>/dev/null)" = blob ] \
+    || { echo "lean-changed.sh: $skill carries a lean block, but ${skill%%/*}/lean/extract.sh is not a file" >&2; exit 1; }
 done < "$skillpaths"
 
 all=false

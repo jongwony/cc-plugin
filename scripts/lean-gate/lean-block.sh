@@ -7,9 +7,9 @@
 # with `lean` must be exactly ```lean at column 0, closed by ``` at column 0; any other such
 # fence, an unclosed Lean block, or a second Lean block fails, naming <label> and the line.
 # Any line holding ``` or ~~~ followed by optional spaces or tabs and lean (any case) other than
-# that opening fence fails as well,
-# wherever it stands — in a blockquote, a list item, an indent, or inside another fence — so
-# no reading of the file's Markdown can find a Lean block this reader did not.
+# that opening fence fails as well, wherever it stands — in a blockquote, a list item, an
+# indent, or inside another fence. Those two rules are what it checks; a fence spelled another
+# way (a character reference or an attribute in its info string) is not recognised as Lean.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "lean-block.sh: usage: lean-block.sh <label> < SKILL.md" >&2; exit 2; }
 LC_ALL=C awk -v label="$1" '

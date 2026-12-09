@@ -7,9 +7,10 @@
 # standalone kernel checker. Any step failing fails the gate. Needs elan (lean + lake).
 # The gate stops mistakes and shortcuts: `sorry`, an axiom outside the block's documented
 # judgments, a forgery that bypasses the kernel, a broken block. It assumes an untampered run
-# environment: code a source runs while Lean builds it, which could forge the verdict, is
-# outside what it checks (as Anneal's threat model places it); CI runs each package in a fresh
-# runner.
+# environment: a source's own code — what it runs while Lean builds it, and what it runs while
+# the gate imports it to audit it (an `initialize` runs then) — could forge the verdict, and is
+# outside what the gate checks (as Anneal's threat model places it); CI runs each package in a
+# fresh runner.
 # The first build in a package clones epistemic-protocols from GitHub (the `require` in
 # scripts/lean-gate/lakefile.toml), so it needs network once per package. That require pins
 # the revision; scripts/lean-gate/lake-manifest.json and each package's lake-manifest.json
@@ -89,6 +90,10 @@ if [ -z "$used" ] || [ "$pinned" != "$used" ]; then
   exit 1
 fi
 
+inventory="$(mktemp)"
+trap 'rm -f "$inventory"' EXIT
+find . -name '*.lean' -not -path './.lake/*' -not -path './.contract/*' > "$inventory" \
+  || { echo "gate.sh: could not list the package's Lean sources (find failed)" >&2; exit 1; }
 stray=()
 while IFS= read -r src; do
   covered=false
@@ -96,7 +101,7 @@ while IFS= read -r src; do
     if [ "$s" = "$src" ]; then covered=true; break; fi
   done
   $covered || stray+=("$src")
-done < <(find . -name '*.lean' -not -path './.lake/*' -not -path './.contract/*' | sort)
+done < <(sort "$inventory")
 if [ "${#stray[@]}" -gt 0 ]; then
   echo "gate.sh: Lean sources the gate does not audit: ${stray[*]} — make each a unit's module, or remove it" >&2
   exit 1

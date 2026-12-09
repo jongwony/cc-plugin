@@ -157,7 +157,9 @@ there (`references/moments.md` §Shared) —
 `state: "started"`, `leadTeam` (the first issue's team) where `addTeams`
 holds more than one team, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. Then the issues, into that project or the
-existing one an attach names:
+existing one an attach names — before a new one is filed, the open issue
+already tracking the work is looked for (`list_issues` with `project`, a
+candidate read whole where its title leaves it open), as the host's rule asks:
 `save_issue` with `id` and `project` for each existing one, or `team` (one of the project's teams — `addTeams` for a new project, `get_project` for an existing one), `title`, `project` and `description` (its completion criteria) for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).

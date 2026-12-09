@@ -15,8 +15,8 @@ its decision lines — `list_comments` with `projectId` and
 to newest. A decision line is a top-level comment (`parentId` null, no
 `quotedText`) that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled; a
-top-level comment that records a close or a reopen — a `종료:` or `재개:` line,
-or one led `결정: 재개 —` — is a lifecycle line and sets no direction; any
+top-level comment that records a close or a reopen — such as a `종료:` or
+`재개:` line, or one led `결정: 재개 —` — is a lifecycle line and sets no direction; any
 other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
@@ -174,8 +174,8 @@ culled under SKILL.md §Output discipline.
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, the project's issues (`list_issues` with `project`,
 `includeArchived: true`, `fields` including `title` and `statusType`, every
-page): this is the rule's open-issue check, and the writes below go out only
-where it finds none open (as the rule defines it). Then the 종료 line:
+page): this read is the input to the rule's close condition, and the writes
+below go out where that condition holds. Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
@@ -208,10 +208,11 @@ and over which period. The prior updates (`get_status_updates` with
 latest prior update is the one with the greatest `createdAt`. The project's
 closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
-leaving out one the chart judges to serve another unit's chart in the same
-project, and counting the issue carrying this unit's chart (§Shared) only by
-the PRs attached to it that their source shows merged, not by its Done — a candidate read whole with `get_issue` where that judgment needs it
-— and the decision lines of the chart read (§Shared) are what got settled,
+leaving out the issue carrying this unit's chart (§Shared), whose own Done is
+not evidence, and one the chart judges to serve another unit's chart in the
+same project — a candidate read whole with `get_issue` where that judgment
+needs it —, the PRs attached to that carrier, whatever its status, that their
+source shows merged, and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`

@@ -379,14 +379,17 @@ theorem choi_closed_needs_choi_event (c : Config) :
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
-/-- A go-ahead `goAheadDoneFor` finds was approved by choi: the latest go-ahead for step `j`, at
-    index `k = latestGoAheadIdx`, is closed by choi as Done, and its own `choiCloses k .done`
-    event is in the history. -/
+/-- choi approved step `j`: the latest go-ahead for it, at index `k = latestGoAheadIdx`, is closed
+    by choi as Done, and its own `choiCloses k .done` event is in the history. -/
+abbrev approvedLatest (l : List Issue) (h : List Ev) (j : Nat) : Prop :=
+  ∃ k x, latestGoAheadIdx l j = some k ∧ l[k]? = some x ∧
+    x.kind = .goAhead j ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
+    Ev.choiCloses k .done ∈ h ∧ latestGoAhead l j = some x
+
+/-- A go-ahead `goAheadDoneFor` finds was approved by choi (`approvedLatest`). -/
 theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : Nat}
     (hr : Reach c p h) (hg : goAheadDoneFor p.issues j = true) :
-    ∃ k x, latestGoAheadIdx p.issues j = some k ∧ p.issues[k]? = some x ∧
-      x.kind = .goAhead j ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
-      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues j = some x := by
+    approvedLatest p.issues h j := by
   unfold goAheadDoneFor at hg
   cases hl : latestGoAhead p.issues j with
   | none => rw [hl] at hg; cases hg
@@ -398,17 +401,14 @@ theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : 
     obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
     rw [hres] at hr'
     cases hr'
-    exact ⟨k, y, hki, hyk, hk, ho, hcb, hres, hk', rfl⟩
+    exact ⟨k, y, hki, hyk, hk, ho, hcb, hres, hk', hl⟩
 
-/-- A production or unknown-effect merge requires choi's go-ahead for that implementation issue:
-    the latest one filed for it (index `latestGoAheadIdx`), closed as Done (approval) by its own
-    `choiCloses` event (P7). -/
+/-- A production or unknown-effect merge requires choi's approval of that implementation issue
+    (`approvedLatest`, P7). -/
 theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.mergeImpl i eff) = some p')
     (he : eff ≠ .none) :
-    ∃ k x, latestGoAheadIdx p.issues i = some k ∧ p.issues[k]? = some x ∧
-      x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
-      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues i = some x := by
+    approvedLatest p.issues h i := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -421,16 +421,13 @@ theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} 
     · cases hs
   · cases hs
 
-/-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue: the
-    latest one filed for it (index `latestGoAheadIdx`), closed as Done by its own `choiCloses`
-    event. That the implementation issue it follows is already closed is
+/-- P8: a production or unknown-effect deploy requires choi's approval of that deploy issue
+    (`approvedLatest`). That the implementation issue it follows is already closed is
     `deploy_after_impl_closed`. -/
 theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.deployStep i eff) = some p')
     (he : eff ≠ .none) :
-    ∃ k x, latestGoAheadIdx p.issues i = some k ∧ p.issues[k]? = some x ∧
-      x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
-      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues i = some x := by
+    approvedLatest p.issues h i := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -617,7 +614,7 @@ theorem impl_closed_by (c : Config) :
 
 /-- A closed verification closed one of two ways, each through its own event (I5, P9): Done on
     its evidence, or Canceled as the step's withdrawal. -/
-theorem verif_closed_done_on_evidence_or_withdrawn (c : Config) :
+theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
       ∀ j x, p.issues[j]? = some x → x.kind.isVerif = true → x.isOpen = false →
         (x.res = some .done ∧ x.evidenced = true ∧ Ev.closeOnEvidence j true ∈ h) ∨
@@ -683,7 +680,8 @@ theorem verif_closed_done_on_evidence_or_withdrawn (c : Config) :
 The single-blocker abstraction (M1 rules): `blockersDone` is the close Done of the verification's last
 blocker — the implementation merge (I1, git), or the deploy step (P8, session) where the blocker
 is a deploy issue. M1's `blockerDone` reads which issue that is. M2 models the close on evidence
-only; a verification withdrawn by a refusal (P9) is M1's `cancelGated`. -/
+only; a verification withdrawn by a refusal (P9) is M1's `cancelGated`. M1 abstracts Held: its
+`closeOnEvidence` needs no take; M2 models take and release (I3, I4). -/
 
 inductive VState | blocked | unblocked | held | closed
   deriving DecidableEq, Repr
@@ -807,8 +805,9 @@ theorem push_only_for_s2 (i : Item) (hp : route i = .push) :
 /-- S2/S4 filing: a question naming choi that is unsettled and blocks a named step is filed as a
     decision issue — open, naming the step that waits on it, still pending; any other question
     stays a chart question. In M1 the filing is `attachIssue .decision`: `filed_decision_holds_open`
-    proves the filed issue both holds the project open and routes to `.push` through
-    `choiActItem`. -/
+    proves that in the state just after the attach the close check fails; the issue routes to
+    `.push` through `choiActItem` given the two S2 judgments (a step names it, it is pending),
+    which the model takes as inputs. -/
 def fileQuestion (namesChoi settled blocksNamedStep : Bool) : Item :=
   if namesChoi = true ∧ settled = false ∧ blocksNamedStep = true then .choiActIssue true true true
   else .question namesChoi settled blocksNamedStep
@@ -819,8 +818,8 @@ theorem filed_blocking_decision_pushes :
     route (fileQuestion true false true) = .push := by
   simp [fileQuestion, route]
 
-/-- Once filed, an unsettled question naming choi reaches choi by its own route: a blocking one
-    pushes (S2), a non-blocking one goes to the morning brief (S4). -/
+/-- An unsettled question naming choi reaches choi by its own route: a blocking one is filed and
+    pushes (S2); a non-blocking one stays a chart question and goes to the morning brief (S4). -/
 theorem filed_choi_question_reaches_choi :
     route (fileQuestion true false true) = .push ∧
       route (fileQuestion true false false) = .morningBrief := by
@@ -1080,6 +1079,12 @@ theorem refused_project_to_brief :
     ∃ p, Reach ruleConfig p refusedRun ∧ route (refusalItem p) = .morningBrief :=
   exists_reach_of_run ruleConfig refusedRun (fun p => route (refusalItem p)) .morningBrief
     (by decide)
+
+/-- P9 admits cancelling a deploy whose own go-ahead choi closed Canceled, on choi's word. -/
+theorem refused_deploy_cancellable :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.deploy 0) true,
+      .attachIssue (.goAhead 1) true, .mergeImpl 0 .none, .choiCloses 2 .canceled,
+      .cancelGated 1 true] ≠ none := by decide
 
 /-- The refused project cannot close while its gated issues are open. -/
 theorem refused_project_cannot_close :

@@ -119,7 +119,8 @@ section, and it changes no direction.
    each kind its disposition:**
    - **Already settled** — a decision line on the chart, or one the chart
      read takes in (§Shared), settles it. It leaves the Open questions
-     section; that decision line is its record.
+     section; that decision line is its record, and a settlement recorded
+     only inside the section lands elsewhere first (step 5).
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -175,7 +176,7 @@ page): this is the rule's open-issue check. Then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
-> PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:
+> PR: <the PRs, from the attachments of each issue closed Done (`get_issue`)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 

@@ -10,13 +10,17 @@
 # SHA), running `lake update` there, then `lake update lean_gate` in each package. A malformed
 # unit fails the gate first. Before building, the gate fails when the require is not a commit
 # SHA or the require and the two manifests do not name one revision, and when the package
-# holds a Lean source (outside .lake/ and .contract/) that is not one of the units' modules.
+# holds a Lean source (outside .lake/ and .contract/) at a path that is not an audited Theorems
+# or model module's own source. Those modules' libs set no srcDir, so each one's source is
+# ./<module path>.lean from the package root; a contract module's source is only under
+# .contract/, so no path outside it counts as one.
 set -euo pipefail
 [ "$#" -gt 0 ] || { echo "gate.sh: no unit named" >&2; exit 2; }
 
 here="$(cd "$(dirname "$0")" && pwd)"
 
 mods=()
+sources=()
 for unit in "$@"; do
   # The fields Main.lean's GateUnit.parse accepts: exactly four for contract, two for model,
   # none empty (`read -a` drops a trailing empty field, so a trailing `:` is refused apart).
@@ -30,8 +34,8 @@ for unit in "$@"; do
   for x in "${f[@]+"${f[@]}"}"; do [ -n "$x" ] || ok=false; done
   $ok || { echo "gate.sh: unit '$unit' is not contract:NS:CONTRACT:THEOREMS or model:MODULE" >&2; exit 2; }
   case "${f[0]}" in
-    contract) mods+=("${f[2]}" "${f[3]}") ;;
-    model) mods+=("${f[1]}") ;;
+    contract) mods+=("${f[2]}" "${f[3]}"); sources+=("./${f[3]//.//}.lean") ;;
+    model) mods+=("${f[1]}"); sources+=("./${f[1]//.//}.lean") ;;
   esac
 done
 
@@ -68,13 +72,12 @@ if [ -z "$used" ] || [ "$pinned" != "$used" ]; then
 fi
 
 stray=()
-while IFS= read -r f; do
-  m="${f#./}"; m="${m%.lean}"; m="${m//\//.}"
+while IFS= read -r src; do
   covered=false
-  for a in "${mods[@]}"; do
-    if [ "$a" = "$m" ]; then covered=true; break; fi
+  for s in "${sources[@]}"; do
+    if [ "$s" = "$src" ]; then covered=true; break; fi
   done
-  $covered || stray+=("$f")
+  $covered || stray+=("$src")
 done < <(find . -name '*.lean' -not -path './.lake/*' -not -path './.contract/*' | sort)
 if [ "${#stray[@]}" -gt 0 ]; then
   echo "gate.sh: Lean sources the gate does not audit: ${stray[*]} — make each a unit's module, or remove it" >&2

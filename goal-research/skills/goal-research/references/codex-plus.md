@@ -1,10 +1,11 @@
 # Codex Invocation through codex-plus
 
 One realization of the handoff on codex. It is platform realization, not contract: the contract
-stays in `SKILL.md`. The run goes through the codex-plus plugin — its `codex` skill's wrapper,
-`codex-run.sh`, launches and resumes the session, and the session's own rollout file is the tool
-record. This session runs the wrapper itself, as Launch and Continue below say; the options are
-the wrapper's, checked against `codex-run.sh -h`.
+stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
+install, the `codex` skill's `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh`, which `codex-run.sh`
+below names, launches and resumes the session, and the session's own rollout file is the tool
+record. This session runs the wrapper itself, each pass in the background (`run_in_background`),
+Launch's included; the options are the wrapper's, checked against `codex-run.sh -h`.
 
 ## Launch
 
@@ -30,7 +31,7 @@ codex-run.sh -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```
 
-Run each pass in the background (`run_in_background`), which has no time limit of its own; a pass that has stopped progressing is
+A background pass has no time limit of its own; a pass that has stopped progressing is
 this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 

@@ -42,11 +42,12 @@ When the delegated task is image generation:
    - Pass `-s` (`--sandbox`) when terminal restrictions should be enforced inside `agy`.
 3. **Write the prompt** per `references/run-brief.md` to `<scratchpad>/agy_prompt_<suffix>.txt`.
 4. **Delegate execution to a `general-purpose` subagent (Agent tool) that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
-   - The exact command, which the subagent runs as given, once, with `run_in_background: true`, reading its output file once it finishes: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-m MODEL` / `-r EFFORT` / `-M MODE` / `-C DIR` (plus `-S <SESSION_ID>` to resume).
+   - The exact command, which the subagent runs as given, once, with `run_in_background: true`, reading its output file through to its end once it finishes: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-C <absolute DIR>` always, and `-m MODEL` / `-r EFFORT` / `-M MODE` / `-s` (plus `-S <SESSION_ID>` to resume).
    - **Return contract**: read the raw JSON output directly (the wrapper passes stdout/stderr through without parsing), and return ONLY:
-     1. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks); on a failure instead, `EXIT: <code>` as the background task's completion notice reports it, then verbatim the lines that report the failure — for a `"status":"ERROR"` payload, its `status` and error fields, not the whole payload,
-     2. `SESSION_ID: <conversation_id>` extracted verbatim from the JSON `conversation_id` field — with `-f stream-json`, from the `"event":"result"` line's `result.conversation_id` when that line is present, otherwise from the top-level `conversation_id` of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line),
-     3. `usage`, `denied_actions`, and, on a run that did not fail, any error or warning details.
+     1. `EXIT: <code>` as the background task's completion notice reports it, or the status it reports where it gives no code, and the payload's `status` and error fields, not the whole payload,
+     2. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks),
+     3. `SESSION_ID: <conversation_id>`, where the output has one, extracted verbatim from the JSON `conversation_id` field — with `-f stream-json`, from the `"event":"result"` line's `result.conversation_id` when that line is present, otherwise from the top-level `conversation_id` of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line),
+     4. `usage`, `denied_actions`, and any error or warning details.
    - **Single model**: one subagent call.
    - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
 5. **Record each returned `SESSION_ID`** against its purpose and the options its latest wrapper turn ran with — `-m`, `-r`, `-M`, `-s`, `-C` — marking those it omitted, except `-C`, which records the directory the turn ran in. This record is the only resume handle.

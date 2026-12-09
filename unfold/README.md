@@ -4,7 +4,7 @@ unfold writes to a unit's chart in Linear at two moments. When the direction cha
 
 A unit is one promise, and one promise is one Linear project, unless the host's rule gives it another shape. The chart is the project's description and its decision comments. A chart that still sits on an issue — an old root issue or a unit's project-less issue — is read and written there until a one-time migration moves it to the project description.
 
-unfold writes only structure and decisions, never status, with three exceptions. It sets a backfilled issue's first state. It closes a post-merge issue after it has verified every criterion of that issue. It makes the state writes the host's promise-unit rule grants a session. The rule decides which, when and by which session; unfold carries the writes for closing and reopening the project (with a 종료 line and the reopen record the host names) and the dated status update (Pulse).
+unfold writes only structure and decisions, never status, with three exceptions. It sets a backfilled issue's first state. It closes an issue no PR completes once its every criterion is verified. It makes the state writes the host's promise-unit rule grants a session. The rule decides which, when and by which session; unfold carries the writes for closing and reopening the project (with a 종료 line and the reopen record the host names) and the dated status update (Pulse).
 
 ## Lean model
 

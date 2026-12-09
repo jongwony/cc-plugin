@@ -36,9 +36,9 @@ charts: a body a write is about to change is read in that write's own step.
 
 The five sections are the form a new chart is written in. Whether a
 description holds a chart is judged on what it says — those sections in
-whatever words, or a statement that it is the unit's chart (a `Chart:` line
-names the issue that carries the chart and holds none) — for the project
-and an issue alike. The chart's owner
+whatever words, or a statement that it is the unit's chart — for the project
+and an issue alike. A `Chart:` line holds none; it names the issue that carries
+the chart. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one the project description
 names as carrying it (a `Chart:` line, or a sentence that says so), an issue of the project, or the unit's
@@ -122,11 +122,13 @@ section, and it changes no direction.
    drafting, as `decide` asks an unfilled slot.
 3. **Classify every item that is not an axis by *why* it is not, and give
    each kind its disposition:**
-   - **Already settled** — a decision line on the chart, or one the chart
-     read takes in (§Shared), settles it. It leaves the Open questions
+   - **Already settled** — a decision line on the chart, one the chart read
+     takes in (§Shared), or an answer the item itself records with its
+     evidence settles it. It leaves the Open questions
      section only where that settlement is still on the chart after the
      rewrite — one of its decision lines, or a section the rewrite keeps;
-     otherwise it stays, marked answered, with a pointer to the decision.
+     otherwise it stays, marked answered, with a pointer to the decision or its
+     evidence.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -176,8 +178,9 @@ culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, the project's issues (`list_issues` with `project`,
-`includeArchived: true`, `fields` including `title` and `statusType`, every
-page): this read is the input to the rule's close condition, and the writes
+`includeArchived: true`, `fields` including `title`, `statusType` and
+`description`, every page, a candidate read whole where its kind stays open):
+this read is the input to the rule's close condition, and the writes
 below go out where that condition holds. Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
@@ -214,8 +217,8 @@ including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
 same project — a candidate read whole with `get_issue` where that judgment
-needs it —, the PRs attached to that carrier, whatever its status, that their
-source shows merged, and the decision lines of the chart read (§Shared) are what got settled,
+needs it —, the PRs attached to this unit's carrier (`get_issue`, its
+`attachments`), whatever its status, that their source shows merged, and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`

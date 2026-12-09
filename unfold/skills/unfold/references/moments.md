@@ -8,16 +8,19 @@ are never read from Linear — go to their source.
 ## Shared: read the chart before writing
 
 A line cannot be laid on a chart whose contents are unknown. Before any write,
-a moment's or a procedure's, read the selected project's description (`get_project` with `query`; the five
+a moment's or a procedure's, resolve the chart's owner (below), then read it:
+for a project, its description (`get_project` with `query`; the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision lines — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
-to newest. A decision line is a top-level comment (`parentId` null, no
-`quotedText`) that records a direction chosen — the `decide` template's line in
-whatever emphasis, or an earlier comment recording what was settled; a
-top-level comment that records a close or a reopen — such as a `종료:` or
-`재개:` line, or one led `결정: 재개 —` — is a lifecycle line and sets no direction; any
-other comment is discussion. The sections are rewritten only by `group` and the decision lines
+to newest; for an issue that carries the chart, as below. A decision line is a
+comment that records a direction chosen — the `decide` template's line in
+whatever emphasis, or an earlier comment recording what was settled — a reply
+included (an integration's sync can thread a posted comment); an inline
+comment (`quotedText` set) is discussion. A comment that records a close or a
+reopen — a reopen record names an issue and the part of the Proposed outcome
+it serves, with no 이유 or 배제 slot, whatever its lead — is a lifecycle line
+and sets no direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
 names the read. Finding the issue that carries a chart: `list_issues`, every

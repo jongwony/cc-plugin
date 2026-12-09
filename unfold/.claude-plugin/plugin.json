@@ -1,7 +1,7 @@
 {
   "name": "unfold",
   "description": "Linear chart writer — logs a decision at the moment the direction changes, and collapses an accumulated open set into axes that each name what they absorbed; asks rather than infers what the user settled, reads the unit's chart — the project description and its decision comments — before the first write, and writes only structure and decisions, never state, except a backfilled issue's initial state, closing an issue no PR completes once its every criterion is verified, and the state writes the host's promise-unit rule gives a session",
-  "version": "0.12.53",
+  "version": "0.12.54",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

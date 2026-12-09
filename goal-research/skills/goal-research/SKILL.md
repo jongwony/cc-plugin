@@ -15,10 +15,7 @@ Invoke directly with `/goal-research [runner] <research question>` when the pers
 
 - **Aitesis** (`/inquire`; `$inquire` on Codex) — the run drives it, so the
   epistemic-protocols `aitesis` plugin must be installed where the run executes.
-- **codex-plus** (this marketplace), 3.2.46 or later — read from the version segment of the base
-  directory its `codex` skill announces, or from `.claude-plugin/plugin.json` two levels above it
-  where that path has none — since an earlier `codex` skill forbids running the wrapper in the
-  session; an older install counts as absent — the `codex` runner, the default from Claude Code, is
+- **codex-plus** (this marketplace) — the `codex` runner, the default from Claude Code, is
   launched, continued, and read through it; where it is absent, designate `claude`.
 - **stint** (this marketplace) — the `claude` runner is a Stint, launched, continued, read,
   and retired once the loop stops, through it; load `/stint` for the spawn, address, resume,

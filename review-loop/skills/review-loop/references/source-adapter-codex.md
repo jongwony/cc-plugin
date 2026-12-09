@@ -2,10 +2,8 @@
 
 Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
 through the active codex-plus install's wrapper (`-h` lists its options), run as Execution and
-collection below says. Its absolute path is `scripts/codex-run.sh` two levels above the base
-directory the codex-plus `codex` skill announces when the driving session invokes it, as the
-host reference says; each launch command sets `codex_run` to that path itself, since shell state
-does not carry between calls. The model and effort the
+collection below says, at `scripts/codex-run.sh` two levels above the base directory the
+codex-plus `codex` skill announces when invoked. The model and effort the
 invocation does not designate come from `delegate-model.md` where the driving session's rules
 carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
 model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,

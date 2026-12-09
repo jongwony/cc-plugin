@@ -64,7 +64,7 @@ flowchart TD
 
 끝낸 일을 확인하는 단계는 epistemic-protocols의 `epharmoge` 플러그인(`/contextualize`)을 부릅니다. 먼저 설치해 두어야 합니다.
 
-차트를 읽고 쓰려면 `unfold` 플러그인과 Linear MCP가 필요합니다. 없으면 차트의 상태는 확인하지 못했다고 말하고, 차트에 넣자는 제안도 하지 않습니다.
+차트를 읽고 쓰려면 `unfold` 플러그인과 Linear MCP가 필요합니다. 없으면 제안까지만 합니다.
 
 ## 함께 읽는 것
 

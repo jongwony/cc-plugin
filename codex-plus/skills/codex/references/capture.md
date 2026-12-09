@@ -14,7 +14,9 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   mention added).
 - When the prompt refers to "what we just built", give that phrase a referent in the same
   codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
-  step 6 says, or name the local page file's path in the capture prompt.
+  step 6 says.
+- On the capture turn, pass `-o <FILE>` as `references/run-brief.md` § Take the answer in
+  codex's own words says.
 - When choosing the sandbox, use the default `workspace-write` with a codex config whose
   `approval_policy = "on-request"` and `approvals_reviewer = "auto_review"`: under those
   both escalated record commands ran with no person present. `-s read-only` makes the
@@ -28,16 +30,15 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   around it.
 - Local page file on macOS: launch installed Google Chrome headless through Playwright
   (`executablePath`, `headless: true`) and record with the plugin's Chromium helper.
-- Output: keep the files local, copy the video and its adjacent JSON into
-  `capture-out/` under the run's working directory, set the copied JSON's
-  `recording.path` to the copied video, and report both copies' absolute paths. Leave
-  out `share-demo-video` and any upload unless the task asks for one.
+- Output: keep the files local, copy the video `cirro encode-capture` wrote and its
+  adjacent JSON into `capture-out/` under the run's working directory, set the copied
+  JSON's `recording.path` to the copied video, and report both copies' absolute paths.
+  Leave out `share-demo-video` and any upload unless the task asks for one.
 
 ## After the run
 
-- When codex reports a video, take its path from the `-o <FILE>` passed on the capture
-  turn (`references/run-brief.md` § Take the answer in codex's own words) and check the
-  file outside codex before reporting it: `ffprobe` for codec and duration, one frame
+- When codex reports a video, take its path from that `-o` file and check the file
+  outside codex before reporting it: `ffprobe` for codec and duration, one frame
   extracted with `ffmpeg` and read back, and the copied JSON's `recording.path` naming the
   copied video.
 - When an installed Google Chrome launch the child ran without an escalation request dies
@@ -64,9 +65,10 @@ codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ul
    installed Google Chrome with `kill EPERM` and SIGABRT, the headless shell with Mach
    port `Permission denied (1100)`, SIGTRAP and `kill EPERM`. `cua.createBrowserTab`
    returned `The browser access host is unavailable`, and no video was written.
-3. Turn 3 (`-S`), the same recording with `require_escalated` on the two record commands:
-   both ran, and installed Google Chrome launched headless through Playwright with the
-   helper, plus `cirro encode-capture`, wrote `tally-demo.webm`: VP9, 1280×714, 7.666 s,
-   with the mid frame showing the count at 5.
+3. Turn 3 (`-S`), a test clip (`record.mjs test`) and the demo recording
+   (`record-demo.mjs demo`), both with `require_escalated`: both ran, and installed
+   Google Chrome launched headless through Playwright with the helper, plus
+   `cirro encode-capture`, wrote `tally-demo.webm`. Checked outside codex after the run:
+   VP9, 1280×714, 7.666 s, with the mid frame showing the count at 5.
    `cirro encode-capture` first refused odd-height frames
    (`Capture dimensions must be positive and even; do not crop`); codex padded one row.

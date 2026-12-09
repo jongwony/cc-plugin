@@ -8,8 +8,10 @@
 # this gate, the Lean workflow or the shared Lean gate (scripts/lean-gate) changed.
 # An all-zero or unreachable base builds every package. An unresolvable head, a
 # package directory name outside [A-Za-z0-9._-], a skills/*/SKILL.md at head that
-# carries a ```lean block in a plugin with no lean/extract.sh, or one whose fence
-# lines opening with ```lean are more than one or not exactly ```lean, fails the gate.
+# carries a ```lean block in a plugin with no lean/extract.sh, or one the shared block
+# reader (scripts/lean-gate/lean-block.sh) refuses, fails the gate. Blocks are read by
+# that reader alone, here and in every extract.sh; a block's presence counts as well as
+# its text.
 set -euo pipefail
 base="$1"
 head="$2"
@@ -20,8 +22,11 @@ exists() { # <rev> <path>
   git cat-file -e "$1:$2" 2>/dev/null
 }
 
-block() { # <rev> <path>: the first ```lean fenced block, read as extract.sh reads it
-  git show "$1:$2" 2>/dev/null | awk '/^```lean$/{on=1; next} on && /^```$/{exit} on{print}'
+reader="$(cd "$(dirname "$0")/../../scripts/lean-gate" && pwd)/lean-block.sh"
+
+block() { # <rev> <path>: the reader's `absent`, or `present` and the block; a SKILL.md
+  # the reader refuses reads as `unreadable` (head's are refused before this is called)
+  { git show "$1:$2" 2>/dev/null | bash "$reader" "$2" 2>/dev/null; } || echo unreadable
 }
 
 changed() { # <path>...: anything under these paths changed between base and head
@@ -38,24 +43,20 @@ while IFS= read -r pkg; do
   packages+=("$pkg")
 done < <(git ls-tree -r --name-only "$head" | grep -E '^[^/]+/lean/extract\.sh$' | sed 's#/extract\.sh$##' || true)
 
-# Every fence line opening with ```lean in a skills/*/SKILL.md at head, as
-# <path>:<line>:<text>. git grep exits 1 on no match; any other status fails closed.
-fences="$(mktemp)"
-trap 'rm -f "$fences"' EXIT
-rc=0
-git grep -n -e '^```lean' "$head" -- '*/skills/*/SKILL.md' > "$fences" || rc=$?
-[ "$rc" -le 1 ] || { echo "lean-changed.sh: git grep for lean fences failed (exit $rc)" >&2; exit 1; }
-
-while IFS= read -r skill; do
-  [ -n "$skill" ] || continue
-  lines="$(sed "s#^$head:##" "$fences" | awk -v p="$skill:" 'index($0, p) == 1')"
-  bad="$(printf '%s\n' "$lines" | awk -F: '{ t = substr($0, length($1) + length($2) + 3) } t != "```lean" { print $2 }')"
-  [ -z "$bad" ] || { echo "lean-changed.sh: $skill opens a fence at line(s) $(echo $bad) that is not exactly \`\`\`lean" >&2; exit 1; }
-  [ "$(printf '%s\n' "$lines" | wc -l)" -eq 1 ] \
-    || { echo "lean-changed.sh: $skill carries more than one lean block — only the first is extracted" >&2; exit 1; }
+# Every skills/*/SKILL.md at head, NUL-delimited, read by the shared block reader: one
+# it refuses fails here, and one carrying a block needs its plugin's lean/extract.sh.
+# A git failure listing the tree fails closed.
+skillpaths="$(mktemp)"
+trap 'rm -f "$skillpaths"' EXIT
+git ls-tree -r -z --name-only "$head" > "$skillpaths"
+while IFS= read -r -d '' skill; do
+  [[ "$skill" =~ ^[^/]+/skills/[^/]+/SKILL\.md$ ]] || continue
+  state="$(git show "$head:$skill" | bash "$reader" "$skill")" \
+    || { echo "lean-changed.sh: $skill is refused by the lean block reader" >&2; exit 1; }
+  [ "${state%%$'\n'*}" = present ] || continue
   exists "$head" "${skill%%/*}/lean/extract.sh" \
     || { echo "lean-changed.sh: $skill carries a lean block, but ${skill%%/*}/lean/extract.sh does not exist" >&2; exit 1; }
-done < <(sed "s#^$head:##" "$fences" | cut -d: -f1 | sort -u | grep -E '^[^/]+/skills/[^/]+/SKILL\.md$' || true)
+done < "$skillpaths"
 
 all=false
 if [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then

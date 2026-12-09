@@ -3,20 +3,27 @@
 # gate (scripts/lean-gate/gate.sh): build the theorems against it, audit both
 # modules, and replay them through the kernel. The SKILL.md block is the one
 # source; .contract/ is generated and gitignored. Needs elan (lean + lake), pinned by lean-toolchain.
-# A Lean block in another skill of the plugin fails this script: it has no unit here.
+# Every SKILL.md of the plugin is read by the shared block reader
+# (scripts/lean-gate/lean-block.sh): one it refuses fails this script, and so does
+# a Lean block in another skill of the plugin, which has no unit here.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+reader="$here/../../scripts/lean-gate/lean-block.sh"
 skill="$here/../skills/review-loop/SKILL.md"
 for other in "$here"/../skills/*/SKILL.md; do
-  [ -e "$other" ] && [ "$other" != "$skill" ] || continue
-  if grep -q '^```lean$' "$other"; then
+  [ -e "$other" ] || continue
+  state="$(bash "$reader" "$other" < "$other")"
+  [ "$other" != "$skill" ] || continue
+  if [ "${state%%$'\n'*}" = present ]; then
     echo "extract.sh: $other has a lean block, and this package audits only $skill" >&2
     exit 1
   fi
 done
+state="$(bash "$reader" "$skill" < "$skill")"
+[ "${state%%$'\n'*}" = present ] || { echo "extract.sh: no lean block in $skill" >&2; exit 1; }
 out="$here/.contract/SkillContract/ReviewLoop.lean"
 mkdir -p "$(dirname "$out")"
-awk '/^```lean$/{on=1; next} on && /^```$/{exit} on{print}' "$skill" > "$out"
-[ -s "$out" ] || { echo "extract.sh: no lean block in $skill" >&2; exit 1; }
+printf '%s\n' "$state" | tail -n +2 > "$out"
+[ -n "$(tr -d '[:space:]' < "$out")" ] || { echo "extract.sh: the lean block in $skill is empty" >&2; exit 1; }
 cd "$here"
 bash "$here/../../scripts/lean-gate/gate.sh" contract:ReviewLoop:SkillContract.ReviewLoop:ReviewLoop.Theorems

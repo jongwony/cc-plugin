@@ -7,8 +7,9 @@
 # two revisions (a SKILL.md present on one side only counts as differing), or when
 # this gate, the Lean workflow or the shared Lean gate (scripts/lean-gate) changed.
 # An all-zero or unreachable base builds every package. An unresolvable head, a
-# package directory name outside [A-Za-z0-9._-], or a skills/*/SKILL.md at head
-# that carries a ```lean block in a plugin with no lean/extract.sh, fails the gate.
+# package directory name outside [A-Za-z0-9._-], a skills/*/SKILL.md at head that
+# carries a ```lean block in a plugin with no lean/extract.sh, or one whose fence
+# lines opening with ```lean are more than one or not exactly ```lean, fails the gate.
 set -euo pipefail
 base="$1"
 head="$2"
@@ -37,11 +38,24 @@ while IFS= read -r pkg; do
   packages+=("$pkg")
 done < <(git ls-tree -r --name-only "$head" | grep -E '^[^/]+/lean/extract\.sh$' | sed 's#/extract\.sh$##' || true)
 
+# Every fence line opening with ```lean in a skills/*/SKILL.md at head, as
+# <path>:<line>:<text>. git grep exits 1 on no match; any other status fails closed.
+fences="$(mktemp)"
+trap 'rm -f "$fences"' EXIT
+rc=0
+git grep -n -e '^```lean' "$head" -- '*/skills/*/SKILL.md' > "$fences" || rc=$?
+[ "$rc" -le 1 ] || { echo "lean-changed.sh: git grep for lean fences failed (exit $rc)" >&2; exit 1; }
+
 while IFS= read -r skill; do
   [ -n "$skill" ] || continue
+  lines="$(sed "s#^$head:##" "$fences" | awk -v p="$skill:" 'index($0, p) == 1')"
+  bad="$(printf '%s\n' "$lines" | awk -F: '{ t = substr($0, length($1) + length($2) + 3) } t != "```lean" { print $2 }')"
+  [ -z "$bad" ] || { echo "lean-changed.sh: $skill opens a fence at line(s) $(echo $bad) that is not exactly \`\`\`lean" >&2; exit 1; }
+  [ "$(printf '%s\n' "$lines" | wc -l)" -eq 1 ] \
+    || { echo "lean-changed.sh: $skill carries more than one lean block — only the first is extracted" >&2; exit 1; }
   exists "$head" "${skill%%/*}/lean/extract.sh" \
     || { echo "lean-changed.sh: $skill carries a lean block, but ${skill%%/*}/lean/extract.sh does not exist" >&2; exit 1; }
-done < <(git grep -l -e '^```lean$' "$head" -- '*/skills/*/SKILL.md' 2>/dev/null | sed "s#^$head:##" | grep -E '^[^/]+/skills/[^/]+/SKILL\.md$' || true)
+done < <(sed "s#^$head:##" "$fences" | cut -d: -f1 | sort -u | grep -E '^[^/]+/skills/[^/]+/SKILL\.md$' || true)
 
 all=false
 if [[ "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then

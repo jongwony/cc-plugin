@@ -6,9 +6,9 @@ A project is the slow layer of pace layering; how it is born, closes and reopens
 
 Source of the rule: cc-plugin `rules/promise-unit.md` as merged in #415, and the decision comments on the promise's own Linear project.
 
-Actors: choi (the decider whose recorded word an event carries) · session (a Claude session or Stint) · git (Linear's Git automation on merge, and Linear's auto-close settings) · aiward · morningBrief.
+Actors: choi (the decider of every go-ahead and of a decision that names him; an event carries his recorded word) · session (a Claude session or Stint) · git (Linear's Git automation on merge, and Linear's auto-close settings) · aiward · morningBrief.
 Parameters (Linear team settings, not judgments): parentAutoClose, subIssueAutoClose.
-Judgments (opaque inputs; a model declares no axiom): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), prodEffect ∈ {none, prod, unknown}, contract (a `consent-tiers.md` contract lets the step proceed), choi's answer (P7), choiWord (choi's recorded word to cancel a withdrawn issue), dropped (a step's work is dropped, P11), allCriteriaEvidenced; for the signals, S2's namesWaitingStep (a named step, the close included, waits on the act) and stillPending, and S3's owesNow, liveSessionMoving and aiwardPushes.
+Judgments (opaque inputs; a model declares no axiom): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), prodEffect ∈ {none, prod, unknown}, contract (a `consent-tiers.md` contract lets the step proceed), the decider's answer (P7), the original a duplicate names (P10), choiWord (choi's recorded word to cancel a withdrawn issue), dropped (a step's work is dropped, P11), allCriteriaEvidenced; for the signals, S2's namesWaitingStep (a named step, the close included, waits on the act) and stillPending, and S3's owesNow and liveSessionMoving (S3's aiwardPushes is S2's route for the same issue, not an input); for filing a chart question (`fileQuestion`), whether choi decides it, settled (the session may settle it) and blocksNamedStep (a named step, the close included, waits on it).
 Scope: both Linear workspaces. Where a workspace's own rule narrows which projects are promise projects, when the chart read fires, a new promise's shape, a close's status, or who reopens a project and how the reopen is recorded, that rule decides it, outside the model. The work team's application is planned separately (ROO-425) and is not decided here. Where a chart lives (project description, or a carrier issue until the one-time migration) is not modelled.
 
 ## Pace layering, two scales
@@ -17,32 +17,32 @@ Scope: both Linear workspaces. Where a workspace's own rule narrows which projec
 |---|---|---|
 | fast | session | issue |
 | slow | issue (work record) | project (decisions and intent) |
-| slow layer born | when the session's work is worth recording; search existing issues before creating one | with its first issue, when no existing project serves it (search open and completed projects first) |
+| slow layer born | when the session's work is worth recording; search existing issues before creating one | with its first issue, when no existing project serves it (search open and closed projects first) |
 | slow layer closes | by its own row: I1, I5, P7–P11 | when it holds no open issue (and held at least one) |
 | slow layer reopens | never (a new issue instead) | when a session's attach of a serving issue leaves it holding an open issue (P5) |
 
 ## M1 — Promise (one Linear project; chart = project description + decision comments)
 
-Issue kinds: implementation · verification (post-merge, blockedBy an implementation or deploy issue) · deploy (the deploy ladder step after an implementation issue) · go-ahead (choi's, for the implementation or deploy issue that reaches production) · decision (choi's, a step waits on it).
+Issue kinds: implementation · verification (post-merge, blockedBy an implementation or deploy issue) · deploy (the deploy ladder step after an implementation issue) · go-ahead (choi's, for the implementation or deploy issue that reaches production) · decision (a step, the close included, waits on it; it names its decider, choi or another).
 
 | # | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|
-| P1 | — | firstIssue | session | no open or completed project serves the issue | Active (project created with the issue; chart written) |
+| P1 | — | firstIssue | session | no open or closed (Completed or Canceled) project serves the issue | Active (project created with the issue; chart written) |
 | P2 | Active | attachIssue | session | the issue serves this promise | Active |
 | P3 | Active | issueClosed | git or session (I1, I5, P7–P11) | another issue of the project stays open | Active |
 | P4 | Active | lastIssueClosed + closeCheck | session (same pass as the close) | project held ≥1 issue and now holds none open | Closed: Canceled where no implementation, deploy or verification issue landed (closed Done), else Completed (`terminal`); the session writes the closing note as unfold §Close and reopen says |
-| P5 | Closed | attachIssue | session | the issue serves this closed promise's Proposed outcome | Active (the reopen recorded as unfold §Close and reopen and the workspace's rule say) |
+| P5 | Closed | attachIssue | session | the attached issue is open and serves this closed promise's Proposed outcome (the model attaches only open issues: a closed issue attached after the fact leaves a closed project closed) | Active (the reopen recorded as unfold §Close and reopen and the workspace's rule say) |
 | P6 | Closed | newOutcome | session | the issue pursues a new outcome | new project via P1, its description linking the closing note (P6 opens a second project and is outside the single-project model) |
-| P7 | Active | recordAnswer (go-ahead or decision) | session, recording choi's answer | the issue is open; a decision's answer is Done | Active; the issue closes Done (approval) or Canceled (refusal) for a go-ahead, Done for a decision; a go-ahead feeds its step's gate (M1 rules) |
+| P7 | Active | recordAnswer (go-ahead or decision) | session, recording the decider's answer (choi's for a go-ahead) | the issue is open; a decision's answer is Done | Active; the issue closes Done (approval) or Canceled (refusal) for a go-ahead, Done for a decision; a go-ahead feeds its step's gate (M1 rules) |
 | P8 | Active | deploy | session | the deploy issue is open, its implementation issue is closed Done, and the step's go-ahead gate passes (M1 rules) | Active; the deploy issue closes Done |
 | P9 | Active | cancelGated | session, on choi's recorded word | choi's recorded word to cancel exists, and the issue is open and withdrawn: an implementation or deploy step whose latest go-ahead is closed Canceled; a deploy whose implementation issue is closed Canceled; a verification whose blocker (an implementation or deploy issue) is closed Canceled | Active; the issue closes Canceled |
-| P10 | Active | markDuplicate | session | an open go-ahead or decision issue | Active; the issue closes as a duplicate |
-| P11 | Active | cancelStep | session | an open implementation or deploy issue whose work is dropped (dropped) | Active; the issue closes Canceled |
+| P10 | Active | markDuplicate | session | an open go-ahead or decision issue, and the original it names: another issue of the same kind (a go-ahead for the same step) not closed as a duplicate | Active; the issue closes as a duplicate |
+| P11 | Active | cancelStep | session | an open implementation or deploy issue whose work is dropped (dropped), and not withdrawn (P9's guard): a withdrawn issue waits on choi's word | Active; the issue closes Canceled |
 
 Rules carried by the table:
-- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, never sub-issues, so they hold the project open. A question naming choi that a named step, the close included, waits on is filed as a decision issue (`fileQuestion`).
+- Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, never sub-issues, so they hold the project open; a decision issue another decider holds holds it open the same way. A chart question the session may not settle that a named step, the close included, waits on is filed as a decision issue naming its decider, whoever it is (`fileQuestion`); S2 pushes only choi's.
 - A step that is an issue takes a `blockedBy` edge on a decision it waits on. Not modelled: a decision carries no step index, so only a go-ahead gates a step in the model.
-- The session that records choi's answer on an act issue closes it (P7). Whose word drops a step's work (P11) is outside the rule.
+- The session that records the decider's answer on an act issue closes it (P7). Whose word drops a step's work (P11) is outside the rule.
 - The go-ahead gate of a step (P7 rule, merge or deploy alike): the go-ahead keys on the step that reaches production — the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys.
   - The latest go-ahead filed for the step, leaving out any closed as a duplicate (P10), decides it: open or Canceled blocks the step whatever prodEffect and contract it carries; Done admits it.
   - Where `consent-tiers.md` calls for a new ask after a Done go-ahead, the session files a new go-ahead issue (attachIssue), which then decides the step. Filing it is the session's obligation, not a transition.
@@ -71,7 +71,7 @@ Rules carried by the table:
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed Done |
-| I6 | impl | Open | cancelStep (P11) | session | its work is dropped | Canceled |
+| I6 | impl | Open | cancelStep (P11) | session | its work is dropped and it is not withdrawn | Canceled |
 | I7 | verif | Blocked | blockerCanceled | session (via P9 or P11) | the blocker the verification names is closed Canceled | Withdrawn (stays open) |
 | I8 | verif | Withdrawn | cancelOnWord (P9) | session, on choi's recorded word | choi's recorded word to cancel exists | Canceled |
 
@@ -88,7 +88,7 @@ Rows start at S2; S1, S4 and S7 are not used (S4 and S7 are folded into S3's jud
 | S6 | a project a session only finds mis-stated: (a) Active, held ≥1 issue, holds none open (the close was missed: an issue closed or moved out outside a close pass, a close interrupted); (b) Closed and holding an open issue | morningBrief |
 | S5 | anything else | silent |
 
-Closing needs no act of choi and is not pushed. S3's judgment is an opaque input to the model; the model shows only what holds for every value of it (`owed_never_pushes`, `pushed_act_not_on_push_forward`). S6 (a)'s exception for a personal-workspace project whose chart has not moved to its description is outside the model (charts are not modelled).
+Closing needs no act of choi and is not pushed. S3's judgment is an opaque input to the model; the model shows only what holds for every value of it (`owed_never_pushes`, `pushed_act_not_on_push_forward`). S6 (a)'s exception for a personal-workspace project whose chart has not moved to its description is outside the model (charts are not modelled). Moving an issue out of a project is not modelled either: projects only gain issues, so the model reads P4's and S6 (a)'s "held ≥1" as "holds ≥1".
 
 ## Negative controls (conventions the rule replaces)
 

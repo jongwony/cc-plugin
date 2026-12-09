@@ -50,14 +50,15 @@ def Config.compliant (c : Config) : Prop :=
 /-- An issue's kind. `verif b`: a post-merge verification blocked by issue `b`. `deploy a`: the
     deploy ladder step for implementation issue `a`, where production runs apart from the merge
     (P8). `goAhead j`: choi's go-ahead for step `j`, the implementation or deploy issue that
-    reaches production. `decision`: another act of choi a step waits on; it carries no step index,
-    so only a go-ahead gates a step in the model (M1 rules). -/
+    reaches production. `decision byChoi`: a decision a step, the close included, waits on, naming
+    its decider — choi where `byChoi`; it carries no step index, so only a go-ahead gates a step in
+    the model (M1 rules). -/
 inductive Kind
   | impl
   | verif (blockedBy : Nat)
   | deploy (after : Nat)
   | goAhead (forStep : Nat)
-  | decision
+  | decision (byChoi : Bool)
   deriving DecidableEq, Repr
 
 def Kind.isVerif : Kind → Bool
@@ -68,13 +69,24 @@ def Kind.isDeploy : Kind → Bool
   | .deploy _ => true
   | _ => false
 
+def Kind.isDecision : Kind → Bool
+  | .decision _ => true
+  | _ => false
+
+/-- An act issue: a go-ahead or a decision, whoever decides it. -/
+def Kind.isAct : Kind → Bool
+  | .goAhead _ | .decision _ => true
+  | _ => false
+
+/-- An act of choi: a go-ahead, or a decision whose decider is choi (S2). -/
 def Kind.isChoiAct : Kind → Bool
-  | .goAhead _ | .decision => true
+  | .goAhead _ => true
+  | .decision b => b
   | _ => false
 
 /-- How a closed issue was closed: Linear's completed (Done), canceled or duplicate state type. A
-    session records choi's answer on an act issue: a go-ahead Done for approval and Canceled for
-    refusal, a decision Done (P7). -/
+    session records the decider's answer on an act issue: a go-ahead Done for approval and
+    Canceled for refusal, a decision Done (P7). -/
 inductive Resolution | done | canceled | duplicate
   deriving DecidableEq, Repr
 
@@ -103,8 +115,8 @@ inductive Ev
   | attachIssue (k : Kind) (serves : Bool)               -- P2, P5 (session)
   | mergeImpl (i : Nat) (eff : ProdEffect) (contract : Bool) -- I1 (git), behind the P7 gate
   | closeOnEvidence (i : Nat) (allCriteria : Bool)       -- I5 (session)
-  | recordAnswer (i : Nat) (r : Resolution)              -- P7 (session, choi's answer)
-  | markDuplicate (i : Nat)                              -- P10 (session)
+  | recordAnswer (i : Nat) (r : Resolution)              -- P7 (session, the decider's answer)
+  | markDuplicate (i orig : Nat)                         -- P10 (session; `orig` it duplicates)
   | deployStep (i : Nat) (eff : ProdEffect) (contract : Bool) -- P8 (session), behind the P7 gate
   | cancelGated (i : Nat) (choiWord : Bool)              -- P9 (session, on choi's recorded word)
   | cancelStep (i : Nat) (dropped : Bool)                -- P11, I6 (session)
@@ -116,12 +128,12 @@ inductive Ev
 
 def Ev.actor : Ev → Actor
   | .firstIssue _ _ | .attachIssue _ _ | .closeOnEvidence _ _ | .closeCheck | .createEmpty
-  | .deployStep _ _ _ | .cancelGated _ _ | .recordAnswer _ _ | .markDuplicate _
+  | .deployStep _ _ _ | .cancelGated _ _ | .recordAnswer _ _ | .markDuplicate _ _
   | .cancelStep _ _ => .session
   | .mergeImpl _ _ _ | .mergeCarryingChart | .parentClosesActs => .git
 
-/-- An event that carries choi's word: a recorded answer (P7), or a cancel on his recorded word
-    (P9). -/
+/-- An event that carries a decider's recorded word: a recorded answer (P7; choi's for a go-ahead
+    and for his decisions), or a cancel on choi's recorded word (P9). -/
 def Ev.carriesChoiWord : Ev → Bool
   | .recordAnswer _ _ => true
   | .cancelGated _ w => w
@@ -193,7 +205,7 @@ def parentAutoCloses (c : Config) (l : List Issue) : Bool :=
 
 /-- N5: the parent of an act sub-issue is Done and Sub-issue auto-close closes the act Done. -/
 def closeAct (y : Issue) : Issue :=
-  if y.isOpen && y.kind.isChoiAct then
+  if y.isOpen && y.kind.isAct then
     { y with isOpen := false, closedBy := some .git, res := some .done }
   else y
 
@@ -238,20 +250,21 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
   | .recordAnswer i r =>
       match p.issues[i]? with
       | some x =>
-          if p.st = .active ∧ x.kind.isChoiAct = true ∧ x.isOpen = true ∧ r ≠ .duplicate ∧
-              (x.kind = .decision → r = .done)
+          if p.st = .active ∧ x.kind.isAct = true ∧ x.isOpen = true ∧ r ≠ .duplicate ∧
+              (x.kind.isDecision = true → r = .done)
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .session, res := some r }⟩
           else none
       | none => none
-  | .markDuplicate i =>
-      match p.issues[i]? with
-      | some x =>
-          if p.st = .active ∧ x.kind.isChoiAct = true ∧ x.isOpen = true
+  | .markDuplicate i o =>
+      match p.issues[i]?, p.issues[o]? with
+      | some x, some y =>
+          if p.st = .active ∧ x.kind.isAct = true ∧ x.isOpen = true ∧ o ≠ i ∧
+              y.kind = x.kind ∧ y.res ≠ some .duplicate
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .session, res := some .duplicate }⟩
           else none
-      | none => none
+      | _, _ => none
   | .cancelGated i w =>
       match p.issues[i]? with
       | some x =>
@@ -264,7 +277,7 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       match p.issues[i]? with
       | some x =>
           if p.st = .active ∧ (x.kind = .impl ∨ x.kind.isDeploy = true) ∧ x.isOpen = true ∧
-              d = true
+              withdrawn p.issues i x.kind = false ∧ d = true
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .session, res := some .canceled }⟩
           else none
@@ -348,8 +361,8 @@ theorem idx_map {l : List Issue} {f : Issue → Issue} {P : Nat → Issue → Pr
   | none => rw [hy] at hj; simp at hj
   | some y => rw [hy] at hj; simp at hj; subst hj; exact hf j y hy
 
-/-- `closeAct` leaves every issue that is not an act of choi as it was. -/
-theorem closeAct_of_not_act {y : Issue} (hy : y.kind.isChoiAct = false) : closeAct y = y := by
+/-- `closeAct` leaves every issue that is not an act issue as it was. -/
+theorem closeAct_of_not_act {y : Issue} (hy : y.kind.isAct = false) : closeAct y = y := by
   simp [closeAct, hy]
 
 theorem closeAct_kind (y : Issue) : (closeAct y).kind = y.kind := by
@@ -379,6 +392,26 @@ theorem latestGoAhead_spec {l : List Issue} {j : Nat} {x : Issue}
     obtain ⟨y, hy, hyk, _⟩ := latestGoAheadIdx_spec hk
     rw [hy] at h; cases h
     exact ⟨k, rfl, hy, hyk⟩
+
+/-- A go-ahead for step `j` not closed as a duplicate, at any index, leaves `latestGoAhead`
+    filled. -/
+theorem latestGoAhead_ne_none {l : List Issue} {j k : Nat} {y : Issue} (hk : l[k]? = some y)
+    (hy : y.kind = .goAhead j) (hd : y.res ≠ some .duplicate) : latestGoAhead l j ≠ none := by
+  have hlt : k < l.length := (List.getElem?_eq_some_iff.mp hk).1
+  have hmem : k ∈ (List.range l.length).filter (fun k =>
+      (l[k]?).any (fun y => y.kind == .goAhead j && y.res != some .duplicate)) := by
+    rw [List.mem_filter]
+    refine ⟨List.mem_range.mpr hlt, ?_⟩
+    rw [hk]; simp [hy, hd]
+  unfold latestGoAhead
+  cases hl : latestGoAheadIdx l j with
+  | none =>
+    unfold latestGoAheadIdx at hl
+    rw [List.getLast?_eq_none_iff] at hl
+    rw [hl] at hmem; simp at hmem
+  | some m =>
+    obtain ⟨z, hz, _⟩ := latestGoAheadIdx_spec hl
+    simp [hz]
 
 /-- Under a compliant configuration N2's auto-close never fires. -/
 theorem parentAutoCloses_compliant {c : Config} (hc : c.compliant) (l : List Issue) :
@@ -432,24 +465,24 @@ theorem reopen_only_by_attach (c : Config) (p p' : Proj) (e : Ev)
     its own event: the recorded answer it carries (P7), or a duplicate mark (P10). -/
 theorem act_closed_traces_to_answer (c : Config) (hc : c.actAsSubIssue = false) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
-      ∀ j x, p.issues[j]? = some x → x.kind.isChoiAct = true → x.isOpen = false →
+      ∀ j x, p.issues[j]? = some x → x.kind.isAct = true → x.isOpen = false →
         x.closedBy = some .session ∧
           ((∃ r, x.res = some r ∧ r ≠ .duplicate ∧ Ev.recordAnswer j r ∈ h) ∨
-           (x.res = some .duplicate ∧ Ev.markDuplicate j ∈ h)) := by
+           (x.res = some .duplicate ∧ ∃ o, Ev.markDuplicate j o ∈ h)) := by
   intro p h hr
   induction hr with
   | init => simp [Proj.init]
   | @step p p' h e hr hs ih =>
-    have ih' : ∀ j x, p.issues[j]? = some x → x.kind.isChoiAct = true → x.isOpen = false →
+    have ih' : ∀ j x, p.issues[j]? = some x → x.kind.isAct = true → x.isOpen = false →
         x.closedBy = some .session ∧
           ((∃ r, x.res = some r ∧ r ≠ .duplicate ∧ Ev.recordAnswer j r ∈ h ++ [e]) ∨
-           (x.res = some .duplicate ∧ Ev.markDuplicate j ∈ h ++ [e])) := by
+           (x.res = some .duplicate ∧ ∃ o, Ev.markDuplicate j o ∈ h ++ [e])) := by
       intro j x hx hk ho
       obtain ⟨hcb, hor⟩ := ih j x hx hk ho
       refine ⟨hcb, ?_⟩
-      rcases hor with ⟨r, hres, hd, hj⟩ | ⟨hres, hj⟩
+      rcases hor with ⟨r, hres, hd, hj⟩ | ⟨hres, o, hj⟩
       · exact Or.inl ⟨r, hres, hd, List.mem_append_left _ hj⟩
-      · exact Or.inr ⟨hres, List.mem_append_left _ hj⟩
+      · exact Or.inr ⟨hres, o, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
       simp only [next] at hs; step_cases
@@ -464,42 +497,42 @@ theorem act_closed_traces_to_answer (c : Config) (hc : c.actAsSubIssue = false) 
     | mergeImpl i eff ct =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      exact idx_set ih' (by simp [g.2.1, Kind.isChoiAct])
+      exact idx_set ih' (by simp [g.2.1, Kind.isAct])
     | deployStep i eff ct =>
       simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hd := g.2.1
-      cases hk' : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
+      cases hk' : x.kind <;> simp_all [Kind.isDeploy, Kind.isAct]
     | closeOnEvidence i a =>
       simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hv := g.2.1
-      cases hk' : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
+      cases hk' : x.kind <;> simp_all [Kind.isVerif, Kind.isAct]
     | recordAnswer i r =>
       simp only [next] at hs; step_cases
       rename_i x _ g
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inl ⟨r, rfl, g.2.2.2.1, by simp⟩⟩)
-    | markDuplicate i =>
+    | markDuplicate i o =>
       simp only [next] at hs; step_cases
-      exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, by simp⟩⟩)
+      exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, o, by simp⟩⟩)
     | cancelGated i w =>
       simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hw := g.2.2.1
-      cases hk' : x.kind <;> simp_all [withdrawn, Kind.isChoiAct]
+      cases hk' : x.kind <;> simp_all [withdrawn, Kind.isAct]
     | cancelStep i d =>
       simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hs' := g.2.1
-      cases hk' : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
+      cases hk' : x.kind <;> simp_all [Kind.isDeploy, Kind.isAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | parentClosesActs =>
@@ -537,13 +570,34 @@ theorem go_ahead_done_traces_to_choi (c : Config) (hc : c.actAsSubIssue = false)
     simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hg
     obtain ⟨ho, hres⟩ := hg
     obtain ⟨k, hki, hyk, hk⟩ := latestGoAhead_spec hl
-    have hact : y.kind.isChoiAct = true := by simp [hk, Kind.isChoiAct]
+    have hact : y.kind.isAct = true := by simp [hk, Kind.isAct]
     obtain ⟨hcb, hor⟩ := act_closed_traces_to_answer c hc hr k y hyk hact ho
     rcases hor with ⟨r, hr', _, hk'⟩ | ⟨hr', _⟩
     · rw [hres] at hr'
       cases hr'
       exact ⟨k, y, hki, hyk, ho, hcb, hres, hk'⟩
     · rw [hres] at hr'; cases hr'
+
+/-- A duplicate mark (P10) of a go-ahead for step `j` leaves a go-ahead for `j` filed: the
+    original the mark names is a go-ahead for `j` not closed as a duplicate, so the gate still
+    reads a filed go-ahead and neither a contract nor a no-effect judgment admits the step on the
+    mark alone. -/
+theorem duplicate_keeps_go_ahead_filed (c : Config) {p p' : Proj} {i o j : Nat} {x : Issue}
+    (hs : next c p (.markDuplicate i o) = some p') (hx : p.issues[i]? = some x)
+    (hk : x.kind = .goAhead j) : latestGoAhead p'.issues j ≠ none := by
+  simp only [next] at hs
+  split at hs
+  · rename_i x' y hx' hy
+    split at hs
+    · rename_i g
+      cases hs
+      rw [hx] at hx'; cases hx'
+      obtain ⟨_, _, _, hoi, hyk, hyd⟩ := g
+      refine latestGoAhead_ne_none (k := o) (y := y) ?_ (by rw [hyk, hk]) hyd
+      rw [List.getElem?_set]
+      simp [Ne.symm hoi, hy]
+    · cases hs
+  · cases hs
 
 /-- A production or unknown-effect merge requires choi's recorded approval of that
     implementation issue (`approvedLatest`, P7), or, with no go-ahead filed for it, a contract
@@ -641,17 +695,18 @@ theorem cancel_step_guard (c : Config) {p p' : Proj} {i : Nat} {w : Bool}
   · cases hs
 
 /-- P11's guard: a step closes Canceled outside the gate only where its work is judged dropped,
-    and only an open implementation or deploy issue. -/
+    and only an open implementation or deploy issue that is not withdrawn — a withdrawn issue
+    waits on choi's word (P9). -/
 theorem dropped_step_guard (c : Config) {p p' : Proj} {i : Nat} {d : Bool}
     (hs : next c p (.cancelStep i d) = some p') :
     d = true ∧ ∃ x, p.issues[i]? = some x ∧ x.isOpen = true ∧
-      (x.kind = .impl ∨ x.kind.isDeploy = true) := by
+      (x.kind = .impl ∨ x.kind.isDeploy = true) ∧ withdrawn p.issues i x.kind = false := by
   simp only [next] at hs
   split at hs
   · rename_i x hx
     split at hs
     · rename_i g
-      exact ⟨g.2.2.2, x, hx, g.2.2.1, g.2.1⟩
+      exact ⟨g.2.2.2.2, x, hx, g.2.2.1, g.2.1, g.2.2.2.1⟩
     · cases hs
   · cases hs
 
@@ -708,7 +763,7 @@ theorem deploy_closed_by_own_event (c : Config) :
     | cancelStep i d =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      have hd : d = true := g.2.2.2
+      have hd : d = true := g.2.2.2.2
       subst hd
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, Or.inr (by simp)⟩⟩)
     | closeOnEvidence i a =>
@@ -724,23 +779,23 @@ theorem deploy_closed_by_own_event (c : Config) :
       refine idx_set ih' ?_
       intro hd
       have hca := g.2.1
-      cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
-    | markDuplicate i =>
+      cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isAct]
+    | markDuplicate i o =>
       simp only [next] at hs; step_cases
-      rename_i x _ g
+      rename_i x _ _ _ g
       refine idx_set ih' ?_
       intro hd
       have hca := g.2.1
-      cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
+      cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | parentClosesActs =>
       simp only [next] at hs; step_cases
       refine idx_map ?_
       intro j y hy hd
-      have hna : y.kind.isChoiAct = false := by
+      have hna : y.kind.isAct = false := by
         rw [closeAct_kind] at hd
-        cases hk : y.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
+        cases hk : y.kind <;> simp_all [Kind.isDeploy, Kind.isAct]
       rw [closeAct_of_not_act hna] at hd ⊢
       exact ih' j y hy hd
 
@@ -797,7 +852,7 @@ theorem impl_closed_by (c : Config) :
     | cancelStep i d =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      have hd : d = true := g.2.2.2
+      have hd : d = true := g.2.2.2.2
       subst hd
       exact idx_set ih' (fun _ _ => Or.inr ⟨rfl, rfl, Or.inr (by simp)⟩)
     | closeOnEvidence i a =>
@@ -813,23 +868,23 @@ theorem impl_closed_by (c : Config) :
       refine idx_set ih' ?_
       intro hk
       have hca := g.2.1
-      cases hk' : x.kind <;> simp_all [Kind.isChoiAct]
-    | markDuplicate i =>
+      cases hk' : x.kind <;> simp_all [Kind.isAct]
+    | markDuplicate i o =>
       simp only [next] at hs; step_cases
-      rename_i x _ g
+      rename_i x _ _ _ g
       refine idx_set ih' ?_
       intro hk
       have hca := g.2.1
-      cases hk' : x.kind <;> simp_all [Kind.isChoiAct]
+      cases hk' : x.kind <;> simp_all [Kind.isAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | parentClosesActs =>
       simp only [next] at hs; step_cases
       refine idx_map ?_
       intro j y hy hk
-      have hna : y.kind.isChoiAct = false := by
+      have hna : y.kind.isAct = false := by
         rw [closeAct_kind] at hk
-        simp [hk, Kind.isChoiAct]
+        simp [hk, Kind.isAct]
       rw [closeAct_of_not_act hna] at hk ⊢
       exact ih' j y hy hk
 
@@ -904,23 +959,23 @@ theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
       refine idx_set ih' ?_
       intro hv
       have hca := g.2.1
-      cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
-    | markDuplicate i =>
+      cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isAct]
+    | markDuplicate i o =>
       simp only [next] at hs; step_cases
-      rename_i x _ g
+      rename_i x _ _ _ g
       refine idx_set ih' ?_
       intro hv
       have hca := g.2.1
-      cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
+      cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | parentClosesActs =>
       simp only [next] at hs; step_cases
       refine idx_map ?_
       intro j y hy hv
-      have hna : y.kind.isChoiAct = false := by
+      have hna : y.kind.isAct = false := by
         rw [closeAct_kind] at hv
-        cases hk : y.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
+        cases hk : y.kind <;> simp_all [Kind.isVerif, Kind.isAct]
       rw [closeAct_of_not_act hna] at hv ⊢
       exact ih' j y hy hv
 
@@ -1061,9 +1116,10 @@ theorem verif_canceled_on_word (c : Config) :
 inductive Route | push | morningBrief | silent
   deriving DecidableEq, Repr
 
-/-- One observed item. S2's `namesWaitingStep` and `stillPending`, and S3's three inputs, are
-    judgments opaque to the model: push forward is the morning brief's judgment, item by item
-    (S3). -/
+/-- One observed item. S2's `namesWaitingStep` and `stillPending`, and S3's `owesNow` and
+    `liveSessionMoving`, are judgments opaque to the model: push forward is the morning brief's
+    judgment, item by item (S3). S3's `aiwardPushes` is S2's route for the same issue
+    (`owedItem`). -/
 inductive Item
   | choiActIssue (isOpen namesWaitingStep stillPending : Bool)     -- S2
   | owed (owesNow liveSessionMoving aiwardPushes : Bool)           -- S3
@@ -1104,15 +1160,17 @@ theorem pushed_act_not_on_push_forward (o m : Bool) (a : Item) (hp : route a = .
     route (owedItem o m a) = .silent := by
   unfold owedItem; rw [hp]; simp [route]
 
-/-- S2 filing: a question naming choi that is unsettled and that a named step (the close
-    included) waits on is filed as a decision issue — open, naming the step that waits on it; any
-    other question stays a chart question, which reaches choi only through push forward (S3).
-    `stillPending` is S2's own judgment, an input apart from the chart's `settled`; `owesNow` and
-    `moving` are S3's. In M1 the filing is `attachIssue .decision`: `filed_decision_holds_open`
-    proves that in the state just after the attach the close check fails. -/
-def fileQuestion (namesChoi settled blocksNamedStep stillPending owesNow moving : Bool) : Item :=
-  if namesChoi = true ∧ settled = false ∧ blocksNamedStep = true then
-    .choiActIssue true true stillPending
+/-- Filing a chart question: one the session may not settle (`settled` false) that a named step
+    (the close included) waits on is filed as a decision issue naming its decider, whoever decides
+    it; the item is the S2 observation of that issue, which pushes only where choi decides
+    (`choiDecides`). Any other question stays a chart question, which reaches choi only through
+    push forward (S3). `stillPending` is S2's own judgment, an input apart from `settled`;
+    `owesNow` and `moving` are S3's. In M1 the filing is `attachIssue (.decision choiDecides)`:
+    `filed_decision_holds_open` proves that in the state just after the attach the close check
+    fails. -/
+def fileQuestion (choiDecides settled blocksNamedStep stillPending owesNow moving : Bool) : Item :=
+  if settled = false ∧ blocksNamedStep = true then
+    .choiActIssue choiDecides true stillPending
   else .owed owesNow moving false
 
 /-- Once filed and still pending under S2's judgment, a blocking decision of choi's pushes (S2). -/
@@ -1132,6 +1190,12 @@ theorem nonblocking_choi_question_to_push_forward (p o m : Bool) :
     fileQuestion true false false p o m = .owed o m false := by
   simp [fileQuestion]
 
+/-- A blocking question another decider holds is filed as a decision issue, which holds the close
+    (`filed_decision_holds_open`) and does not push (S2 is choi's). -/
+theorem filed_other_decider_silent (p o m : Bool) :
+    route (fileQuestion false false true p o m) = .silent := by
+  simp [fileQuestion, route]
+
 /-- The S2 item the issue at index `i` yields: open and an act of choi, with the two judgments S2
     reads (a step names it as what it waits on; it is still pending). -/
 def choiActItem (p : Proj) (i : Nat) (namesWaitingStep stillPending : Bool) : Item :=
@@ -1147,21 +1211,22 @@ theorem open_choi_act_issue_pushes (p : Proj) (i : Nat) {x : Issue} (hx : p.issu
   simp [choiActItem, hx, ho, hk, route]
 
 /-- The S2 item an open decision issue yields, under the judgment that a step waits on it, is the
-    item `fileQuestion` files for a blocking question, for either pending judgment: the filing and
-    the observation of the filed issue route alike. -/
-theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (pending o m : Bool) {x : Issue}
-    (hx : p.issues[i]? = some x) (hk : x.kind = .decision) (ho : x.isOpen = true) :
-    choiActItem p i true pending = fileQuestion true false true pending o m := by
+    item `fileQuestion` files for a blocking question of the same decider, for either pending
+    judgment: the filing and the observation of the filed issue route alike. -/
+theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (b pending o m : Bool) {x : Issue}
+    (hx : p.issues[i]? = some x) (hk : x.kind = .decision b) (ho : x.isOpen = true) :
+    choiActItem p i true pending = fileQuestion b false true pending o m := by
   simp [choiActItem, fileQuestion, hx, hk, ho, Kind.isChoiAct]
 
-/-- Filing a blocking question in M1 (`attachIssue .decision`): in the state just after the
-    decision attaches, the close check cannot fire, and under S2's judgments that a step waits on
-    it and that it is still pending the filed issue pushes (S2). That it pushes only under those
-    judgments is `push_only_for_s2`; `open_choi_act_issue_pushes` is the push for any open act of
-    choi. -/
-theorem filed_decision_holds_open (c : Config) {p p' : Proj}
-    (hs : next c p (.attachIssue .decision true) = some p') :
-    next c p' .closeCheck = none ∧ route (choiActItem p' p.issues.length true true) = .push := by
+/-- Filing a blocking question in M1 (`attachIssue (.decision b)`): in the state just after the
+    decision attaches, the close check cannot fire, whoever decides it; and where choi decides it,
+    under S2's judgments that a step waits on it and that it is still pending, the filed issue
+    pushes (S2). That it pushes only under those judgments is `push_only_for_s2`;
+    `open_choi_act_issue_pushes` is the push for any open act of choi. -/
+theorem filed_decision_holds_open (c : Config) {p p' : Proj} {b : Bool}
+    (hs : next c p (.attachIssue (.decision b) true) = some p') :
+    next c p' .closeCheck = none ∧
+      (b = true → route (choiActItem p' p.issues.length true true) = .push) := by
   simp only [next] at hs
   split at hs
   · cases hs
@@ -1172,8 +1237,9 @@ theorem filed_decision_holds_open (c : Config) {p p' : Proj}
         have hall := g.2.2
         simp [Issue.new] at hall
       · rfl
-    · exact open_choi_act_issue_pushes (x := Issue.new .decision) _ _ (by simp) (by simp [Issue.new])
-        (by simp [Issue.new, Kind.isChoiAct])
+    · intro hb; subst hb
+      exact open_choi_act_issue_pushes (x := Issue.new (.decision true)) _ _ (by simp)
+        (by simp [Issue.new]) (by simp [Issue.new, Kind.isChoiAct])
   · cases hs
 
 /-- The S6 (a) item a project yields. -/
@@ -1371,13 +1437,13 @@ theorem deploy_blocked_before_merge :
 /-- P7: a decision closes Done on its recorded answer, and the project then closes once the
     implementation merges. -/
 theorem answered_decision_lets_project_close :
-    ∃ p, Reach ruleConfig p [.firstIssue .impl true, .attachIssue .decision true,
+    ∃ p, Reach ruleConfig p [.firstIssue .impl true, .attachIssue (.decision true) true,
       .recordAnswer 1 .done, .mergeImpl 0 .none false, .closeCheck] ∧ p.st = .closed :=
   exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)
 
 /-- P7: a decision's answer is recorded Done; it does not close Canceled. -/
 theorem decision_answer_is_done :
-    run ruleConfig [.firstIssue .impl true, .attachIssue .decision true,
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.decision true) true,
       .recordAnswer 1 .canceled] = none := by decide
 
 /-- The ladder-ordering convention (M1 rules) is not enforced by a transition: where the last
@@ -1492,14 +1558,15 @@ theorem deploy_withdrawn_verification_cancels :
       p.st = .closed :=
   exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)
 
-/-- P9 on an implementation: with its go-ahead open (no refusal), it cannot be cancelled. The
-    guard for every cancel is `cancel_step_guard`. -/
+/-- P9 on an implementation: with its go-ahead open (no refusal), it cannot be cancelled on
+    choi's word. P9's guard is `cancel_step_guard`; a drop (P11) passes `dropped_step_guard`. -/
 theorem cancel_needs_refusal :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .cancelGated 0 true]
       = none := by decide
 
 /-- P9 on the refused implementation of `refusedRun`: without choi's recorded word it cannot be
-    cancelled. The guard for every cancel is `cancel_step_guard`. -/
+    cancelled. P9's guard is `cancel_step_guard`; a drop (P11) cannot reach it either
+    (`withdrawn_step_not_dropped`). -/
 theorem cancel_needs_choi_word :
     run ruleConfig (refusedRun ++ [.cancelGated 0 false]) = none := by decide
 
@@ -1557,6 +1624,13 @@ theorem dropped_step_gated_cancel_on_word :
 /-- P11: a step is not dropped without the judgment that its work is dropped. -/
 theorem drop_needs_dropped :
     run ruleConfig [.firstIssue .impl true, .cancelStep 0 false] = none := by decide
+
+/-- P11 does not reach a withdrawn issue, which waits on choi's word (P9): neither the refused
+    implementation of `refusedRun` nor the deploy `droppedImpl`'s dropped implementation
+    withdrew. -/
+theorem withdrawn_step_not_dropped :
+    run ruleConfig (refusedRun ++ [.cancelStep 0 true]) = none ∧
+      run ruleConfig (droppedImpl ++ [.cancelStep 1 true]) = none := by decide
 
 /-- M2 under the rule (I2–I5): from `Pair.init`, the named blocker is observed Done, a session
     takes the verification, and it closes on evidence. -/
@@ -1638,7 +1712,7 @@ def lateGoAhead : List Ev :=
   [.firstIssue .impl true, .mergeImpl 0 .none false, .attachIssue (.goAhead 0) true]
 
 def orphanDecision : List Ev :=
-  [.firstIssue .impl true, .attachIssue .decision true, .mergeImpl 0 .none false]
+  [.firstIssue .impl true, .attachIssue (.decision true) true, .mergeImpl 0 .none false]
 
 /-- S2 under the judgment that no step waits on an act of choi is silent, for either pending
     judgment. -/
@@ -1883,7 +1957,7 @@ theorem earlier_approval_under_open_reask_blocks :
     go-ahead a duplicate of the approved one lets the approval decide, and the merge lands. -/
 theorem duplicate_reask_restores_approval :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
-      .attachIssue (.goAhead 0) true, .recordAnswer 1 .done, .markDuplicate 2,
+      .attachIssue (.goAhead 0) true, .recordAnswer 1 .done, .markDuplicate 2 1,
       .mergeImpl 0 .prod false] ≠ none := by decide
 
 /-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead

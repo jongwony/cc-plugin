@@ -2,7 +2,7 @@
 # Generate the contract module from the SKILL.md Lean block, then run the Lean
 # gate (scripts/lean-gate/gate.sh): build the theorems against it, audit both
 # modules, and replay them through the kernel. The SKILL.md block is the one
-# source; .contract/ is generated and gitignored. Needs elan (lean + lake), pinned by lean-toolchain.
+# source; .contract/ is generated afresh on each run and gitignored. Needs elan (lean + lake), pinned by lean-toolchain.
 # Every SKILL.md of the plugin is read by the shared block reader
 # (scripts/lean-gate/lean-block.sh): one it refuses fails this script, and so does
 # a Lean block in another skill of the plugin, which has no unit here.
@@ -21,6 +21,7 @@ for other in "$here"/../skills/*/SKILL.md; do
 done
 state="$(bash "$reader" "$skill" < "$skill")"
 [ "${state%%$'\n'*}" = present ] || { echo "extract.sh: no lean block in $skill" >&2; exit 1; }
+rm -rf "$here/.contract"
 out="$here/.contract/SkillContract/ReviewLoop.lean"
 mkdir -p "$(dirname "$out")"
 printf '%s\n' "$state" | tail -n +2 > "$out"

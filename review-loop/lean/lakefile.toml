@@ -8,12 +8,12 @@ warningAsError = true
 [[lean_lib]]
 name = "SkillContract"
 srcDir = ".contract"
-globs = ["SkillContract.+"]
+roots = ["SkillContract.ReviewLoop"]
 
 # The contract's guarantees, stated and proved against the generated block.
 [[lean_lib]]
 name = "ReviewLoop"
-globs = ["ReviewLoop.+"]
+roots = ["ReviewLoop.Theorems"]
 
 # The Lean gate gate.sh runs after the build (scripts/lean-gate).
 [[require]]

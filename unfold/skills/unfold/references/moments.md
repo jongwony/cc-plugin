@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide`, `group`, the reconcile and the status
-update. All read Linear as the source of truth for structure and
+Detailed execution for `decide`, `group`, the close and reopen writes and
+the status update. All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -18,10 +18,9 @@ top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
 direction; any other comment is discussion. The sections are rewritten only by
 `group` and the decision lines are where the current direction lives, the
 latest standing over the earlier. This is the one chart loaded, and every
-issue stays metadata-only, except for two reads: the description that shows
-which issue carries a chart (below), and a closed issue's attachments for the
-종료 line's PRs (§Reconcile). The restriction is on charts: a body a write is
-about to change is read in that write's own step.
+issue stays metadata-only except where a step below names an issue read. The
+restriction is on charts: a body a write is about to change is read in that
+write's own step.
 
 A project whose description holds no chart keeps it on the issue that carries
 it — the project's issue whose description holds the chart's sections, an
@@ -30,9 +29,10 @@ lines together with any already on the project's own comments, oldest first —
 and, before `group` regroups, those on the project's other issues, where an
 earlier `decide` placed them by default; write there until the chart is moved
 to the project: `decide` as `save_comment` with `issueId`, `group` as
-`save_issue` with `id` and `patch`.
-Where no issue carries a chart either, the moment says so and asks rather than
-writing.
+`save_issue` with `id` and `patch`. A carrier that tracks no remaining work is
+not an open serving issue; its chart moves to the project when the project
+closes (§Close and reopen). Where no issue carries a chart either, the moment
+says so and asks rather than writing.
 
 ## decide — decision log (write, one comment)
 
@@ -113,7 +113,9 @@ section, and it changes no direction.
    derivability does not reach an axis's representation, its absorbed
    list, or who settles it). The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
-   §Shared (`save_issue` with `id`). On confirmation, or directly where
+   §Shared (`save_issue` with `id`); the read immediately before the owner's
+   write checks it again, and where the chart has moved the regrouping
+   restarts from step 0. On confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
@@ -133,75 +135,49 @@ Write template for one axis:
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>
 
-## Reconcile — the project's state follows its issues
+## Close and reopen — the writes
 
-Runs at the triggers SKILL.md §Invocation names, once for each project they
-touch — after an issue's close, once that issue shows its closed status, read
-again until it does; the transitions are the plugin's `lean/transitions.md`. One run
-makes the writes below and no more: whatever it leaves inconsistent — a race
-with another session, a close made outside a run — is recovered by the nets
-the host's promise-unit rule sets (an open project with no open issue goes to
-the morning brief; a closed project holding an open issue is reopened by
-whoever finds it so). Every write goes out on
+When a project closes or reopens, and which session does it, is the host's
+promise-unit rule's; these are the writes it makes. Each goes out on
 confirmation, or directly where standing authorization covers it, and a line
-already standing is not written again.
+already standing for this close or reopen is not written again.
 
-1. Read the project's state (`get_project`), its issues (`list_issues` with
-   `project`, `includeArchived: true` and `fields` including `statusType`,
-   `completedAt` and `canceledAt`, every page) and its lifecycle lines. An
-   open issue is as the host's promise-unit rule defines it; after a move
-   out, the moved issue counts as one the project it left held.
-2. **An open project that held an issue and holds no open one closes** —
-   except while its description holds no chart (§Shared), which the run says
-   instead of closing. First, unless every issue was canceled: a ladder step,
-   an act of the user's, or an Open questions axis the outcome waits on with no issue
-   (SKILL.md §Core rule; the chart read as §Shared reads it) is drafted and
-   created instead (`save_issue` with `team`, `title` and `project`), and the
-   project stays open. Otherwise:
+**Close.** Where the chart still lives on a carrier issue (§Shared), it moves
+first: `save_project` with `id` and `description` carrying the chart, then
+the carrier's decision lines, oldest first, each as `save_comment` with
+`projectId` naming its original date. Then the 종료 line:
 
-   > 종료: <what landed — or, where every issue was canceled, why, from the
-   > canceled issues' comments (`list_comments` with `issueId`)>. PR: <the
-   > PRs, from each closed issue's attachments (`get_issue`)>. 남는 것: <Open
-   > questions still standing that the outcome does not wait on, and
-   > follow-up work with where it lives outside this project — or none>.
+> 종료: <what landed — or, where every issue was canceled, why>. PR: <the PRs,
+> from each closed issue's attachments (`get_issue`)>. 남는 것: <Open
+> questions still standing that the outcome does not wait on, and follow-up
+> work with where it lives outside this project — or none>.
 
-   Where no source gives the reason, the draft shows the gap and the write
-   waits on confirmation. `save_comment` with `projectId`, unless a 종료 line
-   already stands newer than the latest issue close (`completedAt`,
-   `canceledAt`) and the latest 재개 line; then `save_project` with `id` and
-   `state: "canceled"` where every issue was canceled, `state: "completed"`
-   otherwise; then list the issues once more, and an open one takes step 3.
-3. **A closed project that holds an open issue serving its Proposed outcome
-   reopens**, the 재개 line being the decision comment the host's rule asks
-   for:
+`save_comment` with `projectId`, then `save_project` with `id` and
+`state: "completed"`, or `state: "canceled"` where every issue was canceled.
+After a move, the emptied carrier closes where it tracks no remaining work:
+`save_comment` with `issueId` pointing to the project, then `save_issue` with
+`id` and its completed state.
 
-   > 재개: <the issue> — <the part of the Proposed outcome it serves>.
+**Reopen.** The 재개 line is the lifecycle line that records the reopen the
+host's rule asks for:
 
-   `save_comment` with `projectId`, unless the latest lifecycle line is a
-   재개 naming that issue; then `save_project` with `id` and
-   `state: "started"`. An issue that pursues a new outcome moves instead to a
-   successor project — on a retry, one already created whose Proposed outcome
-   is the outcome the issue pursues (`list_projects` with `fields` including
-   `description`, every page), else `save_project` with
-   `name`, `addTeams`, `labels` carrying the area label, `description` (its
-   Problem linking the predecessor's 종료 comment, or the predecessor where it
-   has none) and `state: "started"` — then `save_issue` with `id` and
-   `project` set to the successor.
+> 재개: <the issue> — <the part of the Proposed outcome it serves>.
+
+`save_comment` with `projectId`, then `save_project` with `id` and
+`state: "started"`. Work toward a new outcome starts a successor project
+instead, created as SKILL.md §Project resolution creates one, its Problem
+linking the predecessor's 종료 comment.
 
 ## Status update (Pulse)
 
-Where the host's instructions call for one: the cutoff is the latest prior
-update's `createdAt` (`get_status_updates` with `type: project`, `project` and
-`orderBy: createdAt`), or the project's creation where there is none. The body
-reports what got settled since — the decision lines after the cutoff, and the
-issues completed or canceled after it (`list_issues` with `project`,
-`updatedAt` set to the cutoff, `includeArchived: true` and `fields` including
-`statusType`, `completedAt` and `canceledAt`, every page, kept by
-`completedAt` or `canceledAt`) — and what the host's trigger for this update
-names: the open act of the user's the work parks on, or the verification
-evidence just recorded. Each deploy fact carries the time its source gives. Then `save_status_update` with
-`type: project`, `project` and `body`, without `health`
-(SKILL.md §Core rule).
+Where the host's instructions call for one, they also say what it reports.
+The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
+`type: project`, `project` and `orderBy: createdAt`), or the project's
+creation where there is none; issues closed since are read with `list_issues`
+(`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
+including `statusType`, `completedAt` and `canceledAt`, every page). Then
+`save_status_update` with `type: project`, `project` and `body`, without
+`health` (SKILL.md §Core rule).
 
 ## Caveats learned in the field
 

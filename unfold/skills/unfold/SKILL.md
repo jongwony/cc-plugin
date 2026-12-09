@@ -139,7 +139,8 @@ exists yet, ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels`; the case with none is the host rule's),
 `description` carrying the chart only where the promise gets its first chart —
 a chart an attached issue already carries stays there (§Core rule) —
-`state: "started"`, and `lead` where the host names the promise's lead. A retry
+`state: "started"`, and `lead` as the host names the promise's lead, or
+`"me"` where it names none. A retry
 first looks for the project already created (`list_projects` by name): one
 whose description holds this chart is reused, and any other found is asked
 about before another is created. Then the issues: `save_issue` with `id` and

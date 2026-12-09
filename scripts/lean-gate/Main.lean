@@ -4,7 +4,9 @@ import Audit.Check
     Each argument is one unit, its fields separated by `:`:
 
     - `contract:NS:CONTRACT:THEOREMS` — a SKILL.md block's contract and the module proving its
-      guarantees, read by epistemic-protocols' `Audit.auditTarget` with no TOOL GROUNDING.
+      guarantees, read by epistemic-protocols' `Audit.auditTarget` with no TOOL GROUNDING; every
+      contract declaration besides its judgments also rests only on `Audit.allowedAxioms` and
+      those judgments.
     - `model:MODULE` — a model with no block: it declares no axiom, and every declaration rests
       only on `Audit.allowedAxioms`.
 
@@ -16,21 +18,21 @@ open Lean Meta Audit
 
 namespace Gate
 
-inductive Unit
+inductive GateUnit
   | contract (ns contract theorems : Name)
   | model (module : Name)
 
-def Unit.parse (s : String) : Except String Unit :=
+def GateUnit.parse (s : String) : Except String GateUnit :=
   match s.splitOn ":" with
   | ["contract", ns, c, t] => .ok (.contract ns.toName c.toName t.toName)
   | ["model", m] => .ok (.model m.toName)
   | _ => .error s!"gate: unit `{s}` is not contract:NS:CONTRACT:THEOREMS or model:MODULE"
 
-def Unit.modules : Unit → List Name
+def GateUnit.modules : GateUnit → List Name
   | .contract _ c t => [c, t]
   | .model m => [m]
 
-def Unit.label : Unit → String
+def GateUnit.label : GateUnit → String
   | .contract ns _ _ => ns.toString
   | .model m => m.toString
 
@@ -68,11 +70,32 @@ def auditModel (m : Name) : MetaM (Array String) := do
       problems := problems.push s!"`{userName n}` in `{m}` {e}"
   return problems
 
-def run : Unit → MetaM (Array String)
+/-- A contract's declarations other than its judgments, each read for what it rests on: only
+    `Audit.allowedAxioms` and the block's documented judgments, as its guarantees do. -/
+def contractDependencies (c : Name) : MetaM (Array String) := do
+  let env ← getEnv
+  let decls := env.constants.toList.filter (fun (n, _) => moduleOf env n == some c)
+  let mut judgments : List Name := []
+  for (n, ci) in decls do
+    if let .axiomInfo _ := ci then
+      if (← findDocString? env n).isSome then judgments := n :: judgments
+  let mut problems : Array String := #[]
+  for (n, ci) in decls do
+    if let .axiomInfo _ := ci then continue
+    let outside ← axiomsOutside n judgments
+    if outside.contains ``sorryAx then
+      problems := problems.push s!"`{userName n}` uses `sorry`"
+    let rest := outside.filter (· != ``sorryAx)
+    if !rest.isEmpty then
+      problems := problems.push s!"`{userName n}` depends on {showNames rest} — only {showNames allowedAxioms.toArray} and the block's own judgments are admitted"
+  return problems
+
+def run : GateUnit → MetaM (Array String)
   | .contract ns c t => do
     let env ← getEnv
     let r ← auditTarget { ns, contract := c, theorems := t, groundsOperations := false }
-    return importProblems env c [] ++ importProblems env t [c] ++ r.problems
+    return importProblems env c [] ++ importProblems env t [c] ++ r.problems ++
+      (← contractDependencies c)
   | .model m => do
     return importProblems (← getEnv) m [] ++ (← auditModel m)
 
@@ -80,13 +103,13 @@ end Gate
 
 open Gate in
 unsafe def main (args : List String) : IO UInt32 := do
-  let units ← match args.mapM Gate.Unit.parse with
+  let units ← match args.mapM Gate.GateUnit.parse with
     | .ok us => pure us
     | .error e => throw <| IO.userError e
   if units.isEmpty then throw <| IO.userError "gate: no unit named"
   initSearchPath (← findSysroot)
   enableInitializersExecution
-  let imports := (units.flatMap Gate.Unit.modules).eraseDups.toArray.map ({ module := · } : Name → Import)
+  let imports := (units.flatMap Gate.GateUnit.modules).eraseDups.toArray.map ({ module := · } : Name → Import)
   let env ← importModules imports {} (trustLevel := 1024) (loadExts := true)
   let ctx : Core.Context := { fileName := "<gate>", fileMap := default, maxHeartbeats := 0 }
   let results ← (units.mapM fun u => return (u, ← Gate.run u)).run' {} {} |>.toIO' ctx { env }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Generate one contract module per skills/*/SKILL.md Lean block, named after the
 # block's one `namespace` NS (a block with none or several such lines fails; the rule
-# counts, as text, the block's lines that open `namespace` at column 0), then
+# counts, as text, the block's lines that open with `namespace` at column 0 followed by
+# whitespace — a space or a tab — or the end of the line), then
 # run the Lean gate (scripts/lean-gate/gate.sh) over each as a contract with its guarantees in MorningBrief/NS.lean. A block with
 # no such module fails this script; a module under MorningBrief/ with no block
 # fails the gate.

@@ -9,8 +9,8 @@
 # An all-zero or unreachable base builds every package. An unresolvable head, a
 # package directory name or a skills/*/SKILL.md path segment outside [A-Za-z0-9._-],
 # a skill directory whose name starts with `.` (the extractors list those too, as
-# scripts/lean-gate/skill-paths.sh, so the two inventories agree), a symlinked skill
-# directory or SKILL.md, a skills/*/SKILL.md at head that
+# scripts/lean-gate/skill-paths.sh, so the two inventories agree), a symlinked skills
+# directory, skill directory or SKILL.md, a skills/*/SKILL.md at head that
 # carries a ```lean block in a plugin with no lean/extract.sh, or one the shared block
 # reader (scripts/lean-gate/lean-block.sh) refuses, fails the gate. Blocks are read by
 # that reader alone, here and in every extract.sh; a block's presence counts as well as
@@ -56,8 +56,8 @@ git ls-tree -r -z "$head" > "$skillpaths"
 while IFS= read -r -d '' entry; do
   mode="${entry%% *}"
   skill="${entry#*$'\t'}"
-  if [ "$mode" = 120000 ] && [[ "$skill" =~ ^[^/]+/skills/[^/]+(/SKILL\.md)?$ ]]; then
-    echo "lean-changed.sh: $skill is a symlink — a skill directory and its SKILL.md are files of their own" >&2
+  if [ "$mode" = 120000 ] && [[ "$skill" =~ ^[^/]+/skills(/[^/]+(/SKILL\.md)?)?$ ]]; then
+    echo "lean-changed.sh: $skill is a symlink — a skills directory, a skill directory and its SKILL.md are files of their own" >&2
     exit 1
   fi
   [[ "$skill" =~ ^[^/]+/skills/[^/]+/SKILL\.md$ ]] || continue

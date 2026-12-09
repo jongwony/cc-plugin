@@ -11,16 +11,16 @@ can see, for that one step; every other step stays in `codex exec`.
 - **Open the session in a visible terminal**, from the session's directory, with the
   gated call as the only work of the turn:
   `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
-  Pass the session's model and sandbox again.
+  Pass the session's model and sandbox again. As you hand the user the terminal, tell
+  them what each choice leaves for the work after it: after `Allow` the same call
+  returns `not approved` again in the headless run; after `Always allow` it succeeds
+  there and in a new `codex exec` session.
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
 - **The user approves the request in that terminal**, and the gated call runs in the
-  TUI turn. `Allow` approves that call only, and the same call returns `not approved`
-  again in the headless run after it; after `Always allow` it succeeds there and in a new
-  `codex exec` session. Where the work after it uses the same app again, tell the user it
-  needs `Always allow`.
+  TUI turn.
 - **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock

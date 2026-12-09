@@ -643,9 +643,7 @@ its apply pass. For PR scope, follow [PR scope](references/pr-scope.md) before t
 The driving session takes the first writer route that applies: for a pass holding a risk action the
 driving session keeps, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
-where it offers a fresh-context delegate, the driving session scans and hands the predicate,
-screened sites and each repair's failure case and anchor over in a self-contained brief, and the delegate writes and checks; otherwise
-the driving session does all three. Whichever route writes, a site on an instruction surface is
+otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A writer returns whenever it
 stops — at a gate it cannot settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
 so the driving session records rather than re-derives it.
@@ -741,7 +739,7 @@ Relay: autonomously dispositioned findings → applied | dropped: basis | carrie
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded for the user → consequence, blocks the merge or not; answered → who answered, applied | dropped: basis | carried: reason
 Chains: chains a link was written to → links, answer and who gave it, spent or not (PR scope)
-Apply: writer route (fork | delegate | driving session) → commits or new head, or tree state (omit if no pass ran)
+Apply: writer route (fork | driving session) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
 Fit: each fit pass that ran — its sheet, and the stage it returned the unit to or why the exit stands or is withheld
 ```

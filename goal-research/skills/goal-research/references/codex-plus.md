@@ -46,7 +46,7 @@ The thread's tool record is its rollout file, which every resumed
 pass appends to, found by session id:
 
 ```bash
-rollout=$(find "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-$thread_id.jsonl")
+rollout=$(find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-$thread_id.jsonl")
 ```
 
 A run the thread spawned writes its own rollout under the same `sessions` directory; its first line

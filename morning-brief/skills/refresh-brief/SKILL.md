@@ -89,10 +89,9 @@ axiom standing : Context → Item → Standing
     none exists, only dates what is new. -/
 axiom arrivals : Context → List Item
 
-/-- **Your judgment**: a fresh-context check that read its record to the latest activity made the
-    candidate a to-do: the three conditions of `references/selection.md` §To-do held, or, for a
-    promise item, that file's §Promise items check made it one. Which arrivals and items take it is
-    §Reading's. -/
+/-- **Your judgment**: a candidate passed the three conditions of `references/selection.md`
+    §To-do in a fresh-context check that read its record to the latest activity. Arrivals that
+    could be a to-do, and existing items whose record moved, both take it. -/
 axiom checked : Context → Item → Bool
 
 /-- **Your judgment**: the item's morning wording now states, as fact or as estimate, something
@@ -105,7 +104,8 @@ inductive Act
   | decline
   /-- re-read every item of the brief at its source, and the day's occasions -/
   | reread
-  /-- the full check, on the arrivals and existing items §Reading names -/
+  /-- the full three-condition check on every arrival that could be a to-do and on every existing
+      item whose record moved -/
   | checkArrivals
   /-- the page's record: read from the live page, this checkpoint merged into it, its `rc`
       read as `references/visual.md` §Layout states -/
@@ -154,8 +154,7 @@ end MorningBriefRefreshBrief
 ## Reading
 
 - Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
-- An arrival that could be the user's open act or a promise item, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do, or for a promise item the check its §Promise items gives. A promise item's record has moved when any record its kind's conditions read has moved, the session records among them.
-- An existing item its check now makes a to-do becomes a to-do of its area while staying in its morning section: its entry in this checkpoint carries, with its standing, that it is now a to-do, and the summary bar and the checkpoint block count it among the to-dos. One that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival its check makes a to-do is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
+- An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an existing item that now passes becomes a to-do of its area while staying in its morning section: its entry in this checkpoint carries, with its standing, that it is now a to-do, and the summary bar and the checkpoint block count it among the to-dos; and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason.
 - A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 
 ## The page

@@ -13,7 +13,8 @@ skills:
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
 stands: each gate's question, in PR scope each decision as it is recorded, and the
-exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
+exit presentation go to it as a message, the exit presentation also standing as the driving
+session's own closing reply; only a gate ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
 it stays open, and the driving session says so, putting the question again with what it needs. A person who drives the loop directly is addressed directly.
@@ -525,8 +526,8 @@ condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](refe
 
 A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
 no failure observed, is read by that failure condition, whatever severity its source gave it.
-Where Phase 3's drop already places the condition, at the consequence the finding claims,
-outside the contract, it applies before anything is exercised. Otherwise
+Where Phase 3's drop already places this failure case outside the contract, it applies before
+anything is exercised. Otherwise
 the driving session exercises it here, reusing a reviewer's probe once verified, and stops
 where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
 it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
@@ -570,8 +571,12 @@ Each decision carries its consequence — who would act on the wrong answer, how
 could take it back — and whether it blocks the merge: it does where merging with that wrong
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
+A settled decision reaches a finding only where the finding lies within the limits the
+decision's terms set and those terms cover the finding's whole claim, its failure scenario and
+consequence included (`premise/recognition-and-authority.md` §Detection with Authority).
+
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision, a declared standing premise of the repository included, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
+settled decision (a declared standing premise of the repository included) that reaches it, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
@@ -594,9 +599,9 @@ A failure case Phase 2 exercised and did not reproduce on the operating path is 
 the root-or-local judgment brought forward to its first case. Where the contract places the
 condition in the declared input domain of what the obligation governs, that domain settles
 where the judgment goes, and the repair is derived from the obligation across it. Where the
-contract does not settle it, a settled decision that covers the condition at this consequence
-applies, and otherwise it is a decision: one per independently unresolved boundary, carrying
-the scenarios its answer settles. A narrowing names
+contract does not settle it, a settled decision that reaches this finding applies, and
+otherwise it is a decision: one per independently unresolved boundary, carrying the scenarios
+its answer settles. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
 is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
 on the current artifact.
@@ -758,7 +763,9 @@ heaviest consequence first, each judged afresh on the final reviewed artifact fo
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
 head or working-tree state (for `withheld`, edits and changes to the conveyed direction since it, and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run or did not finish, with no cause; and the
-accumulated dispositions and residual, standing source limits included. Read [exit
+accumulated dispositions and residual, standing source limits included — a drop whose basis
+reads the user's words or decisions shown on its own, with the words quoted, the reading taken
+and the finding dropped, and every other drop as a count with its trace location. Read [exit
 handover](references/exit-handover.md) before offering durable recording.
 
 For PR scope, the exit also hands over the PR's reading as [PR scope](references/pr-scope.md) §The

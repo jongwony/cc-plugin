@@ -63,7 +63,8 @@ Load this reference when a delegated task needs capabilities beyond the core
   `--settings` — `{"permissions":{"allow":["command(*)"]}}` allows every shell
   command (narrower `command(git)`, `command(git *)` did not match in agy
   1.5.18) — or pass `--dangerously-skip-permissions`. Either grant needs the
-  user's permission first.
+  user's permission first. For the user to approve the step themselves, open
+  the conversation in agy's TUI: `references/tui-handoff.md`.
 - **Auth expired / not signed in**: ask the user to run `agy` interactively in a
   terminal to complete Google Sign-In, or check `~/.gemini/antigravity-cli/settings.json`.
 - **Gemini API key (no sign-in)**: where no browser sign-in is possible, both

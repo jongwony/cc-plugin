@@ -4,8 +4,10 @@ One realization of the handoff on codex. It is platform realization, not contrac
 stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
 install launches and resumes the session, and the session's own rollout file is the tool record.
 The wrapper's absolute path is `scripts/codex-run.sh` two levels above the base directory the
-codex-plus `codex` skill announces when this session invokes it, before Launch; each command below sets
-`codex_run` to that path itself, since shell state does not carry between calls. This session runs
+codex-plus `codex` skill announces when this session invokes it, before Launch and again whenever
+that path is no longer in context, only to locate the wrapper: this reference's Launch and Continue
+govern the run, not that skill's Running a Task. Each command below sets `codex_run` to that path
+itself, since shell state does not carry between calls. This session runs
 the wrapper itself, each pass in the background (`run_in_background`), Launch's included; the
 options are the wrapper's, checked against `"$codex_run" -h`.
 
@@ -35,9 +37,7 @@ codex_run=<absolute path to codex-run.sh>
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```
 
-A background pass has no time limit in an interactive session; in an unattended run (`-p`, SDK, CI,
-cloud) the host's background limit can stop it, which ends the pass without a return (`SKILL.md`
-Phase 3). A pass that has stopped progressing is this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
+The host's background limit can stop a pass, which ends it without a return (`SKILL.md` Phase 3). A pass that has stopped progressing is this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 
 ## Read

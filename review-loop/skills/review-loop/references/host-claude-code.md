@@ -18,12 +18,14 @@ of a plugin directory alone.
   configuration that wrapper runs.
   It is available only where codex-plus is 3.2.46 or later — an earlier `codex` skill forbids
   running the wrapper in the session — read from the version segment of the base directory the
-  skill announces, and the `codex` CLI passes the check the codex-plus `codex` skill names for
+  skill announces, or from `.claude-plugin/plugin.json` two levels above it where that path has
+  none, and the `codex` CLI passes the check the codex-plus `codex` skill names for
   `--no-subagents`.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex session
-  through codex-plus with `--no-subagents -s read-only -C` the reviewed checkout, or for
+  run as [Codex CLI](source-adapter-codex.md)'s Execution and collection says, with its files and
+  checks, with `--no-subagents -s read-only -C` the reviewed checkout, or for
   `code-review` an isolated subagent given the review pointer, intent, and the consult's
   question.
 - Writer fork (Phase 4): the `Agent` tool with `subagent_type: "fork"` inherits the loop's

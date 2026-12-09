@@ -101,9 +101,9 @@ Independent work needs something to start it. Route to exactly one.
   the bridge registered, and present-and-`null` on a session that never got one, so test the
   value and not the key. The `<pid>` is the `pid` field `claude agents --json` carries for that
   jobId. Relaunch without the flag if a spawn dies on it.
-- **Where the unit has a chart outside the repository, `<surface>` leads with that chart's
-  issue identifier**, so the `worktree-<surface>` branch carries it (`CLAUDE.md` §Conventions,
-  Branch naming).
+- **Where the work implements a Linear issue, `<surface>` leads with that issue's
+  identifier**, so the `worktree-<surface>` branch carries the one identifier
+  `rules/promise-unit.md` lets a branch carry (`CLAUDE.md` §Conventions, Branch naming).
 - **The `cd` picks the project** — there is no flag for it, and `--worktree` requires that
   directory to be inside a git repo. Keep it in a subshell.
 - **A worktree-isolated session cannot make that `cd`.** Leave the worktree first and spawn from
@@ -184,6 +184,9 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For judgment:** the governing instructions and authorized revisions that establish the
   Stint's discretion and retained decisions. For a decision it cannot make, name where to park
   it or a default those sources authorize. Independence supplies no additional decision grant.
+- **For the chart, where the work serves a promise:** the promise's project URL, and the
+  clause that the Stint reads the chart there before its first write, as
+  `rules/promise-unit.md` says.
 - **Verify the ACK against the launched session, keyed by the jobId.** The row `claude agents
   --json` holds under that `id` is the session that launch started; its `pid` names
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.

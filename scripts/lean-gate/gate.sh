@@ -7,10 +7,11 @@
 # The first build in a package clones epistemic-protocols from GitHub (the `require` in
 # scripts/lean-gate/lakefile.toml), so it needs network once per package. That require pins
 # the revision; scripts/lean-gate/lake-manifest.json and each package's lake-manifest.json
-# record it again, so a pin moves by editing scripts/lean-gate/lakefile.toml (a full commit
-# SHA), running `lake update` there, then `lake update lean_gate` in each package. A malformed
-# unit fails the gate first. Before building, the gate fails when the require is not a commit
-# SHA or the require and the two manifests do not name one revision, and when the package
+# record it again, so a pin moves by editing scripts/lean-gate/lakefile.toml (one line
+# `rev = "<40-hex commit SHA>"` in the epistemic-protocols [[require]] table, the only form
+# accepted), running `lake update` there, then `lake update lean_gate` in each package. A
+# malformed unit fails the gate first. Before building, the gate fails when the require is
+# not in that form or the require and the two manifests do not name one revision, and when the package
 # holds a Lean source (outside .lake/ and .contract/) at a path that is not an audited Theorems
 # or model module's own source. Those modules' libs set no srcDir, so each one's source is
 # ./<module path>.lean from the package root; a contract module's source is only under
@@ -46,24 +47,34 @@ ep_rev() { # <lake-manifest.json>: the rev of its epistemic-protocols entry, or 
     if (match($0, /"rev": *"[0-9a-f]+"/)) { s = substr($0, RSTART, RLENGTH); sub(/.*"rev": *"/, "", s); sub(/"$/, "", s); print s; exit }
   }' "$1"
 }
-required_rev() { # <lakefile.toml>: the rev of its epistemic-protocols [[require]] table, read
-  # whatever the order of the table's keys, or nothing
+# The pin's one accepted form: in the one table of scripts/lean-gate/lakefile.toml holding the
+# line `name = "epistemic-protocols"`, exactly one rev line, and it reads
+# `rev = "<40-hex commit SHA>"`. Any other spelling fails, naming that form.
+pin_form='one line `rev = "<40-hex commit SHA>"` inside the [[require]] table holding `name = "epistemic-protocols"`'
+required_rev() { # <lakefile.toml>: that line's SHA, or nothing when the file is not in the form
   [ -r "$1" ] || return 0
-  awk 'function value(line) { sub(/^[^=]*=[[:space:]]*"/, "", line); sub(/".*/, "", line); return line }
-    function flush() { if (name == "epistemic-protocols" && rev != "" && !found) { print rev; found = 1 } name = ""; rev = "" }
-    /^[[:space:]]*\[/ { flush(); next }
-    /^[[:space:]]*name[[:space:]]*=/ { name = value($0); next }
-    /^[[:space:]]*rev[[:space:]]*=/ { rev = value($0); next }
-    END { flush() }' "$1"
+  local t=0 ep=() revs=() line
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ "$line" =~ ^[[:space:]]*\[ ]]; then t=$((t + 1)); continue; fi
+    [ "$line" = 'name = "epistemic-protocols"' ] && ep+=("$t")
+    if [[ "$line" =~ ^[[:space:]]*rev[[:space:]]*= ]]; then revs+=("$t	$line"); fi
+  done < "$1"
+  [ "${#ep[@]}" -eq 1 ] || return 0
+  local mine=() r
+  for r in "${revs[@]+"${revs[@]}"}"; do
+    [ "${r%%	*}" = "${ep[0]}" ] && mine+=("${r#*	}")
+  done
+  [ "${#mine[@]}" -eq 1 ] && [[ "${mine[0]}" =~ ^rev\ =\ \"([0-9a-f]{40})\"$ ]] || return 0
+  echo "${BASH_REMATCH[1]}"
 }
 required="$(required_rev "$here/lakefile.toml")"
 pinned="$(ep_rev "$here/lake-manifest.json")"
 used="$(ep_rev "$PWD/lake-manifest.json")"
-if [ -n "$required" ] && ! [[ "$required" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "gate.sh: scripts/lean-gate/lakefile.toml requires epistemic-protocols at '$required' — the pin is a full 40-hex commit SHA, not a tag or a branch" >&2
+if [ -z "$required" ]; then
+  echo "gate.sh: scripts/lean-gate/lakefile.toml does not pin epistemic-protocols in the accepted form — $pin_form" >&2
   exit 1
 fi
-if [ -z "$required" ] || [ -z "$pinned" ] || [ "$required" != "$pinned" ]; then
+if [ -z "$pinned" ] || [ "$required" != "$pinned" ]; then
   echo "gate.sh: scripts/lean-gate/lakefile.toml requires epistemic-protocols ${required:-<unreadable>}, but its lake-manifest.json records ${pinned:-<unreadable>} — run \`lake update\` in $here, then \`lake update lean_gate\` in each package" >&2
   exit 1
 fi

@@ -37,8 +37,8 @@ chart stays on the issue that carries it — the one a `Chart:` line in the
 project description names, an issue of the project, or the unit's
 project-less issue, whose chart is this unit's; where more than one
 issue could carry it, the session asks. That issue is the owner until the
-chart is moved to the project description, and every `decide` and `group`
-write goes to it; its
+chart is moved to the project description, and its decision comments and
+chart-description writes go to it; its
 chart read is its description and its own decision lines (`list_comments` with
 `issueId`, `orderBy: createdAt`, every page). Where no issue carries a chart
 either, the moment says so and asks rather than writing.
@@ -149,8 +149,7 @@ culled under SKILL.md §Output discipline.
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, the project's issues (`list_issues` with `project`,
 `includeArchived: true`, `fields` including `statusType`, every page): this
-is the rule's open-issue check, and an open issue (as the rule defines it)
-stops the close. Then the 종료 line:
+is the rule's open-issue check. Then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
@@ -180,8 +179,8 @@ Where the host's instructions call for one, they also say what it reports.
 The latest prior update is the one with the greatest `createdAt`
 (`get_status_updates` with `type: project` and `project`, every page); the
 cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
-there is none, and it only bounds the reads: that update's body is read, and
-what it already reports is not reported again. Issues closed since are those whose `completedAt` or
+there is none, and it only bounds the reads: that update's body is read to tell
+what is new since it. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the

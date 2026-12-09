@@ -112,13 +112,14 @@ project IDs. Which candidate comes first is the host's promise-unit rule's
 lookup: a URL or name the work gives — a `[project]` argument is one — before
 the issue the branch or pull request names, before the catalog. The reads:
 
-1. A named project: `get_project` (name, ID, URL, or slug).
+1. A named project: `get_project` (name, ID or slug; a URL is reduced to its
+   project slug first).
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with
    `includeArchived: true` and `fields` including `name`, `description` and
    `status`, every page, whose descriptions come back cut short, so each
-   plausible one is read whole with `get_project`) — for one whose description holds no chart, the issues
+   plausible one is read whole with `get_project`) — for a plausible one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
    against that catalog; one match opens that
@@ -139,8 +140,8 @@ names for the case, one or more; an issue already in another project is asked
 about, never moved. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the teams of the issues it files or attaches; where no issue
-exists yet, the default team the host's rule names for the workspace, else
-ask), `labels` carrying the existing project label for the work's
+exists yet, the workspace's only team where it has one, else the default
+team the host's rule names for the workspace, else ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels` with `team` set to each team `addTeams` takes,
 every page; the case with none is the host rule's),
 `description` carrying the chart where the promise gets its first chart, or,
@@ -151,7 +152,7 @@ where an attached issue already carries it, one line naming that issue
 holds more than one team, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. Then the issues, into that project or the
 existing one an attach names:
-`save_issue` with `id` and `project` for each existing one, or `team`, `title`, `project` and `description` (its completion criteria) for a new one,
+`save_issue` with `id` and `project` for each existing one, or `team` (a team `addTeams` takes), `title`, `project` and `description` (its completion criteria) for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).
 
@@ -162,7 +163,7 @@ server prefix (`mcp__<server>__<tool>`) that differs by host and by how the
 server was added. Before the first call, load by name with a ToolSearch
 `select:` query the tools the moment needs, among `list_projects`,
 `get_project`, `save_project`, `list_project_labels`, `list_issues`,
-`get_issue`, `list_comments`, `list_documents`, `get_document`, `save_comment`, `save_issue`,
+`get_issue`, `list_comments`, `get_document`, `save_comment`, `save_issue`,
 `save_document`, `get_status_updates`, `save_status_update`; where the prefix
 is not yet known, a keyword search on "linear" shows it. Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's

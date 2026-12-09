@@ -1573,8 +1573,10 @@ theorem refusal_binds_deploy_with_no_effect :
     run ruleConfig (deployRun.take 5 ++ [.choiCloses 3 .canceled, .deployStep 1 .none]) = none := by
   decide
 
-/-- P7: the go-ahead filed last decides the step (latest filed, not latest closed): a refusal of
-    the later-filed go-ahead overrides an approval of an earlier one. -/
+/-- P7: after an earlier go-ahead is approved, the later-filed go-ahead, refused, blocks the
+    merge. Here the later-filed go-ahead is also the later-closed one; the run that separates
+    filing order from closing order is `earlier_approval_under_open_reask_blocks` (the latest filed
+    decides). -/
 theorem later_filed_refusal_overrides_approval :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
       .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,

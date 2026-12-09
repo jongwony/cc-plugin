@@ -2,9 +2,8 @@ name: Lean
 
 # Builds the Lean packages (<plugin>/lean) .github/scripts/lean-changed.sh selects;
 # that script's header states the rule.
-# extract.sh generates the contract module from the SKILL.md Lean block where the
-# plugin has one, then runs `lake build --wfail` against the package's pinned
-# lean-toolchain; a package with no block only builds.
+# Each package's extract.sh builds it with `lake build --wfail` against its pinned
+# lean-toolchain, and states in its header what it does with a SKILL.md Lean block.
 
 on:
   pull_request:
@@ -60,8 +59,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # Installs elan and the toolchain the package's lean-toolchain pins; the
-      # build itself runs through extract.sh, which generates the contract first
-      # where the plugin has a SKILL.md Lean block.
+      # build itself runs through the package's extract.sh.
       - uses: leanprover/lean-action@v1.7.1
         with:
           lake-package-directory: ${{ matrix.package }}
@@ -71,7 +69,7 @@ jobs:
           lint: 'false'
           use-github-cache: 'false'
 
-      - name: Build (generating the contract where the plugin has one)
+      - name: Build (each package's extract.sh)
         env:
           PKG: ${{ matrix.package }}
         run: bash "$PKG/extract.sh"

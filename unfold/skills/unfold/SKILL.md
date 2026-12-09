@@ -113,8 +113,8 @@ the issue the branch or pull request names, before the catalog. The reads:
 1. A named project: `get_project` (name, ID, URL, or slug).
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
-3. **Catalog match**: the workspace's projects (`list_projects`, every page,
-   whose descriptions come back cut short, so each plausible one is read whole
+3. **Catalog match**: the workspace's projects (`list_projects` with `fields`
+   including `name` and `description`, every page, whose descriptions come back cut short, so each plausible one is read whole
    with `get_project`) — for one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
@@ -122,7 +122,8 @@ the issue the branch or pull request names, before the catalog. The reads:
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart
    instead.
-4. Still ambiguous: list the candidates and ask once. The resolved chart is
+4. Still ambiguous within the host's lookup order (an open match ahead of a
+   closed one is not ambiguous): list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
    that is open is not thereby the chart this write belongs to.
@@ -136,17 +137,19 @@ names for the case, one or more: each project-less issue with `save_issue`
 moved. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the team of the issue the work tracks; where no issue
-exists yet, ask), `labels` carrying the existing project label for the work's
+exists yet, the default team the host's rule names for the workspace, else
+ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels` with `team`, the issue's team; the case with none
 is the host rule's),
-`description` carrying the chart only where the promise gets its first chart —
-a chart an attached issue already carries stays there
+`description` carrying the chart where the promise gets its first chart, or,
+where an attached issue already carries it, one line naming that issue
+(`Chart: <issue identifier>`) while the chart stays there
 (`references/moments.md` §Shared) —
 `state: "started"`, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. A retry
 first looks for the project already created (`list_projects` by name): one
-whose description holds this chart is reused, and any other found is asked
-about before another is created. Then the issues: `save_issue` with `id` and
+whose description holds this chart or names this carrier issue is reused, and
+any other found is asked about before another is created. Then the issues: `save_issue` with `id` and
 `project` for each existing one, or `team`, `title` and `project` for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).
@@ -174,7 +177,7 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | the chart and the project's issues | `references/moments.md` §Close and reopen | a 종료 or 재개 line and the project's state |
+| close and reopen | the chart and the project's issues | `references/moments.md` §Close and reopen | a 종료 line or the reopen record the host names, and the project's state |
 | status update | prior status updates, issues closed since, the chart's decision lines | `references/moments.md` §Status update | a dated briefing, where the host calls for one |
 
 ## Output discipline
@@ -192,8 +195,8 @@ Detailed per-moment procedures and write templates live in
   match the unit's intent. Derivability drops an assertion, never a
   representation a moment is required to produce: a `group` axis, the list
   of what it absorbed, and who settles it are carried over from the
-  originals by construction, and that is what they are for; a 종료 or 재개
-  line and a status update's body are such representations too.
+  originals by construction, and that is what they are for; a 종료 line,
+  a reopen record and a status update's body are such representations too.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.

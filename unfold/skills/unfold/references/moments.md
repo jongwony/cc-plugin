@@ -33,8 +33,9 @@ A description holds the chart when it carries the chart's sections, under these
 names or their translation, an empty one possibly omitted — for the project and
 an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
-chart stays on the issue that carries it — an issue of the project, or the
-unit's project-less issue, whose chart is this unit's; where more than one
+chart stays on the issue that carries it — the one a `Chart:` line in the
+project description names, an issue of the project, or the unit's
+project-less issue, whose chart is this unit's; where more than one
 issue could carry it, the session asks. That issue is the owner until the
 chart is moved to the project description, and every `decide` and `group`
 write goes to it; its
@@ -172,8 +173,9 @@ the reopen (재개) comment, the 재개 line —
 
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
-— and where it names a decision comment naming the issue, a line in the
-`decide` template's form. `save_comment` with `projectId` and that `body`, then `save_project` with
+— and where it names a decision comment naming the issue, the same line led by
+`결정:` in place of `재개:`, with no 이유 or 배제 slot. `save_comment` with
+`projectId` and that `body`, then `save_project` with
 `id` and `state: "started"`. A successor project's Problem links its
 predecessor's 종료 comment.
 
@@ -188,10 +190,12 @@ there is none. Issues closed since are those whose `completedAt` or
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
 cutoff from the chart read (§Shared), they are what got settled, the body's
-inputs. Immediately before
-the write, read the latest update again: where it is newer than the one the
-cutoff came from, the body is redrafted from its `createdAt`; whether a prior
-update exists is decided at that read (`get_project` does not return health). Then
+inputs; anything else the host's report needs is read from its source
+(SKILL.md §Core rule). Immediately before the write, read the latest update
+again: where it is newer than the one the cutoff came from, the body is
+redrafted from its `createdAt` and this read is made again; whether a prior
+update exists is decided at the read right before the write (`get_project`
+does not return health). Then
 `save_status_update` with `type: project`, `project`, `body` and `health` set
 to that update's value, unless the host's instructions give the value for this
 update; only where no prior update exists then is `health` omitted.

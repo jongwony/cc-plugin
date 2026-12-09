@@ -7,7 +7,7 @@ description: |
   묶어줘" / "축 정리" / "collapse the open questions" (group). Also applies
   without being named: when the accumulated context and the utterance show an
   intent to write to a repository, the unit's chart is read before the first
-  write — found by the host's lookup over projects and project-less issues
+  write where the host's rule calls for it — found by the host's lookup over projects and project-less issues
   carrying a chart, that one chart. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
   completes once its every criterion is verified, and the state writes the
@@ -97,7 +97,8 @@ write needs first.
 - **Write-intent trigger.** When the accumulated context and the utterance
   show an intent to write to a repository — an edit, a branch, a worktree, a
   spawn — and no chart is open for that unit yet, the unit's chart is read
-  before the first write, resolved as §Project resolution says (below). Recognizing that
+  before the first write where the host's rule calls for it (the rule owns
+  when, and what it exempts), resolved as §Project resolution says (below). Recognizing that
   intent is the work, so the trigger belongs where the intent forms, not where
   a write executes: this skill states the trigger and delivers it nowhere, and
   a host that wants it to fire unasked binds it on an always-loaded surface of

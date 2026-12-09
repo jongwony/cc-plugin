@@ -18,9 +18,10 @@ whatever emphasis, or an earlier comment recording what was settled; a
 top-level comment that records a close or a reopen is a lifecycle line and
 sets no direction, whatever its lead; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
-This is the one chart loaded. Issue bodies stay unread except where this
-section reads them: finding the issue that carries a chart, and an issue a
-carried chart's read takes in (below). `list_issues`, every
+This is the one chart loaded. Issue bodies stay unread except in these reads:
+finding the issue that carries a chart, an issue a carried chart's read takes
+in (below), and the close's read of closed issues' attachments (§Close and
+reopen). `list_issues`, every
 page, with `includeArchived: true` and `fields` including `project` and
 `description`, lists candidates —
 scoped by `project` for an issue of the project, or by a `query` built from
@@ -38,12 +39,14 @@ and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one a `Chart:` line in the
 project description names, an issue of the project, or the unit's
-project-less issue, whose chart is this unit's; where more than one
-issue could carry it, the session asks. That issue is the owner until the
+project-less issue, whose chart is this unit's; where more than one could
+hold this unit's chart — two issues, or the project description and an issue
+of it — the session asks. That issue is the owner until the
 chart is moved to the project description, and its decision comments and
 chart-description writes go to it; its
-chart read is its description and its own decision lines (`list_comments` with
-`issueId`, `orderBy: createdAt`, every page). On such a chart the read also
+chart read is its description — a decision it records counts as a decision
+line — and its own decision lines (`list_comments` with `issueId`,
+`orderBy: createdAt`, every page). On such a chart the read also
 takes decisions recorded elsewhere that bear on this unit: on an issue the
 work or the chart names (read whole with `get_issue`, as well as its comments),
 and, where the carrier belongs to a project, on that
@@ -167,8 +170,8 @@ culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, the project's issues (`list_issues` with `project`,
-`includeArchived: true`, `fields` including `statusType`, every page): this
-is the rule's open-issue check. Then the 종료 line:
+`includeArchived: true`, `fields` including `title` and `statusType`, every
+page): this is the rule's open-issue check. Then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
@@ -178,7 +181,7 @@ is the rule's open-issue check. Then the 종료 line:
 
 `save_comment` with `projectId` and the 종료 `body`,
 then `save_project` with `id` and `state` set to the terminal state the rule
-selects (`"completed"`, or `"canceled"` with the reason in the 종료 line).
+selects.
 
 **Reopen.** The reopen is recorded as the host's rule says: where it names
 the reopen (재개) comment, or names no form, the 재개 line —

@@ -87,7 +87,8 @@ it and no answer, the user's own included, has yet settled the chain, is written
 and a writer acts on it only once `store` records it; an answer `store` does not take is
 recorded as not taken and goes to the exit's decisions. A chain verification shows violated again after its answered repair
 landed, by any counterexample, is spent: its findings, a verified root's included, go to the exit's decisions for the
-user's own answer, no delegated one written, merge-blocking ones flagged.
+user's own answer, no delegated one written, merge-blocking ones flagged, asking to reconsider
+the approach as SKILL.md Phase 3's Recurrence asks it.
 
 The driving session keeps the per-PR state file the host reference names: the captured base
 and the PR head before the first loop repair; the landing and the current head; the sources

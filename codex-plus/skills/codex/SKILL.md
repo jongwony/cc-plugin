@@ -90,3 +90,6 @@ guide itself: https://developers.openai.com/api/docs/guides/latest-model
   point from that child's actual tools and returned runtime documentation.
 - After a local UI run fails, match the observed failure against
   `references/computer-use-troubleshooting.md`.
+- Before delegating a demo-video capture through the Capture plugin,
+  read `references/capture.md` and pass its "What the child prompt carries" section to
+  the child prompt.

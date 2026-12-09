@@ -11,11 +11,15 @@ of a plugin directory alone.
   session's working directory, so the driving session works from the checkout `pr-scope.md`
   step 2 prepares. A call that returns the recipe into
   the driving session has no isolated route; report this source unavailable.
-- `codex`: invoke the codex-plus plugin's `codex` skill to locate its wrapper, as
-  [Codex CLI](source-adapter-codex.md) says, and resolve the `codex` executable and local
+- `codex`: invoke the codex-plus plugin's `codex` skill before the first codex launch, and
+  again whenever its wrapper's path is no longer in context, only to locate that wrapper as
+  [Codex CLI](source-adapter-codex.md) says — the adapter's Execution and collection governs the
+  run, not that skill's Running a Task — and resolve the `codex` executable and local
   configuration that wrapper runs.
-  It is available only where codex-plus is 3.2.46 or later and the `codex` CLI passes the check
-  the codex-plus `codex` skill names for `--no-subagents`.
+  It is available only where codex-plus is 3.2.46 or later — an earlier `codex` skill forbids
+  running the wrapper in the session — read from the version segment of the base directory the
+  skill announces, and the `codex` CLI passes the check the codex-plus `codex` skill names for
+  `--no-subagents`.
 
 - Driving session: a Stint, whose main conversation drives the loop.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex session

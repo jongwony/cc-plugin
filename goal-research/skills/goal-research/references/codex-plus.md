@@ -4,7 +4,7 @@ One realization of the handoff on codex. It is platform realization, not contrac
 stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
 install launches and resumes the session, and the session's own rollout file is the tool record.
 The wrapper's absolute path is `scripts/codex-run.sh` two levels above the base directory the
-codex-plus `codex` skill announces when this session invokes it; each command below sets
+codex-plus `codex` skill announces when this session invokes it, before Launch; each command below sets
 `codex_run` to that path itself, since shell state does not carry between calls. This session runs
 the wrapper itself, each pass in the background (`run_in_background`), Launch's included; the
 options are the wrapper's, checked against `"$codex_run" -h`.

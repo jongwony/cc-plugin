@@ -35,9 +35,9 @@ Where the user's instructions keep promises as tracker projects (`gathering.md` 
 Two more kinds go to push forward as promise items, whatever the instructions send:
 
 1. **A closable project** — a project gathered for its promise, in a status other than completed or canceled, that has held at least one issue and holds no open issue. Framed as the close as its next step, made by whoever the area's instructions assign it to. Where the area's instructions hold its closing scope open for a decision not yet made, none within the scope held open.
-2. **A closed project still holding an issue** — a completed or canceled project found holding an open issue. Framed as the user's review of that close, with the issue, which is not placed again on its own: the close may have been the user's own act.
+2. **A closed project still holding an issue** — a completed or canceled project found holding an open issue. Framed as the user's review of that close, with the issue, which is not placed again as a promise item: the close may have been the user's own act.
 
-Every promise item is verified at its records as §Verified states. An item with a condition unreached — session records the host does not offer — is not placed; the closing names it with the missing condition.
+An item with a condition unreached — session records the host does not offer — is not placed; the closing names it with the missing condition.
 
 ## Shape
 

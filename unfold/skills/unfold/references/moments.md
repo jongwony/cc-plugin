@@ -111,8 +111,10 @@ section, and it changes no direction.
    team — is carried over from what the absorbed items and the chart record;
    where they name no one, or name different holders, it is asked before
    drafting, as `decide` asks an unfilled slot.
-3. **Classify every item that is not an axis by *why* it is not, and give the
-   two kinds different dispositions:**
+3. **Classify every item that is not an axis by *why* it is not, and give
+   each kind its disposition:**
+   - **Already settled** — a decision line on the chart settles it. It leaves
+     the Open questions section; that decision line is its record.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.

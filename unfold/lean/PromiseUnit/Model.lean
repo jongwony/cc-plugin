@@ -832,26 +832,32 @@ theorem push_only_for_s2 (i : Item) (hp : route i = .push) :
   | refusal a w => simp only [route] at hp; split at hp <;> simp at hp
 
 /-- S2/S4 filing: a question naming choi that is unsettled and blocks a named step is filed as a
-    decision issue — open, naming the step that waits on it, still pending; any other question
-    stays a chart question. In M1 the filing is `attachIssue .decision`: `filed_decision_holds_open`
-    proves that in the state just after the attach the close check fails; the issue routes to
-    `.push` through `choiActItem` given the two S2 judgments (a step names it, it is pending),
-    which the model takes as inputs. -/
-def fileQuestion (namesChoi settled blocksNamedStep : Bool) : Item :=
-  if namesChoi = true ∧ settled = false ∧ blocksNamedStep = true then .choiActIssue true true true
+    decision issue — open, naming the step that waits on it; any other question stays a chart
+    question. `stillPending` is S2's own judgment (the PR, the holding session and later decision
+    comments checked), an input apart from the chart's `settled`. In M1 the filing is
+    `attachIssue .decision`: `filed_decision_holds_open` proves that in the state just after the
+    attach the close check fails. -/
+def fileQuestion (namesChoi settled blocksNamedStep stillPending : Bool) : Item :=
+  if namesChoi = true ∧ settled = false ∧ blocksNamedStep = true then
+    .choiActIssue true true stillPending
   else .question namesChoi settled blocksNamedStep
 
-/-- Once filed, a blocking decision of choi's pushes (S2); left unfiled it is silent
-    (`finding_blocking_chart_question_silent`). -/
+/-- Once filed and still pending under S2's judgment, a blocking decision of choi's pushes (S2);
+    left unfiled it is silent (`finding_blocking_chart_question_silent`). -/
 theorem filed_blocking_decision_pushes :
-    route (fileQuestion true false true) = .push := by
+    route (fileQuestion true false true true) = .push := by
+  simp [fileQuestion, route]
+
+/-- A filed decision S2 judges no longer pending (the PR or the holding session records the
+    answer) is silent, whatever the chart still lists. -/
+theorem filed_answered_decision_silent :
+    route (fileQuestion true false true false) = .silent := by
   simp [fileQuestion, route]
 
 /-- An unsettled question naming choi that blocks no named step stays a chart question and goes
-    to the morning brief (S4); a blocking one is filed and pushes
-    (`filed_blocking_decision_pushes`). -/
-theorem filed_choi_question_reaches_choi :
-    route (fileQuestion true false false) = .morningBrief := by
+    to the morning brief (S4). -/
+theorem nonblocking_choi_question_to_brief (p : Bool) :
+    route (fileQuestion true false false p) = .morningBrief := by
   simp [fileQuestion, route]
 
 /-- The S2 item the issue at index `i` yields: open and an act of choi, with the two judgments S2
@@ -1132,6 +1138,21 @@ theorem cancelled_refused_project_closes :
       (by decide) |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩,
    exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)⟩
 
+/-- S7 holds while a gated issue of the refused step is open: with the refused implementation
+    cancelled and its verification still open, and no re-ask, the project still goes to the
+    morning brief. -/
+theorem refused_dependent_keeps_s7 :
+    ∃ p, Reach ruleConfig p (refusedRun ++ [.cancelGated 0 true]) ∧
+      route (refusalItem p) = .morningBrief :=
+  exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide)
+
+/-- P9's cascade on a deploy: once the refused implementation is cancelled, the deploy after it
+    can be cancelled on choi's word. -/
+theorem deploy_after_cancelled_impl_cancellable :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.deploy 0) true,
+      .attachIssue (.goAhead 0) true, .choiCloses 2 .canceled, .cancelGated 0 true,
+      .cancelGated 1 true] ≠ none := by decide
+
 /-- P9 cancels only a withdrawn issue: without a refusal, the implementation cannot be cancelled. -/
 theorem cancel_needs_refusal :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .cancelGated 0 true]
@@ -1201,14 +1222,46 @@ theorem reask_after_partial_cancel_silences_s7 :
   ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .silent (by decide),
    by decide⟩
 
-/-- An open go-ahead that no step waits on: one a newer go-ahead for the same step superseded
-    (`supersededGoAhead`), or one filed for a step already merged (`lateGoAhead`). -/
+/-- The open case of a go-ahead refused after its step completed (M1 rules): the implementation
+    merged, then choi refused a late go-ahead for it; the deploy after it has its own go-ahead
+    approved. S7 flags the deploy as gated on the refused step, P9 cannot cancel it (its
+    implementation is Done, not Canceled), and P8 still deploys it. -/
+def lateRefusalDeploy : List Ev :=
+  [.firstIssue .impl true, .attachIssue (.deploy 0) true, .attachIssue (.verif 1) true,
+   .attachIssue (.goAhead 1) true, .mergeImpl 0 .none, .attachIssue (.goAhead 0) true,
+   .choiCloses 4 .canceled, .choiCloses 3 .done]
+
+theorem late_refusal_deploy_still_deploys :
+    (∃ p, Reach ruleConfig p lateRefusalDeploy ∧ route (refusalItem p) = .morningBrief) ∧
+    run ruleConfig (lateRefusalDeploy ++ [.cancelGated 1 true]) = none ∧
+    run ruleConfig (lateRefusalDeploy ++ [.deployStep 1 .prod]) ≠ none :=
+  ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide),
+   by decide, by decide⟩
+
+/-- An open act of choi that no step waits on: a go-ahead a newer one for the same step
+    superseded (`supersededGoAhead`), one filed for a step already merged (`lateGoAhead`), or a
+    decision whose step already merged (`orphanDecision`). -/
 def supersededGoAhead : List Ev :=
   [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .attachIssue (.goAhead 0) true,
    .choiCloses 2 .done, .mergeImpl 0 .prod]
 
 def lateGoAhead : List Ev :=
   [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.goAhead 0) true]
+
+def orphanDecision : List Ev :=
+  [.firstIssue .impl true, .attachIssue .decision true, .mergeImpl 0 .none]
+
+/-- The same gap for a decision: the open decision holds the project Active, the close check
+    cannot fire, and neither S6 nor S7 flags it. -/
+theorem orphan_decision_holds_project_silently :
+    ∃ p, Reach ruleConfig p orphanDecision ∧ p.st = .active ∧
+      (next ruleConfig p .closeCheck).isNone = true ∧
+      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent := by
+  obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig orphanDecision
+    (fun p => (p.st, (next ruleConfig p .closeCheck).isNone, route (projectItem p),
+      route (refusalItem p))) (.active, true, .silent, .silent) (by decide)
+  simp only [Prod.mk.injEq] at hp
+  exact ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2⟩
 
 /-- The open gap the M1 rules record: either open go-ahead holds the project Active, the close
     check cannot fire, and neither S6 nor S7 flags it. S2 is not proved silent: it reads the

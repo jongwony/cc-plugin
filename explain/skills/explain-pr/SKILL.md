@@ -24,8 +24,8 @@ One board per PR: an explanation written by the sibling `explain` skill (`../exp
 All of it in a directory of its own, `<run>` (`mktemp -d` under the session's scratch directory, outside the examined repository).
 
 - Revisions live in `<checkout>`, a local checkout of the change's repository (where there is none, a clone, `git clone --no-checkout <url> <run>/repo`, removed with `<run>`), fetched from its remote that points at `<owner>/<repo>`, or where none does from its URL (`gh repo view <owner>/<repo> --json url -q .url`), which adds no remote.
-- A PR: `gh pr view <n> -R <owner>/<repo> --json baseRefName,headRefOid`, the base branch's current tip (`git ls-remote <remote-or-url> refs/heads/<baseRefName>`), then both fetched (`git -C <checkout> fetch --no-write-fetch-head --refmap= <remote-or-url> <base point> pull/<n>/head`); `<base>` is that point and `<head>` the `headRefOid`.
-- Where `ls-remote` prints nothing, or the default's `git -C <checkout> -c core.quotePath=false diff --name-only <base>...<head>` differs from `gh pr diff <n> -R <owner>/<repo> --name-only` (a merged PR), ask the reader which base point they want; a base point named by ref is resolved with `ls-remote` like the tip before it is fetched.
+- A PR: `gh pr view <n> -R <owner>/<repo> --json baseRefName,headRefOid`, the base branch's current tip (`git -C <checkout> ls-remote <remote-or-url> refs/heads/<baseRefName>`), then both fetched (`git -C <checkout> fetch --no-write-fetch-head --refmap= <remote-or-url> <base point> pull/<n>/head`); `<base>` is that point and `<head>` the `headRefOid`.
+- Where `ls-remote` prints nothing, or the default's `git -C <checkout> -c core.quotePath=false diff --name-only <base>...<head>` differs from `gh pr diff <n> -R <owner>/<repo> --name-only` (a merged PR), ask the reader which base point they want; a base point named by ref is resolved with `git -C <checkout> ls-remote` like the tip before it is fetched.
 - A change with no PR: two commits the reader names.
 - Resolve both to commit ids in `<checkout>` (`git -C <checkout> rev-parse <rev>^{commit}`) before anything below.
 - Worktree at the head, with nothing checked out, so no hook, filter or file of the examined revisions runs or is read there; the extraction reads both revisions from Git: `git -C <checkout> worktree add --no-checkout --detach <run>/wt <head>`.
@@ -42,7 +42,7 @@ All of it in a directory of its own, `<run>` (`mktemp -d` under the session's sc
 - Draw `<run>/<id>.svg` from the spec yourself, in the reader's language, titled with the PR number or the range and the structure:
   - added green solid, removed red dashed (a rewired edge's old route among them, each end from `fields`' before side where it moved, else the edge's current end), modified amber, context grey; every field the spec gives an item is drawn — a modified item's as before -> after, an added item's on its after side, a removed item's on its before side;
   - a field's absent side as —, a removed value struck through;
-  - each node's extracted name in monospace and beside it your one-line reading in light italic; an edge is named by its label, or by its kind where it has none;
+  - each node's extracted name in monospace and beside it your one-line reading in light italic; a node without a label is named by its id, an edge by its label, or by its kind where it has none;
   - a legend of those marks, and `hidden` as a footer note.
 - Look at it before the reader does: render it (`rsvg-convert -w 1600 <svg> -o <png>`), read the PNG, and redraw until no label overlaps another mark, every removed edge is traceable to its ends, and the drawn values and arrow ends match `<run>/spec.json`; where one figure cannot carry the structure, pick a smaller structure and extract again.
 

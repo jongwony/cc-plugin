@@ -40,10 +40,12 @@ def importsOf (env : Environment) (m : Name) : Array Name :=
   | some i => (env.header.moduleData[i.toNat]!).imports.map (·.module)
   | none => #[]
 
+/-- The problems with `m`'s imports: each one outside core Lean's prelude (`Init` and its
+    submodules) and `allowed`. -/
 def importProblems (env : Environment) (m : Name) (allowed : List Name) : Array String :=
   (importsOf env m).toList.eraseDups.toArray.filterMap fun i =>
-    if allowed.contains i then none
-    else some s!"`{m}` imports `{i}` — it imports only {showNames allowed.toArray}"
+    if (`Init).isPrefixOf i || allowed.contains i then none
+    else some s!"`{m}` imports `{i}` — it imports only core Lean's prelude (`Init`){if allowed.isEmpty then "" else s!" and {showNames allowed.toArray}"}"
 
 /-- A model read declaration by declaration, with Audit's own readouts. -/
 def auditModel (m : Name) : MetaM (Array String) := do
@@ -54,7 +56,7 @@ def auditModel (m : Name) : MetaM (Array String) := do
   let mut problems : Array String := #[]
   for (n, ci) in decls do
     if let .axiomInfo _ := ci then
-      problems := problems.push s!"`axiom {n}` is declared in `{m}` — a model declares no axiom"
+      problems := problems.push s!"`axiom {userName n}` is declared in `{m}` — a model declares no axiom"
       continue
     let outside ← axiomsOutside n []
     if outside.contains ``sorryAx then
@@ -70,9 +72,9 @@ def run : Unit → MetaM (Array String)
   | .contract ns c t => do
     let env ← getEnv
     let r ← auditTarget { ns, contract := c, theorems := t, groundsOperations := false }
-    return importProblems env c [`Init] ++ importProblems env t [c, `Init] ++ r.problems
+    return importProblems env c [] ++ importProblems env t [c] ++ r.problems
   | .model m => do
-    return importProblems (← getEnv) m [`Init] ++ (← auditModel m)
+    return importProblems (← getEnv) m [] ++ (← auditModel m)
 
 end Gate
 

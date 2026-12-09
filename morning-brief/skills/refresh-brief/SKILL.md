@@ -91,7 +91,8 @@ axiom arrivals : Context → List Item
 
 /-- **Your judgment**: a candidate passed the three conditions of `references/selection.md`
     §To-do in a fresh-context check that read its record to the latest activity. Arrivals that
-    could be a to-do, and existing items whose record moved, both take it. -/
+    could be a to-do, and existing items whose record moved, both take it, a promise item
+    excepted (§Reading). -/
 axiom checked : Context → Item → Bool
 
 /-- **Your judgment**: the item's morning wording now states, as fact or as estimate, something
@@ -105,7 +106,7 @@ inductive Act
   /-- re-read every item of the brief at its source, and the day's occasions -/
   | reread
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
-      item whose record moved -/
+      item whose record moved, a promise item excepted (§Reading) -/
   | checkArrivals
   /-- the page's record: read from the live page, this checkpoint merged into it, its `rc`
       read as `references/visual.md` §Layout states -/

@@ -39,7 +39,7 @@ and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one a `Chart:` line in the
 project description names, an issue of the project, or the unit's
-project-less issue, whose chart is this unit's; where more than one could
+project-less issue, whose chart is this unit's. Where more than one could
 hold this unit's chart — two issues, or the project description and an issue
 of it — the session asks. That issue is the owner until the
 chart is moved to the project description, and its decision comments and

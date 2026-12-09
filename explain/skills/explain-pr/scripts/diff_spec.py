@@ -19,7 +19,7 @@ and every unchanged relationship between drawn entities. fields lists, as
 label, from, to, data.<key> — and each data key of an added or removed item on
 its one side; an absent side is left out of the object, and values are carried
 exactly. A relationship whose ends moved is one modified edge at its new ends,
-its from/to in fields; its old end is drawn as context. No changed item gives
+its from/to in fields; its old end is drawn too. No changed item gives
 an empty spec.
 
 Exit: 0 wrote OUT.json, replacing any earlier one (or printed --help); 1 it

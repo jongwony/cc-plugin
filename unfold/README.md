@@ -13,7 +13,7 @@ The main theorems, each stated against the table's rows:
 - `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how implementation, deploy and verification issues close (P8, P9, I1–I5).
 - `n1_…` to `n4_…` — the negative controls: each shows a convention the rule replaces breaking an invariant.
 
-To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`, and run the build from the repository root:
+To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`, and run the build from the repository root. The first build clones epistemic-protocols from GitHub to fetch the audit, so it needs network:
 
 ```bash
 curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)

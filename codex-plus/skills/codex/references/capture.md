@@ -66,7 +66,7 @@ codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ul
    skills.
 2. Turn 2 (`-S`), `@Capture Record a demo of what we just built`: the Capture skills
    appeared in the skill list, and codex read them. codex took Playwright from
-   `playwright-core` inside an unrelated global npm package (`clawdbot`) and downloaded
+   `playwright-core` inside an unrelated global npm package and downloaded
    Playwright's `chrome-headless-shell`. Both browser launches for the helper died:
    installed Google Chrome with `kill EPERM` and SIGABRT, the headless shell with Mach
    port `Permission denied (1100)`, SIGTRAP and `kill EPERM`. `cua.createBrowserTab`

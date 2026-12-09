@@ -96,8 +96,8 @@ def Proj.init : Proj := ⟨.absent, []⟩
 inductive Ev
   | firstIssue (k : Kind) (noServingProject : Bool)  -- P1 (session)
   | attachIssue (k : Kind) (serves : Bool)           -- P2, P5 (session)
-  | mergeImpl (i : Nat) (eff : ProdEffect)           -- I1 / P3 (git), behind the P7 gate
-  | closeOnEvidence (i : Nat) (allCriteria : Bool)   -- I5 / P3 (session)
+  | mergeImpl (i : Nat) (eff : ProdEffect)           -- I1 (git), behind the P7 gate; P3 or P4's closing half
+  | closeOnEvidence (i : Nat) (allCriteria : Bool)   -- I5 (session); P3 or P4's closing half
   | choiCloses (i : Nat) (r : Resolution)            -- P7 (choi): closes his own act's issue
   | deployStep (i : Nat) (eff : ProdEffect)          -- P8 (session), behind the P7 gate
   | cancelGated (i : Nat) (choiWord : Bool)          -- P9 (session, on choi's recorded word)
@@ -1526,7 +1526,7 @@ theorem parent_autoclose_needs_a_last_merge :
   | n + 2 => simp
 
 /-- N3 (cf. ROO-317, ROO-323): verification as a sub-issue, Sub-issue auto-close on —
-    it closes without evidence, before its blockers were Done. -/
+    it closes without evidence, before M2 observed its blocker Done. -/
 theorem n3_subissue_verif_closes_without_evidence :
     ∃ s h, VReach verifSubIssueAutoClose s h ∧ s.v = .closed ∧ s.evidenced = false ∧
       s.blockersDone = false := by
@@ -1580,6 +1580,14 @@ theorem later_refusal_overrides_approval :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
       .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,
       .mergeImpl 0 .prod] = none := by decide
+
+/-- Pins the model's current reading of an open case (transitions.md, Open): two go-aheads open
+    for one step and the earlier one approved — the newer open one decides the step, and the
+    production merge stays blocked. -/
+theorem earlier_approval_under_open_reask_blocks :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .mergeImpl 0 .prod] = none := by
+  decide
 
 /-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead
     (Canceled) decides it and the production merge cannot occur. -/

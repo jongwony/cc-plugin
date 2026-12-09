@@ -5,8 +5,8 @@ import Audit.Check
 
     - `contract:NS:CONTRACT:THEOREMS` — a SKILL.md block's contract and the module proving its
       guarantees, read by epistemic-protocols' `Audit.auditTarget` with no TOOL GROUNDING; every
-      contract declaration besides its judgments also rests only on `Audit.allowedAxioms` and
-      those judgments.
+      contract declaration, a judgment's type included, also rests only on
+      `Audit.allowedAxioms` and the block's judgments.
     - `model:MODULE` — a model with no block: it declares no axiom, and every declaration rests
       only on `Audit.allowedAxioms`.
 
@@ -70,8 +70,9 @@ def auditModel (m : Name) : MetaM (Array String) := do
       problems := problems.push s!"`{userName n}` in `{m}` {e}"
   return problems
 
-/-- A contract's declarations other than its judgments, each read for what it rests on: only
-    `Audit.allowedAxioms` and the block's documented judgments, as its guarantees do. -/
+/-- A contract's declarations, its documented judgments' types included, each read for what it
+    rests on: only `Audit.allowedAxioms` and the block's documented judgments, as its guarantees
+    do. An undocumented axiom is `auditTarget`'s to report. -/
 def contractDependencies (c : Name) : MetaM (Array String) := do
   let env ← getEnv
   let decls := env.constants.toList.filter (fun (n, _) => moduleOf env n == some c)
@@ -81,7 +82,8 @@ def contractDependencies (c : Name) : MetaM (Array String) := do
       if (← findDocString? env n).isSome then judgments := n :: judgments
   let mut problems : Array String := #[]
   for (n, ci) in decls do
-    if let .axiomInfo _ := ci then continue
+    if let .axiomInfo _ := ci then
+      unless judgments.contains n do continue
     let outside ← axiomsOutside n judgments
     if outside.contains ``sorryAx then
       problems := problems.push s!"`{userName n}` uses `sorry`"

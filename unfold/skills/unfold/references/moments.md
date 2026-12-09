@@ -167,12 +167,13 @@ it) stops the close. Then `save_comment` with `projectId` and the 종료 `body`,
 then `save_project` with `id` and `state` set to the terminal state the rule
 selects (`"completed"`, or `"canceled"` with the reason in the 종료 line).
 
-**Reopen.** The 재개 line is the lifecycle line that records the reopen the
-host's rule asks for:
+**Reopen.** The reopen is recorded as the host's rule says: where it names
+the reopen (재개) comment, the 재개 line —
 
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
-`save_comment` with `projectId` and the 재개 `body`, then `save_project` with
+— and where it names a decision comment naming the issue, a line in the
+`decide` template's form. `save_comment` with `projectId` and that `body`, then `save_project` with
 `id` and `state: "started"`. A successor project's Problem links its
 predecessor's 종료 comment.
 

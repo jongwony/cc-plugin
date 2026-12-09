@@ -23,8 +23,8 @@ project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue
 and closes and reopens with its issues (§Core rule). This skill covers
 the two moments where a human hand belongs on that chart — a decision and a
-regrouping of the open set — and the writes three procedures make: closing and
-reopening the project, moving a chart, and the dated status update.
+regrouping of the open set — and the writes two procedures make: closing and
+reopening the project, and the dated status update.
 
 Reading the chart on its own is outside this skill; the adopting host carries
 that on its always-loaded surface, together with the rule that makes a promise
@@ -72,7 +72,7 @@ write needs first.
   - the state writes the host's promise-unit rule (cc-plugin
     `rules/promise-unit.md`) gives a session — the rule decides which, when
     and by which session; those `references/moments.md`
-    carries (§Close and reopen, §Moving a chart, §Status update) are made as
+    carries (§Close and reopen, §Status update) are made as
     it says, the rest as the rule says; a status update is a dated briefing,
     not current truth.
 
@@ -85,7 +85,7 @@ write needs first.
 | `decide` | decision, path, 결정, 왜 이 순서 | **write** (one comment) |
 | `group` | axes, collapse, regroup, 축 정리, 정렬, 묶기 | **write** (open-set regroup) |
 
-- The close and reopen writes, the chart move and the status update in
+- The close and reopen writes and the status update in
   `references/moments.md` are procedures (§Core rule), not `/unfold` moments.
 - No moment argument: infer from the utterance. A direction being chosen is
   `decide`; an accumulated open set being collapsed into axes is `group`.
@@ -128,8 +128,7 @@ project IDs. In this order:
    to another repository or another unit re-runs the match, because a chart
    that is open is not thereby the chart this write belongs to.
 
-The owner is the project where its description holds the chart, else the
-issue that carries it (`references/moments.md` §Shared).
+The chart's owner is as `references/moments.md` §Shared defines it.
 
 **Filing and attaching** (when: §Core rule). `decide` and `group`
 never create or move an issue. A project-less issue is attached with
@@ -142,8 +141,7 @@ none, `labels` is omitted and the session says so), `description` carrying
 the chart and `state: "started"` — a retry first looks for the project
 already created (`list_projects` by name) — then the issue: `save_issue` with
 `id` and `project` for an existing one, or `team`, `title` and `project` for a
-new one. Where a project-less issue carried the unit's chart, it moves as
-`references/moments.md` §Moving a chart says.
+new one.
 
 ## Tool loading
 
@@ -169,7 +167,6 @@ Detailed per-moment procedures and write templates live in
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
 | close and reopen | the project's issues and lifecycle lines | `save_comment`, `save_project` | a 종료 or 재개 line and the project's state |
-| moving a chart | the carrier and the unit's decision lines | `save_comment`, `save_project`, `save_issue` | the chart on the project, the carrier pointing to it |
 | status update | as the host's trigger names | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
@@ -195,7 +192,6 @@ Detailed per-moment procedures and write templates live in
 ## Additional Resources
 
 - **`references/moments.md`** — the pre-write chart read, the `decide` and
-  `group` procedures, the close and reopen writes, the chart move and the
-  status update, the
+  `group` procedures, the close and reopen writes and the status update, the
   decision, axis and 종료/재개 templates, and the field caveats that bound
   what may be written.

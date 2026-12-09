@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide`, `group`, the close and reopen writes, the
-chart move and the status update. All read Linear as the source of truth for structure and
+Detailed execution for `decide`, `group`, the close and reopen writes and the
+status update. All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -15,29 +15,22 @@ its decision lines — `list_comments` with `projectId` and
 to newest. A decision line is a top-level comment (`parentId` null, no
 `quotedText`) in the `결정:` form, or an earlier one that states a decision; a
 top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
-direction; a top-level comment opening `이동:` carries, in their original order,
-the decision lines that stood before the chart moved to the project, and the
-decision lines written after it stand over it; any other comment is
-discussion. The sections are rewritten only by `group` and the decision lines
+direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
-An `이동:` comment on a project whose description holds no chart yet marks a
-move cut short, which §Moving a chart resumes. This is the one chart loaded, and every
+This is the one chart loaded, and every
 issue stays metadata-only except where a step below names an issue read. The
 restriction is on charts: a body a write is about to change is read in that
 write's own step.
 
-A unit whose project description holds no chart keeps it on the issue that
-carries it — an issue of the project, or the unit's project-less issue, whose
-description holds the chart's sections (an empty one possibly omitted) and
-whose chart is this unit's, judged against the unit's intent; where more than
-one issue could carry it, the session asks rather than choosing. Read that
-issue's description and the decision lines standing for the unit — the
-carrier's, those on the project's other issues (where an earlier `decide`
-placed them by default) and those on the project's own comments — oldest
-first; write there until the chart moves (§Moving a chart): `decide` as
+The chart's owner is the project where its description holds the chart.
+Where it does not, the chart stays on the issue that carries it — an issue of
+the project, or the unit's project-less issue, whose description holds the
+chart's sections (an empty one possibly omitted) and whose chart is this
+unit's; where more than one issue could carry it, the session asks. That issue
+is the owner until the chart is moved to the project description: read its
+description and decision lines there, and write there — `decide` as
 `save_comment` with `issueId` and `body`, `group` as `save_issue` with `id`
-and `patch`. Once an `이동:` comment stands on the project, `decide` writes on
-the project. Where no issue carries a chart either, the moment says so and
+and `patch`. Where no issue carries a chart either, the moment says so and
 asks rather than writing.
 
 ## decide — decision log (write, one comment)
@@ -139,35 +132,13 @@ Write template for one axis:
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>
 
-## Moving a chart
-
-A chart moves from the issue carrying it to the project at the close of a
-project whose chart is on a carrier, or when a project is created for a
-project-less unit (SKILL.md §Core rule). Each write goes out on confirmation,
-or directly where standing authorization covers it:
-
-1. `save_comment` with `projectId` and a `body` opening `이동:`, carrying every
-   decision line standing for the unit (§Shared), in their original order,
-   each with its date, and saying it moves the chart and sets no new
-   direction.
-2. `save_project` with `id` and a `patch` that prepends the chart, keeping
-   what the description already held; the description holding the chart
-   marks the move done.
-3. On the carrier, `save_issue` with `id` and a `patch` replacing the moved
-   chart sections with a link to the project, keeping its other content.
-4. The carrier's state changes only where the host's rule says its cleanup
-   runs and the carrier is not already closed: `save_issue` with `id` and its
-   completed state.
-
-A move cut short after step 1 resumes from step 2.
-
 ## Close and reopen — the writes
 
 The writes for a close or reopen (SKILL.md §Core rule). Each goes out on
 confirmation, or directly where standing authorization covers it.
 
-**Close.** Where the chart still lives on a carrier issue (§Shared), §Moving
-a chart runs first. Then the 종료 line:
+**Close.** A project whose description does not yet hold its chart (§Shared)
+does not close. Otherwise the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why>.
 > PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:

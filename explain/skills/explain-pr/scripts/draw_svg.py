@@ -157,12 +157,13 @@ def esc(s):
     return html.escape(str(s), quote=True)
 
 
-def tspans(line):
+def tspans(line, strike=False):
     """One line of styled runs as SVG tspans: monospace names, light italic meanings."""
     out, gap = [], False
     for text, style in line:
         attr = (f' font-family="{MONO}"' if style == "mono"
                 else ' font-style="italic" fill-opacity="0.8"' if style == "italic" else "")
+        attr += ' text-decoration="line-through"' if strike else ""
         attr += ' dx="0.3em"' if gap else ""        # the space between runs, which renderers drop as text
         gap = text.endswith(" ")
         out.append(f'<tspan{attr}>{esc(text.rstrip(chr(0xa0)))}</tspan>')
@@ -330,9 +331,8 @@ def main():
             for k, old, new in diffs:
                 rows.append(("key", k))
                 for tag, v in (("old", old), ("new", new)):
-                    if v is None:
-                        continue
-                    segs = label_segs(v) if k == "label" else [(fmt(v), "plain")]
+                    segs = ([("—", "plain")] if v is None else
+                            label_segs(v) if k == "label" else [(fmt(v), "plain")])
                     vl = wrap_segs(segs, W - 2 * PAD - 12)
                     rows += [(tag, vl[0])] + [(tag if tag == "old" else "new+", ln) for ln in vl[1:]]
         rows.append(("badge", t[st]))
@@ -562,17 +562,24 @@ def main():
         svg.append(f'<path d="{d}" fill="none" stroke="{stroke}" stroke-width="{wdt}"{dash} marker-end="url(#arr-{st})"/>')
         labels.append((lab[0], lab[1], e["lines"], stroke, lab[2], st))
 
-    # Labels of changed edges are placed first, each at the nearest spot inside
-    # the picture that overlaps no box, no back-edge stroke and no other label.
+    # Labels of changed edges are placed first, each at the nearest spot that
+    # overlaps no box, no back-edge stroke, no other label and not the legend.
     # A back edge's label stays beside its own lane, between it and the next one.
+    # No label starts above or left of the picture's origin; the picture then
+    # grows right and down to hold every label placed.
     solid = [(xy[u][0], xy[u][1], W, rows_of[u][1]) for u in nodes]
+    solid.append((MARGIN - 4, 0, legend_w + 8, MARGIN + 54))
 
     def hits(r, others):
         x, y, w, h = r
         return any(x < ox + ow and ox < x + w and y < oy + oh and oy < y + h for ox, oy, ow, oh in others)
 
     def clamp(x, y, w, h):
-        return (min(max(x, 2), width - w - 2), min(max(y, 2), height - h - 2), w, h)
+        return (max(x, 2), max(y, 2), w, h)
+
+    def free(r):
+        return (not hits(r, solid) and not hits(r, strokes)
+                and not hits((r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4), placed))
 
     placed = []
     for x, y, lines, stroke, extent, st in sorted(labels, key=lambda l: l[5] == "context"):
@@ -589,12 +596,11 @@ def main():
             spots = sorted(((dx, dy) for s in range(0, reach + 1, 9) for dy in {s, -s}
                             for dx in (0, lw + 6, -(lw + 6))),
                            key=lambda p: (abs(p[0]) > 0, abs(p[1])))
-        r = clamp(x0, y - 10, lw, hb)
-        for dx, dy in spots:
-            cand = clamp(x0 + dx, y - 10 + dy, lw, hb)
-            if not hits(cand, solid) and not hits(cand, strokes) and not hits((cand[0] - 2, cand[1] - 2, lw + 4, hb + 4), placed):
-                r = cand
-                break
+        r = next((c for c in (clamp(x0 + dx, y - 10 + dy, lw, hb) for dx, dy in spots) if free(c)), None)
+        if r is None:                            # nothing free nearby: go down until free
+            r = clamp(x0, y - 10, lw, hb)
+            while not extent and not free(r):
+                r = (r[0], r[1] + 9, lw, hb)
         placed.append(r)
         for n, s in enumerate(lines):
             ry = r[1] + 18 * n
@@ -621,7 +627,7 @@ def main():
             elif kind == "key":
                 svg.append(f'<text x="{x + PAD:.1f}" y="{cy:.1f}" font-size="11" font-weight="600" fill="#5b4a1c">{esc(txt)}</text>')
             elif kind == "old":
-                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#c62828" text-decoration="line-through">{tspans(txt)}</text>')
+                svg.append(f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#c62828">{tspans(txt, strike=txt != [("—", "plain")])}</text>')
             elif kind == "new":
                 svg.append(f'<text x="{x + PAD:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">→ </text>'
                            f'<text x="{x + PAD + 12:.1f}" y="{cy:.1f}" font-size="12" fill="#1e7e34">{tspans(txt)}</text>')

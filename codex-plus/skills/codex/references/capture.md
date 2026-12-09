@@ -1,0 +1,70 @@
+# Capture — screenshots and demo videos through `codex exec`
+
+The Capture plugin's own skills carry the recorder commands, under
+`$CODEX_HOME/plugins/cache/openai-curated-remote/capture/<version>/skills/`. This file
+keeps only what changes when a capture runs as an unattended `codex exec` turn.
+
+## Before the run
+
+- When a task asks codex for a screenshot or a demo video, check that `codex plugin list`
+  shows `capture@openai-curated-remote` as `installed, enabled`; where it does not,
+  report that and stop.
+- When the prompt asks for a capture, open it with the `@Capture` mention, e.g.
+  `@Capture Record a demo of what we just built` (the plugin's own default prompt). The
+  mention adds the plugin's skills (`capture:capture-demo-video`, `capture:cirro-setup`,
+  `capture:create-demo-video`) to that turn's skill list; the same session's earlier turn,
+  without the mention, listed none.
+- When the prompt refers to "what we just built", give that phrase a referent in the same
+  codex session: build in one turn and resume with `-S` for the capture turn, passing
+  `-m`, `-r`, `-s`, `-C` and `-t` again (SKILL.md step 6), or name the target's path or
+  URL in the capture prompt.
+- When choosing the sandbox, use the default `workspace-write`. Recording needs an
+  escalation request, and `-s read-only` makes the wrapper pass `approval_policy=never`,
+  under which no request can be granted (read from the wrapper, not run).
+
+## What the child prompt carries
+
+- Recording commands: request `sandbox_permissions: "require_escalated"` for the
+  browser-launch or recording command only, keep encoding and inspection in the
+  sandbox, and report a declined escalation verbatim instead of working around it.
+  Whether a request is granted without a person depends on the codex config's
+  `approval_policy` and `approvals_reviewer`; with `on-request` and `auto_review` it was.
+- Web target: prefer the plugin's headless Chromium helper. It opens no window on the
+  screen and needs no macOS Screen Recording consent.
+- Native window or screen target: `cirro record` also needs macOS Screen Recording
+  consent for the app macOS names; the child requests no permission and reports
+  `permission_required` as it appears.
+- Output: keep the files local and copy the video and its adjacent JSON into the `-C`
+  directory. Leave out `share-demo-video` and any upload unless the task asks for one;
+  attachment links can be reachable outside a private repository
+  (https://help.openai.com/ko-kr/articles/20001731-capturing-screenshots-and-videos-in-codex).
+
+## After the run
+
+- When codex reports a video, check the file outside codex before reporting it:
+  `ffprobe` for codec and duration, and one frame extracted with `ffmpeg` and read back.
+- When the browser launch dies with
+  `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`,
+  SIGTRAP or SIGABRT, and `kill EPERM`, the command ran inside Codex's sandbox, not
+  without macOS consent: resume with the escalation request above.
+- When `cua.createBrowserTab` returns `The browser access host is unavailable`, the
+  in-app and Chrome browser tools are unreachable from that run; record through the
+  Chromium helper instead.
+
+## Case — 2026-12-09
+
+codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ultrafast`,
+`workspace-write`; codex config `approval_policy = "on-request"`,
+`approvals_reviewer = "auto_review"`. Session `01a25844-add6-7fd2-b306-326f499a22c6`.
+
+1. Turn 1 built a one-page counter app (`app/index.html`). The skill list had no Capture
+   skills.
+2. Turn 2 (`-S`), `@Capture Record a demo of what we just built`: the Capture skills
+   appeared in the skill list, and codex read them. Both Chromium helper launches died
+   with Mach port `Permission denied (1100)`, `cua.createBrowserTab` returned
+   `The browser access host is unavailable`, and no file was written.
+3. Turn 3 (`-S`), the same recording with `require_escalated` on the two record commands:
+   `auto_review` let both run, and the headless helper plus `cirro encode-capture` wrote
+   `tally-demo.webm`: VP9, 1280×714, 7.666 s, with the mid frame showing the count at 5.
+   `cirro encode-capture` first refused odd-height frames
+   (`Capture dimensions must be positive and even; do not crop`); codex padded one row.

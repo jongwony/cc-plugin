@@ -1542,7 +1542,8 @@ theorem n4_empty_project_closes_vacuously :
 
 /-- A chart question naming choi that *blocks* a named step, left unfiled, is routed nowhere: S2
     covers only open issues of choi's act, S4 only non-blocking questions. The rule files such a
-    question as a decision issue (`fileQuestion`), which pushes (`filed_blocking_decision_pushes`). -/
+    question as a decision issue (`fileQuestion`), which pushes while S2 judges it pending
+    (`filed_blocking_decision_pushes`). -/
 theorem finding_blocking_chart_question_silent :
     route (.question true false true) = .silent := by
   simp [route]
@@ -1572,8 +1573,9 @@ theorem refusal_binds_deploy_with_no_effect :
     run ruleConfig (deployRun.take 5 ++ [.choiCloses 3 .canceled, .deployStep 1 .none]) = none := by
   decide
 
-/-- P7: a later refusal overrides an earlier approval for the same step. -/
-theorem later_refusal_overrides_approval :
+/-- P7: the go-ahead filed last decides the step (latest filed, not latest closed): a refusal of
+    the later-filed go-ahead overrides an approval of an earlier one. -/
+theorem later_filed_refusal_overrides_approval :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
       .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,
       .mergeImpl 0 .prod] = none := by decide

@@ -1,9 +1,7 @@
 name: Lean
 
-# Builds the Lean packages (<plugin>/lean) that .github/scripts/lean-changed.sh
-# selects: a package whose sources, or whose plugin's SKILL.md Lean block, changed;
-# every package when this workflow or that script changed or the base commit
-# cannot be reached. A prose-only SKILL.md edit builds none.
+# Builds the Lean packages (<plugin>/lean) .github/scripts/lean-changed.sh selects;
+# that script's header states the rule.
 # extract.sh generates the contract module from the SKILL.md Lean block where the
 # plugin has one, then runs `lake build --wfail` against the package's pinned
 # lean-toolchain; a package with no block only builds.

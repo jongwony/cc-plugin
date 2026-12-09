@@ -166,7 +166,8 @@ server prefix (`mcp__<server>__<tool>`) that differs by host and by how the
 server was added. Before the first call, load by name with a ToolSearch
 `select:` query the tools the moment needs, among `list_projects`,
 `get_project`, `save_project`, `list_project_labels`, `list_issues`,
-`get_issue`, `list_comments`, `get_document`, `save_comment`, `save_issue`,
+`get_issue`, `list_comments`, `list_documents`, `get_document`,
+`save_comment`, `save_issue`,
 `save_document`, `get_status_updates`, `save_status_update`; where the prefix
 is not yet known, a keyword search on "linear" shows it. Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's
@@ -198,10 +199,3 @@ consult it when executing a moment.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.
-
-## Additional Resources
-
-- **`references/moments.md`** — the pre-write chart read, the `decide` and
-  `group` procedures, the close and reopen writes and the status update, the
-  decision, axis and 종료/재개 templates, and the field caveats that bound
-  what may be written.

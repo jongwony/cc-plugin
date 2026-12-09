@@ -15,8 +15,8 @@ its decision lines — `list_comments` with `projectId` and
 to newest. A decision line is a top-level comment (`parentId` null, no
 `quotedText`) that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled; a
-top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
-direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
+top-level comment that records a close or a reopen is a lifecycle line and
+sets no direction, whatever its lead; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded. Issue bodies stay unread except where this
 section reads them: finding the issue that carries a chart, and an issue a
@@ -49,7 +49,7 @@ and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
 names (`list_issues` with `project` and `includeArchived: true`, every page,
 then `list_comments` with `projectId` or `issueId`, `orderBy: createdAt`, every
-page) — an issue carrying another unit's chart only where the work or the
+page, and each plausible issue read whole with `get_issue`) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host
@@ -113,8 +113,9 @@ section, and it changes no direction.
    drafting, as `decide` asks an unfilled slot.
 3. **Classify every item that is not an axis by *why* it is not, and give
    each kind its disposition:**
-   - **Already settled** — a decision line on the chart settles it. It leaves
-     the Open questions section; that decision line is its record.
+   - **Already settled** — a decision line on the chart, or one the chart
+     read takes in (§Shared), settles it. It leaves the Open questions
+     section; that decision line is its record.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -179,7 +180,7 @@ then `save_project` with `id` and `state` set to the terminal state the rule
 selects (`"completed"`, or `"canceled"` with the reason in the 종료 line).
 
 **Reopen.** The reopen is recorded as the host's rule says: where it names
-the reopen (재개) comment, the 재개 line —
+the reopen (재개) comment, or names no form, the 재개 line —
 
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
@@ -205,8 +206,8 @@ cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`
-and `health` set to the latest prior update's value; where none exists,
-`health` is omitted.
+and `health` set to the latest prior update's value, read immediately before
+the write; where none exists, `health` is omitted.
 
 ## Caveats learned in the field
 

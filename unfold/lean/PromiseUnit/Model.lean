@@ -39,7 +39,8 @@ structure Config where
     promise only with parent auto-close off, no verification filed as a sub-issue, no empty
     project, and no act issue filed as a sub-issue — the act issues of a parent-issue promise are
     its sub-issues, so a promise whose steps wait on an act of choi's takes a project (D15): under
-    a parent-issue promise an act issue attaches only in N5's convention (`next`).
+    a parent-issue promise an act of choi's enters, first or attached, only in N5's convention
+    (`Config.admits`); another decider's decision enters any promise.
     Which promise shape a workspace uses is the Scope line of `transitions.md`; `ruleConfig` is
     the rule's. -/
 def Config.compliant (c : Config) : Prop :=
@@ -84,6 +85,14 @@ def Kind.isChoiAct : Kind → Bool
   | .goAhead _ => true
   | .decision b => b
   | _ => false
+
+/-- D15 at the entry of an issue (P1, P2, P5): an act of choi's enters a parent-issue promise
+    only in N5's convention. -/
+def Config.admits (c : Config) (k : Kind) : Prop :=
+  k.isChoiAct = true → c.promiseAsParentIssue = false ∨ c.actAsSubIssue = true
+
+instance (c : Config) (k : Kind) : Decidable (c.admits k) := by
+  unfold Config.admits; infer_instance
 
 /-- How a closed issue was closed: Linear's completed (Done), canceled or duplicate state type. A
     session records the decider's answer on an act issue: a go-ahead Done for approval and
@@ -212,7 +221,9 @@ def parentAutoCloses (c : Config) (l : List Issue) : Bool :=
   c.promiseAsParentIssue && c.parentAutoClose &&
     l.all (fun y => y.kind != .impl || (!y.isOpen && y.res == some .done))
 
-/-- N5: the parent of an act sub-issue is Done and Sub-issue auto-close closes the act Done. -/
+/-- N5: the parent of an act sub-issue is Done and Sub-issue auto-close closes the act Done. The
+    model keeps the promise Active and its steps live after the parent's close: a merge or deploy
+    runs outside Linear whatever the parent shows, so the auto-closed go-ahead reaches the gate. -/
 def closeAct (y : Issue) : Issue :=
   if y.isOpen && y.kind.isAct then
     { y with isOpen := false, closedBy := some .git, res := some .done }
@@ -222,12 +233,11 @@ def closeAct (y : Issue) : Issue :=
     (P8) of step `i` passes `stepGate` (P7). -/
 def next (c : Config) (p : Proj) : Ev → Option Proj
   | .firstIssue k t =>
-      if p.st = .absent ∧ t = true then some ⟨.active, [Issue.new k]⟩ else none
+      if p.st = .absent ∧ t = true ∧ c.admits k then some ⟨.active, [Issue.new k]⟩ else none
   | .createEmpty =>
       if c.emptyAllowed = true ∧ p.st = .absent then some ⟨.active, []⟩ else none
   | .attachIssue k s =>
-      if s = true ∧ p.st ≠ .absent ∧
-          (k.isAct = true → c.promiseAsParentIssue = false ∨ c.actAsSubIssue = true)
+      if s = true ∧ p.st ≠ .absent ∧ c.admits k
       then some ⟨.active, p.issues ++ [Issue.new k]⟩ else none
   | .mergeImpl i eff ct =>
       match p.issues[i]? with
@@ -1179,9 +1189,10 @@ theorem pushed_act_not_on_push_forward (o m : Bool) (a : Item) (hp : route a = .
 /-- Filing a chart question: one the session may not settle (`settled` false) that a named step
     (the close included) waits on is filed as a decision issue naming its decider, whoever decides
     it; the item is the S2 observation of that open issue, an act of choi only where choi decides
-    (`choiDecides`), so it pushes only then. One the session may settle (`settled`) is settled by
-    a decision comment before the close, outside the model. Any other question stays a chart
-    question, which reaches choi only through push forward (S3). `stillPending` is S2's own judgment, an input apart from `settled`;
+    (`choiDecides`), so it pushes only then. Any other question — one the session settles
+    (`settled`), or one no named step waits on — yields S3's item, whose `owesNow` the morning
+    brief judges; the decision comment that settles a question is outside the model.
+    `stillPending` is S2's own judgment, an input apart from `settled`;
     `owesNow` and `moving` are S3's. In M1 the filing is `attachIssue (.decision choiDecides)`:
     `filed_decision_holds_open` proves that in the state just after the attach the close check
     fails. -/
@@ -1987,13 +1998,17 @@ theorem duplicate_decision_lets_close :
       .recordAnswer 1 .done, .attachIssue (.decision true) true, .markDuplicate 2 1,
       .mergeImpl 0 .none false, .closeCheck] ≠ none := by decide
 
-/-- D15: under a compliant parent-issue promise no act issue attaches — a promise whose steps wait
-    on an act of choi's takes a project. -/
+/-- D15: under a compliant parent-issue promise no act of choi's enters, first or attached — a
+    promise whose steps wait on an act of choi's takes a project; another decider's decision
+    enters. -/
 theorem parent_issue_promise_files_no_act :
     run { ruleConfig with promiseAsParentIssue := true }
       [.firstIssue .impl true, .attachIssue (.goAhead 0) true] = none ∧
     run { ruleConfig with promiseAsParentIssue := true }
-      [.firstIssue .impl true, .attachIssue (.decision true) true] = none := by decide
+      [.firstIssue .impl true, .attachIssue (.decision true) true] = none ∧
+    run { ruleConfig with promiseAsParentIssue := true } [.firstIssue (.decision true) true] = none ∧
+    run { ruleConfig with promiseAsParentIssue := true }
+      [.firstIssue .impl true, .attachIssue (.decision false) true] ≠ none := by decide
 
 /-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead
     (Canceled) decides it and the production merge cannot occur. -/

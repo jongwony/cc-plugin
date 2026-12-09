@@ -25,7 +25,8 @@ an empty spec.
 Exit: 0 wrote OUT.json, replacing any earlier one (or printed --help); 1 it
 could not, stderr naming the cause and the step to revisit: a missing or
 unreadable input, or not a comparison (the compare output file); changes
-outside the drawn domain, each named (the extractor's previousIds or volatile
+outside the drawn domain — any correspondence other than exact or none, or
+volatile variation — each named (usually the extractor's previousIds or volatile
 declarations); a write failure (the output path); 2 bad arguments. A traceback
 while deriving from a comparison Projections wrote is a defect of this script.
 """
@@ -59,8 +60,8 @@ def derive(doc):
     for ch in doc["comparison"]["changes"]:
         coll, status, corr = ch["collection"], ch["status"], ch.get("correspondence")
         bl, al = ch.get("before") or [], ch.get("after") or []
-        if corr in ("declared", "split", "merge") or ch.get("varied"):
-            why = corr if corr in ("declared", "split", "merge") else "volatile variation"
+        if corr not in ("exact", "none") or ch.get("varied"):
+            why = "volatile variation" if ch.get("varied") else f"{corr} correspondence"
             refused.append(f"{coll} {ch.get('id')}: {why} ({', '.join(bl)} -> {', '.join(al)})")
         elif status in ("added", "removed", "modified"):
             changed[coll][(bl if status == "removed" else al)[0]] = status
@@ -105,7 +106,7 @@ def derive(doc):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Turn a Projections comparison into a drawing spec.")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("comparison")
     ap.add_argument("out")
     a = ap.parse_args()
@@ -115,7 +116,7 @@ def main():
         if not isinstance(doc, dict) or doc.get("format") != "projections.comparison":
             raise ValueError("no projections.comparison format marker")
     except (OSError, ValueError) as e:
-        print(f"not a projections comparison ({e}): revisit the compare step's --json --output file",
+        print(f"cannot use {a.comparison} as a projections comparison ({e}): revisit the compare step's --json --output file",
               file=sys.stderr)
         return 1
     spec, refused = derive(doc)

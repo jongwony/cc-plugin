@@ -42,7 +42,7 @@ All of it in a directory of its own, `<run>` (`mktemp -d` under the session's sc
 - Draw `<run>/<id>.svg` from the spec yourself, in the reader's language, titled with the PR number or the range and the structure:
   - added green solid, removed red dashed (a rewired edge's old route among them, each end from `fields`' before side where it moved, else the edge's current end), modified amber, context grey; every field the spec gives an item is drawn — a modified item's as before -> after, an added item's on its after side, a removed item's on its before side;
   - a field's absent side as —, a removed value struck through;
-  - each node's extracted name in monospace and beside it your one-line reading in light italic; a node without a label is named by its id, an edge by its label, or by its kind where it has none;
+  - each node's extracted name in monospace and beside it your one-line reading in light italic; an edge is named by its label, or by its kind where it has none;
   - a legend of those marks, and `hidden` as a footer note.
 - Look at it before the reader does: render it (`rsvg-convert -w 1600 <svg> -o <png>`), read the PNG, and redraw until no label overlaps another mark, every removed edge is traceable to its ends, and the drawn values and arrow ends match `<run>/spec.json`; where one figure cannot carry the structure, pick a smaller structure and extract again.
 

@@ -22,11 +22,12 @@ exactly. A relationship whose ends moved is one modified edge at its new ends,
 its from/to in fields; its old end is drawn as context. No changed item gives
 an empty spec.
 
-Exit: 0 wrote OUT.json (or printed --help); 1 it could not, stderr naming the
-cause and the step to revisit: not a comparison (the compare output file);
-changes outside the drawn domain, each named (the extractor); a write failure
-(the output path); 2 refused before reading (bad arguments, missing input,
-OUT.json already exists or its directory does not).
+Exit: 0 wrote OUT.json, replacing any earlier one (or printed --help); 1 it
+could not, stderr naming the cause and the step to revisit: not a comparison
+(the compare output file); changes outside the drawn domain, each named (the
+extractor); a write failure (the output path); 2 refused before reading (bad
+arguments, missing input). A traceback while deriving from a comparison
+Projections wrote is a defect of this script.
 """
 
 import argparse
@@ -116,27 +117,21 @@ def main():
     if not os.path.isfile(a.comparison):
         print(f"no such file: {a.comparison}", file=sys.stderr)
         return 2
-    if os.path.lexists(a.out):
-        print(f"refusing to overwrite {a.out}", file=sys.stderr)
-        return 2
-    if not os.path.isdir(os.path.dirname(os.path.abspath(a.out))):
-        print(f"no such directory for {a.out}", file=sys.stderr)
-        return 2
     try:
         doc = json.load(open(a.comparison, encoding="utf-8"))
-        if doc.get("format") != "projections.comparison":
-            raise ValueError(f"format is {doc.get('format')!r}")
-        spec, refused = derive(doc)
-    except Exception as e:  # any shape the derivation cannot read
-        print(f"not a projections comparison ({type(e).__name__}: {e}): revisit the compare step's "
-              "--json --output file", file=sys.stderr)
+        if not isinstance(doc, dict) or doc.get("format") != "projections.comparison":
+            raise ValueError("no projections.comparison format marker")
+    except (OSError, ValueError) as e:
+        print(f"not a projections comparison ({e}): revisit the compare step's --json --output file",
+              file=sys.stderr)
         return 1
+    spec, refused = derive(doc)
     if refused:
         print("changes outside the drawn domain: revisit the extractor, which is to emit no previousIds, "
               "no volatile declarations and no confidence:\n  " + "\n  ".join(refused), file=sys.stderr)
         return 1
     try:
-        with open(a.out, "x", encoding="utf-8") as f:
+        with open(a.out, "w", encoding="utf-8") as f:
             json.dump(spec, f, ensure_ascii=False, indent=1)
     except OSError as e:
         print(f"cannot write {a.out} ({e}): revisit the output path", file=sys.stderr)

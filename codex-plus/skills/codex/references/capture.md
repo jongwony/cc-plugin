@@ -11,28 +11,26 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   report that and stop.
 - When the prompt asks for a capture, open it with the `@Capture` mention, e.g.
   `@Capture Record a demo of what we just built` (the plugin's own default prompt). The
-  mention adds the plugin's skills (`capture:capture-demo-video`, `capture:cirro-setup`,
-  `capture:create-demo-video`) to that turn's skill list; the same session's earlier turn,
-  without the mention, listed none.
+  mention adds the plugin's skills to that turn's skill list; the same session's earlier
+  turn, without the mention, listed none.
 - When the prompt refers to "what we just built", give that phrase a referent in the same
-  codex session: build in one turn and resume with `-S` for the capture turn, passing
-  `-m`, `-r`, `-s`, `-C` and `-t` again (SKILL.md step 6), or name the target's path or
-  URL in the capture prompt.
+  codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
+  step 6 says, or name the target's path or URL in the capture prompt.
 - When choosing the sandbox, use the default `workspace-write`. Recording needs an
   escalation request, and `-s read-only` makes the wrapper pass `approval_policy=never`,
-  under which no request can be granted (read from the wrapper, not run).
+  under which no request can be granted. Whether a request is granted without a person
+  depends on the codex config's `approval_policy` and `approvals_reviewer`.
 
 ## What the child prompt carries
 
 - Recording commands: request `sandbox_permissions: "require_escalated"` for the
-  browser-launch or recording command only, keep encoding and inspection in the
-  sandbox, and report a declined escalation verbatim instead of working around it.
-  Whether a request is granted without a person depends on the codex config's
-  `approval_policy` and `approvals_reviewer`; with `on-request` and `auto_review` it was.
+  browser-launch or recording command only, and report a declined escalation verbatim
+  instead of working around it.
 - Web target: prefer the plugin's headless Chromium helper. It opens no window on the
   screen and needs no macOS Screen Recording consent.
-- Native window or screen target: `cirro record` also needs macOS Screen Recording
-  consent for the app macOS names; the child requests no permission and reports
+- Native window or screen target: `cirro record` needs the escalation above and also
+  macOS Screen Recording consent for the app macOS names; the child does not request the
+  macOS consent prompt (`record --list --request-permission`) and reports
   `permission_required` as it appears.
 - Output: keep the files local and copy the video and its adjacent JSON into the `-C`
   directory. Leave out `share-demo-video` and any upload unless the task asks for one;
@@ -68,3 +66,6 @@ codex-cli 0.174.0, capture 0.2.2, cirro 0.4.0; `gpt-6.2-sol` at `medium`, `-t ul
    `tally-demo.webm`: VP9, 1280×714, 7.666 s, with the mid frame showing the count at 5.
    `cirro encode-capture` first refused odd-height frames
    (`Capture dimensions must be positive and even; do not crop`); codex padded one row.
+
+The case did not exercise `-s read-only` (its `approval_policy=never` effect is read from
+the wrapper) or `cirro record` (native window or screen) through `codex exec`.

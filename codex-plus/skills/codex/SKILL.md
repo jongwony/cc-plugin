@@ -91,4 +91,5 @@ guide itself: https://developers.openai.com/api/docs/guides/latest-model
 - After a local UI run fails, match the observed failure against
   `references/computer-use-troubleshooting.md`.
 - Before delegating a screenshot or demo-video capture through the Capture plugin,
-  read `references/capture.md` and pass it to the child prompt.
+  read `references/capture.md` and pass its "What the child prompt carries" section to
+  the child prompt.

@@ -67,17 +67,16 @@ basis):
    switch loses what was not yet on the chart.
 4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
-   write, read the chart's owner again (§Shared); where the standing decision
-   on that question (the latest, §Shared) is already this one, the comment is
-   not written again, and where a decision line on that question has landed
-   since the read the draft was built on, the draft goes back to the user.
-   Otherwise `save_comment` with `projectId` and `body` —
-   or `issueId` and `body` on a chart an issue carries.
+   write, read the chart's owner again (§Shared). Where a decision line on
+   that question has landed since the read the draft was built on — this
+   session's own earlier attempt included — the comment and its edge change
+   go back to the user, or are parked and reported where no one can answer
+   (as step 2). Otherwise `save_comment` with `projectId` and `body` — or
+   `issueId` and `body` on a chart an issue carries.
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
-alongside its comment, read and written on its own, whether or not the
-comment was.
+alongside its comment.
 
 ## group — collapse the open set into axes (write, open-set regroup)
 

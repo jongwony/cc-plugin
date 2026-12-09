@@ -14,7 +14,7 @@ The loop runs in a session of its own, the driving session, which the session th
 it starts as the driving host's reference names. The starting session stands where the user
 stands: each gate's question, in PR scope each decision as it is recorded, and the
 exit presentation go to it as a message, the exit presentation also standing as the driving
-session's own closing reply; only a gate ends the turn. Each reply is read whole for whose answer it carries
+session's own closing reply; only a gate or the exit ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
 it stays open, and the driving session says so, putting the question again with what it needs. A person who drives the loop directly is addressed directly.

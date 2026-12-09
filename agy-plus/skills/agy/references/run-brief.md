@@ -31,7 +31,8 @@ prompt owes.
   2. the current approach and where it is still uncommitted,
   3. **what would change the answer** — the evidence or outcome that would flip
      the choice.
-- State all three.
+
+  State all three.
 
 ## Choosing model, effort, and parallelism
 

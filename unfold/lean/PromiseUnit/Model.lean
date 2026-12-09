@@ -883,7 +883,9 @@ theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (pending : Bool) {x
   simp [choiActItem, fileQuestion, hx, hk, ho, Kind.isChoiAct]
 
 /-- Filing a blocking question in M1 (`attachIssue .decision`): in the state just after the
-    decision attaches, the close check cannot fire, and the filed issue pushes (S2). -/
+    decision attaches, the close check cannot fire; the filed issue pushes (S2) only under S2's
+    judgments that a step waits on it and that it is still pending, as
+    `open_choi_act_issue_pushes` states for any open act of choi. -/
 theorem filed_decision_holds_open (c : Config) {p p' : Proj}
     (hs : next c p (.attachIssue .decision true) = some p') :
     next c p' .closeCheck = none ∧ route (choiActItem p' p.issues.length true true) = .push := by
@@ -1252,37 +1254,85 @@ def lateGoAhead : List Ev :=
 def orphanDecision : List Ev :=
   [.firstIssue .impl true, .attachIssue .decision true, .mergeImpl 0 .none]
 
-/-- Pins the model's current reading of an open case (transitions.md, Open). -/
+/-- S2 under the judgment that no step waits on an act of choi is silent, for either pending
+    judgment. -/
+theorem unwaited_choi_act_silent (p : Proj) (i : Nat) (b : Bool) :
+    route (choiActItem p i false b) = .silent := by
+  unfold choiActItem
+  split <;> simp [route]
+
+/-- Pins the model's current reading of an open case (transitions.md, Open). The orphan act at
+    index 1 is an open act of choi, and with no step waiting on it S2 is silent for either pending
+    judgment. -/
 theorem orphan_decision_holds_project_silently :
     ∃ p, Reach ruleConfig p orphanDecision ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
-      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent := by
+      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent ∧
+      ∀ b, choiActItem p 1 false b = .choiActIssue true false b ∧
+        route (choiActItem p 1 false b) = .silent := by
   obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig orphanDecision
     (fun p => (p.st, (next ruleConfig p .closeCheck).isNone, route (projectItem p),
-      route (refusalItem p))) (.active, true, .silent, .silent) (by decide)
+      route (refusalItem p), choiActItem p 1 false true, choiActItem p 1 false false))
+    (.active, true, .silent, .silent, .choiActIssue true false true,
+      .choiActIssue true false false) (by decide)
   simp only [Prod.mk.injEq] at hp
-  exact ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2⟩
+  refine ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, fun b => ⟨?_, unwaited_choi_act_silent p 1 b⟩⟩
+  cases b
+  · exact hp.2.2.2.2.2
+  · exact hp.2.2.2.2.1
 
-/-- Pins the model's current reading of an open case (transitions.md, Open). S2 is not part of
-    it: S2 reads the session's judgments (`namesWaitingStep`, `stillPending`). -/
+/-- Pins the model's current reading of an open case (transitions.md, Open). The orphan go-ahead
+    at index 1 is an open act of choi, and with no step waiting on it S2 is silent for either
+    pending judgment. -/
 theorem orphan_go_ahead_holds_project_silently :
     (∃ p, Reach ruleConfig p supersededGoAhead ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
-      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent) ∧
+      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent ∧
+      ∀ b, choiActItem p 1 false b = .choiActIssue true false b ∧
+        route (choiActItem p 1 false b) = .silent) ∧
     (∃ p, Reach ruleConfig p lateGoAhead ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
-      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent) := by
+      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent ∧
+      ∀ b, choiActItem p 1 false b = .choiActIssue true false b ∧
+        route (choiActItem p 1 false b) = .silent) := by
   refine ⟨?_, ?_⟩
   · obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig supersededGoAhead
       (fun p => (p.st, (next ruleConfig p .closeCheck).isNone, route (projectItem p),
-        route (refusalItem p))) (.active, true, .silent, .silent) (by decide)
+        route (refusalItem p), choiActItem p 1 false true, choiActItem p 1 false false))
+      (.active, true, .silent, .silent, .choiActIssue true false true,
+        .choiActIssue true false false) (by decide)
     simp only [Prod.mk.injEq] at hp
-    exact ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2⟩
+    refine ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1,
+      fun b => ⟨?_, unwaited_choi_act_silent p 1 b⟩⟩
+    cases b
+    · exact hp.2.2.2.2.2
+    · exact hp.2.2.2.2.1
   · obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig lateGoAhead
       (fun p => (p.st, (next ruleConfig p .closeCheck).isNone, route (projectItem p),
-        route (refusalItem p))) (.active, true, .silent, .silent) (by decide)
+        route (refusalItem p), choiActItem p 1 false true, choiActItem p 1 false false))
+      (.active, true, .silent, .silent, .choiActIssue true false true,
+        .choiActIssue true false false) (by decide)
     simp only [Prod.mk.injEq] at hp
-    exact ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2⟩
+    refine ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1,
+      fun b => ⟨?_, unwaited_choi_act_silent p 1 b⟩⟩
+    cases b
+    · exact hp.2.2.2.2.2
+    · exact hp.2.2.2.2.1
+
+/-- A trace for an open case (transitions.md, Open): an implementation and the deploy after it
+    are both refused, a verification is blocked by the deploy, and choi re-asks for the
+    implementation only. -/
+def twoRefusals : List Ev :=
+  [.firstIssue .impl true, .attachIssue (.deploy 0) true, .attachIssue (.verif 1) true,
+   .attachIssue (.goAhead 0) true, .attachIssue (.goAhead 1) true, .choiCloses 3 .canceled,
+   .choiCloses 4 .canceled, .attachIssue (.goAhead 0) true]
+
+/-- Pins the model's current reading of an open case (transitions.md, Open): with the deploy's
+    refusal standing and the shared verification open, S7 still sends the project to the morning
+    brief after the re-ask for the implementation. -/
+theorem two_refusals_share_verification :
+    ∃ p, Reach ruleConfig p twoRefusals ∧ route (refusalItem p) = .morningBrief :=
+  exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide)
 
 /-! ## 5. Negative controls — the conventions the rule replaces break the invariants -/
 
@@ -1342,6 +1392,11 @@ theorem finding_blocking_chart_question_silent :
     route (.question true false true) = .silent := by
   simp [route]
 
+/-! The blocked runs below (and `prod_merge_blocked_by_open_go_ahead`,
+`prod_merge_blocked_with_no_go_ahead`, `prod_deploy_blocked_by_open_go_ahead` above) are examples
+of `undone_latest_go_ahead_blocks` and `no_go_ahead_needs_no_effect`: each pins one settled answer
+of the go-ahead gate (P7) on a concrete history. -/
+
 /-- P7: a go-ahead choi closes Canceled (refusal) does not admit the production merge. -/
 theorem canceled_go_ahead_blocks_prod_merge :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
@@ -1367,6 +1422,13 @@ theorem later_refusal_overrides_approval :
     run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
       .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,
       .mergeImpl 0 .prod] = none := by decide
+
+/-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead
+    (Canceled) decides it and the production merge cannot occur. -/
+theorem refusal_approval_refusal_blocks :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .attachIssue (.goAhead 0) true, .attachIssue (.goAhead 0) true, .choiCloses 1 .canceled,
+      .choiCloses 2 .done, .choiCloses 3 .canceled, .mergeImpl 0 .prod] = none := by decide
 
 /-- P7: an open go-ahead blocks its step even where the merge is judged to have no production
     effect. -/

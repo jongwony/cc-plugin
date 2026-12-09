@@ -21,11 +21,11 @@ Read `references/run-brief.md` before writing the prompt file: the role every pr
 
 When the delegated task is image generation:
 
-- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt.
-- A payload whose `response` says the subagent was launched is incomplete, with or without `denied_actions`: resume the same `SESSION_ID` and ask for the result and the absolute path of each saved image.
-- The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print denies the agent the shell it would copy with. Claude copies the file to where the caller needs it.
-- Claude reads the properties the caller asked for — transparency, size — from the saved file itself; `agy`'s description of the image can contradict the file.
-- A pinned image model, a layer split, SVG output, or a 4K / 8K upscale → the Gemini API through `gemini-skills:gemini-api-cli`; this route is unverified from `agy`.
+- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, and ask for the absolute path of each saved image; the Bash subagent returns those paths with the outcome.
+- A payload whose `response` says the subagent was launched is incomplete: resume the same `SESSION_ID` and ask for the result and those paths. A shell command denied in that payload's `denied_actions` is the copy the next bullet leaves to Claude; any other denied action follows Error Handling.
+- The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print denies the agent the shell it would copy with unless an allow-rule grants it (`references/agy-features.md` § Sandbox & Authentication Troubleshooting). Claude copies the file to where the caller needs it.
+- Claude reads the properties the caller asked for — transparency, size — from the saved file's own data (its alpha channel and pixel dimensions), not from a rendering of it; `agy`'s description of the image can contradict the file.
+- A pinned image model, a layer split, SVG output, or a 4K / 8K upscale → the Gemini API through `gemini-skills:gemini-api-cli`, where it is enabled; that route is untested.
 
 ## Running a Task
 

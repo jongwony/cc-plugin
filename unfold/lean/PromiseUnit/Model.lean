@@ -102,14 +102,13 @@ inductive Ev
   | cancelGated (i : Nat) (choiWord : Bool)          -- P9 (session, on choi's recorded word)
   | closeCheck                                       -- P4 (session, same pass)
   | mergeCarryingChart                               -- N1 (git)
-  | lastChildMerged                                  -- N2 (git)
   | createEmpty                                      -- N4 (session)
   deriving DecidableEq, Repr
 
 def Ev.actor : Ev → Actor
   | .firstIssue _ _ | .attachIssue _ _ | .closeOnEvidence _ _ | .closeCheck | .createEmpty
   | .deployStep _ _ | .cancelGated _ _ => .session
-  | .mergeImpl _ _ | .mergeCarryingChart | .lastChildMerged => .git
+  | .mergeImpl _ _ | .mergeCarryingChart => .git
   | .choiCloses _ _ => .choi
 
 /-- The index of the go-ahead that decides step `j` (the go-ahead gate, M1 rules): the highest
@@ -166,6 +165,12 @@ def withdrawn (l : List Issue) (i : Nat) : Kind → Bool
   | .verif b => canceledAt l b (fun k => k == .impl || k.isDeploy)
   | _ => false
 
+/-- N2: under a parent issue as the promise with Parent auto-close on, the merge that leaves every
+    implementation child closed Done also closes the promise. -/
+def parentAutoCloses (c : Config) (l : List Issue) : Bool :=
+  c.promiseAsParentIssue && c.parentAutoClose &&
+    l.all (fun y => y.kind != .impl || (!y.isOpen && y.res == some .done))
+
 /-- One step of the table. `none`: the event cannot occur in this state. A merge (I1) or deploy
     (P8) of step `i` passes `stepGate` (P7). -/
 def next (c : Config) (p : Proj) : Ev → Option Proj
@@ -179,8 +184,10 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       match p.issues[i]? with
       | some x =>
           if p.st = .active ∧ x.kind = .impl ∧ x.isOpen = true ∧ stepGate p.issues i eff
-          then some ⟨.active, p.issues.set i
-                 { x with isOpen := false, closedBy := some .git, res := some .done }⟩
+          then
+            let l := p.issues.set i
+              { x with isOpen := false, closedBy := some .git, res := some .done }
+            some ⟨if parentAutoCloses c l = true then .closed else .active, l⟩
           else none
       | none => none
   | .deployStep i eff =>
@@ -224,11 +231,6 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       then some ⟨.closed, p.issues⟩ else none
   | .mergeCarryingChart =>
       if c.chartOnBranch = true ∧ p.st = .active then some ⟨.closed, p.issues⟩ else none
-  | .lastChildMerged =>
-      if c.promiseAsParentIssue = true ∧ c.parentAutoClose = true ∧ p.st = .active ∧
-          p.issues.any (fun y => y.kind == .impl) = true ∧
-          p.issues.all (fun y => y.kind != .impl || (!y.isOpen && y.res == some .done)) = true
-      then some ⟨.closed, p.issues⟩ else none
 
 /-- Reachable project states, with the event history that reached them. -/
 inductive Reach (c : Config) : Proj → List Ev → Prop
@@ -298,12 +300,22 @@ theorem latestGoAhead_spec {l : List Issue} {j : Nat} {x : Issue}
     rw [hy] at h; cases h
     exact ⟨k, rfl, hy, hyk⟩
 
+/-- Under a compliant configuration N2's auto-close never fires. -/
+theorem parentAutoCloses_compliant {c : Config} (hc : c.compliant) (l : List Issue) :
+    parentAutoCloses c l = false := by
+  obtain ⟨_, h2, _, _⟩ := hc
+  unfold parentAutoCloses
+  cases hp : c.promiseAsParentIssue
+  · simp
+  · simp [h2 hp]
+
 /-! ### Invariant 1 — a closed promise held at least one issue and holds none open -/
 
 theorem closed_invariant (c : Config) (hc : c.compliant) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
       (p.st = .active → p.issues ≠ []) ∧
       (p.st = .closed → p.issues ≠ [] ∧ ∀ x ∈ p.issues, x.isOpen = false) := by
+  have hpa := parentAutoCloses_compliant hc
   obtain ⟨h1, h2, _, h4⟩ := hc
   intro p h hr
   induction hr with
@@ -317,6 +329,7 @@ theorem closed_invariant (c : Config) (hc : c.compliant) :
 theorem closing_step (c : Config) (hc : c.compliant) (p p' : Proj) (e : Ev)
     (hs : next c p e = some p') (hcl : p'.st = .closed) :
     e = .closeCheck ∧ p.issues ≠ [] ∧ ∀ x ∈ p.issues, x.isOpen = false := by
+  have hpa := parentAutoCloses_compliant hc
   obtain ⟨h1, h2, _, h4⟩ := hc
   cases e <;> simp only [next] at hs <;> step_cases <;> simp_all [List.all_eq_true]
 
@@ -378,7 +391,6 @@ theorem choi_closed_needs_choi_event (c : Config) :
       exact idx_set ih' (fun _ => ⟨g.2.1, r, rfl, by simp⟩)
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
-    | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
 /-- choi approved step `j`: the latest go-ahead for it, at index `k = latestGoAheadIdx`, is closed
     by choi as Done, and its own `choiCloses k .done` event is in the history. -/
@@ -569,7 +581,6 @@ theorem deploy_closed_by_own_event (c : Config) :
       cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
-    | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
 /-- An implementation issue closes either Done by git through its own `mergeImpl` event (I1), or
     Canceled by a session on choi's recorded word through its own `cancelGated` event (P9). -/
@@ -635,7 +646,6 @@ theorem impl_closed_by (c : Config) :
       cases hk' : x.kind <;> simp_all [Kind.isChoiAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
-    | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
 /-! ### Invariant 4 — a verification issue closes Done only on evidence -/
 
@@ -704,7 +714,6 @@ theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
     | closeCheck => simp only [next] at hs; step_cases; exact ih'
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
-    | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
 /-! ## 2. M2 — Issue pair status
 
@@ -1159,6 +1168,17 @@ theorem refused_dependent_keeps_s7 :
       route (refusalItem p) = .morningBrief :=
   exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide)
 
+/-- S7 through a deploy alone (settled S7 text): choi refuses the implementation's go-ahead and
+    the implementation is cancelled; the deploy after it is the only open gated issue, and S7
+    still sends the project to the morning brief. -/
+theorem deploy_alone_keeps_s7 :
+    ∃ p, Reach ruleConfig p [.firstIssue .impl true, .attachIssue (.deploy 0) true,
+      .attachIssue (.goAhead 0) true, .choiCloses 2 .canceled, .cancelGated 0 true] ∧
+      route (refusalItem p) = .morningBrief ∧ p.issues.map (·.isOpen) = [false, true, false] :=
+  exists_reach_of_run ruleConfig _ (fun p => (route (refusalItem p), p.issues.map (·.isOpen)))
+    (.morningBrief, [false, true, false]) (by decide)
+    |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
+
 /-- P9's cascade on a deploy: once the refused implementation is cancelled, the deploy after it
     can be cancelled on choi's word. -/
 theorem deploy_after_cancelled_impl_cancellable :
@@ -1256,6 +1276,28 @@ theorem late_refusal_deploy_still_deploys :
     run ruleConfig (lateRefusalDeploy ++ [.deployStep 1 .prod]) ≠ none :=
   ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide),
    by decide, by decide⟩
+
+/-- A trace for an open case (transitions.md, Open). -/
+def refusedDeployBeforeMerge : List Ev :=
+  [.firstIssue .impl true, .attachIssue (.deploy 0) true, .attachIssue (.verif 1) true,
+   .attachIssue (.goAhead 1) true, .choiCloses 3 .canceled, .cancelGated 1 true,
+   .cancelGated 2 true]
+
+/-- Pins the model's current reading of an open case (transitions.md, Open). -/
+theorem refused_deploy_leaves_impl :
+    ∃ p, Reach ruleConfig p refusedDeployBeforeMerge ∧ p.st = .active ∧
+      (p.issues[0]?).map (·.isOpen) = some true ∧
+      next ruleConfig p (.cancelGated 0 true) = none ∧
+      next ruleConfig p .closeCheck = none ∧
+      route (refusalItem p) = .silent ∧ route (projectItem p) = .silent := by
+  obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig refusedDeployBeforeMerge
+    (fun p => (p.st, (p.issues[0]?).map (·.isOpen), (next ruleConfig p (.cancelGated 0 true)).isNone,
+      (next ruleConfig p .closeCheck).isNone, route (refusalItem p), route (projectItem p)))
+    (.active, some true, true, true, .silent, .silent) (by decide)
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hst, h0, hcg, hcc, hrf, hpj⟩ := hp
+  exact ⟨p, hr, hst, h0, Option.isNone_iff_eq_none.mp hcg, Option.isNone_iff_eq_none.mp hcc,
+    hrf, hpj⟩
 
 /-- Traces for an open case (transitions.md, Open). -/
 def supersededGoAhead : List Ev :=
@@ -1384,15 +1426,17 @@ theorem unworked_approved_deploy_silent :
     ∃ p, Reach ruleConfig p (deployRun.take 6) ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
       (∀ n s, route (choiActItem p 3 n s) = .silent) ∧
-      (∀ v, route (.verification v (blockerDone p.issues (.verif 1)) false) = .silent) ∧
+      (∃ x, p.issues[2]? = some x ∧ x.kind.isVerif = true ∧ x.isOpen = true ∧
+        ∀ v, route (.verification v (blockerDone p.issues x.kind) false) = .silent) ∧
       route (projectItem p) = .silent ∧ route (refusalItem p) = .silent := by
   obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig (deployRun.take 6)
     (fun p => (p.st, (next ruleConfig p .closeCheck).isNone,
       (p.issues[3]?).map (fun x => x.isOpen && x.kind.isChoiAct),
-      blockerDone p.issues (.verif 1), route (projectItem p), route (refusalItem p)))
-    (.active, true, some false, false, .silent, .silent) (by decide)
+      (p.issues[2]?).map (fun x => x.kind == .verif 1 && x.isOpen && !blockerDone p.issues x.kind),
+      route (projectItem p), route (refusalItem p)))
+    (.active, true, some false, some true, .silent, .silent) (by decide)
   simp only [Prod.mk.injEq] at hp
-  obtain ⟨hst, hcc, hact, hb, hpj, hrf⟩ := hp
+  obtain ⟨hst, hcc, hact, h2, hpj, hrf⟩ := hp
   refine ⟨p, hr, hst, hcc, ?_, ?_, hpj, hrf⟩
   · intro n s
     simp only [choiActItem]
@@ -1403,9 +1447,16 @@ theorem unworked_approved_deploy_silent :
       have h' : (x.isOpen && x.kind.isChoiAct) = false := Option.some.inj hact
       simp only [route, h']
       simp
-  · intro v
-    rw [hb]
-    cases v <;> simp [route]
+  · cases hx : p.issues[2]? with
+    | none => simp [hx] at h2
+    | some x =>
+      rw [hx] at h2
+      have h2' := Option.some.inj h2
+      simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at h2'
+      obtain ⟨⟨hk, ho⟩, hb⟩ := h2'
+      refine ⟨x, rfl, by simp [hk, Kind.isVerif], ho, fun v => ?_⟩
+      rw [hb]
+      cases v <;> simp [route]
 
 /-! ## 5. Negative controls — the conventions the rule replaces break the invariants -/
 
@@ -1429,8 +1480,7 @@ theorem n1_old_branch_naming_closes_with_open_issue :
 theorem n2_parent_autoclose_closes_with_open_sibling :
     ∃ p h, Reach parentWithAutoClose p h ∧ p.st = .closed ∧
       ∃ x ∈ p.issues, x.kind.isVerif = true ∧ x.isOpen = true := by
-  let h := [Ev.firstIssue .impl true, .attachIssue (.verif 0) true, .mergeImpl 0 .none,
-            .lastChildMerged]
+  let h := [Ev.firstIssue .impl true, .attachIssue (.verif 0) true, .mergeImpl 0 .none]
   obtain ⟨p, hr, hp⟩ :=
     exists_reach_of_run parentWithAutoClose h
       (fun p => (p.st, p.issues.any (fun x => x.kind.isVerif && x.isOpen))) (.closed, true)
@@ -1439,6 +1489,31 @@ theorem n2_parent_autoclose_closes_with_open_sibling :
   have : p.issues.any (fun x => x.kind.isVerif && x.isOpen) = true := by simp_all
   simp only [List.any_eq_true, Bool.and_eq_true] at this
   exact this
+
+/-- N2's auto-close fires on the merge that completes the last child, not on a lasting Done
+    state: once the promise is reopened by a serving issue, nothing closes it again without
+    another merge — no implementation is left to merge, and the close check waits on the open
+    verification. -/
+theorem n2_needs_a_last_merge :
+    ∃ p, Reach parentWithAutoClose p
+      [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true] ∧
+      p.st = .active ∧ (∀ eff, next parentWithAutoClose p (.mergeImpl 0 eff) = none) ∧
+      next parentWithAutoClose p .closeCheck = none := by
+  obtain ⟨p, hr, hp⟩ := exists_reach_of_run parentWithAutoClose
+    [.firstIssue .impl true, .mergeImpl 0 .none, .attachIssue (.verif 0) true]
+    (fun p => (p.st, (p.issues[0]?).map (·.isOpen), (next parentWithAutoClose p .closeCheck).isNone))
+    (.active, some false, true) (by decide)
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hst, h0, hcc⟩ := hp
+  refine ⟨p, hr, hst, ?_, Option.isNone_iff_eq_none.mp hcc⟩
+  intro eff
+  simp only [next]
+  cases hx : p.issues[0]? with
+  | none => rfl
+  | some x =>
+    rw [hx] at h0
+    have hxo : x.isOpen = false := Option.some.inj h0
+    simp [hxo]
 
 /-- N3 (cf. ROO-317, ROO-323): verification as a sub-issue, Sub-issue auto-close on —
     it closes without evidence, before its blockers were Done. -/

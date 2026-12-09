@@ -9,7 +9,7 @@ unfold writes to a unit's chart in Linear at two moments. When the direction cha
 The main theorems, each stated against the table's rows:
 
 - `closed_invariant`, `reopen_only_by_attach` — when a project closes and reopens (P1–P5).
-- `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead` — the go-ahead gate (P7, P8).
+- `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead`, `undone_latest_go_ahead_blocks`, `no_go_ahead_needs_no_effect` — the go-ahead gate (P7, P8); `deploy_after_impl_closed` — a deploy follows its implementation's merge (P8).
 - `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how each kind of issue closes (P8, P9, I1–I5).
 - `n1_…` to `n4_…` — the negative controls: each convention the rule replaces breaks one of these.
 

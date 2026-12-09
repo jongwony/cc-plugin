@@ -12,7 +12,6 @@ see, for that one step; every other step stays in `agy --print`.
 - **Open the conversation in a visible terminal**, from the same directory, with the
   denied step as the only work of the turn:
   `agy --conversation <SESSION_ID> -i '<prompt that repeats only the denied step>'`.
-  Pass `--model` again where the run named one (SKILL.md step 6).
 - **In a folder agy has not trusted, the TUI first asks
   `Do you trust the contents of this project?`.** `Yes, I trust this folder` adds the
   folder to `trustedWorkspaces` in `~/.gemini/antigravity-cli/settings.json`.

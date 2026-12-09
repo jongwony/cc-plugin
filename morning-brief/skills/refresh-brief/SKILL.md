@@ -170,7 +170,7 @@ Where the host has an artifact tool and the page at `<dir>/artifact-url` declare
 
 ## The saved file
 
-Append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor and the arrivals with their verdicts (dropped ones with their reason), grouped by area in `<areas>` order; then the closing lines `references/selection.md` §Shape's Closing lists, placed as it places them. The morning brief above it is not edited; its checkboxes stay unticked as `references/selection.md` §Continuity states.
+Append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor and the arrivals with their verdicts (dropped ones with their reason), grouped by area in `<areas>` order; then the closing lines `references/selection.md` §Shape's Closing lists that this checkpoint's reads bear on, placed as it places them. The morning brief above it is not edited; its checkboxes stay unticked as `references/selection.md` §Continuity states.
 
 ## Reply
 

@@ -19,12 +19,13 @@ top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
 direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded. Issue bodies stay unread, with one exception:
-finding the issue that carries a chart reads descriptions. `list_issues` (with
-`fields` including `description`, every page — scoped by `project`, or, for a
-project-less issue, by `query` on the chart's first heading, `Problem` or its
-translation where charts are written in another language) returns each
-description cut short, so it lists candidates, and each candidate whose opening
-shows a chart heading is read whole with `get_issue`. The restriction is on
+finding the issue that carries a chart reads descriptions. `list_issues`, every
+page, with `fields` including `project` and `description`, lists candidates —
+scoped by `project` for an issue of the project, or, for a project-less issue,
+by a `query` built from the work's intent in the terms the work itself uses,
+keeping issues with no project. A listed description is cut short, so each
+plausible candidate is read whole with `get_issue` and judged for whether its
+description carries this unit's chart. The restriction is on
 charts: a body a write is about to change is read in that write's own step.
 
 A description holds the chart when it carries the chart's sections, under these

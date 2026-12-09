@@ -1112,7 +1112,7 @@ theorem ladder_order_is_convention :
   ⟨exists_reach_of_run ruleConfig _ Proj.st .closed (by decide),
    exists_reach_of_run ruleConfig _ Proj.st .active (by decide)⟩
 
-/-- The deploy-blocker rule (M1 rules, I2) is not enforced by a transition: a verification that
+/-- The deploy-blocker rule (M1 rules, I2) is a rule no transition enforces: a verification that
     names the implementation instead of its deploy issue closes on "evidence" while the deploy is
     still open. -/
 def deployBlockerSkipped : List Ev :=
@@ -1578,8 +1578,8 @@ theorem later_refusal_overrides_approval :
       .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .choiCloses 2 .canceled,
       .mergeImpl 0 .prod] = none := by decide
 
-/-- Pins the model's current reading of an open case (transitions.md, Open): two go-aheads open
-    for one step and the earlier one approved — the newer open one decides the step, and the
+/-- Pins the model's current reading of an open case (transitions.md, Open): two go-aheads filed
+    for one step, the earlier one approved and the newer one still open — the newer decides the step, and the
     production merge stays blocked: the approval is admitted, and the merge fails in the state it
     reaches. -/
 theorem earlier_approval_under_open_reask_blocks :

@@ -42,7 +42,9 @@ write needs first.
 - **Read at need, never cache-and-trust**: issue status and milestone progress
   % are system-maintained. Dependency edges are not — they are stored
   structure, written by hand under the bullet above. A write reads what it is
-  about to change, immediately before changing it.
+  about to change, immediately before changing it; a write that fails, lands
+  in part or is cut short is picked up in a later turn from what that read
+  shows.
 - **An issue completes on one PR's merge**: under the team's default Git
   mapping, a merge moves to Done every issue its PR closes — one named in
   its branch or title, or after a closing word in its description — so a new
@@ -114,17 +116,17 @@ the issue the branch or pull request names, before the catalog. The reads:
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with
-   `includeArchived: true` and `fields` including `name`, `description`,
-   `status` and `trashed`, a trashed project left out, every page, whose descriptions come back cut short, so each plausible one is
-   read whole with `get_project`) — for one whose description holds no chart, the issues
+   `includeArchived: true` and `fields` including `name`, `description` and
+   `status`, every page, whose descriptions come back cut short, so each
+   plausible one is read whole with `get_project`) — for one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
    against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart
    instead.
-4. Still ambiguous within the host's lookup order (an open match ahead of a
-   closed one is not ambiguous): list the candidates and ask once. The resolved chart is
+4. Still ambiguous within the host's lookup order: list the candidates and
+   ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
    that is open is not thereby the chart this write belongs to.
@@ -139,19 +141,16 @@ draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the teams of the issues it files or attaches; where no issue
 exists yet, the default team the host's rule names for the workspace, else
 ask), `labels` carrying the existing project label for the work's
-area (`list_project_labels` with `team` set to each team `addTeams` takes, every page, a
-label with `retiredAt` left out; the case with none is the host rule's),
+area (`list_project_labels` with `team` set to each team `addTeams` takes,
+every page; the case with none is the host rule's),
 `description` carrying the chart where the promise gets its first chart, or,
 where an attached issue already carries it, one line naming that issue
 (`Chart: <issue identifier>`) while the chart stays there
 (`references/moments.md` §Shared) —
 `state: "started"`, `leadTeam` (the first issue's team) where `addTeams`
 holds more than one team, and `lead` as the host names the promise's lead, or
-`"me"` where it names none. A retry
-first looks for the project already created (`list_projects` by name, each
-found read whole with `get_project`): one
-whose description holds this chart or names this carrier issue is reused, and
-any other found is asked about before another is created. Then the issues, into that project or the existing one an attach names:
+`"me"` where it names none. Then the issues, into that project or the
+existing one an attach names:
 `save_issue` with `id` and `project` for each existing one, or `team`, `title`, `project` and `description` (its completion criteria) for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).

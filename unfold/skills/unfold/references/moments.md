@@ -67,12 +67,8 @@ basis):
    switch loses what was not yet on the chart.
 4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
-   write, read the chart's owner again (§Shared). Where a decision line on
-   that question has landed since the read the draft was built on — this
-   session's own earlier attempt included — the comment and its edge change
-   go back to the user, or are parked and reported where no one can answer
-   (as step 2). Otherwise `save_comment` with `projectId` and `body` — or
-   `issueId` and `body` on a chart an issue carries.
+   write, `save_comment` on the chart's owner (§Shared) — `projectId` and
+   `body`, or `issueId` and `body` on a chart an issue carries.
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
@@ -124,19 +120,14 @@ section, and it changes no direction.
    relocation write will carry, not just where it goes. Cull it under
    SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
-   §Shared (`save_issue` with `id`); immediately before each write, a
-   relocation included, the chart is read again (§Shared) and compared with
-   the read the draft was built on, and where the chart has moved or changed,
-   the regrouping restarts from step 0. On
-   confirmation, or directly where
+   §Shared (`save_issue` with `id`). On confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
    - a departure to another issue or document is its own `save_issue`
      (`id`, `patch`) / `save_document` (`id`, `patch`), its body read whole
-     (`get_issue` / `get_document`) immediately before it is changed, and it lands **before** the chart
-     rewrite removes the item; on a restart from step 0, a relocation that
-     re-read shows already in its destination is not written again;
+     (`get_issue` / `get_document`) immediately before it is changed, and it
+     lands **before** the chart rewrite removes the item;
    - the owner's write last, as a `patch` on the sections it changes, against
      the chart read immediately before it. Nothing leaves the chart before it
      has landed somewhere.
@@ -155,9 +146,11 @@ Write template for one axis:
 The writes for a close or reopen (SKILL.md §Core rule), each drafted and
 culled under SKILL.md §Output discipline.
 
-**Close.** Read the chart wherever §Shared finds it, and the project's issues
-(`list_issues` with `project`, `includeArchived: true`, `fields` including
-`statusType`, every page), then the 종료 line:
+**Close.** Read the chart wherever §Shared finds it and, immediately before
+the writes, the project's issues (`list_issues` with `project`,
+`includeArchived: true`, `fields` including `statusType`, every page): this
+is the rule's open-issue check, and an open issue (as the rule defines it)
+stops the close. Then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
@@ -165,9 +158,7 @@ culled under SKILL.md §Output discipline.
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
-Immediately before writing, list the issues again the same way: this is the rule's
-open-issue check re-read at the write, and an open issue (as the rule defines
-it) stops the close. Then `save_comment` with `projectId` and the 종료 `body`,
+`save_comment` with `projectId` and the 종료 `body`,
 then `save_project` with `id` and `state` set to the terminal state the rule
 selects (`"completed"`, or `"canceled"` with the reason in the 종료 line).
 
@@ -197,13 +188,9 @@ set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
-discipline. Immediately before the write, read the latest update
-again: where it is not the one read, or its body changed since, the body is
-redrafted against it and this read is made again; whether a prior
-update exists is decided at the read right before the write (`get_project`
-does not return health). Then
-`save_status_update` with `type: project`, `project`, `body` and `health` set
-to that update's value; only where no prior update exists then is `health` omitted.
+discipline. Then `save_status_update` with `type: project`, `project`, `body`
+and `health` set to the latest prior update's value; where none exists,
+`health` is omitted.
 
 ## Caveats learned in the field
 

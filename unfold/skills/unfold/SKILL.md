@@ -114,9 +114,8 @@ the issue the branch or pull request names, before the catalog. The reads:
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with
-   `includeArchived: true` and `fields` including `name`, `description` and
-   `status`,
-   every page, whose descriptions come back cut short, so each plausible one is
+   `includeArchived: true` and `fields` including `name`, `description`,
+   `status` and `trashed`, a trashed project left out, every page, whose descriptions come back cut short, so each plausible one is
    read whole with `get_project`) — for one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
@@ -146,13 +145,14 @@ label with `retiredAt` left out; the case with none is the host rule's),
 where an attached issue already carries it, one line naming that issue
 (`Chart: <issue identifier>`) while the chart stays there
 (`references/moments.md` §Shared) —
-`state: "started"`, and `lead` as the host names the promise's lead, or
+`state: "started"`, `leadTeam` (the first issue's team) where `addTeams`
+holds more than one team, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. A retry
 first looks for the project already created (`list_projects` by name, each
 found read whole with `get_project`): one
 whose description holds this chart or names this carrier issue is reused, and
 any other found is asked about before another is created. Then the issues, into that project or the existing one an attach names:
-`save_issue` with `id` and `project` for each existing one, or `team`, `title` and `project` for a new one,
+`save_issue` with `id` and `project` for each existing one, or `team`, `title`, `project` and `description` (its completion criteria) for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).
 
@@ -170,15 +170,10 @@ Linear server, use the one for the unit's workspace, as the host's
 instructions name it; a write moment needs a server that exposes the write
 tools.
 
-## Moment routing (summary)
+## Moment procedures
 
-Detailed per-moment procedures and write templates live in
-`references/moments.md` — consult it when executing a moment. Summary:
-
-| Moment | Reads | Writes | Emit |
-|---|---|---|---|
-| `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
-| `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
+Each moment's reads, writes and templates live in `references/moments.md` —
+consult it when executing a moment.
 
 ## Output discipline
 

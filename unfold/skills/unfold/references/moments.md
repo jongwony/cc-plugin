@@ -189,8 +189,9 @@ predecessor's 종료 comment.
 Where the host's instructions call for one, they also say what it reports.
 The latest prior update is the one with the greatest `createdAt`
 (`get_status_updates` with `type: project` and `project`, every page); the
-cutoff is its `editedAt` where it was edited in place, else its `createdAt`,
-or the project's `createdAt` (`get_project`) where there is none. Issues closed since are those whose `completedAt` or
+cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
+there is none, and it only bounds the reads: that update's body is read, and
+what it already reports is not reported again. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
@@ -198,13 +199,12 @@ cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Immediately before the write, read the latest update
-again: where it is not the one the cutoff came from, or was edited since, the
-body is redrafted from its cutoff and this read is made again; whether a prior
+again: where it is not the one read, or its body changed since, the body is
+redrafted against it and this read is made again; whether a prior
 update exists is decided at the read right before the write (`get_project`
 does not return health). Then
 `save_status_update` with `type: project`, `project`, `body` and `health` set
-to that update's value, unless the host's instructions give the value for this
-update; only where no prior update exists then is `health` omitted.
+to that update's value; only where no prior update exists then is `health` omitted.
 
 ## Caveats learned in the field
 

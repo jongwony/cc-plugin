@@ -38,7 +38,7 @@ structure Config where
 /-- The configuration the invariants need: no chart issue id on the branch, a parent issue as the
     promise only with parent auto-close off, no verification filed as a sub-issue, no empty
     project, and no act issue filed as a sub-issue — the act issues of a parent-issue promise are
-    its sub-issues, so a promise whose steps wait on an act of choi's takes a project (D15): under
+    its sub-issues, so a promise whose steps wait on an act of choi's takes a project (decision 791afc15): under
     a parent-issue promise an act of choi's enters, first or attached, only in N5's convention
     (`Config.admits`); another decider's decision enters any promise.
     Which promise shape a workspace uses is the Scope line of `transitions.md`; `ruleConfig` is
@@ -86,8 +86,8 @@ def Kind.isChoiAct : Kind → Bool
   | .decision b => b
   | _ => false
 
-/-- D15 at the entry of an issue (P1, P2, P5): an act of choi's enters a parent-issue promise
-    only in N5's convention. -/
+/-- Decision 791afc15 at the entry of an issue (P1, P2, P5): an act of choi's enters a
+    parent-issue promise only in N5's convention. -/
 def Config.admits (c : Config) (k : Kind) : Prop :=
   k.isChoiAct = true → c.promiseAsParentIssue = false ∨ c.actAsSubIssue = true
 
@@ -213,7 +213,7 @@ def withdrawn (l : List Issue) (i : Nat) : Kind → Bool
 def goAheadFiled (l : List Issue) (j : Nat) : Bool :=
   l.any (fun y => y.kind == .goAhead j)
 
-/-- P11's guard (D1): the step at index `i` was asked of choi — a go-ahead was ever filed for it
+/-- P11's guard: the step at index `i` was asked of choi — a go-ahead was ever filed for it
     or, for a deploy, for the implementation it follows. A step once asked of choi closes only
     through his answer (P7) or his word (P9). -/
 def askedOfChoi (l : List Issue) (i : Nat) : Kind → Bool
@@ -722,9 +722,10 @@ theorem cancel_step_guard (c : Config) {p p' : Proj} {i : Nat} {w : Bool}
     · cases hs
   · cases hs
 
-/-- P11's guard (D1): a step closes Canceled outside the gate only where its work is judged
+/-- P11's guard: a step closes Canceled outside the gate only where its work is judged
     dropped, and only an open implementation or deploy issue never asked of choi
-    (`askedOfChoi`) and not withdrawn (P9: a deploy whose implementation closed Canceled). -/
+    (`askedOfChoi`: a step once asked of choi closes only through his answer, P7, or his word,
+    P9) and not withdrawn (P9: a deploy whose implementation closed Canceled). -/
 theorem dropped_step_guard (c : Config) {p p' : Proj} {i : Nat} {d : Bool}
     (hs : next c p (.cancelStep i d) = some p') :
     d = true ∧ ∃ x, p.issues[i]? = some x ∧ x.isOpen = true ∧
@@ -1055,7 +1056,8 @@ def vnext (c : Config) (s : Pair) : VEv → Option Pair
   | .cancelOnWord w =>
       if s.v = .withdrawn ∧ w = true then some { s with v := .canceled } else none
   | .parentDone =>
-      if c.verifAsSubIssue = true ∧ c.subIssueAutoClose = true ∧ s.v ≠ .closed
+      if c.verifAsSubIssue = true ∧ c.subIssueAutoClose = true ∧ s.v ≠ .closed ∧
+          s.v ≠ .canceled
       then some { s with v := .closed } else none
 
 inductive VReach (c : Config) : Pair → List VEv → Prop
@@ -1152,7 +1154,7 @@ inductive Route | push | morningBrief | silent
     S2's `namesWaitingStep` and `stillPending`, and S3's `owesNow` and
     `liveSessionMoving`, are judgments opaque to the model: push forward is the morning brief's
     judgment, item by item (S3). S3's `aiwardPushes` is S2's route for the same issue
-    (`owedItem`). -/
+    (`owedItem`, where S3's exclusion lives). -/
 inductive Item
   | choiActIssue (openChoiAct namesWaitingStep stillPending : Bool) -- S2
   | owed (owesNow liveSessionMoving aiwardPushes : Bool)           -- S3
@@ -1193,43 +1195,48 @@ theorem pushed_act_not_on_push_forward (o m : Bool) (a : Item) (hp : route a = .
     route (owedItem o m a) = .silent := by
   unfold owedItem; rw [hp]; simp [route]
 
-/-- Filing a chart question: one the session may not settle (`settled` false) that a named step
-    (the close included) waits on is filed as a decision issue naming its decider, whoever decides
-    it; the item is the S2 observation of that open issue, an act of choi only where choi decides
-    (`choiDecides`), so it pushes only then. Any other question — one the session settles
-    (`settled`), or one no named step waits on — yields S3's item, whose `owesNow` the morning
-    brief judges; the decision comment that settles a question is outside the model.
-    `stillPending` is S2's own judgment, an input apart from `settled`;
-    `owesNow` and `moving` are S3's. In M1 the filing is `attachIssue (.decision choiDecides)`:
-    `filed_decision_holds_open` proves that in the state just after the attach the close check
-    fails. -/
+/-- The S2 observation of a chart question: one the session may not settle (`settled` false) that
+    a named step (the close included) waits on is filed as a decision issue naming its decider,
+    whoever decides it, and observed as that open issue, an act of choi only where choi decides
+    (`choiDecides`). Any other question — one the session settles, or one no named step waits on
+    — is no act issue; the decision comment that settles a question is outside the model.
+    `stillPending` is S2's own judgment, an input apart from `settled`. In M1 the filing is
+    `attachIssue (.decision choiDecides)`: `filed_decision_holds_open` proves that in the state
+    just after the attach the close check fails. -/
+def questionItem (choiDecides settled blocksNamedStep stillPending : Bool) : Item :=
+  if settled = false ∧ blocksNamedStep = true then .choiActIssue choiDecides true stillPending
+  else .choiActIssue false false false
+
+/-- Where a chart question goes: its S2 item where that pushes, else the S3 item over it, whose
+    `owesNow` and `moving` the morning brief judges. S3's exclusion of what aiward pushes lives
+    in `owedItem` alone. -/
 def fileQuestion (choiDecides settled blocksNamedStep stillPending owesNow moving : Bool) : Item :=
-  if settled = false ∧ blocksNamedStep = true then
-    .choiActIssue choiDecides true stillPending
-  else .owed owesNow moving false
+  let a := questionItem choiDecides settled blocksNamedStep stillPending
+  if route a = .push then a else owedItem owesNow moving a
 
 /-- Once filed and still pending under S2's judgment, a blocking decision of choi's pushes (S2). -/
 theorem filed_blocking_decision_pushes (o m : Bool) :
     route (fileQuestion true false true true o m) = .push := by
-  simp [fileQuestion, route]
+  simp [fileQuestion, questionItem, route]
 
 /-- A filed decision S2 judges no longer pending (the PR or the holding session records the
-    answer) is silent, whatever the chart still lists. -/
-theorem filed_answered_decision_silent (o m : Bool) :
-    route (fileQuestion true false true false o m) = .silent := by
-  simp [fileQuestion, route]
+    answer) does not push; it stays under the push-forward judgment (S3). -/
+theorem filed_answered_decision_to_push_forward (o m : Bool) :
+    fileQuestion true false true false o m = .owed o m false := by
+  simp [fileQuestion, questionItem, owedItem, route]
 
 /-- An unsettled question naming choi that blocks no named step stays a chart question: what
     reaches choi from it is the push-forward judgment (S3). -/
 theorem nonblocking_choi_question_to_push_forward (p o m : Bool) :
     fileQuestion true false false p o m = .owed o m false := by
-  simp [fileQuestion]
+  simp [fileQuestion, questionItem, owedItem, route]
 
 /-- A blocking question another decider holds is filed as a decision issue, which holds the close
-    (`filed_decision_holds_open`) and does not push (S2 is choi's). -/
-theorem filed_other_decider_silent (p o m : Bool) :
-    route (fileQuestion false false true p o m) = .silent := by
-  simp [fileQuestion, route]
+    (`filed_decision_holds_open`) and does not push (S2 is choi's); it stays under the
+    push-forward judgment (S3). -/
+theorem filed_other_decider_to_push_forward (p o m : Bool) :
+    fileQuestion false false true p o m = .owed o m false := by
+  simp [fileQuestion, questionItem, owedItem, route]
 
 /-- The S2 item the issue at index `i` yields: open and an act of choi, with the two judgments S2
     reads (a step names it as what it waits on; it is still pending). -/
@@ -1246,12 +1253,12 @@ theorem open_choi_act_issue_pushes (p : Proj) (i : Nat) {x : Issue} (hx : p.issu
   simp [choiActItem, hx, ho, hk, route]
 
 /-- The S2 item an open decision issue yields, under the judgment that a step waits on it, is the
-    item `fileQuestion` files for a blocking question of the same decider, for either pending
-    judgment: the filing and the observation of the filed issue route alike. -/
-theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (b pending o m : Bool) {x : Issue}
+    S2 item of a blocking question of the same decider, for either pending judgment: the filing
+    and the observation of the filed issue route alike. -/
+theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (b pending : Bool) {x : Issue}
     (hx : p.issues[i]? = some x) (hk : x.kind = .decision b) (ho : x.isOpen = true) :
-    choiActItem p i true pending = fileQuestion b false true pending o m := by
-  simp [choiActItem, fileQuestion, hx, hk, ho, Kind.isChoiAct]
+    choiActItem p i true pending = questionItem b false true pending := by
+  simp [choiActItem, questionItem, hx, hk, ho, Kind.isChoiAct]
 
 /-- Filing a blocking question in M1 (`attachIssue (.decision b)`): in the state just after the
     decision attaches, the close check cannot fire, whoever decides it; and where choi decides it,
@@ -1660,7 +1667,7 @@ theorem dropped_step_gated_cancel_on_word :
 theorem drop_needs_dropped :
     run ruleConfig [.firstIssue .impl true, .cancelStep 0 false] = none := by decide
 
-/-- P11 (D1) does not reach a step asked of choi or withdrawn: neither the refused
+/-- P11 does not reach a step asked of choi or withdrawn: neither the refused
     implementation of `refusedRun`, nor the deploy `droppedImpl`'s dropped implementation
     withdrew, nor a deploy whose implementation's go-ahead choi refused, nor an implementation
     whose go-ahead is pending, nor a refused implementation re-asked. -/
@@ -1820,9 +1827,24 @@ theorem orphan_go_ahead_holds_project_silently :
     · exact hp.2.2.2.2
     · exact hp.2.2.2.1
 
-/-- After the merge and choi's recorded approval of the deploy, with no live session working the deploy, the project is Active and
-    cannot close, S2 for the deploy's go-ahead (it is closed) and S6 (a) are silent — what reaches
-    choi is the push-forward judgment (S3), which takes in deploy issues. -/
+/-- Open (M1 rules): the model's reading, not a rule — a pending go-ahead marked a duplicate of
+    an earlier approved one lets the approval decide the step, and the merge lands. -/
+theorem duplicate_reask_restores_approval :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+      .attachIssue (.goAhead 0) true, .recordAnswer 1 .done, .markDuplicate 2 1,
+      .mergeImpl 0 .prod false] ≠ none := by decide
+
+/-- Open (M1 rules), the decision variant: a pending decision marked a duplicate of an earlier
+    answered one lets that answer stand, and the project closes. -/
+theorem duplicate_decision_lets_close :
+    run ruleConfig [.firstIssue .impl true, .attachIssue (.decision true) true,
+      .recordAnswer 1 .done, .attachIssue (.decision true) true, .markDuplicate 2 1,
+      .mergeImpl 0 .none false, .closeCheck] ≠ none := by decide
+
+/-- After the merge and choi's recorded approval of the deploy, the project is Active and cannot
+    close, and S2 for the deploy's go-ahead (it is closed) and S6 (a) are silent — what reaches
+    choi is the push-forward judgment (S3), which takes in deploy issues; whether a live session
+    works the deploy is S3's input, which this theorem does not state. -/
 theorem unworked_approved_deploy_left_to_push_forward :
     ∃ p, Reach ruleConfig p (deployRun.take 6) ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
@@ -1932,7 +1954,7 @@ theorem n4_empty_project_closes_vacuously :
     exists_reach_of_run emptyProjects h (fun p => (p.st, p.issues)) (.closed, []) (by decide)
   exact ⟨p, h, hr, by simp_all, by simp_all⟩
 
-/-- N5 (D15): a go-ahead filed as a sub-issue, Sub-issue auto-close on — its parent closes it
+/-- N5 (decision 791afc15): a go-ahead filed as a sub-issue, Sub-issue auto-close on — its parent closes it
     Done, the gate reads Done as approval, and a production merge lands with no event carrying
     a decider's word, choi's included, in the history. -/
 theorem n5_act_sub_issue_admits_unanswered_prod_merge :
@@ -1942,6 +1964,18 @@ theorem n5_act_sub_issue_admits_unanswered_prod_merge :
     .mergeImpl 0 .prod false]
   obtain ⟨p, hr, _⟩ := exists_reach_of_run actSubIssueAutoClose h (fun _ => ()) () (by decide)
   exact ⟨p, h, hr, by decide, by decide⟩
+
+/-- Decision 791afc15 (M1 rules), beside N5: under a compliant parent-issue promise no act of
+    choi's enters, first or attached — a promise whose steps wait on an act of choi's takes a
+    project; another decider's decision enters. -/
+theorem parent_issue_promise_files_no_act :
+    run { ruleConfig with promiseAsParentIssue := true }
+      [.firstIssue .impl true, .attachIssue (.goAhead 0) true] = none ∧
+    run { ruleConfig with promiseAsParentIssue := true }
+      [.firstIssue .impl true, .attachIssue (.decision true) true] = none ∧
+    run { ruleConfig with promiseAsParentIssue := true } [.firstIssue (.decision true) true] = none ∧
+    run { ruleConfig with promiseAsParentIssue := true }
+      [.firstIssue .impl true, .attachIssue (.decision false) true] ≠ none := by decide
 
 /-! ## 6. The runs that pin the go-ahead gate
 
@@ -1994,32 +2028,6 @@ theorem earlier_approval_under_open_reask_blocks :
       next ruleConfig p (.mergeImpl 0 .prod false)))
     ([(true, none), (false, some .done), (true, none)], none) (by decide)
     |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
-
-/-- Open (M1 rules): the model's reading, not a rule — a pending go-ahead marked a duplicate of
-    an earlier approved one lets the approval decide the step, and the merge lands. -/
-theorem duplicate_reask_restores_approval :
-    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
-      .attachIssue (.goAhead 0) true, .recordAnswer 1 .done, .markDuplicate 2 1,
-      .mergeImpl 0 .prod false] ≠ none := by decide
-
-/-- Open (M1 rules), the decision variant: a pending decision marked a duplicate of an earlier
-    answered one lets that answer stand, and the project closes. -/
-theorem duplicate_decision_lets_close :
-    run ruleConfig [.firstIssue .impl true, .attachIssue (.decision true) true,
-      .recordAnswer 1 .done, .attachIssue (.decision true) true, .markDuplicate 2 1,
-      .mergeImpl 0 .none false, .closeCheck] ≠ none := by decide
-
-/-- D15: under a compliant parent-issue promise no act of choi's enters, first or attached — a
-    promise whose steps wait on an act of choi's takes a project; another decider's decision
-    enters. -/
-theorem parent_issue_promise_files_no_act :
-    run { ruleConfig with promiseAsParentIssue := true }
-      [.firstIssue .impl true, .attachIssue (.goAhead 0) true] = none ∧
-    run { ruleConfig with promiseAsParentIssue := true }
-      [.firstIssue .impl true, .attachIssue (.decision true) true] = none ∧
-    run { ruleConfig with promiseAsParentIssue := true } [.firstIssue (.decision true) true] = none ∧
-    run { ruleConfig with promiseAsParentIssue := true }
-      [.firstIssue .impl true, .attachIssue (.decision false) true] ≠ none := by decide
 
 /-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead
     (Canceled) decides it and the production merge cannot occur. -/

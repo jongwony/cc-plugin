@@ -23,8 +23,8 @@ One board per PR: an explanation written by the sibling `explain` skill (`../exp
 
 All of it in a directory of its own, `<run>` (`mktemp -d` under the session's scratch directory, outside the examined repository).
 
-- Revisions, in `<repo>`, a local checkout of the change's repository: for a PR, `gh pr view <n> -R <owner>/<repo> --json baseRefOid,headRefOid`, then fetch the base by its id and the head by its PR ref from the remote that points at `<owner>/<repo>`, or where none does from its URL (`gh repo view <owner>/<repo> --json url -q .url`), which adds no remote (`git -C <repo> fetch --no-write-fetch-head <remote-or-url> <baseRefOid> pull/<n>/head`). For a change with no PR, two commits the reader names. Resolve both to commit ids in `<repo>` (`git -C <repo> rev-parse <rev>^{commit}`) before anything below: `<base>` and `<head>` are those ids, and for a PR they bound its own change whether it is open or merged.
-- Worktree at the head, with nothing checked out, so no hook, filter or file of the examined revisions runs or is read there; the extraction reads both revisions from Git: `git -C <repo> worktree add --no-checkout --detach <run>/wt <head>`.
+- Revisions, in `<checkout>`, a local checkout of the change's repository: for a PR, `gh pr view <n> -R <owner>/<repo> --json baseRefOid,headRefOid`, then fetch the base by its id and the head by its PR ref from the remote that points at `<owner>/<repo>`, or where none does from its URL (`gh repo view <owner>/<repo> --json url -q .url`), which adds no remote (`git -C <checkout> fetch --no-write-fetch-head <remote-or-url> <baseRefOid> pull/<n>/head`). For a change with no PR, two commits the reader names. Resolve both to commit ids in `<checkout>` (`git -C <checkout> rev-parse <rev>^{commit}`) before anything below: `<base>` and `<head>` are those ids, and for a PR they bound its own change whether it is open or merged.
+- Worktree at the head, with nothing checked out, so no hook, filter or file of the examined revisions runs or is read there; the extraction reads both revisions from Git: `git -C <checkout> worktree add --no-checkout --detach <run>/wt <head>`.
 - Scaffold inside it with the id `explain-pr-<n>`, or `explain-pr-<short head sha>` with no PR: `projections init -C <run>/wt <id> --language python --renderer graph --no-skill`.
 - Write a fresh extractor for this PR in `<run>/wt/.github/projections/<id>/extract.py`. It is disposable: fit it to the code as it stands at base and head, nothing more.
   - No `previousIds` and no volatile declarations: the figure draws exact-ID changes only, so an ID change shows as a removal plus an addition, and the explanation names a rename only where the diff shows one. No `confidence`: the spec does not diff it.
@@ -43,10 +43,10 @@ All of it in a directory of its own, `<run>` (`mktemp -d` under the session's sc
 
 ## Present
 
-The board goes out by the first of these that fits the host. Where it is a page, the page is one self-contained HTML file: the explanation around the SVG, inlined by a command (`cat`), never retyped.
+The board goes out by the first of these that fits the host. Where it is a page, the page is one self-contained HTML file: the explanation, around the SVG where Draw made one, inlined by a command (`cat`), never retyped.
 
-- **A Slack-hosted agent**: a Slack canvas holding the explanation, with the figure attached as the PNG Draw rendered. Unverified: whether a canvas embeds an uploaded image.
+- **A Slack-hosted agent**: a Slack canvas holding the explanation, with the PNG Draw rendered attached where there is one. Unverified: whether a canvas embeds an uploaded image.
 - **A host with an artifact tool** (claude-artifacts `publish_files` after its `guide`, or the built-in Artifact tool): a new artifact per PR, the page written to the scratchpad the host names, or to the working folder where the tool accepts only that, and then removed with the run. The reply links the page and carries a few-line summary.
 - **Otherwise**: the page is a file outside `<run>` and the examined repository, its path given to the reader.
 
-On every exit, published, failed or stopped, remove the worktree this run added (`git -C <repo> worktree remove --force <run>/wt`) and any page it staged in the working folder, then `<run>` once what must outlive it is out of it.
+On every exit, published, failed or stopped, remove the worktree this run added (`git -C <checkout> worktree remove --force <run>/wt`) and any page it staged in the working folder, then `<run>` once what must outlive it is out of it.

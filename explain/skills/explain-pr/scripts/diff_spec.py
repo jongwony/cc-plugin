@@ -5,8 +5,8 @@ Usage: diff_spec.py COMPARISON.json OUT.json
 
 COMPARISON.json is what `projections compare ... --json --output FILE` writes
 (Projections validates it). Only exact-ID changes are drawn — added, removed,
-modified — so a rename is a removal plus an addition. Each change's item is the
-one its `before`/`after` list names, not the change's own `id`.
+modified. Each change's item is the one its `before`/`after` list names, not the
+change's own `id`.
 
 OUT.json:
   {"nodes": [{"id", "state", "kind", "label", "fields"}],

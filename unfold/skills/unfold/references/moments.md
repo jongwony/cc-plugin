@@ -121,9 +121,11 @@ section, and it changes no direction.
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
-   - a departure to another issue or document is its own `save_issue` /
-     `save_document`, its body read immediately before it is changed, and it
-     lands **before** the chart rewrite removes the item;
+   - a departure to another issue or document is its own `save_issue`
+     (`id`, `patch`) / `save_document` (`id`, `patch`), its body read
+     immediately before it is changed, and it lands **before** the chart
+     rewrite removes the item; on a restart from step 0, a relocation that
+     re-read shows already in its destination is not written again;
    - the owner's write last, as a `patch` on the sections it changes, against
      the chart read immediately before it. Nothing leaves the chart before it
      has landed somewhere.
@@ -139,10 +141,10 @@ Write template for one axis:
 
 ## Moving a chart
 
-When a chart moves from the issue carrying it to the project — at the close of
-a project whose chart is on a carrier, or when a project is created for a
-project-less unit — is the host's promise-unit rule's. Each write goes out on
-confirmation, or directly where standing authorization covers it:
+A chart moves from the issue carrying it to the project at the close of a
+project whose chart is on a carrier, or when a project is created for a
+project-less unit (SKILL.md §Core rule). Each write goes out on confirmation,
+or directly where standing authorization covers it:
 
 1. `save_comment` with `projectId` and a `body` opening `이동:`, carrying every
    decision line standing for the unit (§Shared), in their original order,
@@ -161,12 +163,8 @@ A move cut short after step 1 resumes from step 2.
 
 ## Close and reopen — the writes
 
-When a project closes or reopens, which session does it, and which terminal
-state it takes, is the host's promise-unit rule's; these are the writes it
-makes. Each goes out on confirmation, or directly where standing
-authorization covers it. A 종료 line counts as already written only when it
-stands after the latest 재개 line, and a 재개 line only when it stands after
-the latest 종료 line.
+The writes for a close or reopen (SKILL.md §Core rule). Each goes out on
+confirmation, or directly where standing authorization covers it.
 
 **Close.** Where the chart still lives on a carrier issue (§Shared), §Moving
 a chart runs first. Then the 종료 line:
@@ -186,15 +184,15 @@ host's rule asks for:
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
 `save_comment` with `projectId` and the 재개 `body`, then `save_project` with
-`id` and `state: "started"`. Work toward a new outcome starts a successor project
-instead, created as SKILL.md §Project resolution creates one, its Problem
-linking the predecessor's 종료 comment.
+`id` and `state: "started"`. A successor project's Problem links its
+predecessor's 종료 comment.
 
 ## Status update (Pulse)
 
 Where the host's instructions call for one, they also say what it reports.
 The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
-`type: project`, `project` and `orderBy: createdAt`), or the project's
+`type: project`, `project` and `orderBy: createdAt`, which returns newest
+first, so the first result is the latest prior update), or the project's
 creation where there is none; issues closed since are read with `list_issues`
 (`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
 including `statusType`, `completedAt` and `canceledAt`, every page). Then

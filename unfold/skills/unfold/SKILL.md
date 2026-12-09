@@ -21,7 +21,7 @@ outside the codebase: the project description, whose five sections say what is
 wanted, why, under which constraints, and what is still open, and the
 project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue
-and closes and reopens as the host's promise-unit rule says. This skill covers
+and closes and reopens with its issues (§Core rule). This skill covers
 the two moments where a human hand belongs on that chart — a decision and a
 regrouping of the open set — and the writes three procedures make: closing and
 reopening the project, moving a chart, and the dated status update.
@@ -56,7 +56,9 @@ write needs first.
   steps and acts of the user's become issues, and when, is the host's
   promise-unit rule's.
 - **Never hand-write state**: do not set issue status, milestone completion,
-  project health, or live-system facts (deploy/image existence) in Linear.
+  a project health of the session's own judgment (a status update carries
+  the prior value, `references/moments.md` §Status update), or live-system
+  facts (deploy/image existence) in Linear.
   Status flows from PR events; live facts are read from their source (CI,
   registry, ArgoCD) at need. Hand-mirrored state drifts, and stale state read
   back as "the whole picture" pollutes downstream judgment. Three exceptions:
@@ -68,7 +70,8 @@ write needs first.
     the evidence is on the issue, then reports, a criterion left unverified
     keeping it open;
   - the state writes the host's promise-unit rule (cc-plugin
-    `rules/promise-unit.md`) gives a session; those `references/moments.md`
+    `rules/promise-unit.md`) gives a session — the rule decides which, when
+    and by which session; those `references/moments.md`
     carries (§Close and reopen, §Moving a chart, §Status update) are made as
     it says, the rest as the rule says; a status update is a dated briefing,
     not current truth.
@@ -83,8 +86,7 @@ write needs first.
 | `group` | axes, collapse, regroup, 축 정리, 정렬, 묶기 | **write** (open-set regroup) |
 
 - The close and reopen writes, the chart move and the status update in
-  `references/moments.md` are procedures the host's rule fires, not `/unfold`
-  moments.
+  `references/moments.md` are procedures (§Core rule), not `/unfold` moments.
 - No moment argument: infer from the utterance. A direction being chosen is
   `decide`; an accumulated open set being collapsed into axes is `group`.
   Genuinely ambiguous → name the candidates and ask once.
@@ -98,9 +100,9 @@ write needs first.
   a host that wants it to fire unasked binds it on an always-loaded surface of
   its own.
 - **When a PR merges, the chart of the project its issue belongs to is tidied
-  in the same pass.** Which session closes or reopens a project, and when, is
-  the host's promise-unit rule's; the writes are `references/moments.md`
-  §Close and reopen. Like the write-intent trigger, these fire unasked only
+  in the same pass.** Closing and reopening a project are
+  `references/moments.md` §Close and reopen (§Core rule). Like the
+  write-intent trigger, these fire unasked only
   where a host binds them on an always-loaded surface.
 
 ## Project resolution
@@ -129,8 +131,7 @@ project IDs. In this order:
 The owner is the project where its description holds the chart, else the
 issue that carries it (`references/moments.md` §Shared).
 
-**Filing and attaching.** When an issue is filed or attached, and when a
-project is created, is the host's promise-unit rule's; `decide` and `group`
+**Filing and attaching** (when: §Core rule). `decide` and `group`
 never create or move an issue. A project-less issue is attached with
 `save_issue` (`id`, `project`); an issue already in another project is asked
 about, never moved. A new project is created with its first issue, as a

@@ -69,7 +69,9 @@ basis):
 5. On confirmation, or directly where standing authorization covers the
    write, read the chart's owner again (§Shared); where the standing decision
    on that question (the latest, §Shared) is already this one, the comment is
-   not written again. Otherwise `save_comment` with `projectId` and `body` —
+   not written again, and where a decision line on that question has landed
+   since the read the draft was built on, the draft goes back to the user.
+   Otherwise `save_comment` with `projectId` and `body` —
    or `issueId` and `body` on a chart an issue carries.
 
 A decision that changes the dependency topology also writes the edge change

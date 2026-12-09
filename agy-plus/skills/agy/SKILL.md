@@ -24,7 +24,7 @@ When the delegated task is image generation:
 - `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, ask for the absolute path of each saved image, and add those paths to what the Bash subagent returns (Running a Task, step 4).
 - A payload whose `response` only reports that the subagent was launched, with no result, is incomplete: resume the same `SESSION_ID` and ask for the result and those paths.
 - The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print denies the agent the shell it would copy with unless an allow-rule grants it (`references/agy-features.md` § Sandbox & Authentication Troubleshooting). Claude copies the file to where the caller needs it.
-- Claude reads the properties the caller asked for — transparency, size — from the saved file's own data (the share of fully transparent pixels, not only whether an alpha channel exists, and the pixel dimensions), not from a rendering of it; `agy`'s description of the image can contradict the file.
+- Claude checks each property the caller asked for — transparency, size — against the saved file's pixel data, not against a rendering of it or `agy`'s description, which can contradict the file.
 - A pinned image model or a 4K image → the Gemini API through `gemini-skills:gemini-api-cli`, where it is enabled.
 
 ## Running a Task

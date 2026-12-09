@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
-Detailed execution for `decide`, `group`, the close and reopen writes and
-the status update. All read Linear as the source of truth for structure and
+Detailed execution for `decide`, `group`, the close and reopen writes, the
+chart move and the status update. All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -21,23 +21,24 @@ decision lines written after it stand over it; any other comment is
 discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 An `이동:` comment on a project whose description holds no chart yet marks a
-move cut short: the close resumes it from the description write. This is the one chart loaded, and every
+move cut short, which §Moving a chart resumes. This is the one chart loaded, and every
 issue stays metadata-only except where a step below names an issue read. The
 restriction is on charts: a body a write is about to change is read in that
 write's own step.
 
-A project whose description holds no chart keeps it on the issue that carries
-it — the project's issue whose description holds the chart's sections, an
-empty one possibly omitted, and whose chart is this unit's, judged against
-the unit's intent; where more than one issue could carry it, the session asks
-rather than choosing. Read that issue's description and the decision lines
-standing for the unit — the carrier's, those on the project's other issues
-(where an earlier `decide` placed them by default) and those on the project's
-own comments — oldest first; write there until the chart is moved to the
-project: `decide` as `save_comment` with `issueId` and `body`, `group` as
-`save_issue` with `id` and `patch`. The chart moves when the project closes
-(§Close and reopen). Where no issue carries a chart either, the moment says so
-and asks rather than writing.
+A unit whose project description holds no chart keeps it on the issue that
+carries it — an issue of the project, or the unit's project-less issue, whose
+description holds the chart's sections (an empty one possibly omitted) and
+whose chart is this unit's, judged against the unit's intent; where more than
+one issue could carry it, the session asks rather than choosing. Read that
+issue's description and the decision lines standing for the unit — the
+carrier's, those on the project's other issues (where an earlier `decide`
+placed them by default) and those on the project's own comments — oldest
+first; write there until the chart moves (§Moving a chart): `decide` as
+`save_comment` with `issueId` and `body`, `group` as `save_issue` with `id`
+and `patch`. Once an `이동:` comment stands on the project, `decide` writes on
+the project. Where no issue carries a chart either, the moment says so and
+asks rather than writing.
 
 ## decide — decision log (write, one comment)
 
@@ -58,14 +59,11 @@ basis):
    moment the direction changes, not at the end of the session: a session
    the user is steering can change direction more than once, and a session
    switch loses what was not yet on the chart.
-4. Cull the draft under SKILL.md §Output discipline — the user culls it, or
-   the session does where standing authorization covers the write: a line is
-   dropped when it is derivable from what the
-   chart already records, when a mechanical fix produced it rather than a
-   choice, or when it does not match the unit's intent.
+4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
-   write, `save_comment` with `projectId` and `body` (on a chart an issue
-   carries, as §Shared says).
+   write, read the chart's owner again (§Shared), then `save_comment` with
+   `projectId` and `body` — or `issueId` and `body` on a chart an issue
+   carries.
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
@@ -115,9 +113,7 @@ section, and it changes no direction.
    lists and who settles each, projections as values of the axis that determines them, departures
    with their per-item destinations — together with the content each
    relocation write will carry, not just where it goes. Cull it under
-   SKILL.md §Output discipline (derivable, mechanical, off-intent —
-   derivability does not reach an axis's representation, its absorbed
-   list, or who settles it). The chart's owner is resolved once: the project
+   SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
    §Shared (`save_issue` with `id`); the read immediately before the owner's
    write checks it again, and where the chart has moved the regrouping
@@ -141,6 +137,28 @@ Write template for one axis:
 >
 > 이 단위의 물음이 아님: <item> → <where its contents went>
 
+## Moving a chart
+
+When a chart moves from the issue carrying it to the project — at the close of
+a project whose chart is on a carrier, or when a project is created for a
+project-less unit — is the host's promise-unit rule's. Each write goes out on
+confirmation, or directly where standing authorization covers it:
+
+1. `save_comment` with `projectId` and a `body` opening `이동:`, carrying every
+   decision line standing for the unit (§Shared), in their original order,
+   each with its date, and saying it moves the chart and sets no new
+   direction.
+2. `save_project` with `id` and a `patch` that prepends the chart, keeping
+   what the description already held; the description holding the chart
+   marks the move done.
+3. On the carrier, `save_issue` with `id` and a `patch` replacing the moved
+   chart sections with a link to the project, keeping its other content.
+4. The carrier's state changes only where the host's rule says its cleanup
+   runs and the carrier is not already closed: `save_issue` with `id` and its
+   completed state.
+
+A move cut short after step 1 resumes from step 2.
+
 ## Close and reopen — the writes
 
 When a project closes or reopens, which session does it, and which terminal
@@ -150,13 +168,8 @@ authorization covers it. A 종료 line counts as already written only when it
 stands after the latest 재개 line, and a 재개 line only when it stands after
 the latest 종료 line.
 
-**Close.** Where the chart still lives on a carrier issue (§Shared), it moves
-first. One `save_comment` with `projectId` and a `body` opening `이동:` carries
-every decision line standing for the unit (§Shared), in their original order,
-each with its date, and says it moves the chart and sets no new direction.
-Then `save_project` with `id` and `description` carrying the chart; the
-description holding the chart is what marks the move done. Then the 종료
-line:
+**Close.** Where the chart still lives on a carrier issue (§Shared), §Moving
+a chart runs first. Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why>.
 > PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:
@@ -165,10 +178,7 @@ line:
 
 `save_comment` with `projectId` and the 종료 `body`, then `save_project` with
 `id` and `state` set to the terminal state the rule selects (`"completed"`,
-or `"canceled"` with the reason in the 종료 line). After a move, the emptied
-carrier closes where it tracks no remaining work: `save_comment` with
-`issueId` and a `body` pointing to the project, then `save_issue` with `id`
-and its completed state.
+or `"canceled"` with the reason in the 종료 line).
 
 **Reopen.** The 재개 line is the lifecycle line that records the reopen the
 host's rule asks for:
@@ -188,11 +198,11 @@ The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
 creation where there is none; issues closed since are read with `list_issues`
 (`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
 including `statusType`, `completedAt` and `canceledAt`, every page). Then
-`save_status_update` with `type: project`, `project`, `body` and `health` as
-the host's promise-unit rule sets it: where the rule carries the prior value,
-the latest prior update's `health`, read from `get_status_updates`
-immediately before the write (`get_project` does not return it), and none on
-a first update.
+`save_status_update` with `type: project`, `project`, `body` and, wherever a
+prior update exists, `health`: the latest prior update's value, read from
+`get_status_updates` immediately before the write (`get_project` does not
+return it), unless the host's instructions give the value for this update. A
+first update omits `health`.
 
 ## Caveats learned in the field
 

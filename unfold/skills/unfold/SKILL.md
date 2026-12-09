@@ -23,8 +23,8 @@ project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue
 and closes and reopens as the host's promise-unit rule says. This skill covers
 the two moments where a human hand belongs on that chart — a decision and a
-regrouping of the open set — and the writes two procedures make: closing and
-reopening the project, and the dated status update.
+regrouping of the open set — and the writes three procedures make: closing and
+reopening the project, moving a chart, and the dated status update.
 
 Reading the chart on its own is outside this skill; the adopting host carries
 that on its always-loaded surface, together with the rule that makes a promise
@@ -68,9 +68,10 @@ write needs first.
     the evidence is on the issue, then reports, a criterion left unverified
     keeping it open;
   - the state writes the host's promise-unit rule (cc-plugin
-    `rules/promise-unit.md`) gives a session, written as
-    `references/moments.md` §Close and reopen and §Status update say; a
-    status update is a dated briefing, not current truth.
+    `rules/promise-unit.md`) gives a session; those `references/moments.md`
+    carries (§Close and reopen, §Moving a chart, §Status update) are made as
+    it says, the rest as the rule says; a status update is a dated briefing,
+    not current truth.
 
 ## Invocation
 
@@ -81,7 +82,7 @@ write needs first.
 | `decide` | decision, path, 결정, 왜 이 순서 | **write** (one comment) |
 | `group` | axes, collapse, regroup, 축 정리, 정렬, 묶기 | **write** (open-set regroup) |
 
-- The close and reopen writes and the status update in
+- The close and reopen writes, the chart move and the status update in
   `references/moments.md` are procedures the host's rule fires, not `/unfold`
   moments.
 - No moment argument: infer from the utterance. A direction being chosen is
@@ -104,43 +105,55 @@ write needs first.
 
 ## Project resolution
 
-Resolve the target Linear project in this order; never hardcode project IDs:
+Resolution finds the chart's current owner and writes nothing; never hardcode
+project IDs. In this order:
 
 1. Explicit `[project]` argument (name, ID, URL, or slug).
 2. Infer from the working repo: take the current worktree/branch's issue
-   identifier (like `FD-123`) and read its project (`get_issue`); without one,
-   query `list_projects` with the git repo directory name.
+   identifier (like `FD-123`) and read it (`get_issue`) — its project, or,
+   where it has no project and its own description holds the chart, that
+   issue; without an identifier, query `list_projects` with the git repo
+   directory name.
 3. **Catalog match** (the write-intent path, and the fallback when 1–2 give
    nothing): the catalog is the user's projects — the open ones first, then
    the closed ones (completed or canceled), plus a project the accumulated
    context and utterance make plainly relevant. Match the intent against that
-   catalog; one match opens that chart, a closed project's included — its
-   state changes only as the host's rule says. No match: the work starts a
-   new project with its first issue, as a structure write, draft first —
-   `save_project` with `name`, `addTeams`, `labels` carrying the area label
-   the host's rule names (`list_project_labels` finds it), `description`
-   carrying the chart and `state: "started"`; a retry first looks for the
-   project already created (`list_projects` by name). The chart just written
-   is the pre-write read. Never open a neighbour's chart instead.
+   catalog; one match opens that chart, a closed project's included. No
+   match: the unit has no chart yet, and the session says so. Never open a
+   neighbour's chart instead.
 4. Still ambiguous: list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
    that is open is not thereby the chart this write belongs to.
 
-Once the project is resolved, by any path, the issue that tracks the work
-joins it: an existing issue outside the project with `save_issue` (`id`,
-`project`), or a new one with `save_issue` (`team`, `title` drafted from the
-intent, `project`).
+The owner is the project where its description holds the chart, else the
+issue that carries it (`references/moments.md` §Shared).
+
+**Filing and attaching.** When an issue is filed or attached, and when a
+project is created, is the host's promise-unit rule's; `decide` and `group`
+never create or move an issue. A project-less issue is attached with
+`save_issue` (`id`, `project`); an issue already in another project is asked
+about, never moved. A new project is created with its first issue, as a
+structure write, draft first: `save_project` with `name`, `addTeams` (the team
+of the issue the work tracks), `labels` carrying the area label the host's
+rule names where the workspace has it (`list_project_labels`; where it has
+none, `labels` is omitted and the session says so), `description` carrying
+the chart and `state: "started"` — a retry first looks for the project
+already created (`list_projects` by name) — then the issue: `save_issue` with
+`id` and `project` for an existing one, or `team`, `title` and `project` for a
+new one. Where a project-less issue carried the unit's chart, it moves as
+`references/moments.md` §Moving a chart says.
 
 ## Tool loading
 
 Linear's MCP tools are deferred in most sessions, and their names carry a
 server prefix (`mcp__<server>__<tool>`) that differs by host and by how the
-server was added. Before the first call, find them with a ToolSearch keyword
-search on "linear" and load only what the moment needs, among `list_projects`,
-`get_project`, `save_project`, `list_project_labels`, `list_issues`, `get_issue`, `list_comments`,
-`list_documents`, `save_comment`, `save_issue`, `save_document`,
-`get_status_updates`, `save_status_update`. Where a session has more than one
+server was added. Before the first call, load by name with a ToolSearch
+`select:` query the tools the moment needs, among `list_projects`,
+`get_project`, `save_project`, `list_project_labels`, `list_issues`,
+`get_issue`, `list_comments`, `list_documents`, `save_comment`, `save_issue`,
+`save_document`, `get_status_updates`, `save_status_update`; where the prefix
+is not yet known, a keyword search on "linear" shows it. Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's
 instructions name it; a write moment needs a server that exposes the write
 tools.
@@ -154,7 +167,8 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | the project's issues and lifecycle lines | `save_comment`, `save_project`, `save_issue` | a 종료 or 재개 line and the project's state |
+| close and reopen | the project's issues and lifecycle lines | `save_comment`, `save_project` | a 종료 or 재개 line and the project's state |
+| moving a chart | the carrier and the unit's decision lines | `save_comment`, `save_project`, `save_issue` | the chart on the project, the carrier pointing to it |
 | status update | as the host's trigger names | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
@@ -180,6 +194,7 @@ Detailed per-moment procedures and write templates live in
 ## Additional Resources
 
 - **`references/moments.md`** — the pre-write chart read, the `decide` and
-  `group` procedures, the close and reopen writes and the status update, the
+  `group` procedures, the close and reopen writes, the chart move and the
+  status update, the
   decision, axis and 종료/재개 templates, and the field caveats that bound
   what may be written.

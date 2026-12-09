@@ -2,11 +2,12 @@
 
 One realization of the handoff on codex. It is platform realization, not contract: the contract
 stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
-install, at the absolute path the loaded `codex` skill shows for
-`${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh` and bound below as `$codex_run`, launches and resumes
-the session, and the session's own rollout file is the tool record. This session runs the wrapper
-itself, each pass in the background (`run_in_background`), Launch's included; the options are the
-wrapper's, checked against `"$codex_run" -h`.
+install launches and resumes the session, and the session's own rollout file is the tool record.
+The wrapper's absolute path is `scripts/codex-run.sh` two levels above the base directory the
+codex-plus `codex` skill announces when this session invokes it; each command below sets
+`codex_run` to that path itself, since shell state does not carry between calls. This session runs
+the wrapper itself, each pass in the background (`run_in_background`), Launch's included; the
+options are the wrapper's, checked against `"$codex_run" -h`.
 
 ## Launch
 
@@ -14,6 +15,7 @@ Write the brief to a file in a run directory of this session's own, one per thre
 the working directory every later pass will use.
 
 ```bash
+codex_run=<absolute path to codex-run.sh>
 "$codex_run" -m "$model" -r "$effort" -C "$work_dir" -o "$run_dir/p0.last.txt" \
   "$run_dir/brief.txt" > "$run_dir/p0.stdout.txt" 2> "$run_dir/p0.stderr.txt"
 ```
@@ -27,15 +29,15 @@ The goal turn follows the codex-plus `codex` skill's Goal Requests, with the goa
 intention and inquire named without its `$`.
 
 ```bash
+codex_run=<absolute path to codex-run.sh>
 "$codex_run" -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
   -o "$run_dir/p$pass.last.txt" "$run_dir/message-$pass.txt" \
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```
 
 A background pass has no time limit in an interactive session; in an unattended run (`-p`, SDK, CI,
-cloud) the host's background limit can stop it, and the session then resumes that thread with
-`-S` or reports the pass as cut. A pass that has stopped progressing is this session's
-to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
+cloud) the host's background limit can stop it, which ends the pass without a return (`SKILL.md`
+Phase 3). A pass that has stopped progressing is this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 
 ## Read

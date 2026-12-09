@@ -1,9 +1,11 @@
 # Codex CLI Adapter
 
 Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
-through the wrapper of the active codex-plus install — the absolute path the loaded codex-plus
-`codex` skill shows for `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh`, bound below as
-`$codex_run` (`-h` lists its options) — run as Execution and collection below says. The model and effort the
+through the active codex-plus install's wrapper (`-h` lists its options), run as Execution and
+collection below says. Its absolute path is `scripts/codex-run.sh` two levels above the base
+directory the codex-plus `codex` skill announces when the driving session invokes it, once,
+before its first codex launch; each launch command sets `codex_run` to that path itself, since
+shell state does not carry between calls. The model and effort the
 invocation does not designate come from `delegate-model.md` where the driving session's rules
 carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
 model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,
@@ -35,6 +37,7 @@ Run through the host's supervised/background execution facility and wait for its
 completion signal. This command is the ordinary prompt-based route:
 
 ```bash
+codex_run=<absolute path to codex-run.sh>
 "$codex_run" --no-subagents -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
   -o "$review_dir/review.txt" "$review_dir/prompt.txt" \
   > "$review_dir/stdout.txt" 2> "$review_dir/stderr.txt"

@@ -45,8 +45,7 @@ generation is not repeated here.
 ## The final message
 
 - The 6.2 models answer concisely and directly by default, and the final message
-  is what the caller reads (`-o`, per `run-brief.md` § Take the answer in
-  codex's own words). So the prompt names what that message must carry —
+  is what the caller reads (`-o`, SKILL.md step 4). So the prompt names what that message must carry —
   findings, assumptions, what was left undone — and asks for it to stand on its
   own, without shorthand carried over from the model's tool calls or working
   notes.

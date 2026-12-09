@@ -200,7 +200,8 @@ consult it when executing a moment.
   of what it absorbed, and who settles it are carried over from the
   originals by construction, and that is what they are for; a 종료 line,
   a reopen record and a status update's body are such representations too,
-  which the cull trims but never drops whole.
+  which the cull trims but never drops whole, nor drops a fact the host's rule
+  requires them to carry.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.

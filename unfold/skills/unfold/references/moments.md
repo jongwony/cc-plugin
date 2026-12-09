@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
 Detailed execution for `decide`, `group`, the close and reopen writes and the
-status update. All read Linear as the source of truth for structure and
+status update; creating a project is SKILL.md §Filing and attaching. All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -37,8 +37,8 @@ whatever words, or a statement that it is the unit's chart (a `Chart:` line
 names the issue that carries the chart and holds none) — for the project
 and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
-chart stays on the issue that carries it — the one a `Chart:` line in the
-project description names, an issue of the project, or the unit's
+chart stays on the issue that carries it — the one the project description
+names as carrying it (a `Chart:` line, or a sentence that says so), an issue of the project, or the unit's
 project-less issue, whose chart is this unit's. Where more than one issue
 could carry this unit's chart, the session asks. That issue is the owner until the
 chart is moved to the project description, and its decision comments and
@@ -149,9 +149,9 @@ section, and it changes no direction.
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
    - a departure to another issue or document is its own `save_issue`
-     (`id`, `patch`) / `save_document` (`id`, `patch`), its body read whole
-     (`get_issue` / `get_document`) immediately before it is changed, and it
-     lands **before** the chart rewrite removes the item;
+     (`id`, `patch`) / `save_document` (`id`, `patch`; a new document with
+     `title`, `project` and `content`), its body read whole (`get_issue` /
+     `get_document`) immediately before it is changed, and it lands **before** the chart rewrite removes the item;
    - the owner's write last, as a `patch` on the sections it changes, against
      the chart read immediately before it. Nothing leaves the chart before it
      has landed somewhere.
@@ -177,7 +177,8 @@ page): this is the rule's open-issue check, and the writes below go out only
 where it finds none open (as the rule defines it). Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
-> and any step a refusal left canceled>.
+> and any step a refusal left canceled, with whatever else the host's rule
+> asks of the closing note>.
 > PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
@@ -206,8 +207,8 @@ and over which period. The prior updates (`get_status_updates` with
 latest prior update is the one with the greatest `createdAt`. The project's
 closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
-leaving out one the chart judges to serve another unit's chart in the same
-project — a candidate read whole with `get_issue` where that judgment needs it
+leaving out the issue carrying this unit's chart (§Shared) and one the chart
+judges to serve another unit's chart in the same project — a candidate read whole with `get_issue` where that judgment needs it
 — and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output

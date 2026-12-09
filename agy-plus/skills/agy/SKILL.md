@@ -17,6 +17,16 @@ Read `references/run-brief.md` before writing the prompt file: the role every pr
 2. Write the prompt to `<scratchpad>/agy_prompt_<suffix>.txt` using the Write tool — `<scratchpad>` is the session's scratchpad directory (e.g. `/private/tmp/…/scratchpad` announced in the system prompt; fall back to `/private/tmp` when none is announced).
 3. Hand the wrapper command `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` to a Bash subagent to run (Running a Task, step 4).
 
+## Image Generation Requests
+
+When the delegated task is image generation:
+
+- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt.
+- A payload whose `response` says the subagent was launched is incomplete, with or without `denied_actions`: resume the same `SESSION_ID` and ask for the result and the absolute path of each saved image.
+- The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print denies the agent the shell it would copy with. Claude copies the file to where the caller needs it.
+- Claude reads the properties the caller asked for — transparency, size — from the saved file itself; `agy`'s description of the image can contradict the file.
+- A pinned image model, a layer split, SVG output, or a 4K / 8K upscale → the Gemini API through `gemini-skills:gemini-api-cli`; this route is unverified from `agy`.
+
 ## Running a Task
 
 1. **Choose model, effort, and parallelism.**

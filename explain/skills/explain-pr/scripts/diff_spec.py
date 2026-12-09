@@ -24,11 +24,13 @@ an empty spec.
 
 Exit: 0 wrote OUT.json, replacing any earlier one (or printed --help); 1 it
 could not, stderr naming the cause and the step to revisit: a missing or
-unreadable input, or not a comparison (the compare output file); changes
+unreadable input, invalid JSON or no projections.comparison format marker
+(the compare output file); changes
 outside the drawn domain — any correspondence other than exact or none, or
 volatile variation — each named (usually the extractor's previousIds or volatile
 declarations); a write failure (the output path); 2 bad arguments. A traceback
-while deriving from a comparison Projections wrote is a defect of this script.
+while deriving from a comparison Projections wrote is a defect of this script; a
+comparison Projections did not write may end in one.
 """
 
 import argparse

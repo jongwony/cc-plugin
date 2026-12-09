@@ -50,7 +50,7 @@ Rules carried by the table:
   - Cancellation runs only in cascade order: a verification cannot be cancelled before its refused step is.
   - After a re-ask that follows a partial cancel, the verification left open (withdrawn by its cancelled blocker) has no signal; P9 can still cancel it.
   - A go-ahead no step waits on — one a newer go-ahead for the same step superseded, or one filed for a step already closed — holds the project Active, and neither S6 nor S7 flags it (S2 depends on the session's judgment that a step waits on it).
-  - choi refuses a deploy step's go-ahead before its implementation issue merges: the deploy and its verification can be cancelled (P9), but the deploy's refusal does not withdraw the implementation issue, and that implementation's merge (no production effect) still passes with no signal.
+  - choi refuses a deploy step's go-ahead before its implementation issue merges: the deploy and its verification can be cancelled (P9), and S7 flags the open refused deploy. The implementation issue is not among the deploy's gated issues: the deploy's refusal does not withdraw it, and its merge (no production effect) still passes.
 - P4's close check runs in the same pass as the close; that timing is the session's obligation, not a transition's. A check the session misses leaves the project for S6.
 - Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the last implementation issue merged was the project's last open issue and the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
 

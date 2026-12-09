@@ -13,7 +13,7 @@ The theorems prove these properties:
 - A merge or deploy that reaches production runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
 - A verification, a deploy or an implementation issue closes Canceled only through its own cancel event on choi's recorded word, and a verification closes Done only on its evidence.
 
-The cancel's guard also requires that choi refused a step the issue is gated by; runs pin that guard (`cancel_needs_refusal`, `unrelated_refusal_cannot_cancel`), but no general theorem states it.
+A cancel (P9) also requires that the issue is withdrawn, read by its kind: an implementation or deploy issue whose own step's latest go-ahead choi closed Canceled, or a deploy whose implementation was closed Canceled; a verification whose blocker was closed Canceled. `cancel_step_guard` states that guard for each cancel step, and runs pin it for each kind (`cancel_needs_refusal`, `unrelated_refusal_cannot_cancel`, `deploy_cancel_needs_refusal`, `verif_cancel_needs_canceled_blocker`). A verification's withdrawal reads its blocker's state, not a refusal that still stands: after a re-ask, a verification whose blocker was already cancelled can still be cancelled.
 
 Negative controls show that each convention the rule replaces breaks one of these properties.
 

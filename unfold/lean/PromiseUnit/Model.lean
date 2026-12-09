@@ -9,14 +9,11 @@ is true of these definitions. Linear team settings and the conventions the rule 
 `Config` parameters; judgments (servesPromise, blocksNextStep, prodEffect, allCriteriaEvidenced,
 "no project serves the issue") are inputs carried on events or on the M3 items observed
 (blocksNextStep sits on the `question` item and `fileQuestion` as `blocksNamedStep`), opaque to
-the model. An index a
-`Kind` carries (`verif b`, `deploy a`, `goAhead j`) is assumed to name an issue of the right kind,
-and a verification for an implementation that has a deploy issue names the deploy issue (M1 rules,
-I2); `attachIssue` does not check either. P6 opens a second project and is outside this single-project
-model. P4's close check runs "in the same pass" as the close: that timing is the session's
-obligation, and the model lets `closeCheck` come later or not at all — a missed check is what S6
-catches. An issue's identity is its list index; two records with equal fields are told apart only
-by index. What Linear and sessions actually do is outside it.
+the model. What the model assumes and what it leaves to the session are the M1 rules of
+`transitions.md`: the kind-index assumption and the deploy-blocker rule (`attachIssue` checks
+neither), and P4's same-pass timing (`closeCheck` may come later or not at all; S6 catches a
+missed one). P6 is outside this single-project model. An issue's identity is its list index. What
+Linear and sessions actually do is outside it.
 -/
 namespace PromiseUnit
 
@@ -116,22 +113,22 @@ def Ev.actor : Ev → Actor
   | .mergeImpl _ _ | .mergeCarryingChart | .lastChildMerged => .git
   | .choiCloses _ _ => .choi
 
-/-- P7: the go-ahead that decides step `j` — the latest one filed for it (highest list index).
-    A re-ask after a refusal is a new go-ahead issue, since issues never reopen. -/
-def latestGoAhead (l : List Issue) (j : Nat) : Option Issue :=
-  (l.filter (fun y => y.kind == .goAhead j)).getLast?
+/-- The index of the go-ahead that decides step `j` (the go-ahead gate, M1 rules): the highest
+    list index holding a `.goAhead j`. -/
+def latestGoAheadIdx (l : List Issue) (j : Nat) : Option Nat :=
+  ((List.range l.length).filter (fun k => (l[k]?).any (fun y => y.kind == .goAhead j))).getLast?
 
-/-- P7: the latest go-ahead for step `j` is closed by choi as Done (approval). An open one, or one
-    closed Canceled (refusal), does not satisfy it, whatever an earlier go-ahead for `j` says. -/
+/-- The go-ahead at `latestGoAheadIdx`. -/
+def latestGoAhead (l : List Issue) (j : Nat) : Option Issue :=
+  (latestGoAheadIdx l j).bind (l[·]?)
+
+/-- The latest go-ahead for step `j` is closed by choi as Done (P7). -/
 def goAheadDoneFor (l : List Issue) (j : Nat) : Bool :=
   match latestGoAhead l j with
   | some y => !y.isOpen && y.closedBy == some .choi && y.res == some .done
   | none => false
 
-/-- P7, the one statement of a step's go-ahead gate, for a merge (I1) and a deploy (P8) alike:
-    step `i` passes where it has no go-ahead and the event's `eff` is `.none`, or where its latest
-    go-ahead is closed Done by choi; a latest go-ahead open or Canceled blocks it whatever `eff`
-    the event carries. -/
+/-- The go-ahead gate of a step (M1 rules), for a merge (I1) and a deploy (P8) alike. -/
 abbrev stepGate (l : List Issue) (i : Nat) (eff : ProdEffect) : Prop :=
   (latestGoAhead l i = none ∧ eff = .none) ∨ goAheadDoneFor l i = true
 
@@ -151,25 +148,23 @@ def deployReady (l : List Issue) : Kind → Bool
       | none => false
   | _ => false
 
-/-- P7: step `j`'s latest go-ahead is closed Canceled — choi refused the step. -/
+/-- Step `j`'s latest go-ahead is closed Canceled by choi — choi refused the step (P7). -/
 def refused (l : List Issue) (j : Nat) : Bool :=
   match latestGoAhead l j with
-  | some y => !y.isOpen && y.res == some .canceled
+  | some y => !y.isOpen && y.closedBy == some .choi && y.res == some .canceled
   | none => false
 
-/-- The issue at index `b` is closed Canceled. -/
-def canceledAt (l : List Issue) (b : Nat) : Bool :=
+/-- The issue at index `b` is of a kind `ok` accepts and closed Canceled. -/
+def canceledAt (l : List Issue) (b : Nat) (ok : Kind → Bool) : Bool :=
   match l[b]? with
-  | some y => !y.isOpen && y.res == some .canceled
+  | some y => ok y.kind && !y.isOpen && y.res == some .canceled
   | none => false
 
-/-- P9: the issue at index `i`, of this kind, is withdrawn by a refusal — an implementation or
-    deploy step choi refused; a deploy whose implementation was cancelled; a verification whose
-    blocker was cancelled (the cancel cascades). No other kind is ever withdrawn. -/
+/-- P9's guard: the issue at index `i`, of this kind, is withdrawn. -/
 def withdrawn (l : List Issue) (i : Nat) : Kind → Bool
   | .impl => refused l i
-  | .deploy a => refused l i || canceledAt l a
-  | .verif b => canceledAt l b
+  | .deploy a => refused l i || canceledAt l a (· == .impl)
+  | .verif b => canceledAt l b (fun k => k == .impl || k.isDeploy)
   | _ => false
 
 /-- One step of the table. `none`: the event cannot occur in this state. A merge (I1) or deploy
@@ -233,7 +228,7 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
   | .lastChildMerged =>
       if c.promiseAsParentIssue = true ∧ c.parentAutoClose = true ∧ p.st = .active ∧
           p.issues.any (fun y => y.kind == .impl) = true ∧
-          p.issues.all (fun y => y.kind != .impl || !y.isOpen) = true
+          p.issues.all (fun y => y.kind != .impl || (!y.isOpen && y.res == some .done)) = true
       then some ⟨.closed, p.issues⟩ else none
 
 /-- Reachable project states, with the event history that reached them. -/
@@ -295,6 +290,45 @@ theorem idx_append {l : List Issue} {a : Issue} {P : Nat → Issue → Prop}
     | succ n =>
       rw [hk] at hj
       simp at hj
+
+/-- A closed issue keeps its index when another (open) issue is written. -/
+theorem closed_kept_by_set {l : List Issue} {i k : Nat} {x0 a y : Issue}
+    (hi : l[i]? = some x0) (ho : x0.isOpen = true) (hk : l[k]? = some y)
+    (hy : y.isOpen = false) : (l.set i a)[k]? = some y := by
+  have hne : i ≠ k := by
+    intro hik; subst hik; rw [hi] at hk; cases hk; rw [ho] at hy; cases hy
+  rw [List.getElem?_set_ne hne]; exact hk
+
+/-- An issue keeps its index when another is appended. -/
+theorem kept_by_append {l : List Issue} {k : Nat} {a y : Issue} (hk : l[k]? = some y) :
+    (l ++ [a])[k]? = some y := by
+  have hlt : k < l.length := by
+    rcases Nat.lt_or_ge k l.length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none_iff.mpr h] at hk; cases hk
+  rw [List.getElem?_append_left hlt]; exact hk
+
+theorem latestGoAheadIdx_spec {l : List Issue} {j k : Nat} (h : latestGoAheadIdx l j = some k) :
+    ∃ y, l[k]? = some y ∧ y.kind = .goAhead j := by
+  have hm := List.mem_of_getLast? h
+  rw [List.mem_filter] at hm
+  obtain ⟨_, hp⟩ := hm
+  cases hk : l[k]? with
+  | none => rw [hk] at hp; simp at hp
+  | some y => rw [hk] at hp; simp at hp; exact ⟨y, rfl, hp⟩
+
+theorem latestGoAhead_spec {l : List Issue} {j : Nat} {x : Issue}
+    (h : latestGoAhead l j = some x) :
+    ∃ k, latestGoAheadIdx l j = some k ∧ l[k]? = some x ∧ x.kind = .goAhead j := by
+  unfold latestGoAhead at h
+  cases hk : latestGoAheadIdx l j with
+  | none => rw [hk] at h; simp at h
+  | some k =>
+    rw [hk] at h
+    simp only [Option.bind_some] at h
+    obtain ⟨y, hy, hyk⟩ := latestGoAheadIdx_spec hk
+    rw [hy] at h; cases h
+    exact ⟨k, rfl, hy, hyk⟩
 
 /-! ### Invariant 1 — a closed promise held at least one issue and holds none open -/
 
@@ -378,15 +412,14 @@ theorem choi_closed_needs_choi_event (c : Config) :
     | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
     | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
 
-/-- A go-ahead `goAheadDoneFor` finds was approved by choi: some index `k` holds a record equal to
-    the latest go-ahead for step `j`, closed by choi as Done, and that index's own
-    `choiCloses k .done` event is in the history. Where two go-aheads for `j` have equal records,
-    `k` may name the earlier one; both were then approved by choi. -/
+/-- A go-ahead `goAheadDoneFor` finds was approved by choi: the latest go-ahead for step `j`, at
+    index `k = latestGoAheadIdx`, is closed by choi as Done, and its own `choiCloses k .done`
+    event is in the history. -/
 theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : Nat}
     (hr : Reach c p h) (hg : goAheadDoneFor p.issues j = true) :
-    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead j ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
-      latestGoAhead p.issues j = some x := by
+    ∃ k x, latestGoAheadIdx p.issues j = some k ∧ p.issues[k]? = some x ∧
+      x.kind = .goAhead j ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
+      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues j = some x := by
   unfold goAheadDoneFor at hg
   cases hl : latestGoAhead p.issues j with
   | none => rw [hl] at hg; cases hg
@@ -394,26 +427,21 @@ theorem go_ahead_done_traces_to_choi (c : Config) {p : Proj} {h : List Ev} {j : 
     rw [hl] at hg
     simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hg
     obtain ⟨⟨ho, hcb⟩, hres⟩ := hg
-    have hmem : y ∈ p.issues.filter (fun y => y.kind == .goAhead j) :=
-      List.mem_of_getLast? (by simpa [latestGoAhead] using hl)
-    rw [List.mem_filter] at hmem
-    obtain ⟨hy, hk⟩ := hmem
-    simp only [beq_iff_eq] at hk
-    obtain ⟨k, hyk⟩ := List.mem_iff_getElem?.mp hy
+    obtain ⟨k, hki, hyk, hk⟩ := latestGoAhead_spec hl
     obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
     rw [hres] at hr'
     cases hr'
-    exact ⟨k, y, hyk, hk, ho, hcb, hres, hk', rfl⟩
+    exact ⟨k, y, hki, hyk, hk, ho, hcb, hres, hk', rfl⟩
 
 /-- A production or unknown-effect merge requires choi's go-ahead for that implementation issue:
-    the latest one filed for it, closed as Done (approval) by its own `choiCloses` event; a latest
-    go-ahead open or closed Canceled (refusal) does not admit it. -/
+    the latest one filed for it (index `latestGoAheadIdx`), closed as Done (approval) by its own
+    `choiCloses` event (P7). -/
 theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.mergeImpl i eff) = some p')
     (he : eff ≠ .none) :
-    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
-      latestGoAhead p.issues i = some x := by
+    ∃ k x, latestGoAheadIdx p.issues i = some k ∧ p.issues[k]? = some x ∧
+      x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
+      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues i = some x := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -427,14 +455,15 @@ theorem prod_merge_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} 
   · cases hs
 
 /-- P8: a production or unknown-effect deploy requires choi's go-ahead for that deploy issue: the
-    latest one filed for it, closed as Done by its own `choiCloses` event. That the implementation
-    issue it follows is already closed is `deploy_after_impl_closed`. -/
+    latest one filed for it (index `latestGoAheadIdx`), closed as Done by its own `choiCloses`
+    event. That the implementation issue it follows is already closed is
+    `deploy_after_impl_closed`. -/
 theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev} {i : Nat}
     {eff : ProdEffect} (hr : Reach c p h) (hs : next c p (.deployStep i eff) = some p')
     (he : eff ≠ .none) :
-    ∃ k x, p.issues[k]? = some x ∧ x.kind = .goAhead i ∧ x.isOpen = false ∧
-      x.closedBy = some .choi ∧ x.res = some .done ∧ Ev.choiCloses k .done ∈ h ∧
-      latestGoAhead p.issues i = some x := by
+    ∃ k x, latestGoAheadIdx p.issues i = some k ∧ p.issues[k]? = some x ∧
+      x.kind = .goAhead i ∧ x.isOpen = false ∧ x.closedBy = some .choi ∧ x.res = some .done ∧
+      Ev.choiCloses k .done ∈ h ∧ latestGoAhead p.issues i = some x := by
   simp only [next] at hs
   split at hs
   · split at hs
@@ -447,8 +476,8 @@ theorem prod_deploy_needs_choi_go_ahead (c : Config) {p p' : Proj} {h : List Ev}
     · cases hs
   · cases hs
 
-/-- P7: a refusal binds. Where the latest go-ahead for step `i` is not closed Done by choi — open,
-    or Canceled — neither its merge nor its deploy occurs, whatever `eff` the event carries. -/
+/-- A refusal binds (the go-ahead gate, M1 rules): where the latest go-ahead for step `i` is not
+    closed Done by choi, neither its merge nor its deploy occurs, whatever `eff` it carries. -/
 theorem undone_latest_go_ahead_blocks (c : Config) (p : Proj) (i : Nat) (eff : ProdEffect)
     {y : Issue} (hl : latestGoAhead p.issues i = some y) (hg : goAheadDoneFor p.issues i = false) :
     next c p (.mergeImpl i eff) = none ∧ next c p (.deployStep i eff) = none := by
@@ -552,49 +581,178 @@ theorem deploy_closed_by_step (c : Config) :
 
 /-! ### Invariant 4 — a verification issue closes Done only on evidence -/
 
-/-- A verification closed Done was closed on its evidence (I5). Canceled is the step's
-    withdrawal (P9), not a close on evidence. -/
+/-- A closed verification closed one of two ways, each through its own event (I5, P9): Done on
+    its evidence, or Canceled as the step's withdrawal. -/
 theorem verif_closed_evidenced (c : Config) :
     ∀ {p : Proj} {h : List Ev}, Reach c p h →
-      ∀ x ∈ p.issues, x.kind.isVerif = true → x.isOpen = false → x.res = some .done →
-        x.evidenced = true := by
+      ∀ j x, p.issues[j]? = some x → x.kind.isVerif = true → x.isOpen = false →
+        (x.res = some .done ∧ x.evidenced = true ∧ Ev.closeOnEvidence j true ∈ h) ∨
+        (x.res = some .canceled ∧ Ev.cancelGated j ∈ h) := by
   intro p h hr
   induction hr with
   | init => simp [Proj.init]
   | @step p p' h e hr hs ih =>
+    have ih' : ∀ j x, p.issues[j]? = some x → x.kind.isVerif = true → x.isOpen = false →
+        (x.res = some .done ∧ x.evidenced = true ∧ Ev.closeOnEvidence j true ∈ h ++ [e]) ∨
+        (x.res = some .canceled ∧ Ev.cancelGated j ∈ h ++ [e]) := by
+      intro j x hx hv ho
+      rcases ih j x hx hv ho with ⟨a, b, hj⟩ | ⟨a, hj⟩
+      · exact Or.inl ⟨a, b, List.mem_append_left _ hj⟩
+      · exact Or.inr ⟨a, List.mem_append_left _ hj⟩
     cases e with
-    | firstIssue k t => simp only [next] at hs; step_cases; simp [Issue.new]
+    | firstIssue k t =>
+      simp only [next] at hs; step_cases
+      intro j x hj hv ho
+      cases j with
+      | zero => simp at hj; subst hj; simp [Issue.new] at ho
+      | succ n => simp at hj
     | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
       simp only [next] at hs; step_cases
-      exact forall_append ih (by simp [Issue.new])
+      exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      exact forall_set ih (by simp [g.2.1, Kind.isVerif])
+      exact idx_set ih' (by simp [g.2.1, Kind.isVerif])
     | deployStep i eff =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      refine forall_set ih ?_
+      refine idx_set ih' ?_
       intro hv
       have hd := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isDeploy]
     | closeOnEvidence i a =>
       simp only [next] at hs; step_cases
-      exact forall_set ih (by simp)
+      rename_i x _ g
+      have ha : a = true := g.2.2.2.1
+      subst ha
+      exact idx_set ih' (fun _ _ => Or.inl ⟨rfl, rfl, by simp⟩)
     | cancelGated i =>
       simp only [next] at hs; step_cases
-      exact forall_set ih (by simp)
+      exact idx_set ih' (fun _ _ => Or.inr ⟨rfl, by simp⟩)
     | choiCloses i r =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      refine forall_set ih ?_
+      refine idx_set ih' ?_
       intro hv
       have hca := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
-    | closeCheck => simp only [next] at hs; step_cases; exact ih
-    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih
-    | lastChildMerged => simp only [next] at hs; step_cases; exact ih
+    | closeCheck => simp only [next] at hs; step_cases; exact ih'
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
+    | lastChildMerged => simp only [next] at hs; step_cases; exact ih'
+
+/-! ### Invariant 5 — a gated issue closes Canceled only by tracing to choi's refusal -/
+
+/-- A refused step's latest go-ahead was closed Canceled by choi's own event. -/
+theorem refused_witness (c : Config) {p : Proj} {h : List Ev} {i : Nat} (hr : Reach c p h)
+    (hw : refused p.issues i = true) :
+    ∃ k y s, p.issues[k]? = some y ∧ y.kind = .goAhead s ∧ y.isOpen = false ∧
+      Ev.choiCloses k .canceled ∈ h := by
+  unfold refused at hw
+  cases hl : latestGoAhead p.issues i with
+  | none => rw [hl] at hw; cases hw
+  | some y =>
+    rw [hl] at hw
+    simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hw
+    obtain ⟨⟨ho, hcb⟩, hres⟩ := hw
+    obtain ⟨k, _, hyk, hk⟩ := latestGoAhead_spec hl
+    obtain ⟨_, r, hr', hk'⟩ := choi_closed_needs_choi_event c hr k y hyk hcb
+    rw [hres] at hr'
+    cases hr'
+    exact ⟨k, y, i, hyk, hk, ho, hk'⟩
+
+/-- P9: an implementation, deploy or verification issue closed Canceled traces to choi's refusal
+    — a go-ahead in the project that choi's own `choiCloses k .canceled` event closed — directly
+    or through the cascade. -/
+theorem canceled_gated_traces_to_refusal (c : Config) :
+    ∀ {p : Proj} {h : List Ev}, Reach c p h →
+      ∀ (j : Nat) (x : Issue), p.issues[j]? = some x → x.kind.isChoiAct = false →
+        x.res = some .canceled →
+        ∃ k y s, p.issues[k]? = some y ∧ y.kind = .goAhead s ∧ y.isOpen = false ∧
+          Ev.choiCloses k .canceled ∈ h := by
+  intro p h hr
+  induction hr with
+  | init => simp [Proj.init]
+  | @step p p' h e hr hs ih =>
+    have lift : ∀ (l' : List Issue),
+        (∀ (k : Nat) (y : Issue), p.issues[k]? = some y → y.isOpen = false → l'[k]? = some y) →
+        ∀ (j : Nat) (x : Issue), p.issues[j]? = some x → x.kind.isChoiAct = false →
+          x.res = some .canceled →
+          ∃ k y s, l'[k]? = some y ∧ y.kind = .goAhead s ∧ y.isOpen = false ∧
+            Ev.choiCloses k .canceled ∈ h ++ [e] := by
+      intro l' hl' j x hx hc hres
+      obtain ⟨k, y, s, hy, hys, hyo, hk⟩ := ih j x hx hc hres
+      exact ⟨k, y, s, hl' k y hy hyo, hys, hyo, List.mem_append_left _ hk⟩
+    cases e with
+    | firstIssue k t =>
+      simp only [next] at hs; step_cases
+      intro j x hj _ hres
+      cases j with
+      | zero => simp at hj; subst hj; simp [Issue.new] at hres
+      | succ n => simp at hj
+    | createEmpty => simp only [next] at hs; step_cases; simp
+    | attachIssue k s =>
+      simp only [next] at hs; step_cases
+      exact idx_append (lift _ (fun _ _ hy _ => kept_by_append hy)) (by simp [Issue.new])
+    | mergeImpl i eff =>
+      simp only [next] at hs; step_cases
+      rename_i x hx g
+      exact idx_set (lift _ (fun _ _ hy hyo => closed_kept_by_set hx g.2.2.1 hy hyo)) (by simp)
+    | deployStep i eff =>
+      simp only [next] at hs; step_cases
+      rename_i x hx g
+      exact idx_set (lift _ (fun _ _ hy hyo => closed_kept_by_set hx g.2.2.1 hy hyo)) (by simp)
+    | closeOnEvidence i a =>
+      simp only [next] at hs; step_cases
+      rename_i x hx g
+      exact idx_set (lift _ (fun _ _ hy hyo => closed_kept_by_set hx g.2.2.1 hy hyo)) (by simp)
+    | choiCloses i r =>
+      simp only [next] at hs; step_cases
+      rename_i x hx g
+      exact idx_set (lift _ (fun _ _ hy hyo => closed_kept_by_set hx g.2.2 hy hyo))
+        (by simp [g.2.1])
+    | cancelGated i =>
+      simp only [next] at hs; step_cases
+      rename_i x hx g
+      obtain ⟨_, ho, hw⟩ := g
+      refine idx_set (lift _ (fun _ _ hy hyo => closed_kept_by_set hx ho hy hyo)) ?_
+      intro _ _
+      have key : ∃ k y s, p.issues[k]? = some y ∧ y.kind = .goAhead s ∧ y.isOpen = false ∧
+          Ev.choiCloses k .canceled ∈ h := by
+        cases hk : x.kind with
+        | impl =>
+          rw [hk] at hw; simp only [withdrawn] at hw
+          exact refused_witness c hr hw
+        | deploy a =>
+          rw [hk] at hw; simp only [withdrawn, Bool.or_eq_true] at hw
+          rcases hw with hw | hw
+          · exact refused_witness c hr hw
+          · simp only [canceledAt] at hw
+            split at hw
+            · rename_i y hy
+              simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at hw
+              obtain ⟨⟨hyk, _⟩, hres⟩ := hw
+              exact ih a y hy (by simp [hyk, Kind.isChoiAct]) hres
+            · cases hw
+        | verif b =>
+          rw [hk] at hw; simp only [withdrawn, canceledAt] at hw
+          split at hw
+          · rename_i y hy
+            simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_true'] at hw
+            obtain ⟨⟨hyk, _⟩, hres⟩ := hw
+            have hc : y.kind.isChoiAct = false := by
+              rcases hyk with hyk | hyk
+              · simp [hyk, Kind.isChoiAct]
+              · cases hyk' : y.kind <;> simp_all [Kind.isChoiAct, Kind.isDeploy]
+            exact ih b y hy hc hres
+          · cases hw
+        | goAhead s => rw [hk] at hw; simp [withdrawn] at hw
+        | decision => rw [hk] at hw; simp [withdrawn] at hw
+      obtain ⟨k, y, s, hy, hys, hyo, hk⟩ := key
+      exact ⟨k, y, s, closed_kept_by_set hx ho hy hyo, hys, hyo, List.mem_append_left _ hk⟩
+    | closeCheck => simp only [next] at hs; step_cases; exact lift _ (fun _ _ hy _ => hy)
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact lift _ (fun _ _ hy _ => hy)
+    | lastChildMerged => simp only [next] at hs; step_cases; exact lift _ (fun _ _ hy _ => hy)
 
 /-! ## 2. M2 — Issue pair status
 
@@ -624,7 +782,7 @@ inductive VEv
 
 def vnext (c : Config) (s : Pair) : VEv → Option Pair
   | .blockersDone =>
-      if s.blockersDone = false then
+      if s.blockersDone = false ∧ s.v ≠ .closed then
         some { s with blockersDone := true, v := if s.v = .blocked then .unblocked else s.v }
       else none
   | .take => if s.v = .unblocked then some { s with v := .held } else none
@@ -943,10 +1101,9 @@ theorem canceled_decision_lets_project_close :
       .choiCloses 1 .canceled, .mergeImpl 0 .none, .closeCheck] ∧ p.st = .closed :=
   exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)
 
-/-- P8's ordering is a convention the transitions do not enforce: where the session runs P4's
-    `closeCheck` in the same pass, a ladder issue attached after the last implementation merge
-    finds the project already closed and reopens it (P5) — the close and reopen within one session
-    that creating ladder issues before the last merge avoids. -/
+/-- The ladder-ordering convention (M1 rules) is not enforced by a transition: where the session
+    runs P4's `closeCheck` in the same pass, a ladder issue attached after the last implementation
+    merge finds the project closed and reopens it (P5). -/
 def lateLadder : List Ev :=
   [.firstIssue .impl true, .mergeImpl 0 .none, .closeCheck, .attachIssue (.verif 0) true]
 
@@ -989,12 +1146,16 @@ theorem refused_project_cannot_close :
     run ruleConfig (refusedRun ++ [.closeCheck]) = none := by decide
 
 /-- P9: cancelling the refused implementation withdraws its verification (the cascade); once both
-    are cancelled the project closes, and S7 no longer flags it. -/
+    are cancelled S7 no longer flags the project while it is still Active, and the close check
+    then closes it. -/
 theorem cancelled_refused_project_closes :
-    ∃ p, Reach ruleConfig p (refusedRun ++ [.cancelGated 0, .cancelGated 1, .closeCheck]) ∧
-      p.st = .closed ∧ route (refusalItem p) = .silent :=
-  exists_reach_of_run ruleConfig _ (fun p => (p.st, route (refusalItem p))) (.closed, .silent)
-    (by decide) |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
+    (∃ p, Reach ruleConfig p (refusedRun ++ [.cancelGated 0, .cancelGated 1]) ∧
+      p.st = .active ∧ route (refusalItem p) = .silent) ∧
+    ∃ q, Reach ruleConfig q (refusedRun ++ [.cancelGated 0, .cancelGated 1, .closeCheck]) ∧
+      q.st = .closed :=
+  ⟨exists_reach_of_run ruleConfig _ (fun p => (p.st, route (refusalItem p))) (.active, .silent)
+      (by decide) |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩,
+   exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)⟩
 
 /-- P9 cancels only a withdrawn issue: without a refusal, the implementation cannot be cancelled. -/
 theorem cancel_needs_refusal :

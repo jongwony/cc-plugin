@@ -60,7 +60,8 @@ jobs:
       - uses: actions/checkout@v4
 
       # Installs elan and the toolchain the package's lean-toolchain pins; the
-      # build itself runs through extract.sh, which needs the contract generated first.
+      # build itself runs through extract.sh, which generates the contract first
+      # where the plugin has a SKILL.md Lean block.
       - uses: leanprover/lean-action@v1.7.1
         with:
           lake-package-directory: ${{ matrix.package }}
@@ -70,7 +71,7 @@ jobs:
           lint: 'false'
           use-github-cache: 'false'
 
-      - name: Generate the contract and build
+      - name: Build (generating the contract where the plugin has one)
         env:
           PKG: ${{ matrix.package }}
         run: bash "$PKG/extract.sh"

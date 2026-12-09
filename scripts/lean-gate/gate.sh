@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: gate.sh <unit>...   (run from a plugin's Lean package directory)
-# The Lean gate of a cc-plugin package: `lake build --wfail`, then `lake exe gate <unit>...`
+# The Lean gate of a cc-plugin package: `lake build --wfail` of the units' modules (by name,
+# not the package's default targets), then `lake exe gate <unit>...`
 # (units as Main.lean states), then each unit's modules replayed through the toolchain's
 # standalone kernel checker. Any step failing fails the gate. Needs elan (lean + lake).
 # The first build in a package clones epistemic-protocols from GitHub (the `require` in
@@ -84,7 +85,7 @@ if [ "${#stray[@]}" -gt 0 ]; then
   exit 1
 fi
 
-lake build --wfail
+lake build --wfail "${mods[@]}"
 lake exe gate "$@"
 for m in "${mods[@]}"; do
   lake env leanchecker "$m" </dev/null || { echo "gate.sh: the kernel replay rejected $m" >&2; exit 1; }

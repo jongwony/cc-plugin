@@ -15,24 +15,29 @@ its decision lines — `list_comments` with `projectId` and
 to newest. A decision line is a top-level comment (`parentId` null, no
 `quotedText`) in the `결정:` form, or an earlier one that states a decision; a
 top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
-direction; any other comment is discussion. The sections are rewritten only by
-`group` and the decision lines are where the current direction lives, the
-latest standing over the earlier. This is the one chart loaded, and every
+direction; a top-level comment opening `이동:` carries, in their original order,
+the decision lines that stood before the chart moved to the project, and the
+decision lines written after it stand over it; any other comment is
+discussion. The sections are rewritten only by `group` and the decision lines
+are where the current direction lives, the latest standing over the earlier.
+An `이동:` comment on a project whose description holds no chart yet marks a
+move cut short: the close resumes it from the description write. This is the one chart loaded, and every
 issue stays metadata-only except where a step below names an issue read. The
 restriction is on charts: a body a write is about to change is read in that
 write's own step.
 
 A project whose description holds no chart keeps it on the issue that carries
 it — the project's issue whose description holds the chart's sections, an
-empty one possibly omitted. Read that issue's description, and its decision
-lines together with any already on the project's own comments, oldest first —
-and, before `group` regroups, those on the project's other issues, where an
-earlier `decide` placed them by default; write there until the chart is moved
-to the project: `decide` as `save_comment` with `issueId`, `group` as
-`save_issue` with `id` and `patch`. A carrier that tracks no remaining work is
-not an open serving issue; its chart moves to the project when the project
-closes (§Close and reopen). Where no issue carries a chart either, the moment
-says so and asks rather than writing.
+empty one possibly omitted, and whose chart is this unit's, judged against
+the unit's intent; where more than one issue could carry it, the session asks
+rather than choosing. Read that issue's description and the decision lines
+standing for the unit — the carrier's, those on the project's other issues
+(where an earlier `decide` placed them by default) and those on the project's
+own comments — oldest first; write there until the chart is moved to the
+project: `decide` as `save_comment` with `issueId` and `body`, `group` as
+`save_issue` with `id` and `patch`. The chart moves when the project closes
+(§Close and reopen). Where no issue carries a chart either, the moment says so
+and asks rather than writing.
 
 ## decide — decision log (write, one comment)
 
@@ -59,11 +64,12 @@ basis):
    chart already records, when a mechanical fix produced it rather than a
    choice, or when it does not match the unit's intent.
 5. On confirmation, or directly where standing authorization covers the
-   write, `save_comment` with `projectId` (on a chart an issue carries, as
-   §Shared says).
+   write, `save_comment` with `projectId` and `body` (on a chart an issue
+   carries, as §Shared says).
 
 A decision that changes the dependency topology also writes the edge change
-(`save_issue` with `blockedBy` / `removeBlockedBy`) alongside its comment.
+(`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
+alongside its comment.
 
 ## group — collapse the open set into axes (write, open-set regroup)
 
@@ -137,34 +143,40 @@ Write template for one axis:
 
 ## Close and reopen — the writes
 
-When a project closes or reopens, and which session does it, is the host's
-promise-unit rule's; these are the writes it makes. Each goes out on
-confirmation, or directly where standing authorization covers it, and a line
-already standing for this close or reopen is not written again.
+When a project closes or reopens, which session does it, and which terminal
+state it takes, is the host's promise-unit rule's; these are the writes it
+makes. Each goes out on confirmation, or directly where standing
+authorization covers it. A 종료 line counts as already written only when it
+stands after the latest 재개 line, and a 재개 line only when it stands after
+the latest 종료 line.
 
 **Close.** Where the chart still lives on a carrier issue (§Shared), it moves
-first: `save_project` with `id` and `description` carrying the chart, then
-the carrier's decision lines, oldest first, each as `save_comment` with
-`projectId` naming its original date. Then the 종료 line:
+first. One `save_comment` with `projectId` and a `body` opening `이동:` carries
+every decision line standing for the unit (§Shared), in their original order,
+each with its date, and says it moves the chart and sets no new direction.
+Then `save_project` with `id` and `description` carrying the chart; the
+description holding the chart is what marks the move done. Then the 종료
+line:
 
-> 종료: <what landed — or, where every issue was canceled, why>. PR: <the PRs,
-> from each closed issue's attachments (`get_issue`)>. 남는 것: <Open
-> questions still standing that the outcome does not wait on, and follow-up
-> work with where it lives outside this project — or none>.
+> 종료: <what landed — or, where the rule's terminal state is canceled, why>.
+> PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:
+> <Open questions still standing that the outcome does not wait on, and
+> follow-up work with where it lives outside this project — or none>.
 
-`save_comment` with `projectId`, then `save_project` with `id` and
-`state: "completed"`, or `state: "canceled"` where every issue was canceled.
-After a move, the emptied carrier closes where it tracks no remaining work:
-`save_comment` with `issueId` pointing to the project, then `save_issue` with
-`id` and its completed state.
+`save_comment` with `projectId` and the 종료 `body`, then `save_project` with
+`id` and `state` set to the terminal state the rule selects (`"completed"`,
+or `"canceled"` with the reason in the 종료 line). After a move, the emptied
+carrier closes where it tracks no remaining work: `save_comment` with
+`issueId` and a `body` pointing to the project, then `save_issue` with `id`
+and its completed state.
 
 **Reopen.** The 재개 line is the lifecycle line that records the reopen the
 host's rule asks for:
 
 > 재개: <the issue> — <the part of the Proposed outcome it serves>.
 
-`save_comment` with `projectId`, then `save_project` with `id` and
-`state: "started"`. Work toward a new outcome starts a successor project
+`save_comment` with `projectId` and the 재개 `body`, then `save_project` with
+`id` and `state: "started"`. Work toward a new outcome starts a successor project
 instead, created as SKILL.md §Project resolution creates one, its Problem
 linking the predecessor's 종료 comment.
 
@@ -176,11 +188,11 @@ The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
 creation where there is none; issues closed since are read with `list_issues`
 (`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
 including `statusType`, `completedAt` and `canceledAt`, every page). Then
-`save_status_update` with `type: project`, `project`, `body` and `health` set
-to the latest prior update's `health`, read from `get_status_updates`
-immediately before the write (`get_project` does not return it); a first
-update omits `health`. Why health is carried rather than judged is the host's
-promise-unit rule.
+`save_status_update` with `type: project`, `project`, `body` and `health` as
+the host's promise-unit rule sets it: where the rule carries the prior value,
+the latest prior update's `health`, read from `get_status_updates`
+immediately before the write (`get_project` does not return it), and none on
+a first update.
 
 ## Caveats learned in the field
 
@@ -194,11 +206,8 @@ promise-unit rule.
   references the issue (identifier in the branch name, identifier in the PR
   title, or magic word in the PR description). A title identifier links the
   issue and moves it on merge just as the other two do — observed: an issue
-  named in a PR title closed on merge, while one named only after "Part of"
-  in the description stayed open. To reference another unit without closing
-  it, keep its identifier out of the PR title and name it in the description
-  with a non-closing word ("Part of", which still moves the issue on the PR's
-  events before merge) or with "Related to", which moves no state
+  named in a PR title closed on merge. Where an identifier may stand so that
+  it moves no issue is the host's promise-unit rule's Git automation clause
   (https://linear.app/docs/github#magic-words). When automation seems dead,
   check those two wires — the mapping and the reference — first; the
   never-hand-write-state rule assumes that chain is live.

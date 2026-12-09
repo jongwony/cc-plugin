@@ -10,10 +10,8 @@ description: |
   write — matched against the catalog of projects, open and closed, that one
   chart and nothing beside it. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
-  completes, and the state writes the host's promise-unit rule gives a session
-  (an act issue's answer, the project's state, a chart's move with its emptied
-  carrier's close, a dated status update). Invoked as /unfold [moment]
-  [project].
+  completes, and the state writes the host's promise-unit rule gives a
+  session. Invoked as /unfold [moment] [project].
 ---
 
 # Unfold — Writing the unit's chart in Linear
@@ -53,15 +51,10 @@ write needs first.
   post-deploy check, an alert test — is its own issue: a sibling with a
   `blockedBy` edge on the implementation issue, or where the host's
   promise-unit rule places it, not a sub-issue, since parent-to-child
-  auto-complete can close a sub-issue with its parent. An issue whose criteria would mix the two is split before it is
-  written.
-- **The issues that keep a project open exist before the step they follow or
-  gate**: the ladder steps the promise's end condition calls for (deploy,
-  verification) are issues created before the implementation issue they
-  follow merges, and every act of the user's a step waits on (a go-ahead, a
-  decision) is an issue created before that step — a production go-ahead
-  before the step that reaches production, as the host's promise-unit rule
-  keys it.
+  auto-complete can close a sub-issue with its parent. An issue whose
+  criteria would mix the two is split before it is written. Which post-merge
+  steps and acts of the user's become issues, and when, is the host's
+  promise-unit rule's.
 - **Never hand-write state**: do not set issue status, milestone completion,
   project health, or live-system facts (deploy/image existence) in Linear.
   Status flows from PR events; live facts are read from their source (CI,
@@ -75,14 +68,9 @@ write needs first.
     the evidence is on the issue, then reports, a criterion left unverified
     keeping it open;
   - the state writes the host's promise-unit rule (cc-plugin
-    `rules/promise-unit.md`) gives a session: an act issue's Done or Canceled
-    once the user's answer is recorded on it, a project's state at creation
-    and at its close and reopen, a chart's move from the issue carrying it to
-    the project with the close of that emptied carrier issue
-    (`references/moments.md` §Close and reopen), and a dated project status
-    update (`references/moments.md` §Status update) that carries the prior
-    update's health unchanged, which a later reader takes as a dated
-    briefing rather than current truth.
+    `rules/promise-unit.md`) gives a session, written as
+    `references/moments.md` §Close and reopen and §Status update say; a
+    status update is a dated briefing, not current truth.
 
 ## Invocation
 
@@ -110,11 +98,9 @@ write needs first.
   its own.
 - **When a PR merges, the chart of the project its issue belongs to is tidied
   in the same pass.** Which session closes or reopens a project, and when, is
-  the host's promise-unit rule's — a reopen only where the session's own
-  attach or close left a closed project holding an open issue; the writes are
-  `references/moments.md` §Close and reopen. Like the write-intent trigger,
-  these fire unasked only where a host binds them on an always-loaded
-  surface.
+  the host's promise-unit rule's; the writes are `references/moments.md`
+  §Close and reopen. Like the write-intent trigger, these fire unasked only
+  where a host binds them on an always-loaded surface.
 
 ## Project resolution
 
@@ -131,16 +117,20 @@ Resolve the target Linear project in this order; never hardcode project IDs:
    catalog; one match opens that chart, a closed project's included — its
    state changes only as the host's rule says. No match: the work starts a
    new project with its first issue, as a structure write, draft first —
-   `save_project` with `name`, `addTeams`, `labels` carrying the area label,
-   `description` carrying the chart and `state: "started"`, then `save_issue`
-   with `project` set to the returned project and `id` where an issue already
-   tracks the work, else `team` and a `title` drafted from the intent; a retry
-   attaches the issue to the project already created. The chart just written
+   `save_project` with `name`, `addTeams`, `labels` carrying the area label
+   the host's rule names (`list_project_labels` finds it), `description`
+   carrying the chart and `state: "started"`; a retry first looks for the
+   project already created (`list_projects` by name). The chart just written
    is the pre-write read. Never open a neighbour's chart instead.
 4. Still ambiguous: list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
    that is open is not thereby the chart this write belongs to.
+
+Once the project is resolved, by any path, the issue that tracks the work
+joins it: an existing issue outside the project with `save_issue` (`id`,
+`project`), or a new one with `save_issue` (`team`, `title` drafted from the
+intent, `project`).
 
 ## Tool loading
 
@@ -148,7 +138,7 @@ Linear's MCP tools are deferred in most sessions, and their names carry a
 server prefix (`mcp__<server>__<tool>`) that differs by host and by how the
 server was added. Before the first call, find them with a ToolSearch keyword
 search on "linear" and load only what the moment needs, among `list_projects`,
-`get_project`, `save_project`, `list_issues`, `get_issue`, `list_comments`,
+`get_project`, `save_project`, `list_project_labels`, `list_issues`, `get_issue`, `list_comments`,
 `list_documents`, `save_comment`, `save_issue`, `save_document`,
 `get_status_updates`, `save_status_update`. Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's

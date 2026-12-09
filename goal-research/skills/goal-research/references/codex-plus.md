@@ -31,8 +31,9 @@ codex-run.sh -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```
 
-A background pass has no time limit of its own; a pass that has stopped progressing is
-this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
+A background pass has no time limit in an interactive session; in an unattended run (`-p`, SDK, CI,
+cloud) the host's background limit stops it. A pass that has stopped progressing is this session's
+to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 
 ## Read

@@ -58,7 +58,7 @@ When the delegated task is image generation:
 7. **Summarize each outcome** to the user; for parallel work, surface which `SESSION_ID` maps to which model/branch. Inform the user: "Resume anytime with 'agy resume'."
 
 ### Quick Reference
-Each command below runs **inside a step 4 subagent**, which reads the raw JSON output and returns the outcome plus `SESSION_ID: <conversation_id>`.
+Each command below runs **inside a step 4 subagent**, which returns what step 4's return contract lists.
 
 Base patterns:
 - Default (`auto` mode, JSON output) — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt`

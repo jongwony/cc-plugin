@@ -10,10 +10,11 @@ name = "SkillContract"
 srcDir = ".contract"
 globs = ["SkillContract.+"]
 
-# Each contract's guarantees, stated and proved against its generated block.
+# Each contract's guarantees, stated and proved against its generated block, in
+# MorningBrief/<namespace>.lean.
 [[lean_lib]]
 name = "MorningBrief"
-roots = ["MorningBriefDaily.Theorems", "MorningBriefRefreshBrief.Theorems"]
+globs = ["MorningBrief.+"]
 
 # The Lean gate gate.sh runs after the build (scripts/lean-gate).
 [[require]]

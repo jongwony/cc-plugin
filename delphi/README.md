@@ -45,12 +45,12 @@ The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one roun
 
 Across rounds, the procedure in the SKILL.md holds the rest, and each item's latest disposition governs. An item routed to the user goes into every later hand-over, into the open points of each delta brief and into the exit, until the user settles it or a later verification refutes it. A point that the user decided goes to the advisors as a decision, not again as an open point.
 
-The guarantees are proved in `lean/Delphi/Theorems.lean`. These proofs are made against a module that is generated from the block in the SKILL.md. To check them, install elan, which reads its toolchain from `lean/lean-toolchain`:
+The guarantees are proved in `lean/Delphi/Theorems.lean`. These proofs are made against a module that is generated from the block in the SKILL.md. To check them, install elan, which reads its toolchain from `lean/lean-toolchain`. The first build clones epistemic-protocols from GitHub to fetch the audit, so it needs network:
 
 ```bash
 curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)
 source "$HOME/.elan/env"   # puts lean and lake on PATH in this shell
-delphi/lean/extract.sh   # writes lean/.contract/ from SKILL.md, then lake build --wfail
+delphi/lean/extract.sh   # writes lean/.contract/ from SKILL.md, then runs the Lean gate (scripts/lean-gate): lake build --wfail, an audit of axioms and imports, a kernel replay
 ```
 
 ## Where the name comes from

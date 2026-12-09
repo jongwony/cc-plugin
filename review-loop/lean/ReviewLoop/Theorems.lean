@@ -1,7 +1,7 @@
-import Contract.ReviewLoop
+import SkillContract.ReviewLoop
 
 /-! The guarantees the /review-loop contract makes, each stated and proved here against
-    `Contract.ReviewLoop`, which extract.sh generates from the SKILL.md Lean block. None of them
+    `SkillContract.ReviewLoop`, which extract.sh generates from the SKILL.md Lean block. None of them
     claims that the loop as a whole terminates. -/
 
 namespace ReviewLoop
@@ -188,7 +188,7 @@ theorem exited_agrees {s t : Session} {k : Stage} {e : Clearance} (h : Move s k 
   · rw [hd, withheld_exit hf]
 
 /-- A finite run of moves. -/
-inductive Run : Session → Stage → Session → Stage → Prop
+private inductive Run : Session → Stage → Session → Stage → Prop
   | refl (s : Session) (k : Stage) : Run s k s k
   | step {s t u : Session} {k l m : Stage} : Move s k t l → Run t l u m → Run s k u m
 
@@ -245,14 +245,14 @@ theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
 
 /-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a recorded
     delegated answer. -/
-def Store.Keeps (st st' : Store) : Prop :=
+private def Store.Keeps (st st' : Store) : Prop :=
   ∀ k c, st.chains k = some c → ∃ c', st'.chains k = some c' ∧
     c.links ≤ c'.links ∧ (c.answered = true → c'.answered = true)
 
-theorem Store.Keeps.refl (st : Store) : st.Keeps st :=
+private theorem Store.Keeps.refl (st : Store) : st.Keeps st :=
   fun _ c h => ⟨c, h, Nat.le_refl _, id⟩
 
-theorem Store.Keeps.trans {a b c : Store} (h₁ : a.Keeps b) (h₂ : b.Keeps c) : a.Keeps c := by
+private theorem Store.Keeps.trans {a b c : Store} (h₁ : a.Keeps b) (h₂ : b.Keeps c) : a.Keeps c := by
   intro k x hx
   obtain ⟨y, hy, hl, hr⟩ := h₁ k x hx
   obtain ⟨z, hz, hl', hr'⟩ := h₂ k y hy
@@ -270,7 +270,7 @@ private theorem keeps_set {st : Store} {k : String} {c c' : Chain} (hk : st.chai
   · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
 
 /-- One write keeps everything the store held. -/
-theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
+theorem store_keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
   cases e with
   | link k =>
     simp only [Store.step]
@@ -291,15 +291,15 @@ theorem Store.keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
     · exact Store.Keeps.refl _
 
 /-- Across any sequence of writes, no chain loses a link or takes back its delegated answer. -/
-theorem Store.keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
+theorem store_keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
   induction es generalizing st with
   | nil => exact Store.Keeps.refl _
-  | cons e es ih => exact (Store.keeps_step st e).trans (ih (st.step e))
+  | cons e es ih => exact (store_keeps_step st e).trans (ih (st.step e))
 
 /-- What any prefix of the recorded writes holds, the whole state file keeps. -/
 theorem store_keeps_prefix {s : Session} {pre es : List Event} (h : written s = pre ++ es) :
     (pre.foldl Store.step Store.empty).Keeps (store s) := by
-  have hk := Store.keeps_run (pre.foldl Store.step Store.empty) es
+  have hk := store_keeps_run (pre.foldl Store.step Store.empty) es
   simpa [store, h, List.foldl_append] using hk
 
 /-! `ReadyToExit`, which licenses the fit pass, reads no judgment of that pass. The build fails if

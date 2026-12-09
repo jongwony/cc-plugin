@@ -37,12 +37,12 @@ Issue kinds: implementation · verification (post-merge, blockedBy an implementa
 | P8 | Active | deploy | session | the deploy issue is open, its implementation issue is closed Done, every completion criterion of the deploy is verified with its evidence on the issue (allCriteriaEvidenced), and the step's go-ahead gate passes (M1 rules) | Active; the deploy issue closes Done |
 | P9 | Active | cancelGated | session, on choi's recorded word | choi's recorded word to cancel exists, and the issue is open and withdrawn: an implementation or deploy step whose latest go-ahead is closed Canceled; a deploy whose implementation issue is closed Canceled; a verification whose blocker (an implementation or deploy issue) is closed Canceled | Active; the issue closes Canceled |
 | P10 | Active | markDuplicate | session | an open go-ahead or decision issue, and the original it names: another issue of the same kind (a go-ahead for the same step) not closed as a duplicate | Active; the issue closes as a duplicate |
-| P11 | Active | cancelStep | session | an open implementation or deploy issue whose work is dropped (dropped), and that waits on no word of choi's: not withdrawn (P9's guard), and no deploy whose implementation's go-ahead is closed Canceled | Active; the issue closes Canceled |
+| P11 | Active | cancelStep | session | an open implementation or deploy issue whose work is dropped (dropped), never asked of choi — no go-ahead ever filed for the step, nor, for a deploy, for the implementation it follows, whatever the go-ahead's status, a duplicate included — and not withdrawn (P9's guard: a deploy whose implementation closed Canceled) | Active; the issue closes Canceled |
 
 Rules carried by the table:
 - Acts of choi (a production or unknown-effect go-ahead, a decision a step waits on) are issues, never sub-issues, so they hold the project open; a decision issue another decider holds holds it open the same way. A chart question the session may not settle that a named step, the close included, waits on is filed as a decision issue naming its decider, whoever it is (`fileQuestion`); S2 pushes only choi's. One the session may settle is settled by a decision comment before the close, outside the model; the model gives it S3's item, whose owesNow the morning brief judges.
 - A step that is an issue takes a `blockedBy` edge on a decision it waits on. Not modelled: a decision carries no step index, so only a go-ahead gates a step in the model.
-- The session that records the decider's answer on an act issue closes it (P7). Whose word drops a step's work (P11) is outside the rule.
+- The session that records the decider's answer on an act issue closes it (P7). A step once asked of choi (a go-ahead filed for it or for the step it follows) closes only through his answer (P7) or his word (P9); whose word drops any other step's work (P11) is outside the rule.
 - The go-ahead gate of a step (P7 rule, merge or deploy alike): the go-ahead keys on the step that reaches production — the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys.
   - The latest go-ahead filed for the step, leaving out any closed as a duplicate (P10), decides it: open or Canceled blocks the step whatever prodEffect and contract it carries; Done admits it.
   - Where `consent-tiers.md` calls for a new ask after a Done go-ahead, the session files a new go-ahead issue (attachIssue), which then decides the step. Filing it is the session's obligation, not a transition.
@@ -72,7 +72,7 @@ Rules carried by the table:
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed Done |
-| I6 | impl | Open | cancelStep (P11) | session | its work is dropped and it is not withdrawn | Canceled |
+| I6 | impl | Open | cancelStep (P11) | session | its work is dropped and no go-ahead was ever filed for it (P11) | Canceled |
 | I7 | verif | Blocked | blockerCanceled | session (via P9 or P11) | the blocker the verification names is closed Canceled | Withdrawn (stays open) |
 | I8 | verif | Withdrawn | cancelOnWord (P9) | session, on choi's recorded word | choi's recorded word to cancel exists | Canceled |
 

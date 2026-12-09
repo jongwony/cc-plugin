@@ -208,12 +208,17 @@ def withdrawn (l : List Issue) (i : Nat) : Kind → Bool
   | .verif b => canceledAt l b (fun k => k == .impl || k.isDeploy)
   | _ => false
 
-/-- P11's guard: the step at index `i` waits on choi's word — it is withdrawn (P9), or it is a
-    deploy whose implementation's step is refused though that implementation is still open. A
-    refused or Canceled step holds the issues it gated from the refusal itself (M1 rules). -/
-def heldForWord (l : List Issue) (i : Nat) : Kind → Bool
-  | .deploy a => withdrawn l i (.deploy a) || refused l a
-  | k => withdrawn l i k
+/-- A go-ahead was ever filed for step `j`: any go-ahead issue naming it, whatever its status, a
+    duplicate included. -/
+def goAheadFiled (l : List Issue) (j : Nat) : Bool :=
+  l.any (fun y => y.kind == .goAhead j)
+
+/-- P11's guard (D1): the step at index `i` was asked of choi — a go-ahead was ever filed for it
+    or, for a deploy, for the implementation it follows. A step once asked of choi closes only
+    through his answer (P7) or his word (P9). -/
+def askedOfChoi (l : List Issue) (i : Nat) : Kind → Bool
+  | .deploy a => goAheadFiled l i || goAheadFiled l a
+  | _ => goAheadFiled l i
 
 /-- N2: under a parent issue as the promise with Parent auto-close on, the merge that leaves every
     implementation child closed Done also closes the promise. -/
@@ -299,7 +304,8 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
       match p.issues[i]? with
       | some x =>
           if p.st = .active ∧ (x.kind = .impl ∨ x.kind.isDeploy = true) ∧ x.isOpen = true ∧
-              heldForWord p.issues i x.kind = false ∧ d = true
+              askedOfChoi p.issues i x.kind = false ∧ withdrawn p.issues i x.kind = false ∧
+              d = true
           then some ⟨.active, p.issues.set i
                  { x with isOpen := false, closedBy := some .session, res := some .canceled }⟩
           else none
@@ -716,19 +722,20 @@ theorem cancel_step_guard (c : Config) {p p' : Proj} {i : Nat} {w : Bool}
     · cases hs
   · cases hs
 
-/-- P11's guard: a step closes Canceled outside the gate only where its work is judged dropped,
-    and only an open implementation or deploy issue that waits on no word of choi's
-    (`heldForWord`): not withdrawn (P9), and no deploy whose implementation's step is refused. -/
+/-- P11's guard (D1): a step closes Canceled outside the gate only where its work is judged
+    dropped, and only an open implementation or deploy issue never asked of choi
+    (`askedOfChoi`) and not withdrawn (P9: a deploy whose implementation closed Canceled). -/
 theorem dropped_step_guard (c : Config) {p p' : Proj} {i : Nat} {d : Bool}
     (hs : next c p (.cancelStep i d) = some p') :
     d = true ∧ ∃ x, p.issues[i]? = some x ∧ x.isOpen = true ∧
-      (x.kind = .impl ∨ x.kind.isDeploy = true) ∧ heldForWord p.issues i x.kind = false := by
+      (x.kind = .impl ∨ x.kind.isDeploy = true) ∧ askedOfChoi p.issues i x.kind = false ∧
+      withdrawn p.issues i x.kind = false := by
   simp only [next] at hs
   split at hs
   · rename_i x hx
     split at hs
     · rename_i g
-      exact ⟨g.2.2.2.2, x, hx, g.2.2.1, g.2.1, g.2.2.2.1⟩
+      exact ⟨g.2.2.2.2.2, x, hx, g.2.2.1, g.2.1, g.2.2.2.1, g.2.2.2.2.1⟩
     · cases hs
   · cases hs
 
@@ -788,7 +795,7 @@ theorem deploy_closed_by_own_event (c : Config) :
     | cancelStep i d =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      have hd : d = true := g.2.2.2.2
+      have hd : d = true := g.2.2.2.2.2
       subst hd
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, Or.inr (by simp)⟩⟩)
     | closeOnEvidence i a =>
@@ -877,7 +884,7 @@ theorem impl_closed_by (c : Config) :
     | cancelStep i d =>
       simp only [next] at hs; step_cases
       rename_i x _ g
-      have hd : d = true := g.2.2.2.2
+      have hd : d = true := g.2.2.2.2.2
       subst hd
       exact idx_set ih' (fun _ _ => Or.inr ⟨rfl, rfl, Or.inr (by simp)⟩)
     | closeOnEvidence i a =>
@@ -1594,7 +1601,7 @@ theorem cancel_needs_refusal :
 
 /-- P9 on the refused implementation of `refusedRun`: without choi's recorded word it cannot be
     cancelled. P9's guard is `cancel_step_guard`; a drop (P11) cannot reach it either
-    (`withdrawn_step_not_dropped`). -/
+    (`asked_or_withdrawn_step_not_dropped`). -/
 theorem cancel_needs_choi_word :
     run ruleConfig (refusedRun ++ [.cancelGated 0 false]) = none := by decide
 
@@ -1653,15 +1660,19 @@ theorem dropped_step_gated_cancel_on_word :
 theorem drop_needs_dropped :
     run ruleConfig [.firstIssue .impl true, .cancelStep 0 false] = none := by decide
 
-/-- P11 does not reach an issue that waits on choi's word (`heldForWord`): neither the refused
+/-- P11 (D1) does not reach a step asked of choi or withdrawn: neither the refused
     implementation of `refusedRun`, nor the deploy `droppedImpl`'s dropped implementation
-    withdrew, nor a deploy whose implementation's go-ahead choi refused while that
-    implementation is still open. -/
-theorem withdrawn_step_not_dropped :
+    withdrew, nor a deploy whose implementation's go-ahead choi refused, nor an implementation
+    whose go-ahead is pending, nor a refused implementation re-asked. -/
+theorem asked_or_withdrawn_step_not_dropped :
     run ruleConfig (refusedRun ++ [.cancelStep 0 true]) = none ∧
       run ruleConfig (droppedImpl ++ [.cancelStep 1 true]) = none ∧
       run ruleConfig [.firstIssue .impl true, .attachIssue (.deploy 0) true,
-        .attachIssue (.goAhead 0) true, .recordAnswer 2 .canceled, .cancelStep 1 true] = none := by
+        .attachIssue (.goAhead 0) true, .recordAnswer 2 .canceled, .cancelStep 1 true] = none ∧
+      run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+        .cancelStep 0 true] = none ∧
+      run ruleConfig (refusedRun ++ [.attachIssue (.goAhead 0) true, .cancelStep 0 true])
+        = none := by
   decide
 
 /-- M2 under the rule (I2–I5): from `Pair.init`, the named blocker is observed Done, a session

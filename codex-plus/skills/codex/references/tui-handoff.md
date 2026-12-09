@@ -10,14 +10,15 @@ can see, for that one step; every other step stays in `codex exec`.
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
 - **Open the session in a visible terminal**, from the session's directory, with the
   gated call as the only work of the turn:
-  `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> -c 'approvals_reviewer="user"' '<prompt that repeats only the gated call>'`.
+  `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
   Pass the session's model and sandbox again.
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
 - **The user approves the request in that terminal**, and the gated call runs in the
-  TUI turn.
+  TUI turn. `Allow` approves that call only; `Always allow` keeps the approval for later
+  calls.
 - **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
@@ -25,8 +26,7 @@ can see, for that one step; every other step stays in `codex exec`.
   `thread <SESSION_ID> already has an active writer`.
 - **Once the gated call has succeeded in the TUI turn, continue headless with the work
   after it**: resume the session with
-  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. An approval given for always
-  holds there and in a new `codex exec` session: the same call succeeds in both.
-- **The session keeps `user` as its approval reviewer.** `codex exec` on it prints
-  ``WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.``;
-  a new `codex exec` session prints no such warning.
+  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. The session keeps the
+  reviewer the codex config names, so the resumed run's escalation requests go to it
+  as before. After `Always allow` the same call succeeds there and in a new
+  `codex exec` session; after `Allow` it returns `not approved` again.

@@ -90,7 +90,8 @@ basis):
 
 A decision that changes the dependency topology also writes the edge change
 (`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
-alongside its comment.
+alongside its comment, the existing edges read immediately before it
+(`get_issue` with `id` and `includeRelations: true`).
 
 ## group — collapse the open set into axes (write, open-set regroup)
 

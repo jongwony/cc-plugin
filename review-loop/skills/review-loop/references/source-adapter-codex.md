@@ -1,8 +1,8 @@
 # Codex CLI Adapter
 
 Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
-through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`, following that
-skill's delegation rules (`codex-run.sh -h` lists its options). The model and effort the
+through the codex-plus plugin's wrapper, `codex-run.sh` (`codex-run.sh -h` lists its options),
+run as Execution and collection below says. The model and effort the
 invocation does not designate come from `delegate-model.md` where the driving session's rules
 carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
 model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,

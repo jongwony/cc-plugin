@@ -3,8 +3,8 @@
 One realization of the handoff on codex. It is platform realization, not contract: the contract
 stays in `SKILL.md`. The run goes through the codex-plus plugin — its `codex` skill's wrapper,
 `codex-run.sh`, launches and resumes the session, and the session's own rollout file is the tool
-record. Follow that skill's delegation rules for running the wrapper; the options below are the
-wrapper's, checked against `codex-run.sh -h`.
+record. This session runs the wrapper itself, as Launch and Continue below say; the options are
+the wrapper's, checked against `codex-run.sh -h`.
 
 ## Launch
 

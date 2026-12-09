@@ -85,13 +85,14 @@ for pkg in "${packages[@]+"${packages[@]}"}"; do
     out+=("$pkg")
     continue
   fi
-  for skill in $( { skills "$base" "$plugin"; skills "$head" "$plugin"; } | sort -u); do
+  while IFS= read -r skill; do
+    [ -n "$skill" ] || continue
     if ! exists "$base" "$skill" || ! exists "$head" "$skill" \
        || [ "$(block "$base" "$skill")" != "$(block "$head" "$skill")" ]; then
       out+=("$pkg")
       break
     fi
-  done
+  done < <( { skills "$base" "$plugin"; skills "$head" "$plugin"; } | sort -u)
 done
 
 printf '['

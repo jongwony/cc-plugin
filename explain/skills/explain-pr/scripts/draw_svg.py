@@ -4,23 +4,24 @@
 Usage: draw_svg.py COMPARISON.json OUT.svg [--lang ko|en] [--title TEXT]
 
 COMPARISON.json is what `projections compare <base>...<head> -p <id> --json
---output FILE` writes. Each change is drawn from its own record: its `before`
-and `after` IDs, status and correspondence. Drawn: every changed entity, every
-endpoint of a changed relationship (as context), and the unchanged
-relationships among them; every other unchanged item is hidden and counted.
-An `unchanged` change with `exact` correspondence is expected variation and is
-not drawn; an identity-only change (`declared`, `split`, `merge`) is drawn as
-modified, with its IDs as before -> after.
+--output FILE` writes, from an extractor that emits no `previousIds` and no
+volatile declarations: only exact-ID changes are drawn (added, removed,
+modified), so a rename is a removal plus an addition. Drawn: every changed
+entity, every endpoint of a changed relationship (as context), and the
+unchanged relationships among them; every other unchanged item is hidden and
+counted.
 
 Marks: added = green solid, removed = red dashed, modified = amber with each
-changed field (id, kind, label, data.<key>) as before -> after, context = grey. A
+changed field (kind, label, data.<key>) as before -> after, context = grey. A
 modified relationship whose ends moved also draws its before edge dashed red,
 and its changed fields go on its label. A label written as `name : meaning`
 draws the name in monospace (extracted) and the meaning in lighter italic text
 (the explainer's reading).
 
-Exit: 0 wrote OUT.svg (or printed --help); 1 the input could not be drawn
-(not a comparison, or no changes in it); 2 refused before reading (bad
+Exit: 0 wrote OUT.svg (or printed --help); 1 the input could not be drawn or
+OUT.svg could not be written (not a comparison; no changes in it; or changes
+outside the drawn domain — a declared, split or merge correspondence, or
+volatile variation — each named on stderr); 2 refused before reading (bad
 arguments, missing input, OUT.svg already exists or its directory does not).
 """
 
@@ -38,6 +39,7 @@ GAP_X = 48
 GAP_Y = 84
 MARGIN = 32
 LOOP = 44          # how far a self-loop reaches right of its box
+LOOP_STEP = 22     # how much farther each further self-loop on one box reaches
 LANE = 14          # spacing between back-edge lanes
 
 COLORS = {
@@ -48,7 +50,7 @@ COLORS = {
 }
 TEXT = {
     "ko": {"added": "추가", "removed": "삭제", "modified": "변경", "context": "맥락 (변경 없음)",
-           "mono": "고정폭: 코드에서 추출한 이름", "light": "흐린 기울임: Claude의 해석",
+           "mono": "고정폭: 코드에서 추출한 이름", "light": "흐린 기울임: 설명자의 해석",
            "hidden": "변경 없는 항목 {n}개 숨김",
            "undrawn": "끝점을 그릴 수 없는 변경 관계 {n}개"},
     "en": {"added": "added", "removed": "removed", "modified": "modified", "context": "context (unchanged)",
@@ -151,89 +153,75 @@ def main():
         print(f"not a projections comparison: {e}", file=sys.stderr)
         return 1
 
-    # Each change becomes drawn items paired from its own before/after lists.
-    ent_items, rel_items = [], []      # (key, state, before ids, after ids)
+    # Only exact-ID changes are drawn. A change that pairs different IDs, or that
+    # carries volatile variation, comes from `previousIds` or volatile
+    # declarations the extractor is not to emit: name each and refuse.
+    ent_items, rel_items = [], []      # (id, state)
     covered = {"entities": set(), "relationships": set()}
+    refused = []
     for ch in changes:
         coll = ch.get("collection")
         if coll not in covered:
             continue
-        status = ch.get("status")
-        bids = list(ch.get("before") or [])
-        aids = list(ch.get("after") or [])
-        if not bids and not aids:
-            (aids if status != "removed" else bids).append(ch["id"])
-        if status == "unchanged" and ch.get("correspondence", "exact") == "exact":
-            continue                    # expected variation within tolerance
-        items = ent_items if coll == "entities" else rel_items
-        if status == "added":
-            items += [(i, "added", [], [i]) for i in aids]
-        elif status == "removed":
-            items += [(i, "removed", [i], []) for i in bids]
-        elif aids:                      # modified, or identity-only (declared, split, merge)
-            items += [(i, "modified", bids, [i]) for i in aids]
-        else:
+        status, corr = ch.get("status"), ch.get("correspondence")
+        if corr in ("declared", "split", "merge") or ch.get("varied"):
+            pair = f"{', '.join(ch.get('before') or [])} -> {', '.join(ch.get('after') or [])}"
+            refused.append(f"{coll} {ch.get('id')}: {corr if corr in ('declared', 'split', 'merge') else 'volatile variation'} ({pair})")
             continue
-        covered[coll].update(bids)
-        covered[coll].update(aids)
+        if status not in ("added", "removed", "modified"):
+            continue
+        (ent_items if coll == "entities" else rel_items).append((ch["id"], status))
+        covered[coll].add(ch["id"])
+    if refused:
+        print("changes outside the drawn domain (the extractor is to emit no previousIds and no "
+              "volatile declarations):\n  " + "\n  ".join(refused), file=sys.stderr)
+        return 1
 
-    # Entity nodes. A before ID paired into exactly one drawn node resolves to it;
-    # one split into several parts has no single successor and resolves to none.
-    nodes, boxes, succ_of = {}, {}, {}
-    for key, st, bids, aids in ent_items:
-        if (EA if st != "removed" else EB).get(key) is None:
-            continue
-        nodes[key] = st
-        boxes[key] = (st, bids, aids)
-        if st == "modified":
-            for b in bids:
-                succ_of.setdefault(b, set()).add(key)
-    alias = {b: (next(iter(s)) if len(s) == 1 else None) for b, s in succ_of.items()}
+    nodes = {}
+    for key, st in ent_items:
+        if (EA if st != "removed" else EB).get(key) is not None:
+            nodes[key] = st
 
     def ent(i):
         return EA.get(i) or EB.get(i)
 
-    def res(i):
-        return alias.get(i, i)
-
-    # Edges, keyed by an edge ID: from, to, kind, state, label lines.
+    # Edges: from, to, kind, state, label lines. A rewired relationship's before
+    # edge is keyed by a tuple, which no extracted (string) ID can equal.
     edges = {}
-    undrawn = 0
+    undrawn = set()
 
-    def edge_lines(kind, diffs):
-        lines = [kind] if kind and all(k != "kind" for k, _, _ in diffs) else []
+    def head_lines(r, st, kind_changed=False):
+        """The pill's opening lines: kind and the label's name, then its meaning in italic."""
+        name, _, meaning = (r.get("label") or "").partition(" : ")
+        first = " · ".join(s for s in ((r.get("kind", "") if not kind_changed else ""), name) if s)
+        lines = [first] if first else []
+        if meaning and st != "context":
+            lines += [(ln, "meaning") for ln in wrap(meaning, 260)]
+        return lines
+
+    def edge_lines(r, st, diffs):
+        lines = head_lines(r, st, any(k == "kind" for k, _, _ in diffs))
         for k, old, new in diffs:
             lines += wrap(f"{k}: {'—' if old is None else fmt(old)} → {'—' if new is None else fmt(new)}", 260)
         return lines or [""]
 
-    for key, st, bids, aids in rel_items:
+    for key, st in rel_items:
         r = (RA if st != "removed" else RB).get(key)
         if r is None:
-            undrawn += 1
+            undrawn.add(key)
             continue
-        if st == "modified":
-            rb = RB.get(bids[0]) if len(bids) == 1 else None
-            diffs = []
-            if bids != [key]:
-                diffs.append(("id", ", ".join(bids), key))
-            if rb is not None:
-                diffs += [(k, rb[k], r[k]) for k in ("from", "to") if rb[k] != r[k]]
-                diffs += field_diff(rb, r)
-            ends = (r["from"], r["to"])
-            # The before edge is drawn once per before ID, however many parts it split into.
-            if rb is not None and (res(rb["from"]), res(rb["to"])) != ends and f"{bids[0]}~before" not in edges:
-                edges[f"{bids[0]}~before"] = {"from": res(rb["from"]), "to": res(rb["to"]),
-                                              "kind": rb.get("kind", ""), "state": "removed",
-                                              "lines": [rb.get("kind", "")]}
-            edges[key] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""), "state": st,
-                          "lines": edge_lines(r.get("kind", ""), diffs)}
-        else:
-            f, to = (r["from"], r["to"]) if st == "added" else (res(r["from"]), res(r["to"]))
-            edges[key] = {"from": f, "to": to, "kind": r.get("kind", ""), "state": st,
-                          "lines": [r.get("kind", "")]}
+        diffs = []
+        if st == "modified" and key in RB:
+            rb = RB[key]
+            diffs = [(k, rb[k], r[k]) for k in ("from", "to") if rb[k] != r[k]] + field_diff(rb, r)
+            if (rb["from"], rb["to"]) != (r["from"], r["to"]):
+                edges[("before", key)] = {"from": rb["from"], "to": rb["to"], "kind": rb.get("kind", ""),
+                                          "state": "removed", "lines": head_lines(rb, "removed") or [""]}
+        edges[key] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""), "state": st,
+                      "lines": edge_lines(r, st, diffs)}
     for i, e in list(edges.items()):
         if not all(end in nodes or ent(end) for end in (e["from"], e["to"])):
-            undrawn += 1
+            undrawn.add(i if isinstance(i, str) else i[1])
             del edges[i]
             continue
         for end in (e["from"], e["to"]):
@@ -241,10 +229,10 @@ def main():
     for i, r in RA.items():
         if i not in covered["relationships"] and r["from"] in nodes and r["to"] in nodes:
             edges[i] = {"from": r["from"], "to": r["to"], "kind": r.get("kind", ""),
-                        "state": "context", "lines": [r.get("kind", "")]}
+                        "state": "context", "lines": head_lines(r, "context") or [""]}
     if not nodes:
-        print("no changed items to draw: the comparison is empty (check the revision range) "
-              "or names no item its extractions hold", file=sys.stderr)
+        print("no changed items to draw: the comparison is empty (the revision range, or a structure "
+              "the change leaves as it was) or names no item its extractions hold", file=sys.stderr)
         return 1
     shown_e = covered["entities"] | set(nodes)
     shown_r = covered["relationships"] | {i for i, e in edges.items() if e["state"] == "context"}
@@ -259,19 +247,7 @@ def main():
         rows += [("name", ln) for ln in wrap(name, W - 2 * PAD, mono=True)]
         rows += [("meaning", ln) for ln in wrap(meaning, W - 2 * PAD)] if meaning else []
         if st == "modified":
-            _, bids, _ = boxes[u]
-            diffs = []
-            if bids != [u]:
-                diffs.append(("id", ", ".join(bids), u))
-            if len(bids) == 1 and bids[0] in EB:
-                diffs += field_diff(EB[bids[0]], e)
-            elif len(bids) > 1:                 # merge: each before value, by its ID
-                per = {b: {k: o for k, o, _ in field_diff(EB[b], e)} for b in bids if b in EB}
-                keys = sorted({k for d in per.values() for k in d},
-                              key=lambda k: (k not in OWN, k != "kind", k))
-                for k in keys:
-                    olds = [f"{b}: {fmt(d[k])}" for b, d in per.items() if k in d and d[k] is not None]
-                    diffs.append((k, " | ".join(olds) or None, field_value(e, k)))
+            diffs = field_diff(EB[u], e) if u in EB else []
             for k, old, new in diffs:
                 rows.append(("key", k))
                 if old is not None:
@@ -282,8 +258,11 @@ def main():
         rows.append(("badge", t[st]))
         rows_of[u] = (rows, PAD + len(rows) * LINE + PAD // 2)
 
+    def text_of(line):
+        return line[0] if isinstance(line, tuple) else line
+
     def label_w(lines):
-        return max(tw(s) for s in lines) + 10
+        return max(tw(text_of(s)) for s in lines) + 10
 
     # Layers: longest path over the drawn edges, cycles broken by DFS order.
     loops = [i for i, e in edges.items() if e["from"] == e["to"]]
@@ -314,11 +293,16 @@ def main():
 
     # A forward edge spanning several layers runs through one dummy slot per
     # layer it crosses, so it is routed between boxes instead of through them.
-    # A self-loop widens its box's slot to the right.
+    # Self-loops on one box nest, each reaching farther right than the one before,
+    # and widen the box's slot to hold them and their labels. Dummy slots are
+    # keyed by tuples, which no extracted (string) ID can equal.
     width_of = {u: W for u in nodes}
-    for i in loops:
-        u = edges[i]["from"]
-        width_of[u] = max(width_of[u], W + LOOP + 6 + label_w(edges[i]["lines"]))
+    loops_at = {}
+    for i in sorted(loops, key=lambda i: (edges[i]["state"] == "context", str(i))):
+        loops_at.setdefault(edges[i]["from"], []).append(i)
+    for u, ls in loops_at.items():
+        reach = LOOP + LOOP_STEP * (len(ls) - 1)
+        width_of[u] = W + reach + 6 + max(label_w(edges[i]["lines"]) for i in ls)
     chain, backs = {}, []
     for i in elist:
         u, v = edges[i]["from"], edges[i]["to"]
@@ -327,7 +311,7 @@ def main():
             continue
         c = [u]
         for k in range(layer[u] + 1, layer[v]):
-            d = f"~{i}~{k}"
+            d = ("slot", i, k)
             layer[d] = k
             width_of[d] = 18
             c.append(d)
@@ -339,7 +323,7 @@ def main():
             succ[p].append(q)
             pred[q].append(p)
     layers = {}
-    for u in sorted(layer):
+    for u in sorted(layer, key=str):
         layers.setdefault(layer[u], []).append(u)
 
     def bary(us, nbrs, pos):
@@ -361,12 +345,20 @@ def main():
     # their target's layer through the gap above it. Each gap holds its own runs,
     # numbered within that gap, and grows to fit them; gap k lies under layer k.
     below, above = {}, {}
-    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], i)):
+    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], str(i))):
         below.setdefault(layer[edges[i]["from"]], []).append(i)
         above.setdefault(layer[edges[i]["to"]] - 1, []).append(i)
 
+    # A forward edge's label sits in the gap above its target's layer; the gap is
+    # tall enough to stack every such label, so parallel edges keep theirs apart.
+    stack = {}
+    for i, c in chain.items():
+        g = layer[c[-1]] - 1
+        stack[g] = stack.get(g, 0) + 20 + 18 * (len(edges[i]["lines"]) - 1)
+
     def gap_h(k):
-        return max(GAP_Y, 2 * 12 + LANE * (len(below.get(k, [])) + len(above.get(k, []))) + 36)
+        return max(GAP_Y, 2 * 12 + LANE * (len(below.get(k, [])) + len(above.get(k, []))) + 36,
+                   stack.get(k, 0) + 28)
 
     # Legend: the title, then the four marks, then the reading key on its own line.
     title = a.title or doc["after"].get("projection", {}).get("title", "")
@@ -394,7 +386,7 @@ def main():
     # Lanes stand right of every slot in the layers their edge spans, inner spans
     # first, each far enough from the next to hold its own label between them.
     lane, edge_x = {}, 0.0
-    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], i)):
+    for i in sorted(backs, key=lambda i: (layer[edges[i]["from"]] - layer[edges[i]["to"]], str(i))):
         u, v = edges[i]["from"], edges[i]["to"]
         span = [q for q in layer if layer[v] <= layer[q] <= layer[u]]
         lane[i] = max(max(xy[q][0] + width_of[q] for q in span) + 20, edge_x)
@@ -441,24 +433,29 @@ def main():
         ins.setdefault(edges[i]["to"], []).append(((1, -lane[i]), i))
     port_out, port_in = {}, {}
     for u, lst in outs.items():
-        for n, (_, i) in enumerate(sorted(lst)):
+        for n, (_, i) in enumerate(sorted(lst, key=lambda p: (p[0], str(p[1])))):
             port_out[i] = xy[u][0] + W * (n + 1) / (len(lst) + 1)
     for u, lst in ins.items():
-        for n, (_, i) in enumerate(sorted(lst)):
+        for n, (_, i) in enumerate(sorted(lst, key=lambda p: (p[0], str(p[1])))):
             port_in[i] = xy[u][0] + W * (n + 1) / (len(lst) + 1)
 
     labels = []                          # (anchor x, anchor y, lines, stroke, lane extent or None, state)
     strokes = []                         # thin rectangles a label must not sit on
-    for i in sorted(edges, key=lambda i: (edges[i]["state"] != "context", i)):
+    for i in sorted(edges, key=lambda i: (edges[i]["state"] != "context", str(i))):
         e = edges[i]
         st, u, v = e["state"], e["from"], e["to"]
         hu = rows_of[u][1]
         if i in loops:
+            # The k-th loop on a box reaches LOOP_STEP farther and spans more of
+            # the box's side than the (k-1)-th, so nested loops never coincide.
             x, yy = xy[u]
-            x1, y1, y2 = x + W, yy + hu * 0.35, yy + hu * 0.65
-            d = f"M{x1:.1f},{y1:.1f} C{x1 + LOOP:.1f},{y1 - 8:.1f} {x1 + LOOP:.1f},{y2 + 8:.1f} {x1 + 2:.1f},{y2:.1f}"
-            strokes.append((x1, y1 - 8, LOOP, y2 - y1 + 16))
-            lab = (x1 + LOOP + 6, (y1 + y2) / 2, None)
+            k, nk = loops_at[u].index(i), len(loops_at[u])
+            reach = LOOP + LOOP_STEP * k
+            half = hu * (0.12 + 0.30 * (k + 1) / nk) / 2 + 4
+            x1, y1, y2 = x + W, yy + hu / 2 - half, yy + hu / 2 + half
+            d = f"M{x1:.1f},{y1:.1f} C{x1 + reach:.1f},{y1 - 8:.1f} {x1 + reach:.1f},{y2 + 8:.1f} {x1 + 2:.1f},{y2:.1f}"
+            strokes.append((x1, y1 - 8, reach, y2 - y1 + 16))
+            lab = (x + W + LOOP + LOOP_STEP * (nk - 1) + 6, (y1 + y2) / 2, None)
         elif i in lane:
             # Down from u into the gap below its layer, across to the lane, up to
             # the gap above v's layer, across, and down into v: all clear of boxes.
@@ -518,7 +515,9 @@ def main():
             x0 = x
         else:
             x0 = x if extent is None else x - lw / 2
-            spots = sorted(((dx, dy) for dy in (0, 18, -18, 36, -36, 54, -54) for dx in (0, lw + 6, -(lw + 6))),
+            reach = max(54, int(max(stack.values(), default=0)))
+            spots = sorted(((dx, dy) for s in range(0, reach + 1, 9) for dy in {s, -s}
+                            for dx in (0, lw + 6, -(lw + 6))),
                            key=lambda p: (abs(p[0]) > 0, abs(p[1])))
         r = clamp(x0, y - 10, lw, hb)
         for dx, dy in spots:
@@ -529,8 +528,9 @@ def main():
         placed.append(r)
         for n, s in enumerate(lines):
             ry = r[1] + 18 * n
+            style = ' font-style="italic" fill-opacity="0.8"' if isinstance(s, tuple) else ""
             svg.append(f'<rect x="{r[0]:.1f}" y="{ry:.1f}" width="{lw:.1f}" height="16" rx="8" fill="#fbfaf7" stroke="{stroke}" stroke-width="0.8"/>')
-            svg.append(f'<text x="{r[0] + lw / 2:.1f}" y="{ry + 12:.1f}" font-size="11" text-anchor="middle" fill="{stroke}">{esc(s)}</text>')
+            svg.append(f'<text x="{r[0] + lw / 2:.1f}" y="{ry + 12:.1f}" font-size="11" text-anchor="middle" fill="{stroke}"{style}>{esc(text_of(s))}</text>')
 
     # Boxes.
     for u, st in nodes.items():
@@ -560,7 +560,7 @@ def main():
                 svg.append(f'<text x="{x + W - PAD:.1f}" y="{cy:.1f}" font-size="11" font-weight="600" text-anchor="end" fill="{stroke}">{esc(txt)}</text>')
             cy += LINE
     notes = [t["hidden"].format(n=hidden)] if hidden > 0 else []
-    notes += [t["undrawn"].format(n=undrawn)] if undrawn > 0 else []
+    notes += [t["undrawn"].format(n=len(undrawn))] if undrawn else []
     for n, s in enumerate(reversed(notes)):
         svg.append(f'<text x="{width - MARGIN:.0f}" y="{height - 14 - 16 * n:.0f}" font-size="12" text-anchor="end" fill="#6b7680">{esc(s)}</text>')
     svg.append("</svg>")

@@ -31,8 +31,8 @@ for unit in "$@"; do
   IFS=: read -r kind a b c <<<"$unit"
   case "$kind" in
     contract) mods+=("$b" "$c") ;;
-    block|model) mods+=("$a") ;;
-    *) echo "gate.sh: unit '$unit' is not contract:, block: or model:" >&2; exit 2 ;;
+    model) mods+=("$a") ;;
+    *) echo "gate.sh: unit '$unit' is not contract: or model:" >&2; exit 2 ;;
   esac
 done
 

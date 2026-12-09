@@ -1,5 +1,5 @@
 name = "morning_brief"
-defaultTargets = ["SkillContract"]
+defaultTargets = ["SkillContract", "MorningBrief"]
 
 [leanOptions]
 warningAsError = true
@@ -9,6 +9,11 @@ warningAsError = true
 name = "SkillContract"
 srcDir = ".contract"
 globs = ["SkillContract.+"]
+
+# Each contract's guarantees, stated and proved against its generated block.
+[[lean_lib]]
+name = "MorningBrief"
+roots = ["MorningBriefDaily.Theorems", "MorningBriefRefreshBrief.Theorems"]
 
 # The Lean gate gate.sh runs after the build (scripts/lean-gate).
 [[require]]

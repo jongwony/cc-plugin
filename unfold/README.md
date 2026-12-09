@@ -13,7 +13,7 @@ unfold writes only structure and decisions, never status, with three exceptions.
 The main theorems, each stated against the table's rows:
 
 - `closed_invariant`, `reopen_only_by_attach` — when a project closes and reopens (P1–P5); the definition `terminal` says whether a close is Completed or Canceled (P4), and the runs `happy_path_closes_completed` and `cancelled_refused_project_closes_canceled` pin each.
-- `act_closed_traces_to_answer`, `duplicate_keeps_go_ahead_filed`, `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead`, `undone_latest_go_ahead_blocks`, `no_go_ahead_needs_no_effect` — the go-ahead gate and the answers sessions record (P7, P8, P10); `deploy_after_impl_closed` — a deploy follows its implementation's merge (P8).
+- `act_closed_traces_to_answer`, `duplicate_keeps_go_ahead_filed`, `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead`, `undone_latest_go_ahead_blocks`, `no_go_ahead_needs_no_effect` — the go-ahead gate and the answers sessions record (P7, P8, P10), where a contract admits a step with no go-ahead filed (`contract_admits_unfiled_prod_merge`); `deploy_after_impl_closed` — a deploy follows its implementation's merge (P8).
 - `cancel_step_guard`, `dropped_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled`, `verif_canceled_on_word` — how implementation, deploy and verification issues close (P8, P9, P11, I1–I8).
 - `push_only_for_s2`, `owed_never_pushes`, `pushed_act_not_on_push_forward`, `s6_flags_closable`, `closed_holding_silent_under_compliant` — the signal routes (S2, S3, S6).
 - `n1_…` to `n5_…` — the negative controls: each shows a convention the rule replaces breaking an invariant.

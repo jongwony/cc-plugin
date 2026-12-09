@@ -127,7 +127,10 @@ inductive Ev
   | closeOnEvidence (i : Nat) (allCriteria : Bool)       -- I5 (session)
   | recordAnswer (i : Nat) (r : Resolution)              -- P7 (session, the decider's answer)
   | markDuplicate (i orig : Nat)                         -- P10 (session; `orig` it duplicates)
-  | deployStep (i : Nat) (eff : ProdEffect) (contract allCriteria : Bool) -- P8 (session), behind the P7 gate
+  /-- P8 (session): the gate (P7) is read before the rollout, and the deploy issue closes Done
+      once every criterion has its evidence (`allCriteria`); the rollout and the close are one
+      event here, reading the gate and the evidence together. -/
+  | deployStep (i : Nat) (eff : ProdEffect) (contract allCriteria : Bool)
   | cancelGated (i : Nat) (choiWord : Bool)              -- P9 (session, on choi's recorded word)
   | cancelStep (i : Nat) (dropped : Bool)                -- P11, I6 (session)
   | closeCheck                                           -- P4 (session, same pass)
@@ -214,8 +217,9 @@ def goAheadFiled (l : List Issue) (j : Nat) : Bool :=
   l.any (fun y => y.kind == .goAhead j)
 
 /-- P11's guard: the step at index `i` was asked of choi — a go-ahead was ever filed for it
-    or, for a deploy, for the implementation it follows. A step once asked of choi closes only
-    through his answer (P7) or his word (P9). -/
+    or, for a deploy, for the implementation it follows. A step once asked of choi is never
+    dropped by the session (P11): it closes Canceled only on choi's word (P9), and Done by its
+    own completion (I1, P8). -/
 def askedOfChoi (l : List Issue) (i : Nat) : Kind → Bool
   | .deploy a => goAheadFiled l i || goAheadFiled l a
   | _ => goAheadFiled l i
@@ -317,7 +321,8 @@ def next (c : Config) (p : Proj) : Ev → Option Proj
   | .mergeCarryingChart =>
       if c.chartOnBranch = true ∧ p.st = .active then some ⟨.closed, p.issues⟩ else none
   | .parentClosesActs =>
-      if c.actAsSubIssue = true ∧ c.subIssueAutoClose = true ∧ p.st = .active
+      if c.promiseAsParentIssue = true ∧ c.actAsSubIssue = true ∧ c.subIssueAutoClose = true ∧
+          p.st = .active
       then some ⟨.active, p.issues.map closeAct⟩ else none
 
 /-- A closed project's terminal state (P4): Canceled where no implementation, deploy or
@@ -724,8 +729,8 @@ theorem cancel_step_guard (c : Config) {p p' : Proj} {i : Nat} {w : Bool}
 
 /-- P11's guard: a step closes Canceled outside the gate only where its work is judged
     dropped, and only an open implementation or deploy issue never asked of choi
-    (`askedOfChoi`: a step once asked of choi closes only through his answer, P7, or his word,
-    P9) and not withdrawn (P9: a deploy whose implementation closed Canceled). -/
+    (`askedOfChoi`: a step once asked of choi closes Canceled only on his word, P9, and Done by
+    its own completion, I1 or P8) and not withdrawn (P9: a deploy whose implementation closed Canceled). -/
 theorem dropped_step_guard (c : Config) {p p' : Proj} {i : Nat} {d : Bool}
     (hs : next c p (.cancelStep i d) = some p') :
     d = true ∧ ∃ x, p.issues[i]? = some x ∧ x.isOpen = true ∧
@@ -1743,15 +1748,18 @@ theorem refused_deploy_leaves_impl :
     ∃ p, Reach ruleConfig p refusedDeployBeforeMerge ∧ p.st = .active ∧
       (p.issues[0]?).map (·.isOpen) = some true ∧
       next ruleConfig p (.cancelGated 0 true) = none ∧
+      next ruleConfig p (.cancelStep 0 true) ≠ none ∧
       next ruleConfig p .closeCheck = none ∧
       route (projectItem p) = .silent := by
   obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig refusedDeployBeforeMerge
     (fun p => (p.st, (p.issues[0]?).map (·.isOpen), (next ruleConfig p (.cancelGated 0 true)).isNone,
+      (next ruleConfig p (.cancelStep 0 true)).isSome,
       (next ruleConfig p .closeCheck).isNone, route (projectItem p)))
-    (.active, some true, true, true, .silent) (by decide)
+    (.active, some true, true, true, true, .silent) (by decide)
   simp only [Prod.mk.injEq] at hp
-  obtain ⟨hst, h0, hcg, hcc, hpj⟩ := hp
-  exact ⟨p, hr, hst, h0, Option.isNone_iff_eq_none.mp hcg, Option.isNone_iff_eq_none.mp hcc, hpj⟩
+  obtain ⟨hst, h0, hcg, hcs, hcc, hpj⟩ := hp
+  exact ⟨p, hr, hst, h0, Option.isNone_iff_eq_none.mp hcg, Option.isSome_iff_ne_none.mp hcs,
+    Option.isNone_iff_eq_none.mp hcc, hpj⟩
 
 /-- Traces for an open case (transitions.md, Open). -/
 def supersededGoAhead : List Ev :=
@@ -1790,6 +1798,33 @@ theorem orphan_decision_holds_project_silently :
   cases b
   · exact hp.2.2.2.2
   · exact hp.2.2.2.1
+
+/-- A trace for an open case (transitions.md, Open): the implementation merges with no
+    production effect, and its verification is no longer needed. -/
+def unneededVerification : List Ev :=
+  [.firstIssue .impl true, .attachIssue (.verif 0) true, .mergeImpl 0 .none false]
+
+/-- Pins the model's current reading of an open case (transitions.md, Open). With its blocker
+    closed Done, the verification closes only on evidence (I5): P9 needs a Canceled blocker and
+    P11 takes no verification, so the project stays Active and S6 is silent; what reaches choi
+    is the push-forward judgment. -/
+theorem unneeded_verification_holds_project :
+    ∃ p, Reach ruleConfig p unneededVerification ∧ p.st = .active ∧
+      next ruleConfig p (.closeOnEvidence 1 false) = none ∧
+      next ruleConfig p (.cancelGated 1 true) = none ∧
+      next ruleConfig p (.cancelStep 1 true) = none ∧
+      next ruleConfig p .closeCheck = none ∧
+      route (projectItem p) = .silent := by
+  obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig unneededVerification
+    (fun p => (p.st, (next ruleConfig p (.closeOnEvidence 1 false)).isNone,
+      (next ruleConfig p (.cancelGated 1 true)).isNone,
+      (next ruleConfig p (.cancelStep 1 true)).isNone,
+      (next ruleConfig p .closeCheck).isNone, route (projectItem p)))
+    (.active, true, true, true, true, .silent) (by decide)
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hst, he, hcg, hcs, hcc, hpj⟩ := hp
+  exact ⟨p, hr, hst, Option.isNone_iff_eq_none.mp he, Option.isNone_iff_eq_none.mp hcg,
+    Option.isNone_iff_eq_none.mp hcs, Option.isNone_iff_eq_none.mp hcc, hpj⟩
 
 /-- Pins the model's current reading of an open case (transitions.md, Open). The orphan go-ahead
     at index 1 is an open act of choi, and with no step waiting on it S2 is silent for either

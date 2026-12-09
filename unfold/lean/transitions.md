@@ -2,7 +2,7 @@
 
 This table is what `PromiseUnit/Model.lean` reads; its docstrings cite rows as P#, I#, S#, N#.
 
-A project is the slow layer of pace layering: it is born with its first issue, closes on its own when it holds no open issue, and reopens when an issue serving the same promise attaches; a project left Active with no open issue goes to the morning brief as a closable project.
+A project is the slow layer of pace layering; how it is born, closes and reopens is the issue ↔ project column of the table below, and S6 routes a project left Active with no open issue.
 
 Source of the rule: a draft converged through a Delphi consult, revised by the decision comments on the promise's own Linear project.
 
@@ -42,10 +42,10 @@ Rules carried by the table:
 - choi closes a go-ahead Done for approval and Canceled for refusal. A Canceled go-ahead is closed; the step it gated, and the issues gated on that step, stay open until choi re-asks (a new go-ahead issue) or the session cancels them (P9); their signal is S7.
 - The go-ahead gate of a step (P7 rule, merge or deploy alike): the go-ahead keys on the step that reaches production — the deploy issue where production runs apart from the merge, the implementation issue where the merge itself deploys — and the latest go-ahead filed for the step decides it. Open blocks; closed Done by choi admits; Canceled blocks whatever prodEffect the step is judged to have. With no go-ahead for the step, its prodEffect must be none. A re-ask after a refusal is a new go-ahead issue (issues never reopen).
 - A gated issue withdrawn by a refusal closes Canceled (P9); Canceled is the step's withdrawal, Done its completion. A Canceled blocker makes what it blocks cancellable on choi's word (P9).
-- Where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue: a verification closes only on its evidence, and evidence of a production change cannot exist before the deploy.
+- Convention, not enforced by any transition: where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue — a verification closes Done only on its evidence, and evidence of a production change cannot exist before the deploy. A verification that names the implementation instead closes while the deploy is open (`deploy_blocker_is_convention`).
 - An index a kind carries names an issue of the right kind: a verification's blocker is an implementation or deploy issue, a deploy follows an implementation issue, a go-ahead names an implementation or deploy step. Opening (P1) and attaching (P2, P5) an issue check none of this. The model gives a verification one blocker; I2's "all blockedBy" reads that one.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
-- Open — not settled: how S7 and P9 read refusals once a step is partly or fully done, or when several refused steps share gated issues; and what happens to an act of choi (a go-ahead or a decision) that no step waits on. The model gives each of these cases some reading, and the runs `reask_after_partial_cancel_silences_s7`, `late_refusal_deploy_still_deploys`, `two_refusals_share_verification`, `orphan_go_ahead_holds_project_silently` and `orphan_decision_holds_project_silently` record that reading. They record the model, not a rule.
+- Open — not settled: how S7 and P9 read refusals once a step is partly or fully done, or when several refused steps share gated issues; what happens to an act of choi (a go-ahead or a decision) that no step waits on; and a deploy issue that choi approved and no live session works, which reaches no signal (S3 covers verifications only, and widening it to deploy issues is choi's to decide). The model gives each of these cases some reading, and the runs `reask_after_partial_cancel_silences_s7`, `late_refusal_deploy_still_deploys`, `two_refusals_share_verification`, `orphan_go_ahead_holds_project_silently`, `orphan_decision_holds_project_silently` and `unworked_approved_deploy_silent` record that reading. They record the model, not a rule.
 - P4's close check runs in the same pass as the close; that timing is the session's obligation, not a transition's. A check the session misses leaves the project for S6.
 - Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the last implementation issue merged was the project's last open issue and the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
 
@@ -54,7 +54,7 @@ Rules carried by the table:
 | # | Issue | State | Event | Actor | Guard | Next |
 |---|---|---|---|---|---|---|
 | I1 | impl | Open | merge | git | PR carries its id, and the step's go-ahead gate passes (P7 rules) | Done |
-| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | all blockedBy Done (the implementation issue, or its deploy issue where one exists); a blocker closed Canceled makes the verification cancellable instead (P9) | Unblocked |
+| I2 | verif | Blocked | blockersDone | git (via I1) or session (via P8) | the blocker the verification names is closed Done (which issue it should name: M1 rules); a blocker closed Canceled makes the verification cancellable instead (P9) | Unblocked |
 | I3 | verif | Unblocked | take | session | — | Held |
 | I4 | verif | Held | release | session | session ends without closing | Unblocked |
 | I5 | verif | Held | closeOnEvidence | session | every criterion has evidence | Closed Done |

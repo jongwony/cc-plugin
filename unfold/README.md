@@ -6,18 +6,14 @@ unfold writes to a unit's chart in Linear at two moments. When the direction cha
 
 `lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule for managing work in Linear: one promise is one Linear project. The skill as it ships still keeps a unit's chart on the root issue of its project; the model describes the rule, not the skill. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
 
-The theorems prove these properties:
+The main theorems, each stated against the table's rows:
 
-- A project closes only when it held at least one issue and holds none open.
-- A closed project reopens only when an issue that serves the same promise attaches.
-- A merge or deploy that reaches production, or whose production effect is unknown, runs only after choi closes the latest go-ahead for that step as Done. A refusal (Canceled) blocks the step.
-- A verification, a deploy or an implementation issue closes Canceled only through its own cancel event on choi's recorded word, and a verification closes Done only on its evidence.
+- `closed_invariant`, `reopen_only_by_attach` — when a project closes and reopens (P1–P5).
+- `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead` — the go-ahead gate (P7, P8).
+- `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how each kind of issue closes (P8, P9, I1–I5).
+- `n1_…` to `n4_…` — the negative controls: each convention the rule replaces breaks one of these.
 
-When a cancel is admitted is row P9 of `lean/transitions.md`; `cancel_step_guard` states that guard for each cancel step.
-
-Negative controls show that each convention the rule replaces breaks one of these properties.
-
-To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`:
+To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`, and run the build from the repository root:
 
 ```bash
 curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)

@@ -7,9 +7,9 @@ What this file is. A model: every `def` below is a reading of `transitions.md` (
 P#, I#, S#, N#), and each theorem is true of these definitions. Linear team settings and the
 conventions the rule replaces are `Config` parameters; the judgments `transitions.md` lists are
 inputs carried on events or on the M3 items observed, opaque to the model. What the model assumes, and what
-it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`.
-P6 is outside this single-project model. An issue's identity is its list index. What Linear and
-sessions actually do is outside it.
+it leaves to the session or leaves open, is listed once, in the M1 rules of `transitions.md`;
+row P6 of that table says what this single-project model leaves out. An issue's identity is its
+list index. What Linear and sessions actually do is outside it.
 -/
 namespace PromiseUnit
 
@@ -1215,6 +1215,17 @@ theorem verif_pair_closes_under_rule :
     VReach.step (h := [.blockersDone]) h1 (by decide)
   exact VReach.step (h := [.blockersDone, .take]) h2 (by decide)
 
+/-- I4: a released verification returns to Unblocked, so the next session can take it again. -/
+theorem release_returns_to_unblocked :
+    VReach ruleConfig ⟨true, .held, false⟩ [.blockersDone, .take, .release, .take] := by
+  have h1 : VReach ruleConfig ⟨true, .unblocked, false⟩ [.blockersDone] :=
+    VReach.step (h := []) VReach.init (by decide)
+  have h2 : VReach ruleConfig ⟨true, .held, false⟩ [.blockersDone, .take] :=
+    VReach.step (h := [.blockersDone]) h1 (by decide)
+  have h3 : VReach ruleConfig ⟨true, .unblocked, false⟩ [.blockersDone, .take, .release] :=
+    VReach.step (h := [.blockersDone, .take]) h2 (by decide)
+  exact VReach.step (h := [.blockersDone, .take, .release]) h3 (by decide)
+
 /-- S7: a re-ask (a new open go-ahead for the refused step) silences S7. -/
 theorem reask_silences_s7 :
     ∃ p, Reach ruleConfig p (refusedRun ++ [.attachIssue (.goAhead 0) true]) ∧
@@ -1357,6 +1368,44 @@ theorem verification_alone_keeps_s7 :
     (fun p => (route (refusalItem p), p.issues.map (·.isOpen)))
     (.morningBrief, [false, false, true, false]) (by decide)
     |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
+
+/-- P9 cancels that verification once its deploy blocker is Canceled, and the project then
+    closes. -/
+theorem deploy_withdrawn_verification_cancels :
+    ∃ p, Reach ruleConfig p (verificationAlone ++ [.cancelGated 2 true, .closeCheck]) ∧
+      p.st = .closed :=
+  exists_reach_of_run ruleConfig _ Proj.st .closed (by decide)
+
+/-- Pins the model's current reading of an open case (transitions.md, Open): after the merge and
+    choi's Done go-ahead for the deploy, with no live session working the deploy, no signal
+    reaches choi — S2 (the go-ahead is closed), S3 (the verification's deploy blocker is not
+    Done), S6 (an issue is open) and S7 (nothing was refused) are all silent. -/
+theorem unworked_approved_deploy_silent :
+    ∃ p, Reach ruleConfig p (deployRun.take 6) ∧ p.st = .active ∧
+      (next ruleConfig p .closeCheck).isNone = true ∧
+      (∀ n s, route (choiActItem p 3 n s) = .silent) ∧
+      (∀ v, route (.verification v (blockerDone p.issues (.verif 1)) false) = .silent) ∧
+      route (projectItem p) = .silent ∧ route (refusalItem p) = .silent := by
+  obtain ⟨p, hr, hp⟩ := exists_reach_of_run ruleConfig (deployRun.take 6)
+    (fun p => (p.st, (next ruleConfig p .closeCheck).isNone,
+      (p.issues[3]?).map (fun x => x.isOpen && x.kind.isChoiAct),
+      blockerDone p.issues (.verif 1), route (projectItem p), route (refusalItem p)))
+    (.active, true, some false, false, .silent, .silent) (by decide)
+  simp only [Prod.mk.injEq] at hp
+  obtain ⟨hst, hcc, hact, hb, hpj, hrf⟩ := hp
+  refine ⟨p, hr, hst, hcc, ?_, ?_, hpj, hrf⟩
+  · intro n s
+    simp only [choiActItem]
+    cases hx : p.issues[3]? with
+    | none => simp [hx] at hact
+    | some x =>
+      rw [hx] at hact
+      have h' : (x.isOpen && x.kind.isChoiAct) = false := Option.some.inj hact
+      simp only [route, h']
+      simp
+  · intro v
+    rw [hb]
+    cases v <;> simp [route]
 
 /-! ## 5. Negative controls — the conventions the rule replaces break the invariants -/
 

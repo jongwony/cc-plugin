@@ -14,8 +14,6 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
   mention added).
 - When the prompt refers to "what we just built" and codex built the page in an earlier
   turn, resume that session with `-S` for the capture turn as SKILL.md step 6 says.
-- On each capture turn, a resume after a failed launch included, pass its own `-o <FILE>`
-  as `references/run-brief.md` § Take the answer in codex's own words says.
 - When choosing the sandbox, use the default `workspace-write` with a codex config whose
   `approval_policy = "on-request"` and `approvals_reviewer = "auto_review"`: under those
   both escalated record commands ran with no person present. `-s read-only` makes the
@@ -38,7 +36,7 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 
 ## After the run
 
-- When codex reports a video, take its path from that `-o` file and check the file
+- When codex reports a video, take its path from the `-o` file SKILL.md step 4 passes and check the file
   outside codex before reporting it: `ffprobe` for codec and duration, one frame
   extracted with `ffmpeg` and read back, and the copied JSON's `recording.path` naming the
   copied video.

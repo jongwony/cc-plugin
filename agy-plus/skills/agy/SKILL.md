@@ -15,13 +15,13 @@ Read `references/run-brief.md` before writing the prompt file: the role every pr
 
 1. Generate a short unique suffix (e.g., `a3f9`, timestamp fragment, or task keyword) for this invocation.
 2. Write the prompt to `<scratchpad>/agy_prompt_<suffix>.txt` using the Write tool — `<scratchpad>` is the session's scratchpad directory (e.g. `/private/tmp/…/scratchpad` announced in the system prompt; fall back to `/private/tmp` when none is announced).
-3. Hand the wrapper command `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` to a subagent to run (Running a Task, step 4).
+3. Run the wrapper `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` as Running a Task, step 4 says.
 
 ## Image Generation Requests
 
 When the delegated task is image generation:
 
-- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, ask for the absolute path of each saved image, and add those paths to what the step 4 subagent returns (Running a Task).
+- `agy` hands the request to its built-in `image-generator` subagent, which calls `generate_image` with only `Prompt`, `AspectRatio` and `ImageName`. The image model is chosen server-side and not reported, and `-m` sets only the orchestrating model. Carry transparency, exact text, style and size as words in the prompt, and ask for the absolute path of each saved image in `response`.
 - A payload whose `response` only reports that the subagent was launched, with no result, is incomplete: resume the same `SESSION_ID` and ask for the result and those paths.
 - The image is saved under `~/.gemini/antigravity-cli/brain/<conversation_id>/`, not in the `-C` directory, and headless print can deny the agent the shell it would copy with (Error Handling). Claude copies the file to where the caller needs it.
 - Claude checks each property the caller asked for — transparency, size — against the saved file itself, not against a rendering of it or `agy`'s description, which can contradict the file.
@@ -34,36 +34,28 @@ When the delegated task is image generation:
    - Otherwise, judge flexibly from the task's complexity and nature (see `references/run-brief.md` § Choosing model, effort, and parallelism):
      - **Model (`-m`)**: any slug from `agy models` (e.g., `gemini-4-neon-medium`, `gemini-4-neon-high`, `gemini-4-carbon-high`, `gemini-3.8-flash-medium`), or omit `-m` to use `agy`'s configured default.
      - **Effort (`-r`)**: optional — a level that family lists in `agy models` (`low`, `medium`, `high`, `xhigh`, `max`). Pair it with a family name without an effort suffix (e.g., `-m gemini-4-neon -r xhigh`) or with no `-m`.
-     - **Parallel multi-model runs**: when a decision benefits from independent perspectives or cross-checking, launch parallel subagent calls (one per model) in a single turn with the same prompt file and different `-m`.
+     - **Parallel multi-model runs**: when a decision benefits from independent perspectives or cross-checking, launch one background run per model (step 4) with the same prompt file and different `-m`.
 2. **Choose execution mode.**
    - Default is `--mode auto` (set by `agy-run.sh`). Because `auto` can edit files and run tools, the prompt's declared role is what keeps a reviewing/read-only run from modifying the tree — state the role explicitly.
    - Where an account lacks `auto`, `agy` warns on stderr (`--mode auto is not available for this account; continuing in the default mode`) and its default mode still edits files; the declared role stays the guard.
    - Pass `-M accept-edits` when only file edits should be auto-accepted.
    - Pass `-s` (`--sandbox`) when terminal restrictions should be enforced inside `agy`.
 3. **Write the prompt** per `references/run-brief.md` to `<scratchpad>/agy_prompt_<suffix>.txt`.
-4. **Delegate execution to a `general-purpose` subagent (Agent tool) that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
-   - The exact command: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-m MODEL` / `-r EFFORT` / `-M MODE` / `-C DIR` (or `-S <SESSION_ID>` to resume).
-   - **Return contract**: run the command, read the raw JSON output directly (the wrapper passes stdout/stderr through without parsing), and return ONLY:
-     1. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks),
-     2. `SESSION_ID: <conversation_id>` extracted verbatim from the JSON `conversation_id` field — with `-f stream-json`, from the `"event":"result"` line's `result.conversation_id` when that line is present, otherwise from the top-level `conversation_id` of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line),
-     3. `usage`, `denied_actions`, and error / warning details if any occurred.
-   - **Single model**: one subagent call.
-   - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
-5. **Record each returned `SESSION_ID`** against its purpose, model, and `-C` directory. This `{purpose → SESSION_ID}` map is the only resume handle.
-6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a step 4 subagent running:
-   `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> [-m <SAME_MODEL>] [-C <SAME_DIR>] <scratchpad>/agy_prompt_<suffix>.txt`
+4. **Run the wrapper from this session** in the background (`run_in_background: true`), its stdout and stderr redirected to files so raw JSON, tool logs, and verbose output stay out of the context: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] -C <absolute DIR> <scratchpad>/agy_prompt_<suffix>.txt > <scratchpad>/agy_<suffix>.out 2> <scratchpad>/agy_<suffix>.err`, with `-m MODEL` / `-r EFFORT` / `-M MODE` / `-s`, plus `-S <SESSION_ID>` to resume. Each run, a resume or a parallel one included, has its own files: a parallel run's `.out` and `.err` names add the model name, while the prompt file keeps its `<suffix>`.
+   - Once the completion notice arrives, take from the `.out` payload what the report needs: `response` — whole for a review, diagnosis, or decision judgment — `conversation_id`, `status`, `error`, `denied_actions`, and `usage`. With `-f stream-json` these are the `"event":"result"` line's `result` fields when that line is present; `conversation_id` is otherwise the top-level one of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line). From the `.err` file take its warnings and, on a failure, the lines that say why.
+5. **Record each `SESSION_ID`** (its `conversation_id`) against its purpose and the options its run used. This record is the only resume handle.
+6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory the session ran with; ask the user for any of them you do not know rather than guess.
    - Resume is always by explicit `SESSION_ID` (`--conversation`), never `--continue`, so parallel sessions never race.
-   - **Model on resume**: pass the `-m` recorded for that `SESSION_ID` in step 5 again — `agy` does not keep a session's model, and a resume without `-m` runs on `agy`'s configured default. Where the first run omitted `-m`, omit it again. Pass a different `-m` only if the caller asks to switch models mid-session.
-   - **Working directory on resume**: pass `-C <SAME_DIR>` again so relative file pointers in the conversation still resolve against the same tree.
+   - **Model on resume**: `agy` does not keep a session's model, and a resume without `-m` runs on `agy`'s configured default. Pass a different `-m` only if the caller asks to switch models mid-session.
 7. **Summarize each outcome** to the user; for parallel work, surface which `SESSION_ID` maps to which model/branch. Inform the user: "Resume anytime with 'agy resume'."
 
 ### Quick Reference
-Each command below runs **inside a step 4 subagent**, which reads the raw JSON output and returns the outcome plus `SESSION_ID: <conversation_id>`.
+Each command below runs as step 4 says: in the background, with its output redirected to files.
 
 Base patterns:
-- Default (`auto` mode, JSON output) — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt`
-- Explicit model & effort — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -m <FAMILY> -r <EFFORT> -C <DIR> <scratchpad>/agy_prompt_<suffix>.txt` (e.g., `-m gemini-4-neon -r xhigh`)
-- Resume a session — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> [-m <SAME_MODEL>] -C <SAME_DIR> <scratchpad>/agy_prompt_<suffix>.txt`
+- Default (`auto` mode, JSON output) — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -C <absolute DIR> <scratchpad>/agy_prompt_<suffix>.txt`
+- Explicit model & effort — `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -m <FAMILY> -r <EFFORT> -C <absolute DIR> <scratchpad>/agy_prompt_<suffix>.txt` (e.g., `-m gemini-4-neon -r xhigh`)
+- Resume a session — as step 6 says.
 
 Modifiers (added to any base pattern):
 - Terminal sandbox inside `agy` — `-s`
@@ -71,7 +63,7 @@ Modifiers (added to any base pattern):
 - `agy`-specific flags (`-a/--agent`, `--add-dir`, `--json-schema`, `--disable-slash-commands`, `--print-timeout`, `--project`, `--remote-agent`, `--settings`) — see `references/agy-features.md`
 
 ## Error Handling
-- Stop and report failures whenever `agy-run.sh` exits non-zero or the JSON payload reports `"status":"ERROR"`; request direction before retrying.
+- Stop and report failures whenever `agy-run.sh` exits non-zero or the JSON payload reports `"status":"ERROR"`, with the lines that say why; request direction before retrying.
 - A `"status":"SUCCESS"` payload carrying `denied_actions`, or an empty `response`, is incomplete: headless print mode auto-denies a tool that needs a permission. Report it as incomplete with the denied actions; the remedy is in `references/agy-features.md` § Sandbox & Authentication Troubleshooting.
 - Before passing `--dangerously-skip-permissions`, ask the user for permission unless it was already granted.
 - Note on host sandboxes: `agy` needs read/write access to `~/.gemini/antigravity-cli/` (logs, `installation_id`, session state) and network access. If a sandboxed Bash tool fails with `operation not permitted` on `~/.gemini/antigravity-cli/`, see `references/agy-features.md` § Sandbox & Authentication Troubleshooting.

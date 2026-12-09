@@ -1,6 +1,6 @@
 # agy-plus
 
-Runs tasks through the Google Antigravity CLI (`agy --print`) from Claude Code or another parent agent. The skill writes a prompt file, chooses model/effort (or lets `agy` use its default), and runs `scripts/agy-run.sh` in a subagent. Each run passes raw JSON output through so the subagent reads both the response and `conversation_id`, and a later run can resume that exact conversation by its id.
+Runs tasks through the Google Antigravity CLI (`agy --print`) from Claude Code or another parent agent. The skill writes a prompt file, chooses model/effort (or lets `agy` use its default), and runs `scripts/agy-run.sh` in the background with its output in files. Each run passes raw JSON output through so the session reads both the response and `conversation_id`, and a later run can resume that exact conversation by its id.
 
 Use: ask to "run agy", "delegate to agy", "use antigravity CLI", or "agy resume".
 

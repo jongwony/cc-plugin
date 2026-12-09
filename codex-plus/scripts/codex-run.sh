@@ -92,7 +92,7 @@ Options:
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
-suppressed, so the caller (a subagent) reads that line directly and resumes
+suppressed, so the caller reads that line directly and resumes
 that exact session later with -S. Resume is always by explicit id — there is
 no most-recent fallback, so it is never a race under parallel sessions.
 
@@ -227,8 +227,8 @@ else
 fi
 
 # Hand off to codex. stdout = readable agent answer; stderr = codex banner,
-# which includes "session id: <uuid>". Neither is suppressed: the calling
-# subagent reads the session id (and any failure) straight from the output,
+# which includes "session id: <uuid>". Neither is suppressed: the caller
+# reads the session id (and any failure) straight from the output,
 # so no in-script regex extraction is needed. exec propagates codex's exit
 # code unchanged.
 exec "$CODEX_BIN" "${CODEX_ARGS[@]}" < "$PROMPT_FILE"

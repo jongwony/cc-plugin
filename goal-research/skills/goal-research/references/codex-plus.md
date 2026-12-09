@@ -2,10 +2,11 @@
 
 One realization of the handoff on codex. It is platform realization, not contract: the contract
 stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
-install, the `codex` skill's `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh`, which `codex-run.sh`
-below names, launches and resumes the session, and the session's own rollout file is the tool
-record. This session runs the wrapper itself, each pass in the background (`run_in_background`),
-Launch's included; the options are the wrapper's, checked against `codex-run.sh -h`.
+install, at the absolute path the loaded `codex` skill shows for
+`${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh` and bound below as `$codex_run`, launches and resumes
+the session, and the session's own rollout file is the tool record. This session runs the wrapper
+itself, each pass in the background (`run_in_background`), Launch's included; the options are the
+wrapper's, checked against `"$codex_run" -h`.
 
 ## Launch
 
@@ -13,7 +14,7 @@ Write the brief to a file in a run directory of this session's own, one per thre
 the working directory every later pass will use.
 
 ```bash
-codex-run.sh -m "$model" -r "$effort" -C "$work_dir" -o "$run_dir/p0.last.txt" \
+"$codex_run" -m "$model" -r "$effort" -C "$work_dir" -o "$run_dir/p0.last.txt" \
   "$run_dir/brief.txt" > "$run_dir/p0.stdout.txt" 2> "$run_dir/p0.stderr.txt"
 ```
 
@@ -26,7 +27,7 @@ The goal turn follows the codex-plus `codex` skill's Goal Requests, with the goa
 intention and inquire named without its `$`.
 
 ```bash
-codex-run.sh -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
+"$codex_run" -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
   -o "$run_dir/p$pass.last.txt" "$run_dir/message-$pass.txt" \
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```

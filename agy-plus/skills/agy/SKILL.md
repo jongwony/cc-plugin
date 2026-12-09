@@ -41,15 +41,15 @@ When the delegated task is image generation:
    - Pass `-M accept-edits` when only file edits should be auto-accepted.
    - Pass `-s` (`--sandbox`) when terminal restrictions should be enforced inside `agy`.
 3. **Write the prompt** per `references/run-brief.md` to `<scratchpad>/agy_prompt_<suffix>.txt`.
-4. **Delegate execution to a `general-purpose` subagent (Agent tool) that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
+4. **Delegate execution to a `general-purpose` subagent, spawned as a background Agent call, that runs the command in Bash** — never run `agy-run.sh` directly in the main session. This keeps raw JSON, tool logs, and verbose output out of the main context. Give the subagent:
    - The exact command, which the subagent runs as given, once, with `run_in_background: true`, reading its output file through to its end once it finishes: `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh [options] <scratchpad>/agy_prompt_<suffix>.txt` with `-C <absolute DIR>` always, and `-m MODEL` / `-r EFFORT` / `-M MODE` / `-s` (plus `-S <SESSION_ID>` to resume).
    - **Return contract**: read the raw JSON output directly (the wrapper passes stdout/stderr through without parsing), and return ONLY:
-     1. `EXIT: <code>` as the background task's completion notice reports it, or the status it reports where it gives no code, and the payload's `status` and error fields, not the whole payload,
+     1. `EXIT: <code>` as the background task's completion notice reports it, or the status it reports where it gives no code, and, where the output has them, the payload's `status` and error fields, not the whole payload,
      2. the outcome (concise summary for execution tasks, or `response` verbatim/high-fidelity for judgment/review tasks),
      3. `SESSION_ID: <conversation_id>`, where the output has one, extracted verbatim from the JSON `conversation_id` field — with `-f stream-json`, from the `"event":"result"` line's `result.conversation_id` when that line is present, otherwise from the top-level `conversation_id` of the first `"event":"init"` line (a run cut off by `--print-timeout` or an error has no result line),
-     4. `usage`, `denied_actions`, and any error or warning details.
+     4. `usage`, `denied_actions`, and any error or warning lines outside the payload, verbatim.
    - **Single model**: one subagent call.
-   - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
+   - **Multiple models**: issue parallel subagent calls (one per model) in a single response.
 5. **Record each returned `SESSION_ID`** against its purpose and the options its latest wrapper turn ran with — `-m`, `-r`, `-M`, `-s`, `-C` — marking those it omitted. This record is the only resume handle.
 6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a step 4 subagent running:
    `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> <RECORDED_OPTIONS> <scratchpad>/agy_prompt_<suffix>.txt`, with the options step 5 recorded for that `SESSION_ID`, omitting those it marks omitted.
@@ -71,7 +71,7 @@ Modifiers (added to any base pattern):
 - `agy`-specific flags (`-a/--agent`, `--add-dir`, `--json-schema`, `--disable-slash-commands`, `--print-timeout`, `--project`, `--remote-agent`, `--settings`) — see `references/agy-features.md`
 
 ## Error Handling
-- Stop and report failures whenever `agy-run.sh` exits non-zero or the JSON payload reports `"status":"ERROR"`; request direction before retrying.
+- Stop and report failures whenever a step 4 return carries a non-zero `EXIT`, a stop status in place of one, or `"status":"ERROR"`; request direction before retrying.
 - A `"status":"SUCCESS"` payload carrying `denied_actions`, or an empty `response`, is incomplete: headless print mode auto-denies a tool that needs a permission. Report it as incomplete with the denied actions; the remedy is in `references/agy-features.md` § Sandbox & Authentication Troubleshooting.
 - Before passing `--dangerously-skip-permissions`, ask the user for permission unless it was already granted.
 - Note on host sandboxes: `agy` needs read/write access to `~/.gemini/antigravity-cli/` (logs, `installation_id`, session state) and network access. If a sandboxed Bash tool fails with `operation not permitted` on `~/.gemini/antigravity-cli/`, see `references/agy-features.md` § Sandbox & Authentication Troubleshooting.

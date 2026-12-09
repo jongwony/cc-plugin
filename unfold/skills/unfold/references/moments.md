@@ -132,8 +132,8 @@ section, and it changes no direction.
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
    - a departure to another issue or document is its own `save_issue`
-     (`id`, `patch`) / `save_document` (`id`, `patch`), its body read
-     immediately before it is changed, and it lands **before** the chart
+     (`id`, `patch`) / `save_document` (`id`, `patch`), its body read whole
+     (`get_issue` / `get_document`) immediately before it is changed, and it lands **before** the chart
      rewrite removes the item; on a restart from step 0, a relocation that
      re-read shows already in its destination is not written again;
    - the owner's write last, as a `patch` on the sections it changes, against
@@ -155,8 +155,8 @@ The writes for a close or reopen (SKILL.md §Core rule), each drafted and
 culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it, and the project's issues
-(`list_issues` with `project`, `includeArchived: true`, every page), then the
-종료 line:
+(`list_issues` with `project`, `includeArchived: true`, `fields` including
+`statusType`, every page), then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
@@ -164,7 +164,7 @@ culled under SKILL.md §Output discipline.
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
-Immediately before writing, list the issues again: this is the rule's
+Immediately before writing, list the issues again the same way: this is the rule's
 open-issue check re-read at the write, and an open issue (as the rule defines
 it) stops the close. Then `save_comment` with `projectId` and the 종료 `body`,
 then `save_project` with `id` and `state` set to the terminal state the rule
@@ -177,7 +177,8 @@ the reopen (재개) comment, the 재개 line —
 
 — and where it names a decision comment naming the issue, the same line led by
 `결정:` in place of `재개:`, with no 이유 or 배제 slot. `save_comment` with
-`projectId` and that `body`, then `save_project` with
+`projectId` and that `body` — or `issueId` where the host's rule records the
+reopen on the issue carrying the chart (§Shared) — then `save_project` with
 `id` and `state: "started"`. A successor project's Problem links its
 predecessor's 종료 comment.
 
@@ -186,8 +187,8 @@ predecessor's 종료 comment.
 Where the host's instructions call for one, they also say what it reports.
 The latest prior update is the one with the greatest `createdAt`
 (`get_status_updates` with `type: project` and `project`, every page); the
-cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
-there is none. Issues closed since are those whose `completedAt` or
+cutoff is its `editedAt` where it was edited in place, else its `createdAt`,
+or the project's `createdAt` (`get_project`) where there is none. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
@@ -195,8 +196,8 @@ cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Immediately before the write, read the latest update
-again: where it is newer than the one the cutoff came from, the body is
-redrafted from its `createdAt` and this read is made again; whether a prior
+again: where it is not the one the cutoff came from, or was edited since, the
+body is redrafted from its cutoff and this read is made again; whether a prior
 update exists is decided at the read right before the write (`get_project`
 does not return health). Then
 `save_status_update` with `type: project`, `project`, `body` and `health` set

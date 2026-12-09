@@ -33,7 +33,8 @@ intention and inquire named without its `$`.
 ```
 
 A background pass has no time limit in an interactive session; in an unattended run (`-p`, SDK, CI,
-cloud) the host's background limit stops it. A pass that has stopped progressing is this session's
+cloud) the host's background limit can stop it, and the session then resumes that thread with
+`-S` or reports the pass as cut. A pass that has stopped progressing is this session's
 to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 

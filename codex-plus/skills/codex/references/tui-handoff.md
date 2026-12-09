@@ -10,8 +10,10 @@ can see, for that one step; every other step stays in `codex exec`.
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
 - **Open the session in a visible terminal**, from the session's directory, with the
   gated call as the only work of the turn:
-  `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> -c 'approvals_reviewer="user"' '<prompt that repeats only the gated call>'`.
-  Pass the session's model and sandbox again.
+  `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
+  Pass the session's model and sandbox again. After `Allow` the same call returns
+  `not approved` again in the headless continuation; after `Always allow` it succeeds
+  there and in a new `codex exec` session.
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
@@ -25,8 +27,6 @@ can see, for that one step; every other step stays in `codex exec`.
   `thread <SESSION_ID> already has an active writer`.
 - **Once the gated call has succeeded in the TUI turn, continue headless with the work
   after it**: resume the session with
-  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. An approval given for always
-  holds there and in a new `codex exec` session: the same call succeeds in both.
-- **The session keeps `user` as its approval reviewer.** `codex exec` on it prints
-  ``WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.``;
-  a new `codex exec` session prints no such warning.
+  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
+  `auto_review` keeps it through this hand-off, so the resumed run's escalation
+  requests still go to it.

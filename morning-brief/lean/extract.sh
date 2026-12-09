@@ -15,7 +15,7 @@ for skill in "$here"/../skills/*/SKILL.md; do
   [ -e "$skill" ] || continue
   grep -q '^```lean$' "$skill" || continue
   block="$(awk '/^```lean$/{on=1; next} on && /^```$/{exit} on{print}' "$skill")"
-  ns="$(printf '%s\n' "$block" | sed -n 's/^namespace \([A-Za-z0-9_]*\)$/\1/p' | head -n 1)"
+  ns="$(printf '%s\n' "$block" | sed -nE 's/^namespace[[:space:]]+([A-Za-z0-9_]+)[[:space:]]*(--.*)?$/\1/p' | head -n 1)"
   [ -n "$ns" ] || { echo "extract.sh: the lean block in $skill opens no namespace" >&2; exit 1; }
   out="$here/.contract/SkillContract/$ns.lean"
   [ -e "$out" ] && { echo "extract.sh: two lean blocks open namespace $ns" >&2; exit 1; }

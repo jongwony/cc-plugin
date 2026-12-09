@@ -37,7 +37,8 @@ write needs first.
 ## Core rule — pace layering
 
 - **Write only structure and decisions**: a project created with its first
-  issue, new workstream issues, `blockedBy` edges, runbook documents, one-line
+  issue, new workstream issues, an existing issue attached to its project,
+  `blockedBy` edges, runbook documents, one-line
   decision comments, a regrouped Open questions section and the relocation of
   an item that regrouping releases — into another section of the same chart, or
   into the issue or document that item belongs to.
@@ -141,9 +142,8 @@ The chart's owner is as `references/moments.md` §Shared defines it.
 **Filing and attaching** (when: the host's promise-unit rule). `decide` and `group`
 never create or move an issue. Attaching takes every issue the host's rule
 names for the case, one or more; an issue already in another project is asked
-about, never moved. Where the host's rule gives the promise a parent issue
-rather than a project, that issue stands in the project's place and the
-issues file under it with `parentId`. A new project is created with its first issue, as a structure write,
+about, never moved. Where the host's rule gives the promise a shape other
+than a project, filing and the close and reopen writes follow that rule. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the teams of the issues it files or attaches; where no issue
 exists yet, the default team the host's rule names for the workspace, else

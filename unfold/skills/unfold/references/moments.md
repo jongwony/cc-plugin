@@ -120,9 +120,9 @@ section, and it changes no direction.
    each kind its disposition:**
    - **Already settled** — a decision line on the chart, or one the chart
      read takes in (§Shared), settles it. It leaves the Open questions
-     section only where that settlement stands on the chart itself — one of
-     its decision lines, or another of its sections; otherwise it stays
-     where it is.
+     section only where that settlement is still on the chart after the
+     rewrite — one of its decision lines, or a section the rewrite keeps;
+     otherwise it stays where it is.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -205,8 +205,9 @@ and it only bounds them: that update's body is read to tell what is new since
 it. Issues closed since are the project's issues whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff where there is one, `includeArchived: true`, `fields`
-including `statusType`, `completedAt` and `canceledAt`, every page), leaving
-out one the chart judges to serve another unit's chart in the same project;
+including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
+leaving out one the chart judges to serve another unit's chart in the same
+project — a candidate read whole with `get_issue` where that judgment needs it;
 with the decision lines since the
 cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source

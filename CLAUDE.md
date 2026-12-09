@@ -32,9 +32,8 @@ it before drafting the change.
   than a vendored artifact: the skill says so, and says how to install it.
 - **Agent vs Skill.** Agent = how to behave (principles, boundaries, error
   philosophy). Skill = what to do (workflow, procedures, commands).
-- **Branch naming.** Where a unit of work has a chart outside this repository, the
-  branch carries that chart's issue identifier — `roo-39-description`, or after a
-  type prefix where one is used.
+- **Branch naming.** The issue identifier a branch carries (`rules/promise-unit.md`)
+  takes the form `roo-39-description`, or follows a type prefix where one is used.
 - **Importing external-tool capability — 3 tests, all required.** (1)
   *Irreducibility*: not reproducible from existing primitives (ergonomic wrappers
   stay inside scripts). (2) *Environment neutrality*: a protocol-level capability

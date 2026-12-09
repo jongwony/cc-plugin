@@ -91,8 +91,8 @@ axiom arrivals : Context → List Item
 
 /-- **Your judgment**: a candidate passed the three conditions of `references/selection.md`
     §To-do in a fresh-context check that read its record to the latest activity. Arrivals that
-    could be a to-do, and existing items whose record moved, both take it, a promise item
-    excepted (§Reading). -/
+    could be a to-do, and existing items whose record moved, both take it; it is false for a
+    promise item (§Reading). -/
 axiom checked : Context → Item → Bool
 
 /-- **Your judgment**: the item's morning wording now states, as fact or as estimate, something

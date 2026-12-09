@@ -50,7 +50,7 @@ The guarantees are proved in `lean/Delphi/Theorems.lean`. These proofs are made 
 ```bash
 curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)
 source "$HOME/.elan/env"   # puts lean and lake on PATH in this shell
-delphi/lean/extract.sh   # writes lean/.contract/ from SKILL.md, then lake build --wfail
+delphi/lean/extract.sh   # writes lean/.contract/ from SKILL.md, then runs the Lean gate (scripts/lean-gate): lake build --wfail, an audit of axioms and imports, a kernel replay
 ```
 
 ## Where the name comes from

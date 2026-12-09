@@ -18,5 +18,5 @@ To check the proofs, install elan, which reads its toolchain from `lean/lean-too
 ```bash
 curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)
 source "$HOME/.elan/env"   # puts lean and lake on PATH in this shell
-unfold/lean/extract.sh   # lake build --wfail
+unfold/lean/extract.sh   # runs the Lean gate (scripts/lean-gate): lake build --wfail, an audit of axioms and imports, a kernel replay
 ```

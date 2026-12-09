@@ -17,8 +17,9 @@ agrees.
 
 - **Epharmoge** (`/contextualize`) — called in step 1; the epistemic-protocols
   `epharmoge` plugin must be installed.
-- **unfold** (this marketplace) and a Linear MCP — step 4's chart proposals are
-  written through them; without them the run ends at the proposal.
+- **unfold** (this marketplace) and a Linear MCP — step 0 reads the chart
+  through them and step 4's chart proposals are written through them; without
+  them step 0 cannot read the chart and the run ends at the proposal.
 
 ## Procedure
 
@@ -42,7 +43,8 @@ settled, a finding the request did not ask for — and where each one goes.
      implements to its Linear project, whose description and decision
      comments are the chart, resolved through `unfold`'s project resolution:
      its Open questions section, its decision comments, and its status, as
-     they are now. A session with no chart skips this and says so.
+     they are now. A session with no chart skips this and says so; one whose
+     chart cannot be read says its state could not be checked.
 1. **Pull out everything this session opened or took on and has not closed**,
    unfiltered, in three kinds:
    - **Owed** — an act the session said it would take, or was given, and has

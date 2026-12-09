@@ -44,8 +44,8 @@ write needs first.
   structure, written by hand under the bullet above. A write reads what it is
   about to change, immediately before changing it.
 - **An issue completes on one PR's merge**: under the team's default Git
-  mapping, a merge moves to Done every issue its PR closes — one named in
-  its branch or title, or after a closing word in its description — so a new
+  mapping, a merge moves to Done every issue its PR closes (which ones: the
+  host's promise-unit rule's Git automation clause) — so a new
   workstream issue carries only completion criteria that merge satisfies.
   Work complete only after a merge — a measurement, a shadow comparison, a
   post-deploy check, an alert test — is its own issue: a sibling with a

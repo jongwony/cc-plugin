@@ -87,7 +87,7 @@ limit is measured on the content as passed.
 The prompt travels as one argv value, so it is visible to other local
 processes (`ps`) for the whole run.
 
-Stdout and stderr are passed through untouched so the calling subagent reads
+Stdout and stderr are passed through untouched so the caller reads
 `conversation_id`, `response`, `usage`, and any errors directly from agy's
 output. Exit code is propagated unchanged.
 

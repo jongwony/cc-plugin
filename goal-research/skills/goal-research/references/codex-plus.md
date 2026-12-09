@@ -1,10 +1,11 @@
 # Codex Invocation through codex-plus
 
 One realization of the handoff on codex. It is platform realization, not contract: the contract
-stays in `SKILL.md`. The run goes through the codex-plus plugin — its `codex` skill's wrapper,
-`codex-run.sh`, launches and resumes the session, and the session's own rollout file is the tool
-record. Follow that skill's delegation rules for running the wrapper; the options below are the
-wrapper's, checked against `codex-run.sh -h`.
+stays in `SKILL.md`. The run goes through the codex-plus plugin — the wrapper of its active
+install launches and resumes the session, and the session's own rollout file is the tool record.
+This session runs the wrapper itself, each pass in the background (`run_in_background`), at
+`scripts/codex-run.sh` two levels above the base directory the codex-plus `codex` skill announces
+when invoked; the options are the wrapper's, checked against `"$codex_run" -h`.
 
 ## Launch
 
@@ -12,7 +13,8 @@ Write the brief to a file in a run directory of this session's own, one per thre
 the working directory every later pass will use.
 
 ```bash
-codex-run.sh -m "$model" -r "$effort" -C "$work_dir" -o "$run_dir/p0.last.txt" \
+codex_run=<absolute path to codex-run.sh>
+"$codex_run" -m "$model" -r "$effort" -C "$work_dir" -o "$run_dir/p0.last.txt" \
   "$run_dir/brief.txt" > "$run_dir/p0.stdout.txt" 2> "$run_dir/p0.stderr.txt"
 ```
 
@@ -25,13 +27,13 @@ The goal turn follows the codex-plus `codex` skill's Goal Requests, with the goa
 intention and inquire named without its `$`.
 
 ```bash
-codex-run.sh -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
+codex_run=<absolute path to codex-run.sh>
+"$codex_run" -S "$thread_id" -m "$model" -r "$effort" -C "$work_dir" \
   -o "$run_dir/p$pass.last.txt" "$run_dir/message-$pass.txt" \
   > "$run_dir/p$pass.stdout.txt" 2> "$run_dir/p$pass.stderr.txt"
 ```
 
-Run each pass in the background (`run_in_background`), which has no time limit of its own; a pass that has stopped progressing is
-this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
+A pass that has stopped progressing is this session's to stop. Stopping a pass in flight ends the `codex` process whose arguments carry that
 thread's run directory; the pass's session id stays in its stderr file.
 
 ## Read

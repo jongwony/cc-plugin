@@ -1,8 +1,9 @@
 # Codex CLI Adapter
 
 Use after `source=codex` is designated. Start a fresh codex session in the reviewed checkout
-through the codex-plus plugin's `codex` skill and its wrapper, `codex-run.sh`, following that
-skill's delegation rules (`codex-run.sh -h` lists its options). The model and effort the
+through the active codex-plus install's wrapper (`-h` lists its options), run as Execution and
+collection below says, at `scripts/codex-run.sh` two levels above the base directory the
+codex-plus `codex` skill announces when invoked. The model and effort the
 invocation does not designate come from `delegate-model.md` where the driving session's rules
 carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
 model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,
@@ -34,7 +35,8 @@ Run through the host's supervised/background execution facility and wait for its
 completion signal. This command is the ordinary prompt-based route:
 
 ```bash
-codex-run.sh --no-subagents -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
+codex_run=<absolute path to codex-run.sh>
+"$codex_run" --no-subagents -s read-only -C "$review_repo" -m "$review_model" -r "$review_effort" \
   -o "$review_dir/review.txt" "$review_dir/prompt.txt" \
   > "$review_dir/stdout.txt" 2> "$review_dir/stderr.txt"
 review_status=$?
@@ -49,8 +51,8 @@ files has not completed the requested review.
 The wrapper writes the session's final message, the review, to `review.txt` and propagates
 codex's exit status: a nonzero exit in `status.txt`, or a missing or empty `review.txt`, is
 not a successful review. Read the review verbatim as an LLM, checking that it contains a
-verdict on the requested surface, and read **all** stderr on every outcome, stating when it was
-empty. On every outcome, locate the rollout file from stderr's `session id: <uuid>` line with
+verdict on the requested surface, and from stderr its banner and diagnostic lines on every
+outcome, stating when it was empty; read stderr whole only to investigate an unclear outcome. On every outcome, locate the rollout file from stderr's `session id: <uuid>` line with
 `find -H "${CODEX_HOME:-$HOME/.codex}/sessions" -name "rollout-*-<uuid>.jsonl"`; it holds the
 full event record where the outcome is unclear. Put on the round's `Call:` line the
 `payload.multi_agent_version` of its last line whose `type` is `"turn_context"`, or "unread" wherever that value cannot be read; it does not bear

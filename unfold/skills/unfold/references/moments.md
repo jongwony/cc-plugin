@@ -13,14 +13,15 @@ sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision lines — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
 to newest. A decision line is a top-level comment (`parentId` null, no
-`quotedText`) in the `결정:` form, or an earlier one that states a decision; a
+`quotedText`) opening with `결정`, with or without a parenthetical decider; a
 top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
 direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
-This is the one chart loaded, and every
-issue stays metadata-only except where a step below names an issue read. The
-restriction is on charts: a body a write is about to change is read in that
-write's own step.
+This is the one chart loaded. Issue bodies stay unread, with one exception:
+finding the issue that carries a chart reads descriptions (`list_issues` with
+`fields` including `description`, every page — scoped by `project`, or, for a
+project-less issue, by `query` on a chart section heading). The restriction is
+on charts: a body a write is about to change is read in that write's own step.
 
 A description holds the chart when it carries the chart's sections, an empty
 one possibly omitted — for the project and an issue alike. The chart's owner
@@ -28,12 +29,10 @@ is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — an issue of the project, or the
 unit's project-less issue, whose chart is this unit's; where more than one
 issue could carry it, the session asks. That issue is the owner until the
-chart is moved to the project description, and every write goes to it. Its
-chart read takes the decision lines wherever earlier writes put them — the
-carrier's comments, the project's own top-level comments, and the project's
-other issues' comments (`list_comments` with `issueId` or `projectId`,
-`orderBy: createdAt`, every page) — merged by date. Where no issue carries a
-chart either, the moment says so and asks rather than writing.
+chart is moved to the project description, and every write goes to it; its
+chart read is its description and its own decision lines (`list_comments` with
+`issueId`, `orderBy: createdAt`, every page). Where no issue carries a chart
+either, the moment says so and asks rather than writing.
 
 ## decide — decision log (write, one comment)
 
@@ -114,9 +113,10 @@ section, and it changes no direction.
    SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
    §Shared (`save_issue` with `id`); the read immediately before the owner's
-   write checks it again, together with the decision lines written since the
-   draft, and where the chart has moved, or a new line settles or changes an
-   axis, the regrouping restarts from step 0. On confirmation, or directly where
+   write checks it again and compares the Open questions section and the
+   decision lines with what the draft was built on, and where the chart has
+   moved or either has changed, the regrouping restarts from step 0. On
+   confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
@@ -153,9 +153,11 @@ does not close. Otherwise read the chart (§Shared) and the project's issues
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
-`save_comment` with `projectId` and the 종료 `body`, then `save_project` with
-`id` and `state` set to the terminal state the rule selects (`"completed"`,
-or `"canceled"` with the reason in the 종료 line).
+Immediately before writing, list the issues again: this is the rule's
+open-issue check re-read at the write, and an open issue (as the rule defines
+it) stops the close. Then `save_comment` with `projectId` and the 종료 `body`,
+then `save_project` with `id` and `state` set to the terminal state the rule
+selects (`"completed"`, or `"canceled"` with the reason in the 종료 line).
 
 **Reopen.** The 재개 line is the lifecycle line that records the reopen the
 host's rule asks for:
@@ -175,11 +177,13 @@ cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
 there is none. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
-`completedAt` and `canceledAt`, every page). Then `save_status_update` with
-`type: project`, `project`, `body` and, wherever a prior update exists,
-`health`: the latest prior update's value, read again immediately before the
-write (`get_project` does not return it), unless the host's instructions give
-the value for this update. A first update omits `health`.
+`completedAt` and `canceledAt`, every page); with the decision lines since the
+cutoff, they are what got settled, which the body reports. Immediately before
+the write, read the latest update again: whether a prior update exists is
+decided at that read (`get_project` does not return health). Then
+`save_status_update` with `type: project`, `project`, `body` and `health` set
+to that update's value, unless the host's instructions give the value for this
+update; only where no prior update exists then is `health` omitted.
 
 ## Caveats learned in the field
 

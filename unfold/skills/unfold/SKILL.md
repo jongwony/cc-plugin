@@ -107,20 +107,20 @@ write needs first.
 ## Project resolution
 
 Resolution finds the chart's current owner and writes nothing; never hardcode
-project IDs. In this order:
+project IDs. Which candidate comes first is the host's promise-unit rule's
+lookup: a URL or name the work gives — a `[project]` argument is one — before
+the issue the branch or pull request names, before the catalog. The reads:
 
-1. Explicit `[project]` argument (name, ID, URL, or slug).
-2. The issue the branch or pull request names (like `FD-123`; `get_issue`) —
-   its project, or, where it has no project and its own description holds
-   the chart, that issue.
-3. **Catalog match** (the write-intent path, and the fallback when 1–2 give
-   nothing): the catalog is the host's promise-unit rule's lookup — the
-   workspace's projects and project-less issues carrying a chart, open ones
-   first, then closed ones — plus one the accumulated context and utterance
-   make plainly relevant. Match the intent against that catalog; one match
-   opens that chart, a closed one's included. Only after that lookup finds
-   nothing does the session say the unit has no chart yet. Never open a
-   neighbour's chart instead.
+1. A named project: `get_project` (name, ID, URL, or slug).
+2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
+   no project and its own description holds the chart, that issue.
+3. **Catalog match**: the workspace's projects (`list_projects`) and
+   project-less issues carrying a chart (`references/moments.md` §Shared names
+   that read), plus one the accumulated context and utterance make plainly
+   relevant. Match the intent against that catalog; one match opens that
+   chart, a closed one's included. Only after that lookup finds nothing does
+   the session say the unit has no chart yet. Never open a neighbour's chart
+   instead.
 4. Still ambiguous: list the candidates and ask once. The resolved chart is
    reused while the write target and the intent stay the same unit; a switch
    to another repository or another unit re-runs the match, because a chart
@@ -129,18 +129,20 @@ project IDs. In this order:
 The chart's owner is as `references/moments.md` §Shared defines it.
 
 **Filing and attaching** (when: §Core rule). `decide` and `group`
-never create or move an issue. A project-less issue is attached with
-`save_issue` (`id`, `project`); an issue already in another project is asked
-about, never moved. A new project is created with its first issue, as a
-structure write, draft first: `save_project` with `name`, `addTeams` (the team
-of the issue the work tracks; where no issue exists yet, ask), `labels`
-carrying the existing project label for the work's area (`list_project_labels`;
-the case with none is the host rule's), `description` carrying the chart only
-where the promise gets its first chart — a chart an attached issue already
-carries stays there (§Core rule) — and `state: "started"`; a retry first looks
-for the project already created (`list_projects` by name). Then the issue:
-`save_issue` with `id` and `project` for an existing one, or `team`, `title`
-and `project` for a new one.
+never create or move an issue. Attaching takes every issue the host's rule
+names for the case, one or more: each project-less issue with `save_issue`
+(`id`, `project`); an issue already in another project is asked about, never
+moved. A new project is created with its first issue, as a structure write,
+draft first: `save_project` with `name` (the promise's outcome in a few
+words), `addTeams` (the team of the issue the work tracks; where no issue
+exists yet, ask), `labels` carrying the existing project label for the work's
+area (`list_project_labels`; the case with none is the host rule's),
+`description` carrying the chart only where the promise gets its first chart —
+a chart an attached issue already carries stays there (§Core rule) — and
+`state: "started"`; a retry first looks for the project already created
+(`list_projects` by name) and reuses it only where its description holds this
+chart. Then the issues: `save_issue` with `id` and `project` for each existing
+one, or `team`, `title` and `project` for a new one.
 
 ## Tool loading
 
@@ -165,8 +167,8 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | the chart, the project's issues and their attachments | `save_comment`, `save_project` | a 종료 or 재개 line and the project's state |
-| status update | as the host's trigger names | `save_status_update` | a dated briefing, where the host calls for one |
+| close and reopen | `references/moments.md` §Close and reopen | `save_comment`, `save_project` | a 종료 or 재개 line and the project's state |
+| status update | `references/moments.md` §Status update | `save_status_update` | a dated briefing, where the host calls for one |
 
 ## Output discipline
 

@@ -12,9 +12,8 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - When the prompt asks for a capture, open it with the `@Capture` mention, e.g.
   `@Capture Record a demo of what we just built` (the plugin's default prompt with the
   mention added).
-- When the prompt refers to "what we just built", give that phrase a referent in the same
-  codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
-  step 6 says.
+- When the prompt refers to "what we just built" and codex built the page in an earlier
+  turn, resume that session with `-S` for the capture turn as SKILL.md step 6 says.
 - On each capture turn, a resume after a failed launch included, pass its own `-o <FILE>`
   as `references/run-brief.md` § Take the answer in codex's own words says.
 - When choosing the sandbox, use the default `workspace-write` with a codex config whose
@@ -25,11 +24,13 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 ## What the child prompt carries
 
 - Recording commands: request `sandbox_permissions: "require_escalated"` for the
-  browser-launch and recording commands only; report every error or denial verbatim with
-  the command that produced it, and stop on a declined escalation instead of working
-  around it.
+  browser-launch and recording commands only; for each of those commands report whether
+  it requested escalation and the outcome, report every error or denial verbatim with the
+  command that produced it, and stop on a declined escalation instead of working around
+  it.
 - Local page file on macOS: launch installed Google Chrome headless through Playwright
-  (`executablePath`, `headless: true`) and record with the plugin's Chromium helper.
+  (`executablePath`, `headless: true`, `chromiumSandbox: true`) and record with the
+  plugin's Chromium helper.
 - Output: keep the files local, copy the video `cirro encode-capture` wrote and its
   adjacent JSON into `capture-out/` under the run's working directory, set the copied
   JSON's `recording.path` to the copied video, and report both copies' absolute paths.

@@ -112,13 +112,12 @@ write needs first.
 
 Resolution finds the chart's current owner and writes nothing; never hardcode
 project IDs. Which candidate comes first is the host's promise-unit rule's
-lookup: a URL or name the work gives — a `[project]` argument is one — before
-the issue the branch or pull request names, before the catalog. The reads:
+lookup (a `[project]` argument is a name the work gives). The reads:
 
 1. A named project: `get_project` (name, ID or slug; a project URL is reduced
    to its slug first).
-2. A named issue (like `FD-123`; an issue URL is reduced to its identifier):
-   `get_issue` — its project, or, where it has
+2. A named issue (like `FD-123`; an issue URL is reduced to its identifier,
+   a title found with `list_issues` and `query`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with
    `includeArchived: true` and `fields` including `name`, `description` and
@@ -149,7 +148,8 @@ exists yet, the default team the host's rule names for the workspace, else
 ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels` with `team` set to each team `addTeams` takes,
 every page; the case with none is the host rule's),
-`description` carrying the chart where the promise gets its first chart, or,
+`description` carrying the chart where the promise gets its first chart — a
+successor's Problem linking its predecessor's 종료 comment — or,
 where an attached issue already carries it, one line naming that issue
 (`Chart: <issue identifier>`) while the chart stays there
 (`references/moments.md` §Shared) —

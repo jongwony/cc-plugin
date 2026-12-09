@@ -177,7 +177,7 @@ page): this is the rule's open-issue check. Then the 종료 line:
 
 > 종료: <what landed, and any step a refusal left canceled — or, where the
 > rule's terminal state is canceled, why>.
-> PR: <the PRs, from the attachments of each issue closed Done (`get_issue`)>. 남는 것:
+> PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
@@ -194,8 +194,7 @@ the reopen (재개) comment, or names no form, the 재개 line —
 `결정:` in place of `재개:`, with no 이유 or 배제 slot. `save_comment` with
 `projectId` and that `body` — or `issueId` where the host's rule records the
 reopen on the issue carrying the chart (§Shared) — then `save_project` with
-`id` and `state: "started"`. A successor project's Problem links its
-predecessor's 종료 comment.
+`id` and `state: "started"`.
 
 ## Status update (Pulse)
 
@@ -207,7 +206,8 @@ there is none, and it only bounds the reads: that update's body is read to tell
 what is new since it. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
-`completedAt` and `canceledAt`, every page); with the decision lines since the
+`completedAt` and `canceledAt`, every page) and that the chart judges to be
+this unit's; with the decision lines since the
 cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output

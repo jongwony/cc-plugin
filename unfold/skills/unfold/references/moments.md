@@ -1,7 +1,7 @@
 # Unfold — Per-Moment Procedures
 
 Detailed execution for `decide`, `group`, the close and reopen writes and the
-status update; creating a project is SKILL.md §Filing and attaching. All read Linear as the source of truth for structure and
+status update; creating a project is SKILL.md §Project resolution (Filing and attaching). All read Linear as the source of truth for structure and
 current issue state; live-system facts (image in a registry, deploy applied)
 are never read from Linear — go to their source.
 
@@ -150,7 +150,8 @@ section, and it changes no direction.
      write that carries the rewritten Open questions;
    - a departure to another issue or document is its own `save_issue`
      (`id`, `patch`) / `save_document` (`id`, `patch`; a new document with
-     `title`, `project` and `content`), its body read whole (`get_issue` /
+     `title`, `content` and `project`, or `issue` where the chart has no
+     project), its body read whole (`get_issue` /
      `get_document`) immediately before it is changed, and it lands **before** the chart rewrite removes the item;
    - the owner's write last, as a `patch` on the sections it changes, against
      the chart read immediately before it. Nothing leaves the chart before it
@@ -207,8 +208,9 @@ and over which period. The prior updates (`get_status_updates` with
 latest prior update is the one with the greatest `createdAt`. The project's
 closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
-leaving out the issue carrying this unit's chart (§Shared) and one the chart
-judges to serve another unit's chart in the same project — a candidate read whole with `get_issue` where that judgment needs it
+leaving out one the chart judges to serve another unit's chart in the same
+project, and counting the issue carrying this unit's chart (§Shared) only by
+the PRs attached to it that their source shows merged, not by its Done — a candidate read whole with `get_issue` where that judgment needs it
 — and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output

@@ -151,10 +151,9 @@ ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels` with `team` set to each team `addTeams` takes,
 every page; the case with none is the host rule's),
 `description` carrying the chart — a successor's Problem linking its
-predecessor's 종료 comment — or, where an attached issue already carries it
-and the host's rule keeps the
-chart on that carrier, one line naming that issue (`Chart: <issue
-identifier>`) while the chart stays there (`references/moments.md` §Shared) —
+predecessor's 종료 comment — or, where an attached issue already carries it,
+one line naming that issue (`Chart: <issue identifier>`) while the chart stays
+there (`references/moments.md` §Shared) —
 `state: "started"`, `leadTeam` (the first issue's team) where `addTeams`
 holds more than one team, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. Then the issues, into that project or the

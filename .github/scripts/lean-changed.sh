@@ -7,7 +7,8 @@
 # two revisions (a SKILL.md present on one side only counts as differing), or when
 # this gate, the Lean workflow or the shared Lean gate (scripts/lean-gate) changed.
 # An all-zero or unreachable base builds every package. An unresolvable head, a
-# package directory name outside [A-Za-z0-9._-], a skills/*/SKILL.md at head that
+# package directory name or a skills/*/SKILL.md path segment outside [A-Za-z0-9._-],
+# a skills/*/SKILL.md at head that
 # carries a ```lean block in a plugin with no lean/extract.sh, or one the shared block
 # reader (scripts/lean-gate/lean-block.sh) refuses, fails the gate. Blocks are read by
 # that reader alone, here and in every extract.sh; a block's presence counts as well as
@@ -51,6 +52,8 @@ trap 'rm -f "$skillpaths"' EXIT
 git ls-tree -r -z --name-only "$head" > "$skillpaths"
 while IFS= read -r -d '' skill; do
   [[ "$skill" =~ ^[^/]+/skills/[^/]+/SKILL\.md$ ]] || continue
+  [[ "$skill" =~ ^[A-Za-z0-9._-]+/skills/[A-Za-z0-9._-]+/SKILL\.md$ ]] \
+    || { echo "lean-changed.sh: skill path not allowed: $skill — each segment is [A-Za-z0-9._-]" >&2; exit 1; }
   state="$(git show "$head:$skill" | bash "$reader" "$skill")" \
     || { echo "lean-changed.sh: $skill is refused by the lean block reader" >&2; exit 1; }
   [ "${state%%$'\n'*}" = present ] || continue

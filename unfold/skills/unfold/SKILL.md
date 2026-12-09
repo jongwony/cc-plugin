@@ -7,8 +7,8 @@ description: |
   묶어줘" / "축 정리" / "collapse the open questions" (group). Also applies
   without being named: when the accumulated context and the utterance show an
   intent to write to a repository, the unit's chart is read before the first
-  write — matched against the catalog of projects, open and completed, that
-  one chart and nothing beside it. Writes ONLY structure and decisions, never
+  write — matched against the catalog of projects, open and closed, that one
+  chart and nothing beside it. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
   completes, and the state writes the host's promise-unit rule gives a session
   (an act issue's answer, the project's state, a dated status update). Invoked
@@ -50,14 +50,17 @@ write needs first.
   workstream issue carries only completion criteria that merge satisfies.
   Work complete only after a merge — a measurement, a shadow comparison, a
   post-deploy check, an alert test — is its own issue: a sibling with a
-  `blockedBy` edge on the implementation issue, not its sub-issue, since
-  parent-to-child auto-complete can close a sub-issue with its parent. An
-  issue whose criteria would mix the two is split before it is written.
-- **The issues that keep a project open exist before its last implementation
-  merge**: the ladder steps the promise's end condition names (deploy,
-  verification) and every act of the user's it waits on (a go-ahead, a
-  decision) are issues in the project, created before the last implementation
-  issue merges.
+  `blockedBy` edge where the host's promise-unit rule places it, not a
+  sub-issue, since parent-to-child auto-complete can close a sub-issue with
+  its parent. An issue whose criteria would mix the two is split before it is
+  written.
+- **The issues that keep a project open exist before the step they follow or
+  gate**: the ladder steps the promise's end condition calls for (deploy,
+  verification) are issues created before the implementation issue they
+  follow merges, and every act of the user's a step waits on (a go-ahead, a
+  decision) is an issue created before that step — a production go-ahead
+  before the step that reaches production, as the host's promise-unit rule
+  keys it.
 - **Never hand-write state**: do not set issue status, milestone completion,
   project health, or live-system facts (deploy/image existence) in Linear.
   Status flows from PR events; live facts are read from their source (CI,
@@ -102,8 +105,9 @@ write needs first.
   its own.
 - **When a PR merges, the chart of the project its issue belongs to is tidied
   in the same pass; when the session closes an issue — by its own write, a
-  backfilled initial state included — sees a merge close one, creates an
-  issue in a project, or moves one into or out of a project, the reconcile
+  backfilled initial state included — sees a merge close one, reopens one in
+  place (its status leaving completed or canceled), creates an issue in a
+  project, or moves one into or out of a project, the reconcile
   runs once for each project touched** (`references/moments.md` §Reconcile);
   an issue with no project is skipped. Like the write-intent trigger, these
   fire unasked only where a host binds them on an always-loaded surface.

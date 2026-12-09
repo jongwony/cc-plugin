@@ -15,8 +15,8 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - When the prompt refers to "what we just built", give that phrase a referent in the same
   codex session: build in one turn and resume with `-S` for the capture turn as SKILL.md
   step 6 says.
-- On the capture turn, pass `-o <FILE>` as `references/run-brief.md` § Take the answer in
-  codex's own words says.
+- On each capture turn, a resume after a failed launch included, pass its own `-o <FILE>`
+  as `references/run-brief.md` § Take the answer in codex's own words says.
 - When choosing the sandbox, use the default `workspace-write` with a codex config whose
   `approval_policy = "on-request"` and `approvals_reviewer = "auto_review"`: under those
   both escalated record commands ran with no person present. `-s read-only` makes the

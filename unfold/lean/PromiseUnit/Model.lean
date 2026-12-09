@@ -239,6 +239,11 @@ inductive Reach (c : Config) : Proj → List Ev → Prop
   | step {p p' : Proj} {h : List Ev} {e : Ev} :
       Reach c p h → next c p e = some p' → Reach c p' (h ++ [e])
 
+set_option hygiene false in
+/-- Unfold one table step held in `hs : next … = some p'` and substitute the result. -/
+macro "step_cases" : tactic =>
+  `(tactic| (split at hs <;> (try split at hs) <;> cases hs))
+
 /-- What holds of every issue at its index still holds after `set`, given it holds of the issue
     written at `i`. -/
 theorem idx_set {l : List Issue} {i : Nat} {a : Issue} {P : Nat → Issue → Prop}
@@ -318,7 +323,7 @@ theorem closed_invariant (c : Config) (hc : c.compliant) :
   | init => simp [Proj.init]
   | @step p p' h e hr hs ih =>
     obtain ⟨ia, ic⟩ := ih
-    cases e <;> simp only [next] at hs <;> (split at hs <;> (try split at hs) <;> cases hs) <;>
+    cases e <;> simp only [next] at hs <;> step_cases <;>
       simp_all [List.all_eq_true, List.set_eq_nil_iff]
 
 /-- Under a compliant config, a step that yields a closed project is `closeCheck`, taken with
@@ -328,7 +333,7 @@ theorem closing_step (c : Config) (hc : c.compliant) (p p' : Proj) (e : Ev)
     e = .closeCheck ∧ p.issues ≠ [] ∧ ∀ x ∈ p.issues, x.isOpen = false := by
   have hpa := parentAutoCloses_compliant hc
   obtain ⟨h1, h2, _, h4⟩ := hc
-  cases e <;> simp only [next] at hs <;> (split at hs <;> (try split at hs) <;> cases hs) <;> simp_all [List.all_eq_true]
+  cases e <;> simp only [next] at hs <;> step_cases <;> simp_all [List.all_eq_true]
 
 /-- An active compliant project is never empty (P1; the P1/P4 overlap is in the M1 rules). -/
 theorem active_nonempty (c : Config) (hc : c.compliant) {p : Proj} {h : List Ev}
@@ -340,7 +345,7 @@ theorem active_nonempty (c : Config) (hc : c.compliant) {p : Proj} {h : List Ev}
 theorem reopen_only_by_attach (c : Config) (p p' : Proj) (e : Ev)
     (hs : next c p e = some p') (hcl : p.st = .closed) (hact : p'.st = .active) :
     ∃ k, e = .attachIssue k true := by
-  cases e <;> simp only [next] at hs <;> (split at hs <;> (try split at hs) <;> cases hs) <;> simp_all
+  cases e <;> simp only [next] at hs <;> step_cases <;> simp_all
 
 /-! ### Invariant 3 — a prod/unknown merge or deploy needs a go-ahead choi closed as Done -/
 
@@ -361,33 +366,33 @@ theorem choi_closed_needs_choi_event (c : Config) :
       exact ⟨k1, r, hres, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       intro j x hj hcb
       cases j with
       | zero => simp at hj; subst hj; simp [Issue.new] at hcb
       | succ n => simp at hj
-    | createEmpty => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); simp
+    | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (by simp)
     | deployStep i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (by simp)
     | closeOnEvidence i a =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (by simp)
     | cancelGated i w =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (by simp)
     | choiCloses i r =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       exact idx_set ih' (fun _ => ⟨g.2.1, r, rfl, by simp⟩)
-    | closeCheck => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
-    | mergeCarryingChart => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
+    | closeCheck => simp only [next] at hs; step_cases; exact ih'
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
 
 /-- choi approved step `j`: the latest go-ahead for it, at index `k = latestGoAheadIdx`, is closed
     by choi as Done, and its own `choiCloses k .done` event is in the history. -/
@@ -540,44 +545,44 @@ theorem deploy_closed_by_own_event (c : Config) :
       · exact Or.inr ⟨hres, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       intro j x hj hd ho
       cases j with
       | zero => simp at hj; subst hj; simp [Issue.new] at ho
       | succ n => simp at hj
-    | createEmpty => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); simp
+    | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       exact idx_set ih' (by simp [g.2.1, Kind.isDeploy])
     | deployStep i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inl ⟨rfl, eff, by simp⟩⟩)
     | cancelGated i w =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       have hw : w = true := g.2.2.2
       subst hw
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, by simp⟩⟩)
     | closeOnEvidence i a =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hd
       have hv := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isDeploy]
     | choiCloses i r =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hd
       have hca := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isDeploy, Kind.isChoiAct]
-    | closeCheck => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
-    | mergeCarryingChart => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
+    | closeCheck => simp only [next] at hs; step_cases; exact ih'
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
 
 /-- An implementation issue closes either Done by git through its own `mergeImpl` event (I1), or
     Canceled by a session on choi's recorded word through its own `cancelGated` event (P9). -/
@@ -602,47 +607,47 @@ theorem impl_closed_by (c : Config) :
       · exact Or.inr ⟨a, b, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       intro j x hj hk ho
       cases j with
       | zero => simp at hj; subst hj; simp [Issue.new] at ho
       | succ n => simp at hj
-    | createEmpty => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); simp
+    | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_set ih' (fun _ _ => Or.inl ⟨rfl, rfl, eff, by simp⟩)
     | deployStep i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hd := g.2.1
       cases hk' : x.kind <;> simp_all [Kind.isDeploy]
     | cancelGated i w =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       have hw : w = true := g.2.2.2
       subst hw
       exact idx_set ih' (fun _ _ => Or.inr ⟨rfl, rfl, by simp⟩)
     | closeOnEvidence i a =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hv := g.2.1
       cases hk' : x.kind <;> simp_all [Kind.isVerif]
     | choiCloses i r =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hk
       have hca := g.2.1
       cases hk' : x.kind <;> simp_all [Kind.isChoiAct]
-    | closeCheck => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
-    | mergeCarryingChart => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
+    | closeCheck => simp only [next] at hs; step_cases; exact ih'
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
 
 /-! ### Invariant 4 — a verification issue closes Done only on evidence -/
 
@@ -670,47 +675,47 @@ theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
       · exact Or.inr ⟨a, List.mem_append_left _ hj⟩
     cases e with
     | firstIssue k t =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       intro j x hj hv ho
       cases j with
       | zero => simp at hj; subst hj; simp [Issue.new] at ho
       | succ n => simp at hj
-    | createEmpty => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); simp
+    | createEmpty => simp only [next] at hs; step_cases; simp
     | attachIssue k s =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       exact idx_append ih' (by simp [Issue.new])
     | mergeImpl i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       exact idx_set ih' (by simp [g.2.1, Kind.isVerif])
     | deployStep i eff =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hv
       have hd := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isDeploy]
     | closeOnEvidence i a =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       have ha : a = true := g.2.2.2.1
       subst ha
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inl ⟨rfl, rfl, by simp⟩⟩)
     | cancelGated i w =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       have hw : w = true := g.2.2.2
       subst hw
       exact idx_set ih' (fun _ _ => ⟨rfl, Or.inr ⟨rfl, by simp⟩⟩)
     | choiCloses i r =>
-      simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs)
+      simp only [next] at hs; step_cases
       rename_i x _ g
       refine idx_set ih' ?_
       intro hv
       have hca := g.2.1
       cases hk : x.kind <;> simp_all [Kind.isVerif, Kind.isChoiAct]
-    | closeCheck => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
-    | mergeCarryingChart => simp only [next] at hs; (split at hs <;> (try split at hs) <;> cases hs); exact ih'
+    | closeCheck => simp only [next] at hs; step_cases; exact ih'
+    | mergeCarryingChart => simp only [next] at hs; step_cases; exact ih'
 
 /-! ## 2. M2 — Issue pair status
 

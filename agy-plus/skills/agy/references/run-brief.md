@@ -36,8 +36,9 @@ prompt owes.
 
 ## Preserve the answer's substance
 
-- Because `agy-run.sh` passes raw JSON through to the Bash subagent, instruct
-  the subagent to return `response` faithfully (not over-compressed into a
+- Because `agy-run.sh` passes raw JSON through to the subagent (SKILL.md §
+  Running a Task, step 4), instruct the subagent to return `response`
+  faithfully (not over-compressed into a
   one-line summary) whenever the run is a review, diagnosis, or decision
   judgment.
 

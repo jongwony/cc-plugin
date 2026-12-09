@@ -30,8 +30,9 @@ a decision, an execution, an end-to-end check — and holds what the prompt owes
 
 ## Take the answer in codex's own words
 
-- The run goes through a Bash subagent, whose outcome summary is normally all
-  that comes back — which for a judgment discards the part that mattered. Pass
+- The run goes through a subagent (SKILL.md § Running a Task, step 4), whose
+  outcome summary is normally all that comes back — which for a judgment
+  discards the part that mattered. Pass
   `-o <FILE>` and read that file instead of the summary.
 - Give that path the prompt file's per-invocation uniqueness, plus the model name
   when several models answer in parallel; one shared path and the answers

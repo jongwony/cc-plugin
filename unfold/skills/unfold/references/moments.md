@@ -59,7 +59,8 @@ shown before the write; where the write depends on a judgment the host
 reserves, its decider is asked (`/inquire` where that protocol is loaded, a
 direct question where it is not), or the dependent write is parked and
 reported where no one can answer. Where no issue carries a chart
-either, the moment says so and asks rather than writing.
+either, `decide` and `group` say so and ask rather than writing; filing a
+first chart is how one comes to exist.
 
 ## decide — decision log (write, one comment)
 
@@ -172,7 +173,8 @@ culled under SKILL.md §Output discipline.
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, the project's issues (`list_issues` with `project`,
 `includeArchived: true`, `fields` including `title` and `statusType`, every
-page): this is the rule's open-issue check. Then the 종료 line:
+page): this is the rule's open-issue check, and the writes below go out only
+where it finds none open (as the rule defines it). Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled>.
@@ -198,17 +200,16 @@ reopen on the issue carrying the chart (§Shared) — then `save_project` with
 
 ## Status update (Pulse)
 
-Where the host's instructions call for one, they also say what it reports.
-The prior updates (`get_status_updates` with `type: project` and `project`,
-every page) decide together what is new — what none of their bodies reported;
-where there is none, everything is; the latest prior update is the one with the
-greatest `createdAt`. The project's
+Where the host's instructions call for one, they also say what it reports
+and over which period. The prior updates (`get_status_updates` with
+`type: project` and `project`, every page) show what was already reported; the
+latest prior update is the one with the greatest `createdAt`. The project's
 closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
 including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out one the chart judges to serve another unit's chart in the same
 project — a candidate read whole with `get_issue` where that judgment needs it
-— and the decision lines of the chart read (§Shared), as far as no prior body
-has reported them, are what got settled, the body's inputs; anything else the host's report needs is read from its source
+— and the decision lines of the chart read (§Shared) are what got settled,
+the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`
 and `health` set to the latest prior update's value, read immediately before

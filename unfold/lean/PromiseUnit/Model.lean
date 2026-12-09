@@ -35,8 +35,8 @@ structure Config where
 
 /-- The configuration the invariants need: no chart issue id on the branch, a parent issue as the
     promise only with parent auto-close off, no verification filed as a sub-issue, no empty
-    project. The personal rule uses one project per promise (`ruleConfig`); the work team's
-    promise shape is planned separately. -/
+    project. Which promise shape each workspace uses is the Scope line of `transitions.md`;
+    `ruleConfig` is the personal rule's. -/
 def Config.compliant (c : Config) : Prop :=
   c.chartOnBranch = false ∧ (c.promiseAsParentIssue = true → c.parentAutoClose = false) ∧
     c.verifAsSubIssue = false ∧ c.emptyAllowed = false
@@ -46,8 +46,8 @@ def Config.compliant (c : Config) : Prop :=
 /-- An issue's kind. `verif b`: a post-merge verification blocked by issue `b`. `deploy a`: the
     deploy ladder step for implementation issue `a`, where production runs apart from the merge
     (P8). `goAhead j`: choi's go-ahead for step `j`, the implementation or deploy issue that
-    reaches production. `decision`: another act of choi a step waits on. Acts of choi are issues;
-    a decision that blocks a step is filed as one (S2, `fileQuestion`). -/
+    reaches production. `decision`: another act of choi a step waits on. Which acts of choi are
+    issues, and the filing of a blocking question, are the M1 rules (`fileQuestion`). -/
 inductive Kind
   | impl
   | verif (blockedBy : Nat)
@@ -719,12 +719,9 @@ theorem verif_closed_done_on_evidence_or_canceled (c : Config) :
 
 /-! ## 2. M2 — Issue pair status
 
-`blockersDone` is the observation that the blocker the verification names (M1 rules) is Done —
-closed by the implementation merge (I1, git), or by the deploy step (P8, session) where the
-blocker is a deploy issue — made once, whether the blocker closed before or after the
-verification was filed. M1's `blockerDone` reads which issue that is. M2 models the close on evidence and the take
-and release M1 abstracts (I3–I5; the Held abstraction is in the notes under M2's table); a
-verification withdrawn by a refusal (P9) is M1's `cancelGated`. -/
+What `blockersDone` observes, and what M2 models beside M1, are the notes under M2's table in
+`transitions.md`. M1's `blockerDone` reads which issue the named blocker is; a verification
+withdrawn by a refusal (P9) is M1's `cancelGated`. -/
 
 inductive VState | blocked | unblocked | held | closed
   deriving DecidableEq, Repr
@@ -828,7 +825,7 @@ theorem verification_never_pushes (v : VState) (b l : Bool) :
   cases v <;> cases b <;> cases l <;> simp [route]
 
 /-- A verification Held or Unblocked, its named blocker Done and no live session working it,
-    routes to the morning brief: S3's input is the live-session judgment, whatever the status. -/
+    routes to the morning brief (S3 row). -/
 theorem unworked_verification_to_brief (v : VState) (hv : v = .held ∨ v = .unblocked) :
     route (.verification v true false) = .morningBrief := by
   rcases hv with h | h <;> subst h <;> simp [route]
@@ -1583,11 +1580,18 @@ theorem later_refusal_overrides_approval :
 
 /-- Pins the model's current reading of an open case (transitions.md, Open): two go-aheads open
     for one step and the earlier one approved — the newer open one decides the step, and the
-    production merge stays blocked. -/
+    production merge stays blocked: the approval is admitted, and the merge fails in the state it
+    reaches. -/
 theorem earlier_approval_under_open_reask_blocks :
-    run ruleConfig [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
-      .attachIssue (.goAhead 0) true, .choiCloses 1 .done, .mergeImpl 0 .prod] = none := by
-  decide
+    ∃ p, Reach ruleConfig p [.firstIssue .impl true, .attachIssue (.goAhead 0) true,
+        .attachIssue (.goAhead 0) true, .choiCloses 1 .done] ∧
+      p.issues.map (fun y => (y.isOpen, y.res)) =
+        [(true, none), (false, some .done), (true, none)] ∧
+      next ruleConfig p (.mergeImpl 0 .prod) = none :=
+  exists_reach_of_run ruleConfig _
+    (fun p => (p.issues.map (fun y => (y.isOpen, y.res)), next ruleConfig p (.mergeImpl 0 .prod)))
+    ([(true, none), (false, some .done), (true, none)], none) (by decide)
+    |>.elim fun p ⟨hr, hp⟩ => ⟨p, hr, by simp_all, by simp_all⟩
 
 /-- P7: with refusal, approval and refusal filed in that order for one step, the latest go-ahead
     (Canceled) decides it and the production merge cannot occur. -/

@@ -25,14 +25,15 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 ## What the child prompt carries
 
 - Recording commands: request `sandbox_permissions: "require_escalated"` for the
-  browser-launch or recording command only, and report a declined escalation verbatim
+  browser-launch and recording commands only, and report a declined escalation verbatim
   instead of working around it.
-- Web target: prefer launching Chromium headless through Playwright and recording with
-  the plugin's Chromium helper. A headless launch opens no window on the screen and needs
-  no macOS Screen Recording consent.
-- Output: keep the files local and copy the video and its adjacent JSON into the run's
-  working directory. Leave out `share-demo-video` and any upload unless the task asks for
-  one; attachment links can be reachable outside a private repository
+- Web target loaded from its path or URL: launch Chromium headless through Playwright and
+  record with the plugin's Chromium helper. A headless launch opens no window on the
+  screen and needs no macOS Screen Recording consent.
+- Output: keep the files local, copy the video and its adjacent JSON into the run's
+  working directory, and set the copied JSON's `recording.path` to the copied video.
+  Leave out `share-demo-video` and any upload unless the task asks for one; attachment
+  links can be reachable outside a private repository
   (https://help.openai.com/ko-kr/articles/20001731-capturing-screenshots-and-videos-in-codex).
 
 ## After the run
@@ -42,8 +43,8 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 - When the browser launch dies with `kill EPERM` and SIGABRT or SIGTRAP — the headless
   shell also printing
   `bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)`
-  — the command ran inside Codex's sandbox, not without macOS consent: resume with the
-  escalation request above.
+  — the command ran inside Codex's sandbox without an escalation request, not without
+  macOS consent: resume asking for the escalation above on that command.
 - When `cua.createBrowserTab` returns `The browser access host is unavailable`, the
   in-app and Chrome browser tools are unreachable from that run; record through the
   Chromium helper instead where the target's state can be rebuilt from its path or URL,

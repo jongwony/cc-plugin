@@ -49,7 +49,7 @@ When the delegated task is image generation:
      3. `usage`, `denied_actions`, and, on a run that did not fail, any error or warning details.
    - **Single model**: one subagent call.
    - **Multiple models**: issue parallel subagent calls (one per model) in a single response; each returns its own `SESSION_ID`.
-5. **Record each returned `SESSION_ID`** against its purpose and the options its latest turn ran with — `-m`, `-r`, `-M`, `-s`, `-C` — marking those it omitted. This record is the only resume handle.
+5. **Record each returned `SESSION_ID`** against its purpose and the options its latest wrapper turn ran with — `-m`, `-r`, `-M`, `-s`, `-C` — marking those it omitted, except `-C`, which records the directory the turn ran in. This record is the only resume handle.
 6. **Resume**: write new instructions to a fresh `<scratchpad>/agy_prompt_<suffix>.txt`, then delegate to a step 4 subagent running:
    `${CLAUDE_PLUGIN_ROOT}/scripts/agy-run.sh -S <SESSION_ID> <RECORDED_OPTIONS> <scratchpad>/agy_prompt_<suffix>.txt`, with the options step 5 recorded for that `SESSION_ID`, omitting those it marks omitted.
    - Resume is always by explicit `SESSION_ID` (`--conversation`), never `--continue`, so parallel sessions never race.

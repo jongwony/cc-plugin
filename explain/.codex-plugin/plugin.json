@@ -1,6 +1,6 @@
 {
   "name": "explain",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Explain a concept, codebase, paper, or system to one specific reader, sequenced on what that reader already holds",
   "author": {
     "name": "Jongwon Choi",
@@ -21,7 +21,8 @@
     "developerName": "Jongwon Choi",
     "category": "Productivity",
     "capabilities": [
-      "Read"
+      "Read",
+      "Write"
     ],
     "websiteURL": "https://github.com/jongwony/cc-plugin",
     "defaultPrompt": [

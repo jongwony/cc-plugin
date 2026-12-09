@@ -1,0 +1,22 @@
+# unfold
+
+unfold writes to a unit's chart in Linear at two moments. When the direction changes, it records the decision. When open questions pile up, it groups them into axes and names what each axis absorbed. It asks the user what they settled instead of guessing. It reads the unit's chart before the first write. It writes only structure and decisions, never status, except that it closes a post-merge issue after it has verified every criterion of that issue.
+
+## Lean model
+
+`lean/PromiseUnit/Model.lean` is a Lean 4 model of the promise-unit rule for managing work in Linear: one promise is one Linear project. The skill as it ships still keeps a unit's chart on the root issue of its project; the model describes the rule, not the skill. The model has three state machines: the promise project, the pair of an implementation issue and its post-merge verification, and the signal routes that reach choi (push, morning brief, silent). `lean/transitions.md` is the transition table the model reads; the model's docstrings cite its rows.
+
+The main theorems, each stated against the table's rows:
+
+- `closed_invariant`, `reopen_only_by_attach` — when a project closes and reopens (P1–P5).
+- `prod_merge_needs_choi_go_ahead`, `prod_deploy_needs_choi_go_ahead`, `undone_latest_go_ahead_blocks`, `no_go_ahead_needs_no_effect` — the go-ahead gate (P7, P8); `deploy_after_impl_closed` — a deploy follows its implementation's merge (P8).
+- `cancel_step_guard`, `impl_closed_by`, `deploy_closed_by_own_event`, `verif_closed_done_on_evidence_or_canceled` — how implementation, deploy and verification issues close (P8, P9, I1–I5).
+- `n1_…` to `n4_…` — the negative controls: each shows a convention the rule replaces breaking an invariant.
+
+To check the proofs, install elan, which reads its toolchain from `lean/lean-toolchain`, and run the build from the repository root:
+
+```bash
+curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh   # installs elan (lean + lake)
+source "$HOME/.elan/env"   # puts lean and lake on PATH in this shell
+unfold/lean/extract.sh   # lake build --wfail
+```

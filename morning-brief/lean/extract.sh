@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate one contract module per skills/*/SKILL.md Lean block, named after the
-# block's first `namespace` NS, then run the Lean gate (scripts/lean-gate/gate.sh)
-# over each as a contract with its guarantees in MorningBrief/NS.lean. A block with
+# block's one `namespace` NS (a block with none or several such lines fails), then
+# run the Lean gate (scripts/lean-gate/gate.sh) over each as a contract with its guarantees in MorningBrief/NS.lean. A block with
 # no such module fails this script; a module under MorningBrief/ with no block
 # fails the gate.
 # Every SKILL.md, as scripts/lean-gate/skill-paths.sh lists them, is read by the shared
@@ -21,10 +21,18 @@ while IFS= read -r skill; do
   state="$(bash "$reader" "$skill" < "$skill")"
   [ "${state%%$'\n'*}" = present ] || continue
   block="$(printf '%s\n' "$state" | tail -n +2)"
-  # NS is the first identifier token of the block's first `namespace` line; whatever follows
-  # it must not continue an identifier or a dotted name (a space, a comment, end of line).
-  line="$(printf '%s\n' "$block" | grep -m 1 -E '^namespace([[:space:]]|$)' || true)"
-  [ -n "$line" ] || { echo "extract.sh: the lean block in $skill opens no namespace" >&2; exit 1; }
+  # The block holds exactly one line opening `namespace` (lines named as SKILL.md lines,
+  # after the block's ```lean fence, which the reader has made the file's one such line).
+  # NS is that line's first identifier token; whatever follows it must not continue an
+  # identifier or a dotted name (a space, a comment, end of line).
+  matches="$(printf '%s\n' "$block" | grep -n -E '^namespace([[:space:]]|$)' || true)"
+  if [ "$(printf '%s' "$matches" | grep -c '^')" -ne 1 ]; then
+    fence="$(grep -n -m 1 -x '```lean' "$skill" | cut -d: -f1)"
+    where="$(printf '%s\n' "$matches" | awk -F: -v f="$fence" 'NF { printf "%s%d", s, f + $1; s = ", " }')"
+    echo "extract.sh: the lean block in $skill must hold exactly one line opening \`namespace\`; it holds ${where:-none} (SKILL.md lines)" >&2
+    exit 1
+  fi
+  line="${matches#*:}"
   rest="${line#namespace}"
   rest="${rest#"${rest%%[![:space:]]*}"}"
   ns=""

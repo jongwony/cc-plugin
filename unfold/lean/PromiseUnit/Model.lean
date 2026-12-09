@@ -874,6 +874,14 @@ theorem open_choi_act_issue_pushes (p : Proj) (i : Nat) {x : Issue} (hx : p.issu
     route (choiActItem p i true true) = .push := by
   simp [choiActItem, hx, ho, hk, route]
 
+/-- The S2 item an open decision issue yields, under the judgment that a step waits on it, is the
+    item `fileQuestion` files for a blocking question, for either pending judgment: the filing and
+    the observation of the filed issue route alike. -/
+theorem filed_question_is_choi_act_item (p : Proj) (i : Nat) (pending : Bool) {x : Issue}
+    (hx : p.issues[i]? = some x) (hk : x.kind = .decision) (ho : x.isOpen = true) :
+    choiActItem p i true pending = fileQuestion true false true pending := by
+  simp [choiActItem, fileQuestion, hx, hk, ho, Kind.isChoiAct]
+
 /-- Filing a blocking question in M1 (`attachIssue .decision`): in the state just after the
     decision attaches, the close check cannot fire, and the filed issue pushes (S2). -/
 theorem filed_decision_holds_open (c : Config) {p p' : Proj}
@@ -1208,10 +1216,7 @@ theorem reask_silences_s7 :
       route (refusalItem p) = .silent :=
   exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .silent (by decide)
 
-/-- S7 and P9 read different things: after the refused implementation is cancelled, a re-ask
-    silences S7 (the step is no longer refused), while the open verification stays withdrawn by
-    its cancelled blocker and P9 can still cancel it. That leftover verification has no signal
-    (S7 row, open). -/
+/-- Pins the model's current reading of an open case (transitions.md, Open). -/
 theorem reask_after_partial_cancel_silences_s7 :
     (∃ p, Reach ruleConfig p
       (refusedRun ++ [.cancelGated 0 true, .attachIssue (.goAhead 0) true]) ∧
@@ -1222,15 +1227,13 @@ theorem reask_after_partial_cancel_silences_s7 :
   ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .silent (by decide),
    by decide⟩
 
-/-- The open case of a go-ahead refused after its step completed (M1 rules): the implementation
-    merged, then choi refused a late go-ahead for it; the deploy after it has its own go-ahead
-    approved. S7 flags the deploy as gated on the refused step, P9 cannot cancel it (its
-    implementation is Done, not Canceled), and P8 still deploys it. -/
+/-- A trace for an open case (transitions.md, Open). -/
 def lateRefusalDeploy : List Ev :=
   [.firstIssue .impl true, .attachIssue (.deploy 0) true, .attachIssue (.verif 1) true,
    .attachIssue (.goAhead 1) true, .mergeImpl 0 .none, .attachIssue (.goAhead 0) true,
    .choiCloses 4 .canceled, .choiCloses 3 .done]
 
+/-- Pins the model's current reading of an open case (transitions.md, Open). -/
 theorem late_refusal_deploy_still_deploys :
     (∃ p, Reach ruleConfig p lateRefusalDeploy ∧ route (refusalItem p) = .morningBrief) ∧
     run ruleConfig (lateRefusalDeploy ++ [.cancelGated 1 true]) = none ∧
@@ -1238,9 +1241,7 @@ theorem late_refusal_deploy_still_deploys :
   ⟨exists_reach_of_run ruleConfig _ (fun p => route (refusalItem p)) .morningBrief (by decide),
    by decide, by decide⟩
 
-/-- An open act of choi that no step waits on: a go-ahead a newer one for the same step
-    superseded (`supersededGoAhead`), one filed for a step already merged (`lateGoAhead`), or a
-    decision whose step already merged (`orphanDecision`). -/
+/-- Traces for an open case (transitions.md, Open). -/
 def supersededGoAhead : List Ev :=
   [.firstIssue .impl true, .attachIssue (.goAhead 0) true, .attachIssue (.goAhead 0) true,
    .choiCloses 2 .done, .mergeImpl 0 .prod]
@@ -1251,8 +1252,7 @@ def lateGoAhead : List Ev :=
 def orphanDecision : List Ev :=
   [.firstIssue .impl true, .attachIssue .decision true, .mergeImpl 0 .none]
 
-/-- The same gap for a decision: the open decision holds the project Active, the close check
-    cannot fire, and neither S6 nor S7 flags it. -/
+/-- Pins the model's current reading of an open case (transitions.md, Open). -/
 theorem orphan_decision_holds_project_silently :
     ∃ p, Reach ruleConfig p orphanDecision ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧
@@ -1263,9 +1263,8 @@ theorem orphan_decision_holds_project_silently :
   simp only [Prod.mk.injEq] at hp
   exact ⟨p, hr, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2⟩
 
-/-- The open gap the M1 rules record: either open go-ahead holds the project Active, the close
-    check cannot fire, and neither S6 nor S7 flags it. S2 is not proved silent: it reads the
-    session's judgments (`namesWaitingStep`, `stillPending`), which the model does not compute. -/
+/-- Pins the model's current reading of an open case (transitions.md, Open). S2 is not part of
+    it: S2 reads the session's judgments (`namesWaitingStep`, `stillPending`). -/
 theorem orphan_go_ahead_holds_project_silently :
     (∃ p, Reach ruleConfig p supersededGoAhead ∧ p.st = .active ∧
       (next ruleConfig p .closeCheck).isNone = true ∧

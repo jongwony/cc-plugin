@@ -8,7 +8,7 @@ Source of the rule: a draft converged through a Delphi consult, revised by the d
 
 Actors: choi · session (a Claude session or Stint) · git (Linear's Git automation on merge) · aiward · morningBrief.
 Parameters (Linear team settings, not judgments): parentAutoClose, subIssueAutoClose.
-Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced, choiWord (choi's recorded word to cancel a withdrawn issue).
+Judgments (opaque): servesPromise (an issue serves an existing project's Proposed outcome), "no project serves the issue" (P1), blocksNextStep, prodEffect ∈ {none, prod, unknown}, allCriteriaEvidenced, choiWord (choi's recorded word to cancel a withdrawn issue); for the signals, S2's namesWaitingStep (a step names the act as what it waits on) and stillPending (still pending after checking the PR, the holding session and later decision comments), S3's liveSessionWorking, and S4's settled.
 Scope: personal workspace. The work team's application is planned separately (ROO-425).
 
 ## Pace layering, two scales
@@ -45,12 +45,7 @@ Rules carried by the table:
 - Where a deploy issue exists for an implementation issue, the post-merge verification is blockedBy the deploy issue, not the implementation issue: a verification closes only on its evidence, and evidence of a production change cannot exist before the deploy.
 - An index a kind carries names an issue of the right kind: a verification's blocker is an implementation or deploy issue, a deploy follows an implementation issue, a go-ahead names an implementation or deploy step. Opening (P1) and attaching (P2, P5) an issue check none of this. The model gives a verification one blocker; I2's "all blockedBy" reads that one.
 - P4's "held ≥1 issue" guard overlaps P1 (a project is born with its first issue). Both stay: P1 prevents the empty project, and P4's guard states the same requirement at the close. N4 models the convention that has neither (the model's `emptyAllowed` drops both).
-- Open — how S7 and P9 read a refusal once its step is partly or fully done. Not settled:
-  - A go-ahead filed and refused after its step completed: S7 flags a verification directly blocked by the completed step, P9 cannot cancel it (its blocker is Done, not Canceled), and I5 still closes it Done. A deploy after the late-refused implementation is flagged by S7 too, cannot be cancelled under P9 (its implementation is Done), and still deploys under P8.
-  - Cancellation runs only in cascade order: a verification, or a deploy after a refused implementation, cannot be cancelled before its refused step is.
-  - After a re-ask that follows a partial cancel, the verification left open (withdrawn by its cancelled blocker) has no signal; P9 can still cancel it.
-  - An act of choi no step waits on — a go-ahead a newer one for the same step superseded, a go-ahead filed for a step already closed, or a decision whose step already closed — holds the project Active, and neither S6 nor S7 flags it (S2 depends on the session's judgment that a step waits on it).
-  - choi refuses a deploy step's go-ahead before its implementation issue merges: the deploy and its verification can be cancelled (P9), and S7 flags the open refused deploy. The implementation issue is not among the deploy's gated issues: the deploy's refusal does not withdraw it, and its merge (no production effect) still passes.
+- Open — not settled: how S7 and P9 read refusals once a step is partly or fully done, or when several refused steps share gated issues; and what happens to an act of choi (a go-ahead or a decision) that no step waits on. The model gives each of these cases some reading, and the runs `reask_after_partial_cancel_silences_s7`, `late_refusal_deploy_still_deploys`, `orphan_go_ahead_holds_project_silently` and `orphan_decision_holds_project_silently` record that reading. They record the model, not a rule.
 - P4's close check runs in the same pass as the close; that timing is the session's obligation, not a transition's. A check the session misses leaves the project for S6.
 - Convention, not enforced by any transition: ladder issues the end condition requires (deploy, post-merge verification) are created before the last implementation issue merges. Created later, where the last implementation issue merged was the project's last open issue and the session runs P4's check in the same pass, the project closes and reopens when the ladder issue attaches (P4 then P5) within one session.
 
@@ -76,7 +71,7 @@ Rows start at S2; S1 is not used.
 | S3 | verification sibling not Closed, all blockers Done, and no live session working it (judged by live sessions, not by status Held/Unblocked) | morningBrief ("push forward") |
 | S4 | chart open question naming choi as decider, still unsettled after later decision comments, blocking no named step | morningBrief ("push forward") |
 | S6 | project Active with ≥1 issue and none open (the close was missed off-session: choi closed the last act's issue, an issue moved or was canceled, a session ended) | morningBrief ("closable project") |
-| S7 | the latest go-ahead for a step closed Canceled, and an issue gated on that step still open (the step, a deploy after it, or a verification blocked by either) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled. A re-ask ends S7 even after some gated issues were cancelled (what follows is open in the M1 rules) |
+| S7 | the latest go-ahead for a step closed Canceled, and an issue gated on that step still open (the step, a deploy after it, or a verification blocked by either) | morningBrief ("push forward"), until choi re-asks or the gated issues are cancelled |
 | S5 | anything else | silent |
 
 Closing needs no act of choi. A blocking question naming choi reaches S2 by being filed as a decision issue (M1 rules); left unfiled it would fall to S5.

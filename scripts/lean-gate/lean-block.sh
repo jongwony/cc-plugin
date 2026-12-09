@@ -8,7 +8,7 @@
 # fence, an unclosed Lean block, or a second Lean block fails, naming <label> and the line.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "lean-block.sh: usage: lean-block.sh <label> < SKILL.md" >&2; exit 2; }
-awk -v label="$1" '
+LC_ALL=C awk -v label="$1" '
   function fail(msg) { print "lean-block.sh: " label ":" NR ": " msg > "/dev/stderr"; bad = 1; exit 1 }
   # Leading spaces (0-3) and the marker run of a fence line, or 0 when the line opens none.
   function fence(line,    ind, rest, ch, n) {

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Usage: gate.sh <unit>...   (run from a plugin's Lean package directory)
-# The Lean gate of a cc-plugin package: `lake build --wfail` of the units' modules (by name,
-# not the package's default targets), then `lake exe gate <unit>...`
+# The Lean gate of a cc-plugin package: the preflight (preflight.sh) over every Lean source of
+# the package, generated contracts included, before anything is built; then the gate
+# executable built, before any of the package's modules; then `lake build --wfail` of the
+# units' modules (by name, not the package's default targets), then `lake exe gate <unit>...`
 # (units as Main.lean states), then each unit's modules replayed through the toolchain's
 # standalone kernel checker. Any step failing fails the gate. Needs elan (lean + lake).
 # The first build in a package clones epistemic-protocols from GitHub (the `require` in
@@ -96,6 +98,12 @@ if [ "${#stray[@]}" -gt 0 ]; then
   exit 1
 fi
 
+lean_sources=()
+while IFS= read -r src; do lean_sources+=("$src"); done < <(find . -name '*.lean' -not -path './.lake/*' | sort)
+bash "$here/preflight.sh" "${lean_sources[@]+"${lean_sources[@]}"}" \
+  || { echo "gate.sh: the preflight refused the package's Lean sources (scripts/lean-gate/preflight.sh)" >&2; exit 1; }
+
+lake build --wfail lean_gate/gate
 lake build --wfail "${mods[@]}"
 lake exe gate "$@"
 for m in "${mods[@]}"; do

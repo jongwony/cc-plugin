@@ -2,7 +2,7 @@
 # Usage: gate.sh <unit>...   (run from a plugin's Lean package directory)
 # The Lean gate of a cc-plugin package: the gate executable built, before any of the
 # package's modules; then `lake build --wfail` of the
-# units' modules (by name, not the package's default targets), then `lake exe gate <unit>...`
+# units' modules (by name, not the package's default targets), then `lake exe lean_gate/gate <unit>...`
 # (units as Main.lean states), then each unit's modules replayed through the toolchain's
 # standalone kernel checker. Any step failing fails the gate. Needs elan (lean + lake).
 # The gate stops mistakes and shortcuts: `sorry`, an axiom outside the block's documented
@@ -19,10 +19,11 @@
 # accepted), running `lake update` there, then `lake update lean_gate` in each package. A
 # malformed unit fails the gate first. Before building, the gate fails when the require is
 # not in that form or the require and the two manifests do not name one revision, and when the package
-# holds a Lean source (outside .lake/ and .contract/) at a path that is not an audited Theorems
-# or model module's own source. Those modules' libs set no srcDir, so each one's source is
-# ./<module path>.lean from the package root; a contract module's source is only under
-# .contract/, so no path outside it counts as one.
+# holds a Lean source (outside .lake/, and outside .contract/ when a unit is a contract) at a
+# path that is not an audited Theorems or model module's own source, and when the package
+# (outside .lake/) holds any symlink, a Lean file or a directory Lake would read through. Those modules' libs set no srcDir, so each one's source is ./<module path>.lean
+# from the package root; a contract module's source is only under .contract/, which extract.sh
+# generates afresh, so no path outside it counts as one.
 set -euo pipefail
 [ "$#" -gt 0 ] || { echo "gate.sh: no unit named" >&2; exit 2; }
 
@@ -30,6 +31,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 
 mods=()
 sources=()
+has_contract=false
 for unit in "$@"; do
   # The fields Main.lean's GateUnit.parse accepts: exactly four for contract, two for model,
   # none empty (`read -a` drops a trailing empty field, so a trailing `:` is refused apart).
@@ -43,7 +45,7 @@ for unit in "$@"; do
   for x in "${f[@]+"${f[@]}"}"; do [ -n "$x" ] || ok=false; done
   $ok || { echo "gate.sh: unit '$unit' is not contract:NS:CONTRACT:THEOREMS or model:MODULE" >&2; exit 2; }
   case "${f[0]}" in
-    contract) mods+=("${f[2]}" "${f[3]}"); sources+=("./${f[3]//.//}.lean") ;;
+    contract) mods+=("${f[2]}" "${f[3]}"); sources+=("./${f[3]//.//}.lean"); has_contract=true ;;
     model) mods+=("${f[1]}"); sources+=("./${f[1]//.//}.lean") ;;
   esac
 done
@@ -92,8 +94,17 @@ fi
 
 inventory="$(mktemp)"
 trap 'rm -f "$inventory"' EXIT
-find . -name '*.lean' -not -path './.lake/*' -not -path './.contract/*' > "$inventory" \
+skip=(-not -path './.lake/*')
+$has_contract && skip+=(-not -path './.contract/*')
+find . -name '*.lean' "${skip[@]}" > "$inventory" \
   || { echo "gate.sh: could not list the package's Lean sources (find failed)" >&2; exit 1; }
+sort -o "$inventory" "$inventory"
+links="$(find . -type l -not -path './.lake/*')" \
+  || { echo "gate.sh: could not list the package's symlinks (find failed)" >&2; exit 1; }
+if [ -n "$links" ]; then
+  echo "gate.sh: symlinks in the package: $(echo $links) — the gate reads a package's own files only" >&2
+  exit 1
+fi
 stray=()
 while IFS= read -r src; do
   covered=false
@@ -101,7 +112,7 @@ while IFS= read -r src; do
     if [ "$s" = "$src" ]; then covered=true; break; fi
   done
   $covered || stray+=("$src")
-done < <(sort "$inventory")
+done < "$inventory"
 if [ "${#stray[@]}" -gt 0 ]; then
   echo "gate.sh: Lean sources the gate does not audit: ${stray[*]} — make each a unit's module, or remove it" >&2
   exit 1
@@ -109,7 +120,7 @@ fi
 
 lake build --wfail lean_gate/gate
 lake build --wfail "${mods[@]}"
-lake exe gate "$@"
+lake exe lean_gate/gate "$@"
 for m in "${mods[@]}"; do
   lake env leanchecker "$m" </dev/null || { echo "gate.sh: the kernel replay rejected $m" >&2; exit 1; }
   echo "REPLAY $m: ok"

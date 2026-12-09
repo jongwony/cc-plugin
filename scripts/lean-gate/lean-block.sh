@@ -10,8 +10,16 @@
 # that opening fence fails as well, wherever it stands — in a blockquote, a list item, an
 # indent, or inside another fence. Those two rules are what it checks; a fence spelled another
 # way (a character reference or an attribute in its info string) is not recognised as Lean.
+# Input holding a NUL byte fails before it is read, since awk and shell variables would cut it.
 set -euo pipefail
 [ "$#" -eq 1 ] || { echo "lean-block.sh: usage: lean-block.sh <label> < SKILL.md" >&2; exit 2; }
+input="$(mktemp)"
+trap 'rm -f "$input"' EXIT
+cat > "$input"
+if [ "$(LC_ALL=C tr -d '\000' < "$input" | wc -c)" -ne "$(wc -c < "$input")" ]; then
+  echo "lean-block.sh: $1: holds a NUL byte" >&2
+  exit 1
+fi
 LC_ALL=C awk -v label="$1" '
   function fail(msg) { print "lean-block.sh: " label ":" NR ": " msg > "/dev/stderr"; bad = 1; exit 1 }
   # Leading spaces (0-3) and the marker run of a fence line, or 0 when the line opens none.
@@ -58,4 +66,4 @@ LC_ALL=C awk -v label="$1" '
     print "present"
     for (i = 1; i <= nbody; i++) print body[i]
   }
-'
+' "$input"

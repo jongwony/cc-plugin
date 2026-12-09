@@ -11,7 +11,9 @@ import Audit.Check
       only on `Audit.allowedAxioms`.
 
     In every unit a contract or model imports nothing beyond core Lean's prelude, and a
-    Theorems module imports only its contract and that prelude. Prints one `GATE` line per
+    Theorems module imports only its contract and that prelude. Each unit is audited in an
+    environment importing only its own modules, so no other unit's declaration (a `Nonempty`
+    witness among them) stands in for one this unit owes. Prints one `GATE` line per
     problem, or one `ok` line per clean unit; exits 1 when any unit has a problem. -/
 
 open Lean Meta Audit
@@ -110,11 +112,14 @@ unsafe def main (args : List String) : IO UInt32 := do
     | .error e => throw <| IO.userError e
   if units.isEmpty then throw <| IO.userError "gate: no unit named"
   initSearchPath (← findSysroot)
-  enableInitializersExecution
-  let imports := (units.flatMap Gate.GateUnit.modules).eraseDups.toArray.map ({ module := · } : Name → Import)
-  let env ← importModules imports {} (trustLevel := 1024) (loadExts := true)
   let ctx : Core.Context := { fileName := "<gate>", fileMap := default, maxHeartbeats := 0 }
-  let results ← (units.mapM fun u => return (u, ← Gate.run u)).run' {} {} |>.toIO' ctx { env }
+  let mut results : Array (Gate.GateUnit × Array String) := #[]
+  for u in units do
+    let imports := u.modules.toArray.map ({ module := · } : Name → Import)
+    enableInitializersExecution
+    let env ← importModules imports {} (trustLevel := 1024) (loadExts := true)
+    let problems ← (Gate.run u).run' {} {} |>.toIO' ctx { env }
+    results := results.push (u, problems)
   let mut failed := false
   for (u, problems) in results do
     if problems.isEmpty then IO.println s!"GATE {u.label}: ok"

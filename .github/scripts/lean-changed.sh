@@ -12,7 +12,8 @@
 # scripts/lean-gate/skill-paths.sh, so the two inventories agree), a symlinked skills
 # directory, skill directory or SKILL.md, a skills/*/SKILL.md at head that
 # carries a ```lean block in a plugin with no lean/extract.sh, or one the shared block
-# reader (scripts/lean-gate/lean-block.sh) refuses, fails the gate. Blocks are read by
+# reader (scripts/lean-gate/lean-block.sh) refuses, or a <plugin>/lean/extract.sh that
+# does not run scripts/lean-gate/gate.sh, fails the gate. Blocks are read by
 # that reader alone, here and in every extract.sh; a block's presence counts as well as
 # its text.
 set -euo pipefail
@@ -45,6 +46,14 @@ while IFS= read -r pkg; do
   [[ "$pkg" =~ ^[A-Za-z0-9._-]+/lean$ ]] || { echo "lean-changed.sh: package name not allowed: $pkg" >&2; exit 1; }
   packages+=("$pkg")
 done < <(git ls-tree -r --name-only "$head" | grep -E '^[^/]+/lean/extract\.sh$' | sed 's#/extract\.sh$##' || true)
+
+# Every package's extract.sh runs the shared gate; one that does not would build green
+# without the audit or the kernel replay.
+for pkg in "${packages[@]+"${packages[@]}"}"; do
+  script="$(git show "$head:$pkg/extract.sh")"
+  grep -qE '^[^#]*scripts/lean-gate/gate\.sh' <<<"$script" \
+    || { echo "lean-changed.sh: $pkg/extract.sh does not run scripts/lean-gate/gate.sh" >&2; exit 1; }
+done
 
 # Every entry at head, NUL-delimited with its mode; each skills/*/SKILL.md is read by
 # the shared block reader: one

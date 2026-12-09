@@ -10,8 +10,9 @@ description: |
   write — found by the host's lookup over projects and project-less issues
   carrying a chart, that one chart. Writes ONLY structure and decisions, never
   status — except a backfilled issue's initial state, closing an issue no PR
-  completes, and the state writes the host's promise-unit rule gives a
-  session. Invoked as /unfold [moment] [project].
+  completes once its every criterion is verified, and the state writes the
+  host's promise-unit rule gives a session. Invoked as /unfold [moment]
+  [project].
 ---
 
 # Unfold — Writing the unit's chart in Linear
@@ -21,7 +22,8 @@ outside the codebase: the project description, whose five sections say what is
 wanted, why, under which constraints, and what is still open, and the
 project's decision comments, which say where the direction stands now. The
 project is the slow layer over its issues: it is created with its first issue
-and closes and reopens with its issues (§Core rule). This skill covers
+and closes and reopens with its issues (when: the host's promise-unit rule;
+the writes: `references/moments.md` §Close and reopen). This skill covers
 the two moments where a human hand belongs on that chart — a decision and a
 regrouping of the open set — and the writes two procedures make: closing and
 reopening the project, and the dated status update.
@@ -37,8 +39,8 @@ write needs first.
 - **Write only structure and decisions**: a project created with its first
   issue, new workstream issues, `blockedBy` edges, runbook documents, one-line
   decision comments, a regrouped Open questions section and the relocation of
-  an item that regrouping releases — into another section of the same project
-  description, or into the issue or document that item belongs to.
+  an item that regrouping releases — into another section of the same chart, or
+  into the issue or document that item belongs to.
 - **Read at need, never cache-and-trust**: issue status and milestone progress
   % are system-maintained. Dependency edges are not — they are stored
   structure, written by hand under the bullet above. A write reads what it is
@@ -112,9 +114,10 @@ project IDs. Which candidate comes first is the host's promise-unit rule's
 lookup: a URL or name the work gives — a `[project]` argument is one — before
 the issue the branch or pull request names, before the catalog. The reads:
 
-1. A named project: `get_project` (name, ID or slug; a URL is reduced to its
-   project slug first).
-2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
+1. A named project: `get_project` (name, ID or slug; a project URL is reduced
+   to its slug first).
+2. A named issue (like `FD-123`; an issue URL is reduced to its identifier):
+   `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with
    `includeArchived: true` and `fields` including `name`, `description` and
@@ -140,8 +143,8 @@ names for the case, one or more; an issue already in another project is asked
 about, never moved. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the teams of the issues it files or attaches; where no issue
-exists yet, the workspace's only team where it has one, else the default
-team the host's rule names for the workspace, else ask), `labels` carrying the existing project label for the work's
+exists yet, the default team the host's rule names for the workspace, else
+ask), `labels` carrying the existing project label for the work's
 area (`list_project_labels` with `team` set to each team `addTeams` takes,
 every page; the case with none is the host rule's),
 `description` carrying the chart where the promise gets its first chart, or,
@@ -152,7 +155,7 @@ where an attached issue already carries it, one line naming that issue
 holds more than one team, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. Then the issues, into that project or the
 existing one an attach names:
-`save_issue` with `id` and `project` for each existing one, or `team` (a team `addTeams` takes), `title`, `project` and `description` (its completion criteria) for a new one,
+`save_issue` with `id` and `project` for each existing one, or `team` (one of the project's teams — `addTeams` for a new project, `get_project` for an existing one), `title`, `project` and `description` (its completion criteria) for a new one,
 with what §Core rule sets at its creation (a backfill's `state`, a post-merge
 sibling's `blockedBy`).
 

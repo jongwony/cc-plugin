@@ -18,8 +18,9 @@ whatever emphasis, or an earlier comment recording what was settled; a
 top-level comment opening `종료:` or `재개:` is a lifecycle line and sets no
 direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
-This is the one chart loaded. Issue bodies stay unread, with one exception:
-finding the issue that carries a chart reads descriptions. `list_issues`, every
+This is the one chart loaded. Issue bodies stay unread except where this
+section reads them: finding the issue that carries a chart, and an issue a
+carried chart's read takes in (below). `list_issues`, every
 page, with `includeArchived: true` and `fields` including `project` and
 `description`, lists candidates —
 scoped by `project` for an issue of the project, or, for a project-less issue,
@@ -29,9 +30,10 @@ plausible candidate is read whole with `get_issue` and judged for whether its
 description carries this unit's chart. The restriction is on
 charts: a body a write is about to change is read in that write's own step.
 
-A description holds the chart when it carries the chart's sections, under these
-names or their translation, an empty one possibly omitted — for the project and
-an issue alike. The chart's owner
+The five sections are the form a new chart is written in. Whether a
+description holds a chart is judged on what it says — those sections in
+whatever words, or a statement that it is the unit's chart — for the project
+and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one a `Chart:` line in the
 project description names, an issue of the project, or the unit's
@@ -41,13 +43,14 @@ chart is moved to the project description, and its decision comments and
 chart-description writes go to it; its
 chart read is its description and its own decision lines (`list_comments` with
 `issueId`, `orderBy: createdAt`, every page). On such a chart the read also
-takes decision lines recorded elsewhere that bear on this unit: on an issue the
-work or the chart names, and, where the carrier belongs to a project, on that
+takes decisions recorded elsewhere that bear on this unit: on an issue the
+work or the chart names (read whole with `get_issue`, as well as its comments),
+and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
 names (`list_issues` with `project` and `includeArchived: true`, every page,
 then `list_comments` with `projectId` or `issueId`, `orderBy: createdAt`, every
-page) — another chart's issue only where the work or the chart names it. These
-lines stay apart from the chart's ordered history, and each is judged by what
+page) — an issue carrying another unit's chart only where the work or the
+chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host
 reserves, its decider is asked (`/inquire` where that protocol is loaded, a
@@ -209,7 +212,7 @@ and `health` set to the latest prior update's value; where none exists,
   fixes display order. Plan gate creation order accordingly.
 - Project health (On track / At risk) is permanently manual in Linear,
   never auto-derived state, and a status update written without `health`
-  sets it to On track, over a first update and an existing value alike.
+  sets it to On track, whether or not an earlier value exists.
 - The GitHub integration transitions issue status only when the team's Git
   automations mapping is configured (Team Settings → Workflow) and the PR
   references the issue (identifier in the branch name, identifier in the PR

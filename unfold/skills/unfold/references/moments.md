@@ -151,7 +151,8 @@ Write template for one axis:
 
 ## Close and reopen — the writes
 
-The writes for a close or reopen (SKILL.md §Core rule).
+The writes for a close or reopen (SKILL.md §Core rule), each drafted and
+culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it, and the project's issues
 (`list_issues` with `project`, `includeArchived: true`, every page), then the
@@ -192,7 +193,8 @@ set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
 cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
-(SKILL.md §Core rule). Immediately before the write, read the latest update
+(SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
+discipline. Immediately before the write, read the latest update
 again: where it is newer than the one the cutoff came from, the body is
 redrafted from its `createdAt` and this read is made again; whether a prior
 update exists is decided at the read right before the write (`get_project`

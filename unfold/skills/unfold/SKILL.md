@@ -114,7 +114,7 @@ the issue the branch or pull request names, before the catalog. The reads:
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: the workspace's projects (`list_projects` with `fields`
-   including `name` and `description`, every page, whose descriptions come back cut short, so each plausible one is read whole
+   including `name` and `description` and `includeArchived: true`, every page, whose descriptions come back cut short, so each plausible one is read whole
    with `get_project`) — for one whose description holds no chart, the issues
    carrying it — and project-less issues carrying a chart
    (`references/moments.md` §Shared names both reads). Match the intent
@@ -139,15 +139,16 @@ draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the team of the issue the work tracks; where no issue
 exists yet, the default team the host's rule names for the workspace, else
 ask), `labels` carrying the existing project label for the work's
-area (`list_project_labels` with `team`, the issue's team; the case with none
-is the host rule's),
+area (`list_project_labels` with `team` set to the team `addTeams` takes, a
+label with `retiredAt` left out; the case with none is the host rule's),
 `description` carrying the chart where the promise gets its first chart, or,
 where an attached issue already carries it, one line naming that issue
 (`Chart: <issue identifier>`) while the chart stays there
 (`references/moments.md` §Shared) —
 `state: "started"`, and `lead` as the host names the promise's lead, or
 `"me"` where it names none. A retry
-first looks for the project already created (`list_projects` by name): one
+first looks for the project already created (`list_projects` by name, each
+found read whole with `get_project`): one
 whose description holds this chart or names this carrier issue is reused, and
 any other found is asked about before another is created. Then the issues: `save_issue` with `id` and
 `project` for each existing one, or `team`, `title` and `project` for a new one,
@@ -177,8 +178,6 @@ Detailed per-moment procedures and write templates live in
 |---|---|---|---|
 | `decide` | the chart | `references/moments.md` §decide | one-line decision log, at the moment the direction changes |
 | `group` | the chart, plus each relocation destination | `references/moments.md` §group | axes each naming what it absorbed, and every non-axis with its disposition |
-| close and reopen | the chart and the project's issues | `references/moments.md` §Close and reopen | a 종료 line or the reopen record the host names, and the project's state |
-| status update | prior status updates, issues closed since, the chart's decision lines | `references/moments.md` §Status update | a dated briefing, where the host calls for one |
 
 ## Output discipline
 

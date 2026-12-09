@@ -1,6 +1,6 @@
 # codex-plus
 
-Runs tasks through the OpenAI Codex CLI (`codex exec`) from Claude Code. The skill writes a prompt file, picks the model, reasoning effort and service tier, and runs `scripts/codex-run.sh` in a subagent. Each run returns a session id, and a later run can resume that session by its id.
+Runs tasks through the OpenAI Codex CLI (`codex exec`) from Claude Code. The skill writes a prompt file, picks the model, reasoning effort and service tier, and runs `scripts/codex-run.sh` in the background with its output in files. Each run returns a session id, and a later run can resume that session by its id.
 
 Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 

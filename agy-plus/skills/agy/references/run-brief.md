@@ -31,15 +31,8 @@ prompt owes.
   2. the current approach and where it is still uncommitted,
   3. **what would change the answer** — the evidence or outcome that would flip
      the choice.
-- State all three. On follow-up resumes, pass the same `-C` directory so file
-  pointers stay anchored to the same tree.
 
-## Preserve the answer's substance
-
-- Because `agy-run.sh` passes raw JSON through to the Bash subagent, instruct
-  the subagent to return `response` faithfully (not over-compressed into a
-  one-line summary) whenever the run is a review, diagnosis, or decision
-  judgment.
+  State all three.
 
 ## Choosing model, effort, and parallelism
 
@@ -52,5 +45,5 @@ prompt owes.
     higher-tier slug, or a family name with a higher `-r` (SKILL.md § Running a
     Task, step 1).
   - **High-stakes judgment or second opinion**: run 2+ distinct models in
-    parallel (separate subagent calls in one turn, same prompt file, different
+    parallel (one background run per model, same prompt file, different
     `-m`) and compare their responses alongside each `SESSION_ID`.

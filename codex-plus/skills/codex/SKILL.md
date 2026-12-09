@@ -11,7 +11,7 @@ Read `references/run-brief.md` before writing the prompt file: the role every pr
 
 1. Generate a short unique suffix (e.g., `a3f9`, timestamp fragment, or task keyword) for this invocation
 2. Write the prompt to `<scratchpad>/codex_prompt_<suffix>.txt` using the Write tool — `<scratchpad>` is the session's scratchpad directory, the `/private/tmp/…/scratchpad` path announced in the system prompt; writes there run without permission prompts. When no scratchpad directory is announced, fall back to `/private/tmp`.
-3. Execute via wrapper script: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] <scratchpad>/codex_prompt_<suffix>.txt`
+3. Run the wrapper `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] <scratchpad>/codex_prompt_<suffix>.txt` as Running a Task, step 4 says.
 
 ## Image Generation Requests
 
@@ -43,33 +43,29 @@ When the delegated task is to define, create, or refine a Codex goal — a goal-
 
 2. Select sandbox mode. Omitting `-s` gives `workspace-write` with network access. `-s read-only` runs with network access too, through a codex permission profile; it needs a codex CLI whose permission profiles take `extends`; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`). `-s danger-full-access` is for a run that must write outside the workspace.
 3. Write the prompt per `references/run-brief.md` to `<scratchpad>/codex_prompt_<suffix>.txt`.
-4. Delegate execution to a Bash subagent (Task tool) — never run `codex-run.sh` directly in the main session. This keeps codex's verbose banner and full output out of the main context. Give the subagent:
-   - the exact command: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] <scratchpad>/codex_prompt_<suffix>.txt` with `-m MODEL` / `-r EFFORT` / `-t TIER` / `-s SANDBOX` / `-C DIR` / `--no-subagents`, or `-S <SESSION_ID>` to resume.
-   - return contract: run the command and return ONLY (a) a concise outcome summary, (b) the session id, (c) every `warning:` line codex printed to stderr, verbatim — a service tier codex dropped reaches the caller only through (c) — and (d) codex's `sandbox:` line on stderr, verbatim: on a `-s read-only` run, a line without `(network access enabled)` means the run had no network. codex prints `session id: <uuid>` to stderr; the subagent extracts that line verbatim and returns it as `SESSION_ID: <uuid>`. The wrapper does no parsing — stderr is left unsuppressed precisely so the subagent can read the session id and any failure straight from the output.
-   - **Single model**: one subagent call.
-   - **Multiple models**: issue parallel subagent calls (one per model) in a single response — same prompt, sandbox, and effort, different `-m`, and `-t` set per model: one tier every model in the run advertises, or each model's own. Each returns its own `SESSION_ID`.
-5. Record each returned `SESSION_ID` against its purpose/model. This {purpose → SESSION_ID} map is the only resume handle.
-6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then delegate to a Bash subagent running `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -S <SESSION_ID> <scratchpad>/codex_prompt_<suffix>.txt`. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory or tier** — pass `-m`, `-r`, `-s`, `-C` and `-t` again to stay where the session was, and `--no-subagents` again where the session started with it. Omit `-m`/`-r` and the wrapper passes its own fallback, `gpt-6.2-astra` at `medium`, so a resumed run started on another model silently moves to `gpt-6.2-astra`; omit `-C` and the turn runs wherever the subagent happens to be, re-resolving every pointer against that tree. A resumed turn runs under the `-s` given at resume — the wrapper's default, workspace-write, when none is.
+4. Run the wrapper from this session in the background (`run_in_background: true`), its stdout and stderr redirected to files so codex's banner and transcript stay out of the context: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] -C <absolute DIR> -o <scratchpad>/codex_answer_<suffix>.txt <scratchpad>/codex_prompt_<suffix>.txt > <scratchpad>/codex_<suffix>.out 2> <scratchpad>/codex_<suffix>.err`, with `-m MODEL` / `-r EFFORT` / `-t TIER` / `-s SANDBOX` / `--no-subagents`, plus `-S <SESSION_ID>` to resume. Each run, a resume or a parallel one included, has its own files.
+   - Once the completion notice arrives, the `-o` file is the answer. From the `.err` file take only what the report needs: the banner's `session id: <uuid>` line, codex's `warning:` lines — a service tier codex dropped shows only there — the banner's `sandbox:` line — on `-s read-only`, a line without `(network access enabled)` means the run had no network — and, on a failure, the lines that say why.
+   - **Multiple models**: one background run per model, its `-o`, `.out` and `.err` names adding the model name, while the prompt file keeps its `<suffix>` — same prompt, sandbox, and effort, different `-m`, and `-t` set per model: one tier every model in the run advertises, or each model's own.
+5. Record each `SESSION_ID` against its purpose and the options its run used. This record is the only resume handle.
+6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory the session ran with. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory, tier or `--no-subagents`**: omit `-m`/`-r` and the wrapper falls back to `gpt-6.2-astra` at `medium`; omit `-s` and it runs workspace-write. Ask the user for any of them you do not know rather than guess.
 7. Summarize each outcome to the user; for parallel work, surface which `SESSION_ID` maps to which branch. Inform the user: "Resume anytime with 'codex resume'."
 
 ### Quick Reference
-Each command below runs **inside a Bash subagent**, which returns what step 4's return contract lists.
+Each command below runs as step 4 says: in the background, with `-o` and its output redirected to files.
 
 Base patterns:
-- Analysis or unattended edits, network reachable — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -m MODEL <scratchpad>/codex_prompt_<suffix>.txt` (the default sandbox: workspace-write, network on)
-- Read only, network reachable — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -s read-only <scratchpad>/codex_prompt_<suffix>.txt`
-- Write outside the workspace — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -s danger-full-access <scratchpad>/codex_prompt_<suffix>.txt`
-- Resume a session — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -S <SESSION_ID> -m <SAME_MODEL> -r <SAME_EFFORT> [-s <SAME_SANDBOX>] [-t <SAME_TIER>] [--no-subagents] <scratchpad>/codex_prompt_<suffix>.txt`; the explicit id is the resume path, deterministic under parallel sessions.
+- Analysis or unattended edits, network reachable — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -m MODEL -C <absolute DIR> <scratchpad>/codex_prompt_<suffix>.txt` (the default sandbox: workspace-write, network on)
+- Read only, network reachable — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -s read-only -C <absolute DIR> <scratchpad>/codex_prompt_<suffix>.txt`
+- Write outside the workspace — `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh -s danger-full-access -C <absolute DIR> <scratchpad>/codex_prompt_<suffix>.txt`
+- Resume a session — as step 6 says.
 
 Modifiers, added to any base pattern above:
-- Different working directory — `-C <DIR>`; pass it again on resume (step 6)
-- Model and effort — `-m MODEL`, `-r EFFORT` (omitted, the wrapper falls back to `gpt-6.2-astra` at `medium`); pass both again on resume (step 6)
-- Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which the subagent reports beside the outcome; it omits one whose feature is off in `codex features list` without a word. Pass it again on resume (step 6)
-- Capture the answer to a file — `-o <FILE>` writes codex's final message to FILE deterministically
+- Model and effort — `-m MODEL`, `-r EFFORT` (omitted, the wrapper falls back to `gpt-6.2-astra` at `medium`)
+- Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads; it omits one whose feature is off in `codex features list` without a word
 - No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`)
 
 ## Error Handling
-- Stop and report failures whenever `codex --version` or a `codex exec` command exits non-zero; request direction before retrying.
+- Stop and report failures whenever a run exits non-zero, with the lines that say why; request direction before retrying.
   When the failure is codex's login — a 401, `refresh_token_reused`, or no login — and the user takes up signing in again, read `references/auth.md` for how the re-login proceeds.
 - Before you select `-s danger-full-access`, ask the user for permission using AskUserQuestion unless it was already given. `--skip-git-repo-check` is not a choice you make: the wrapper passes it on every run, because a prompt file in a scratchpad is routinely outside any repository.
 - When output includes warnings or partial results, report them beside the outcome summary.
@@ -90,3 +86,6 @@ guide itself: https://developers.openai.com/api/docs/guides/latest-model
   point from that child's actual tools and returned runtime documentation.
 - After a local UI run fails, match the observed failure against
   `references/computer-use-troubleshooting.md`.
+- Before delegating a demo-video capture through the Capture plugin,
+  read `references/capture.md` and pass its "What the child prompt carries" section to
+  the child prompt.

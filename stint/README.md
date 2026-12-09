@@ -78,7 +78,7 @@ creator is not an addressable peer, and a check on the launch stands in its plac
 `claude agents --json` shows the spawned job's row. App reachability survives either way, since `--remote-control` is a CLI flag
 rather than a tool.
 
-From Codex, a Claude session is reached through the CLI — a `--bg` spawn for new work (`claude stop` once it is done covers what `claude -p` would),
+From Codex, a Claude session is reached through the CLI — a `--bg` spawn for new work,
 `claude --resume <sessionId> -- "<msg>"` for a session that has stopped — so Codex has no
 reason to open a session's messaging socket; that socket belongs to the `SendMessage` tool.
 Reaching into a session that is still running is not built on: that path is guarded against injection and still moving, while the `--bg` spawn and `--resume` are the slow layer.
@@ -100,8 +100,8 @@ reads as main until its edge is recorded.
 A session with no Stint relation still shows the line, with `0` for each side.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
-folds and unfolds the band. `⌥s` (meta+s; on macOS the Option key must send meta,
-e.g. Ghostty's `macos-option-as-alt`) does the same from the prompt while the band is shown and
+folds and unfolds the band. `⌥s` (meta+s; on macOS the terminal must send
+meta for the Option key) does the same from the prompt while the band is shown and
 nothing else binds that key; the toggle names it on the terminal only, and reads `stint ▸`
 elsewhere. `ctrl+x ctrl+a` is the engine's own key that collapses the whole band; while it is
 collapsed, or a survey holds the band, `⌥s` goes on as a plain key.

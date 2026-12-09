@@ -13,7 +13,8 @@ skills:
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
 stands: each gate's question, in PR scope each decision as it is recorded, and the
-exit presentation go to it as a message; only a gate ends the turn. Each reply is read whole for whose answer it carries
+exit presentation go to it as a message, the exit presentation also standing as the driving
+session's own closing reply; only a gate or the exit ends the turn. Each reply is read whole for whose answer it carries
 (`premise/recognition-and-authority.md` §Context and Utterance as First-Class Ground); where a
 gate or decision takes the user's own answer and a reply does not plainly carry their words,
 it stays open, and the driving session says so, putting the question again with what it needs. A person who drives the loop directly is addressed directly.
@@ -60,6 +61,8 @@ the change, or running state it could not read. Ask equally what the artifact ca
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
 which clause the [editing rule](references/editing-rule.md)'s reading would reshape.
+Ask each source for the reading `Full` requires, recovering before its verdict any span of it
+still unseen and naming in `exercised` any span it did not see.
 Distinguish source analysis from executed checks. Request `direction` after findings on a non-approval; no single mechanism is
 a valid answer, and one lacking a falsifier does not fill the slot. The loop supplies neither
 reach nor a source direction by inference.
@@ -223,7 +226,9 @@ axiom head : Session → Artifact
 
 /-- **Your reading**: this source's usable return in this round is a full review of the round's
     artifact, whether the round's first review or a re-review: one whose reach covered that
-    artifact. -/
+    artifact — it saw the captured diff whole, in working-tree scope with its untracked files,
+    and each changed file it opened with no elided span left unseen, and its verdict rests on no
+    output it did not see. -/
 axiom Full : Session → Round → Source → Prop
 
 /-- **Your reading**: this source's usable return in this round returned `approve` or zero new
@@ -297,6 +302,11 @@ axiom RecurrencePending : Session → Prop
 /-- **Your reading**: an edit has landed since the latest review. -/
 axiom EditedSinceReview : Session → Prop
 
+/-- **Your reading**: the direction the loop conveys to reviewers (Phase 0 rule 5) differs from
+    the one the latest round's reviewers were given; an answer that only sets a decision's
+    merge-blocking flag or leaves it open does not change it. -/
+axiom IntentChangedSinceReview : Session → Prop
+
 /-- **Your reading**: the trace records the latest round's goal reading of the current reviewed
     artifact against the project's stated goal, an empty reading included; or no declared goal
     was found. -/
@@ -339,8 +349,8 @@ axiom AllHandled : Session → Prop
 def ReadyToExit (s : Session) : Prop :=
   match inForce s with
   | none   => False
-  | some d => ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ GoalRead s ∧ ¬ Writable s ∧
-      AllHandled s ∧ Reviewed s d
+  | some d => ¬ RecurrencePending s ∧ ¬ EditedSinceReview s ∧ ¬ IntentChangedSinceReview s ∧
+      GoalRead s ∧ ¬ Writable s ∧ AllHandled s ∧ Reviewed s d
 
 /-! ── EXIT ── -/
 
@@ -354,8 +364,8 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: since this arrival at `ready`, an answer arrived or a sheet item made a
-    repair writable. -/
+/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item made a
+    repair writable, or the direction the loop conveys to reviewers changed. -/
 axiom Reentered : Session → Prop
 
 /-- **Your reading**: at the exit, an open decision — a finding's, one the fit pass returned, or a
@@ -411,7 +421,7 @@ inductive Move : Session → Stage → Session → Stage → Prop
       Move s .writing t .reviewing
   /-- within the pass, the round unchanged: a live judgment, an answer, or a partial write resuming -/
   | returned {s t : Session} : trace t = trace s → Move s .writing t (route t)
-  /-- a `Reentered` answer or item goes through `route` -/
+  /-- a `Reentered` answer, item or direction change goes through `route` -/
   | answered {s t : Session} : sameRound s t → Reentered t → ¬ Defeated t →
       Move s .ready t (route t)
   /-- the exit's fit pass, on the head it read, wherever `answered` does not apply -/
@@ -514,6 +524,18 @@ following moves and renames: `preExisting` where the issue already held; `introd
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
 
+A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
+no failure observed, is read by that failure condition, whatever severity its source gave it.
+Where Phase 3's drop already places this failure case outside the contract, it applies before
+anything is exercised. Otherwise
+the driving session exercises it here, reusing a reviewer's probe once verified, and stops
+where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
+it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
+the operating path; reproduced on the operating path; a producer exists, its timing
+unexercised; the condition reached and the claimed consequence refuted, which is a refutation;
+unestablished, the evidence out of reach. A synthetic reproduction shows reachability and
+cost, not an observed failure.
+
 ### Phase 3 — Read the cause and settle disposition
 
 Once per round, even when the sources found nothing, examine the artifact against the
@@ -549,8 +571,12 @@ Each decision carries its consequence — who would act on the wrong answer, how
 could take it back — and whether it blocks the merge: it does where merging with that wrong
 answer would reach the running service, its users, or sessions loading a changed rule or skill.
 
+A settled decision reaches a finding only where the finding lies within the limits the
+decision's terms set and those terms cover the finding's whole claim, its failure scenario and
+consequence included (`premise/recognition-and-authority.md` §Detection with Authority).
+
 Read each surviving finding as a drop, a carry or a repair: dropped where a
-settled decision, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
+settled decision (a declared standing premise of the repository included) that reaches it, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
 decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A PR-scope `loopIntroduced` link, or a finding that violates an answered chain's invariant, follows [PR scope](references/pr-scope.md) §Chains and the state file. Any
@@ -568,6 +594,18 @@ ground settles the root or where that judgment goes (in PR scope a verified root
 removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 
+A failure case Phase 2 exercised and did not reproduce on the operating path is read under
+`premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
+the root-or-local judgment brought forward to its first case. Where the contract places the
+condition in the declared input domain of what the obligation governs, that domain settles
+where the judgment goes, and the repair is derived from the obligation across it. Where the
+contract does not settle it, a settled decision that reaches this finding applies, and
+otherwise it is a decision: one per independently unresolved boundary, carrying the scenarios
+its answer settles. A narrowing names
+the ordinary use it must preserve, and where it would cut an essential obligation the condition
+is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
+on the current artifact.
+
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
 within a direction the user answered or entrusted, and writable where it is Mechanical and on the change's side or a citable scope license takes it
@@ -584,7 +622,11 @@ requires diagnosis before the loop ends. Outside a PR-scope chain, a still-self-
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis and
 becomes a decision showing the landed repair, its consequence and merge-blocking flag judged
-with it in place, no further fix written for it while the loop goes on with what is settled. A contested design decision becomes a
+with it in place, no further fix written for it while the loop goes on with what is settled.
+That decision leads with the driving session's own proposal and asks to reconsider the
+approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
+already carries, the premise layer included, named where the driving session found it), or
+redesigning — with the directions tried and the failure case each left open. A contested design decision becomes a
 decision with the recurrence history. History carries from A rounds into B rounds; two sources
 naming one defect on one artifact add evidence, not a failed repair. Recurrence ends through
 repair or constituted direction, not reviewer suppression.
@@ -601,9 +643,7 @@ its apply pass. For PR scope, follow [PR scope](references/pr-scope.md) before t
 The driving session takes the first writer route that applies: for a pass holding a risk action the
 driving session keeps, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
-where it offers a fresh-context delegate, the driving session scans and hands the predicate and
-screened sites over in a self-contained brief, and the delegate writes and checks; otherwise
-the driving session does all three. Whichever route writes, a site on an instruction surface is
+otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A writer returns whenever it
 stops — at a gate it cannot settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
 so the driving session records rather than re-derives it.
@@ -614,7 +654,10 @@ so the driving session records rather than re-derives it.
    transfer, invalidation and consumption to every recipient it reaches, not only the one the
    finding names, transitions, interleavings and absence paths included
    (`premise/verification-discipline.md` §Verify Before Done), and states the observation
-   that would falsify the repair, selecting bounded checks from it. A live judgment about
+   that would falsify the repair, selecting bounded checks from it. Each repair carries the
+   failure case that required it and its preserved anchor — a constituted decision, an
+   earlier failure case on the same clause or chain, or else the ordinary behavior the
+   specification already fixes there. A live judgment about
    consistency or evidence support returns to Phase 3 before its dependent repair. Every
    site is semantically verified and risk-screened before it is written; a new unscreened
    site returns for screening. Matching sites are swept in this pass within the settled
@@ -635,7 +678,8 @@ so the driving session records rather than re-derives it.
    first link is repaired by re-deriving the clause once from the obligation its invariant
    serves, with the chain's history in the writer's hand.
 4. Read every written and swept site against its disposition and exercise the repaired
-   invariant along what the scan traced; a check offered as a guard shows that it rejects
+   invariant along what the scan traced and against the failure case and anchor the repair
+   carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
    re-check the affected bundle before hand-forward; a live judgment returns to Phase 3.
    Record unavailable checks with their reason and consequence for confidence.
@@ -654,7 +698,8 @@ dispositions that landed no edit too. For PR scope, use the pointer
 [PR scope](references/pr-scope.md) supplies, or the reviewed pointer where the head has not moved since the review. These reviews are the next round's: Phase 1's rules apply to them, and their findings and
 direction go straight to Phase 2. The loop never merges; whoever merges reads its merge-blocking decisions first.
 
-Unreached axes, missing reach reports, what `/inquire` could not reach, an unavailable split
+Unreached axes, missing reach reports, output beyond what `Full` requires a source to have seen
+that it did not see, what `/inquire` could not reach, an unavailable split
 consult, and a fit pass's unreached places and mismatches settled as another owner's (with that
 owner) remain residual,
 reported beside the clearance and never as reviewed: they force no round and set no `FollowUps`.
@@ -687,19 +732,20 @@ Round k — A | B — host / sources in force / scheduled sources → usable ret
 Challenge: `challenge` readings and their basis, and the repairs held for round 2 (round 1, where the sources in force are staged)
 Frozen: outstanding at the previous A round → this round (none before round 1) — next round A (confirmation | shrinking) | B (discharged | stalled | recurred | other judgment | challenge | sources changed) (A rounds only)
 Exercised: source-reported reach and gaps (omit for a standing no-channel source)
-Call: observed settings or diagnostics, when present
+Call: observed settings or diagnostics, when present; per source, what stayed unseen at its verdict — the record `Full` is read against
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
 Relay: autonomously dispositioned findings → applied | dropped: basis | carried: reason
 Gated: findings a gate put to the user → applied | dropped: basis | carried: reason
 Decisions: findings recorded for the user → consequence, blocks the merge or not; answered → who answered, applied | dropped: basis | carried: reason
 Chains: chains a link was written to → links, answer and who gave it, spent or not (PR scope)
-Apply: writer route (fork | delegate | driving session) → commits or new head, or tree state (omit if no pass ran)
+Apply: writer route (fork | driving session) → commits or new head, or tree state (omit if no pass ran)
 Landing: repair destination (PR only)
 Fit: each fit pass that ran — its sheet, and the stage it returned the unit to or why the exit stands or is withheld
 ```
 
-Each verified finding carries base provenance; an applied fix also carries its predicate,
+Each verified finding carries base provenance and, where Phase 2 exercised it, the outcome
+recorded; an applied fix also carries its failure case and anchor, its predicate,
 sweep side effects, check artifact, evidence, unexercised limits, unavailable-check reasons,
 and, where its ground left the shape open, the shape taken and the alternative set aside, all
 with that repair's entry and apart from the source-reported `Exercised` line. Each finding has
@@ -709,13 +755,15 @@ gate's answer included. Preserve write discrepancies
 and their reconciliation; carried reasons are records, and later reviews detect findings
 fresh.
 
-At every exit, present the clearance `exitAs` gives and, beside it, what ended the loop: its own end, the user's
+At every exit, present the clearance `exitAs` gives and, beside it, the rounds this invocation ran and what ended the loop: its own end, the user's
 stop, a stop the procedure makes, or an outside interruption; the open decisions,
 heaviest consequence first, each judged afresh on the final reviewed artifact for whether it still
 stands, its consequence and merge-blocking flag; and, where a review ran: the reviewed
-head or working-tree state (for `withheld`, edits since it and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
+head or working-tree state (for `withheld`, edits and changes to the conveyed direction since it, and settled repairs left unwritten), the final round's kind and the sources in force; the last pass's sheet, settled
 withdrawals and why the exit stands or is withheld, or that it did not run or did not finish, with no cause; and the
-accumulated dispositions and residual, standing source limits included. Read [exit
+accumulated dispositions and residual, standing source limits included — a drop whose basis
+reads the user's words or decisions shown on its own, with the words quoted, the reading taken
+and the finding dropped, and every other drop as a count with its trace location. Read [exit
 handover](references/exit-handover.md) before offering durable recording.
 
 For PR scope, the exit also hands over the PR's reading as [PR scope](references/pr-scope.md) §The

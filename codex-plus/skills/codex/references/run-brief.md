@@ -25,17 +25,6 @@ a decision, an execution, an end-to-end check — and holds what the prompt owes
   chosen, the approach taken so far and where it is still uncommitted, and **what
   would change the answer** — the evidence or outcome that would flip it. State
   all three. That last item is the one most often omitted.
-- A judgment invites follow-up, so pass the same `-C` again on resume: the
-  pointers mean nothing without the tree they were written against.
-
-## Take the answer in codex's own words
-
-- The run goes through a Bash subagent, whose outcome summary is normally all
-  that comes back — which for a judgment discards the part that mattered. Pass
-  `-o <FILE>` and read that file instead of the summary.
-- Give that path the prompt file's per-invocation uniqueness, plus the model name
-  when several models answer in parallel; one shared path and the answers
-  overwrite each other.
 
 ## Choosing the model, effort and tier
 

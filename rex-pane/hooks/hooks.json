@@ -1,0 +1,6 @@
+{
+  "description": "rex-pane hooks module. Builds without function hooks ignore the modules key.",
+  "modules": [
+    "./register.ts"
+  ]
+}

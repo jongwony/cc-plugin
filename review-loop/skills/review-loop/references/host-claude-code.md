@@ -11,8 +11,9 @@ of a plugin directory alone.
   session's working directory, so the driving session works from the checkout `pr-scope.md`
   step 2 prepares. A call that returns the recipe into
   the driving session has no isolated route; report this source unavailable.
-- `codex`: resolve the codex-plus plugin's `codex` skill and the `codex` executable and local
-  configuration its wrapper runs.
+- `codex`: invoke the codex-plus plugin's `codex` skill to locate its wrapper, as
+  [Codex CLI](source-adapter-codex.md) says, and resolve the `codex` executable and local
+  configuration that wrapper runs.
   It is available only where codex-plus is 3.2.8 or later and the `codex` CLI passes the check
   the codex-plus `codex` skill names for `--no-subagents`.
 

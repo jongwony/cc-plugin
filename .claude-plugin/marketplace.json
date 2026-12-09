@@ -87,12 +87,12 @@
     {
       "name": "choi-voice",
       "source": "./choi-voice",
-      "description": "Writing-voice polish profiles (LinkedIn)"
+      "description": "Writing-voice polish profiles (LinkedIn, long-form blog)"
     },
     {
       "name": "explain",
       "source": "./explain",
-      "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive"
+      "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive; and a pull request around a drawn diff of the structure it reshapes"
     },
     {
       "name": "higgsfield",
@@ -125,9 +125,9 @@
       "description": "Turn a vague wish for a motion-graphics video into a rendered mp4: /elicit shows how it read the request in newcomer terms and the build starts at once without waiting on it (an interrupt stops a wrong reading), then the mp4 is rendered and shown to approve or change, with /sketch or /preview from it where a change must be seen to be judged (/motion)"
     },
     {
-      "name": "ghostty-split",
-      "source": "./ghostty-split",
-      "description": "Opens the other side of /branch and /fork in a Ghostty split: the original on the left after /branch, the background session on the right after /fork."
+      "name": "rex-pane",
+      "source": "./rex-pane",
+      "description": "Opens the other side of /fork and /branch in a new Rex pane."
     },
     {
       "name": "kakao",

@@ -182,7 +182,7 @@ a sum with stacked limits; a flat expression stays in the text.
 - The ink follows the Claude Code theme: dark on a `light*` theme, light on a
   `dark*` theme. With `auto`, which follows the terminal, the ink is a middle
   grey that reads on either.
-- Claude Code draws the pixels where the terminal can (kitty, Ghostty); elsewhere
+- Claude Code draws the pixels where the terminal can (kitty, for one); elsewhere
   the TeX source shows, dim, in its place.
 - Frames (`\boxed`) and array rules (`|`, `\hline`) are drawn as lines.
   Malformed TeX, an unknown macro, a dashed rule, `\text` holding a character

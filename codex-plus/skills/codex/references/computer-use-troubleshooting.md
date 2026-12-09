@@ -6,7 +6,9 @@
   a redirected home as a possible cause; verify it before changing configuration.
 - When a native app is unavailable or access is denied, report the app and exact
   error and follow the runtime's supported authorization or installation flow.
-  Keep that result separate from browser availability.
+  Keep that result separate from browser availability. For
+  `Computer Use was not approved to use <App>`, that flow is
+  `references/tui-handoff.md`.
 - When browser selection fails, use the selected plugin's current diagnostics
   for the browser, extension, and native host. Read the diagnostic's documented
   flags and output rather than importing exit-code assumptions from another

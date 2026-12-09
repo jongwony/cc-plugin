@@ -98,8 +98,7 @@ write needs first.
   a write executes: this skill states the trigger and delivers it nowhere, and
   a host that wants it to fire unasked binds it on an always-loaded surface of
   its own.
-- **When a PR merges, the chart of the project its issue belongs to is tidied
-  in the same pass.** Closing and reopening a project are
+- **When a PR merges, the chart it names is tidied in the same pass.** Closing and reopening a project are
   `references/moments.md` §Close and reopen (§Core rule). Like the
   write-intent trigger, these fire unasked only
   where a host binds them on an always-loaded surface.
@@ -114,11 +113,12 @@ the issue the branch or pull request names, before the catalog. The reads:
 1. A named project: `get_project` (name, ID, URL, or slug).
 2. A named issue (like `FD-123`): `get_issue` — its project, or, where it has
    no project and its own description holds the chart, that issue.
-3. **Catalog match**: the workspace's projects (`list_projects`, every page)
-   — for one whose description holds no chart, the issues carrying it — and
-   project-less issues carrying a chart (`references/moments.md` §Shared names
-   both reads), plus one the accumulated context and utterance make plainly
-   relevant. Match the intent against that catalog; one match opens that
+3. **Catalog match**: the workspace's projects (`list_projects`, every page,
+   whose descriptions come back cut short, so each plausible one is read whole
+   with `get_project`) — for one whose description holds no chart, the issues
+   carrying it — and project-less issues carrying a chart
+   (`references/moments.md` §Shared names both reads). Match the intent
+   against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart
    instead.
@@ -129,7 +129,7 @@ the issue the branch or pull request names, before the catalog. The reads:
 
 The chart's owner is as `references/moments.md` §Shared defines it.
 
-**Filing and attaching** (when: §Core rule). `decide` and `group`
+**Filing and attaching** (when: the host's promise-unit rule). `decide` and `group`
 never create or move an issue. Attaching takes every issue the host's rule
 names for the case, one or more: each project-less issue with `save_issue`
 (`id`, `project`); an issue already in another project is asked about, never
@@ -193,7 +193,7 @@ Detailed per-moment procedures and write templates live in
   representation a moment is required to produce: a `group` axis, the list
   of what it absorbed, and who settles it are carried over from the
   originals by construction, and that is what they are for; a 종료 or 재개
-  line is such a representation too.
+  line and a status update's body are such representations too.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.

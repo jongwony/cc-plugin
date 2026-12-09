@@ -20,7 +20,8 @@ direction; any other comment is discussion. The sections are rewritten only by `
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded. Issue bodies stay unread, with one exception:
 finding the issue that carries a chart reads descriptions. `list_issues`, every
-page, with `fields` including `project` and `description`, lists candidates —
+page, with `includeArchived: true` and `fields` including `project` and
+`description`, lists candidates —
 scoped by `project` for an issue of the project, or, for a project-less issue,
 by a `query` built from the work's intent in the terms the work itself uses,
 keeping issues with no project. A listed description is cut short, so each
@@ -184,7 +185,8 @@ there is none. Issues closed since are those whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
 set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
 `completedAt` and `canceledAt`, every page); with the decision lines since the
-cutoff from the chart read (§Shared), they are what got settled, which the body reports. Immediately before
+cutoff from the chart read (§Shared), they are what got settled, the body's
+inputs. Immediately before
 the write, read the latest update again: where it is newer than the one the
 cutoff came from, the body is redrafted from its `createdAt`; whether a prior
 update exists is decided at that read (`get_project` does not return health). Then

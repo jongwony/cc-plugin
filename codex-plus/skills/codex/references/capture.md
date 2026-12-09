@@ -23,24 +23,26 @@ keeps only what changes when a capture runs as an unattended `codex exec` turn.
 ## What the child prompt carries
 
 - Recording commands: request `sandbox_permissions: "require_escalated"` for the
-  browser-launch and recording commands only, and report a declined escalation verbatim
-  instead of working around it.
+  browser-launch and recording commands only; report every error or denial verbatim with
+  the command that produced it, and stop on a declined escalation instead of working
+  around it.
 - Local page file on macOS: launch installed Google Chrome headless through Playwright
-  (`executablePath`, `headless: true`) and record with the plugin's Chromium helper. A
-  headless launch opens no window on the screen.
-- Output: keep the files local, copy the video and its adjacent JSON into the run's
-  working directory, set the copied JSON's `recording.path` to the copied video, and
-  report both copies' absolute paths. Leave out `share-demo-video` and any upload
-  unless the task asks for one.
+  (`executablePath`, `headless: true`) and record with the plugin's Chromium helper.
+- Output: keep the files local, copy the video and its adjacent JSON into
+  `capture-out/` under the run's working directory, set the copied JSON's
+  `recording.path` to the copied video, and report both copies' absolute paths. Leave
+  out `share-demo-video` and any upload unless the task asks for one.
 
 ## After the run
 
 - When codex reports a video, take its path from the `-o <FILE>` passed on the capture
   turn (`references/run-brief.md` § Take the answer in codex's own words) and check the
-  file outside codex before reporting it: `ffprobe` for codec and duration, and one frame
-  extracted with `ffmpeg` and read back.
+  file outside codex before reporting it: `ffprobe` for codec and duration, one frame
+  extracted with `ffmpeg` and read back, and the copied JSON's `recording.path` naming the
+  copied video.
 - When an installed Google Chrome launch the child ran without an escalation request dies
-  with `kill EPERM` and SIGABRT, resume asking for the escalation above on that command.
+  with `kill EPERM` and SIGABRT, resume with `-S` as SKILL.md step 6 says, asking for the
+  escalation above on that command.
 
 ## Case — 2026-12-09
 

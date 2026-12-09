@@ -28,9 +28,9 @@ the two moments where a human hand belongs on that chart — a decision and a
 regrouping of the open set — and the writes two procedures make: closing and
 reopening the project, and the dated status update.
 
-Reading the chart on its own is outside this skill; the adopting host carries
-that on its always-loaded surface, together with the rule that makes a promise
-a project. What is here is the convention for writing — the shape of a decision
+When the chart is read, and in which lookup order, is the adopting host's, on
+its always-loaded surface together with the rule that makes a promise a
+project; how it is read is here (`references/moments.md` §Shared). What is here is the convention for writing — the shape of a decision
 line, what the cull drops, the state/structure boundary — and the read each
 write needs first.
 
@@ -141,7 +141,9 @@ The chart's owner is as `references/moments.md` §Shared defines it.
 **Filing and attaching** (when: the host's promise-unit rule). `decide` and `group`
 never create or move an issue. Attaching takes every issue the host's rule
 names for the case, one or more; an issue already in another project is asked
-about, never moved. A new project is created with its first issue, as a structure write,
+about, never moved. Where the host's rule gives the promise a parent issue
+rather than a project, that issue stands in the project's place and the
+issues file under it with `parentId`. A new project is created with its first issue, as a structure write,
 draft first: `save_project` with `name` (the promise's outcome in a few
 words), `addTeams` (the teams of the issues it files or attaches; where no issue
 exists yet, the default team the host's rule names for the workspace, else
@@ -193,11 +195,12 @@ consult it when executing a moment.
   set are outward, team-visible acts), and the
   user culls it. In both branches three reasons drop a line: it is derivable by reasoning from what is already recorded, it
   is the product of a mechanical fix rather than a choice, or it does not
-  match the unit's intent. Derivability drops an assertion, never a
-  representation a moment is required to produce: a `group` axis, the list
+  match the unit's intent. These reasons drop an assertion, never a
+  representation a moment or a procedure is required to produce: a `group` axis, the list
   of what it absorbed, and who settles it are carried over from the
   originals by construction, and that is what they are for; a 종료 line,
-  a reopen record and a status update's body are such representations too.
+  a reopen record and a status update's body are such representations too,
+  which the cull trims but never drops whole.
 - When the pre-write read reveals stale structure (an edge or runbook
   contradicting reality), surface it as a proposed structure fix — do not
   silently rewrite.

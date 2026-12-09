@@ -7,8 +7,8 @@ are never read from Linear — go to their source.
 
 ## Shared: read the chart before writing
 
-A line cannot be laid on a chart whose contents are unknown. Before any write
-moment, read the selected project's description (`get_project`; the five
+A line cannot be laid on a chart whose contents are unknown. Before any write,
+a moment's or a procedure's, read the selected project's description (`get_project`; the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
 its decision lines — `list_comments` with `projectId` and
 `orderBy: createdAt`, every page, the whole collected set then ordered oldest
@@ -40,9 +40,8 @@ and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one a `Chart:` line in the
 project description names, an issue of the project, or the unit's
-project-less issue, whose chart is this unit's. Where more than one could
-hold this unit's chart — two issues, or the project description and an issue
-of it — the session asks. That issue is the owner until the
+project-less issue, whose chart is this unit's. Where more than one issue
+could carry this unit's chart, the session asks. That issue is the owner until the
 chart is moved to the project description, and its decision comments and
 chart-description writes go to it; its
 chart read is its description — a decision it records counts as a decision
@@ -121,9 +120,9 @@ section, and it changes no direction.
    each kind its disposition:**
    - **Already settled** — a decision line on the chart, or one the chart
      read takes in (§Shared), settles it. It leaves the Open questions
-     section where its settlement stands outside that section — a decision
-     line, or another section of the chart — which is then its record; a
-     settlement recorded only inside the section stays where it is.
+     section only where that settlement stands on the chart itself — one of
+     its decision lines, or another of its sections; otherwise it stays
+     where it is.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.
@@ -135,10 +134,8 @@ section, and it changes no direction.
 4. **A grouping is not a decision.** A collapse that changed the direction —
    an axis resolved while being drawn, an option ruled out — carries a
    separate `decide` line; the two moments compose rather than substitute.
-   Which case it is fixes where that line goes: a decision known to be
-   pending before the collapse starts is written before step 0 (above); a
-   decision discovered while drawing axes is written now, and the regrouping
-   then restarts from step 0 against the chart that line is on. A rewritten
+   A decision discovered while drawing axes is written now, and the
+   regrouping then restarts from step 0 against the chart that line is on. A rewritten
    section must not carry a settled axis as open.
 5. Draft the rewritten Open questions section — axes with their absorbed
    lists and who settles each, projections as values of the axis that determines them, departures
@@ -203,13 +200,14 @@ reopen on the issue carrying the chart (§Shared) — then `save_project` with
 Where the host's instructions call for one, they also say what it reports.
 The latest prior update is the one with the greatest `createdAt`
 (`get_status_updates` with `type: project` and `project`, every page); the
-cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
-there is none, and it only bounds the reads: that update's body is read to tell
-what is new since it. Issues closed since are those whose `completedAt` or
+cutoff is its `createdAt` — where there is none, nothing bounds the reads —
+and it only bounds them: that update's body is read to tell what is new since
+it. Issues closed since are the project's issues whose `completedAt` or
 `canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
-set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
-`completedAt` and `canceledAt`, every page) and that the chart judges to be
-this unit's; with the decision lines since the
+set to the cutoff where there is one, `includeArchived: true`, `fields`
+including `statusType`, `completedAt` and `canceledAt`, every page), leaving
+out one the chart judges to serve another unit's chart in the same project;
+with the decision lines since the
 cutoff from the chart read (§Shared), they are what got settled, the body's
 inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output

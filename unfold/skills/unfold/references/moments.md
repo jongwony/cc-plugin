@@ -22,16 +22,18 @@ issue stays metadata-only except where a step below names an issue read. The
 restriction is on charts: a body a write is about to change is read in that
 write's own step.
 
-The chart's owner is the project where its description holds the chart.
-Where it does not, the chart stays on the issue that carries it — an issue of
-the project, or the unit's project-less issue, whose description holds the
-chart's sections (an empty one possibly omitted) and whose chart is this
-unit's; where more than one issue could carry it, the session asks. That issue
-is the owner until the chart is moved to the project description: read its
-description and decision lines there, and write there — `decide` as
-`save_comment` with `issueId` and `body`, `group` as `save_issue` with `id`
-and `patch`. Where no issue carries a chart either, the moment says so and
-asks rather than writing.
+A description holds the chart when it carries the chart's sections, an empty
+one possibly omitted — for the project and an issue alike. The chart's owner
+is the project where its description holds the chart. Where it does not, the
+chart stays on the issue that carries it — an issue of the project, or the
+unit's project-less issue, whose chart is this unit's; where more than one
+issue could carry it, the session asks. That issue is the owner until the
+chart is moved to the project description, and every write goes to it. Its
+chart read takes the decision lines wherever earlier writes put them — the
+carrier's comments, the project's own top-level comments, and the project's
+other issues' comments (`list_comments` with `issueId` or `projectId`,
+`orderBy: createdAt`, every page) — merged by date. Where no issue carries a
+chart either, the moment says so and asks rather than writing.
 
 ## decide — decision log (write, one comment)
 
@@ -47,7 +49,10 @@ basis):
    inferred. Ask before drafting that line (`/inquire` where that protocol
    is loaded; a direct question where it is not) and draft from the answer.
    In a run with no one to answer, the line is parked and reported with the
-   run's result rather than inferred.
+   run's result rather than inferred. Where the host grants the session the
+   judgment itself — a question it may settle within its delegated scope —
+   the slots come from that judgment, and the line names its decider:
+   `결정 (<date>, <session>, choi의 결정 아님):`.
 3. Draft the comment from the template. Write it at the
    moment the direction changes, not at the end of the session: a session
    the user is steering can change direction more than once, and a session
@@ -109,8 +114,9 @@ section, and it changes no direction.
    SKILL.md §Output discipline. The chart's owner is resolved once: the project
    (`save_project` with `id`), or the issue that carries the chart under
    §Shared (`save_issue` with `id`); the read immediately before the owner's
-   write checks it again, and where the chart has moved the regrouping
-   restarts from step 0. On confirmation, or directly where
+   write checks it again, together with the decision lines written since the
+   draft, and where the chart has moved, or a new line settles or changes an
+   axis, the regrouping restarts from step 0. On confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
@@ -138,7 +144,9 @@ The writes for a close or reopen (SKILL.md §Core rule). Each goes out on
 confirmation, or directly where standing authorization covers it.
 
 **Close.** A project whose description does not yet hold its chart (§Shared)
-does not close. Otherwise the 종료 line:
+does not close. Otherwise read the chart (§Shared) and the project's issues
+(`list_issues` with `project`, `includeArchived: true`, every page), then the
+종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why>.
 > PR: <the PRs, from each closed issue's attachments (`get_issue`)>. 남는 것:
@@ -161,17 +169,17 @@ predecessor's 종료 comment.
 ## Status update (Pulse)
 
 Where the host's instructions call for one, they also say what it reports.
-The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
-`type: project`, `project` and `orderBy: createdAt`, which returns newest
-first, so the first result is the latest prior update), or the project's
-creation where there is none; issues closed since are read with `list_issues`
-(`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
-including `statusType`, `completedAt` and `canceledAt`, every page). Then
-`save_status_update` with `type: project`, `project`, `body` and, wherever a
-prior update exists, `health`: the latest prior update's value, read from
-`get_status_updates` immediately before the write (`get_project` does not
-return it), unless the host's instructions give the value for this update. A
-first update omits `health`.
+The latest prior update is the one with the greatest `createdAt`
+(`get_status_updates` with `type: project` and `project`, every page); the
+cutoff is its `createdAt`, or the project's `createdAt` (`get_project`) where
+there is none. Issues closed since are those whose `completedAt` or
+`canceledAt` is after the cutoff (`list_issues` with `project`, `updatedAt`
+set to the cutoff, `includeArchived: true`, `fields` including `statusType`,
+`completedAt` and `canceledAt`, every page). Then `save_status_update` with
+`type: project`, `project`, `body` and, wherever a prior update exists,
+`health`: the latest prior update's value, read again immediately before the
+write (`get_project` does not return it), unless the host's instructions give
+the value for this update. A first update omits `health`.
 
 ## Caveats learned in the field
 

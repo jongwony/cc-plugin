@@ -34,7 +34,8 @@ charts: a body a write is about to change is read in that write's own step.
 
 The five sections are the form a new chart is written in. Whether a
 description holds a chart is judged on what it says — those sections in
-whatever words, or a statement that it is the unit's chart — for the project
+whatever words, or a statement that it is the unit's chart (a `Chart:` line
+names the issue that carries the chart and holds none) — for the project
 and an issue alike. The chart's owner
 is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one a `Chart:` line in the
@@ -120,8 +121,9 @@ section, and it changes no direction.
    each kind its disposition:**
    - **Already settled** — a decision line on the chart, or one the chart
      read takes in (§Shared), settles it. It leaves the Open questions
-     section; that decision line is its record, and a settlement recorded
-     only inside the section lands elsewhere first (step 5).
+     section where its settlement stands outside that section — a decision
+     line, or another section of the chart — which is then its record; a
+     settlement recorded only inside the section stays where it is.
    - **Projection onto another axis** — it looked independent but is
      determined once another axis is fixed. It stays on the chart, written as
      a *value* of that axis rather than as an item of its own.

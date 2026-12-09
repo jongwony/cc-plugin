@@ -80,8 +80,9 @@ write needs first.
     and at its close and reopen, a chart's move from the issue carrying it to
     the project with the close of that emptied carrier issue
     (`references/moments.md` §Close and reopen), and a dated project status
-    update (`references/moments.md` §Status update), which a later reader
-    takes as a dated briefing rather than current truth.
+    update (`references/moments.md` §Status update) that carries the prior
+    update's health unchanged, which a later reader takes as a dated
+    briefing rather than current truth.
 
 ## Invocation
 

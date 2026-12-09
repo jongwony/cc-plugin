@@ -176,15 +176,19 @@ The cutoff is the latest prior update's `createdAt` (`get_status_updates` with
 creation where there is none; issues closed since are read with `list_issues`
 (`project`, `updatedAt` set to the cutoff, `includeArchived: true`, `fields`
 including `statusType`, `completedAt` and `canceledAt`, every page). Then
-`save_status_update` with `type: project`, `project` and `body`, without
-`health` (SKILL.md §Core rule).
+`save_status_update` with `type: project`, `project`, `body` and `health` set
+to the latest prior update's `health`, read from `get_status_updates`
+immediately before the write (`get_project` does not return it); a first
+update omits `health`. Why health is carried rather than judged is the host's
+promise-unit rule.
 
 ## Caveats learned in the field
 
 - Milestones have no explicit sortOrder parameter on write; creation order
   fixes display order. Plan gate creation order accordingly.
 - Project health (On track / At risk) is permanently manual in Linear,
-  never auto-derived state.
+  never auto-derived state, and a status update written without `health`
+  sets it to On track, over a first update and an existing value alike.
 - The GitHub integration transitions issue status only when the team's Git
   automations mapping is configured (Team Settings → Workflow) and the PR
   references the issue (identifier in the branch name, identifier in the PR

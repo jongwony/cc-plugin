@@ -10,7 +10,7 @@ Requirements: the `codex` CLI, signed in. `codex debug models` lists the models,
 
 `codex-run.sh` without `-m` now runs on `gpt-6.3-astra`. Before 3.3.0, it ran on `gpt-6.2-astra`.
 
-A resume (`-S`) without `-m` also runs on `gpt-6.3-astra`. Thus a session that started on the old default changes model when you resume it without `-m`. To keep such a session on its model, resume it with `-m gpt-6.2-astra`.
+A resume (`-S`) without `-m` also runs on `gpt-6.3-astra`. Thus a session that started on an earlier default changes model when you resume it without `-m`. To keep such a session on its model, resume it with `-m` set to the model that it started on: `gpt-6.2-astra` for a session that started on codex-plus 2.32.0 through 3.2.x.
 
 ## Behavior change in 3.2.8: `-s read-only` has network access
 

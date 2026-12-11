@@ -15,8 +15,8 @@ generation is not repeated here.
   move with each release, so this file does not copy them.
 - The ladder listing omits `none` for every gpt-6 model, yet some models
   accept it and run at it, `gpt-6-luna` among them; `gpt-6.3-astra` rejects it
-  and the request errors — use `low`, the lowest rung `codex debug models`
-  lists for it.
+  and the request errors; the lowest rung `codex debug models` lists for it is
+  `low`.
 - Anything after the model's knowledge cutoff needs retrieval, and the prompt
   says so rather than assuming the model will notice.
 - The API drops a conversation's reasoning items when a mid-conversation turn

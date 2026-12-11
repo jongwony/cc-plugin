@@ -154,7 +154,7 @@ end MorningBriefDaily
 - `spawn` — a Stint in the given mode as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `scheduleDeadline` — a one-shot `CronCreate` 40 minutes after the spawn.
 - `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief Stint's session in the Claude app; no brief content. The host settles one event at a time and reads `pushed` again just before it pushes.
-- `reportFailure` — a report to the user of the operational failure: which step failed, when, and the error the run gave; nothing the Stint read from the user's sources.
+- `reportFailure` — a report to the user of the operational failure: which step failed, when, and the error's kind or code, not its text; nothing the Stint read from the user's sources.
 
 ## The brief Stint's initial prompt
 

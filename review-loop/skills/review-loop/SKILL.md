@@ -598,8 +598,8 @@ an existing carrier before a new one, a removal before an addition
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its
-removal the repair and no carrier withheld, except on an invariant that recurred after the
-diagnosed rewrite), the choice between root and local is a judgment, for a shared-cause reading
+removal the repair and no carrier withheld, except where Recurrence makes the judgment the
+user's), the choice between root and local is a judgment, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 
 A failure case Phase 2 exercised and did not reproduce on the operating path is read under
@@ -633,8 +633,9 @@ policy absorbs an initial uninformed return. A return after a fix was visible or
 requires diagnosis before the loop ends. A still-self-evident incomplete repair stays
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
 hand-off. A recurrence — a return after that diagnosed rewrite, or after a repair resting on a
-`Decided` or `Answered` judgment — discredits the diagnosis or the judgment, and its judgment is
-the user's, open until `Answered`, showing the landed repair, its consequence
+`Decided` or `Answered` judgment — discredits the diagnosis or the judgment and is a new
+judgment, the user's, open until they answer it, an earlier answer or grant settling nothing of
+it, showing the landed repair, its consequence
 and `Rests` judged with it in place, no further fix written for it while the loop goes on with
 what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
@@ -693,8 +694,8 @@ judgment it met among it, so the driving session records rather than re-derives 
    invariant along what the scan traced and against the failure case and anchor the repair
    carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
-   re-check the affected bundle before hand-forward; a judgment the check turns up is met as
-   above, an edit resting on an open one withdrawn before hand-forward and the rest re-checked.
+   re-check the affected bundle before hand-forward; an edit the check finds resting on a
+   judgment not yet recorded is withdrawn before hand-forward and the judgment returned, as above.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.
@@ -725,11 +726,11 @@ runs the pass to report only. A pass's open judgments stay open until answered o
 pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:
 
-- a repair it settles is `Writable`, returning the unit through `route`: settled under the grant,
-  it is recorded `Decided`; settled by the user's answer, `Answered`;
-- an item it hands back as the user's is an open judgment; so is a `Decided` item whose grant
-  words, the sheet shows, do not reach it, its landed answer withdrawn as a writable repair where
-  withdrawal is settled;
+- a repair whose handling the sheet, an answer or the grant settles, and that is writable now,
+  is `Writable`, returning the unit through `route`, its judgment recorded `Decided` or
+  `Answered`; an item the sheet hands back that no answer or grant settles is an open judgment;
+- a `Decided` item whose grant words, the sheet shows, do not reach it is an open judgment, its
+  landed answer withdrawn as a writable repair where withdrawal is settled;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported with its consequence. A pass that
   did not run or finish creates no open judgment of its own.

@@ -59,7 +59,8 @@ absent at the PR head before the first loop repair and a loop repair supplies it
 loop repair's commit, the invariant it promised and the counterexample, insertions and
 cross-file regressions included; a defect that would hold under any wording of loop-written
 text takes the base's provenance. A `loopIntroduced` survivor's repair re-derives the clause once
-from the obligation its invariant serves, with that history in the writer's hand.
+from the obligation its invariant serves, with that history in the writer's hand, except where
+Recurrence makes the judgment the user's.
 
 ## The state file
 
@@ -73,11 +74,11 @@ the trace beside the state file.
 ## Scope beyond the ask
 
 A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
-work, and taking it is a judgment. It is written only in a pass that writes an in-scope repair,
-or as the user's selected batch, each in its own commit and named in the PR's reading. Granted
-work with no such pass, and every later candidate once a batch is recorded, goes to successor
-work unless the landing `Rests` on it, which keeps ordinary handling. Ungranted work the landing
-does not rest on is open, and the user's answer picks one batch, by default between invocations,
+work, and taking it is a judgment. Work the landing `Rests` on is written as in-scope work is.
+Other beyond-the-ask work is written only in a pass that writes an in-scope repair, or as the
+user's selected batch, each in its own commit and named in the PR's reading; granted work with no
+such pass, and every later candidate once a batch is recorded, goes to successor work. Ungranted
+work the landing does not rest on is open, and the user's answer picks one batch, by default between invocations,
 recorded and not reopened.
 
 ## The PR's reading (exit)

@@ -1,7 +1,7 @@
 # Prompting the gpt-6 family from codex-plus
 
-Operative notes for prompts this skill sends to a gpt-6 model — `gpt-6.2-astra`,
-`gpt-6.2-sol`, `gpt-6-luna` — through `codex exec`. Behavior OpenAI's guidance
+Operative notes for prompts this skill sends to a gpt-6 model — `gpt-6.3-astra`,
+`gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-luna` — through `codex exec`. Behavior OpenAI's guidance
 describes is to be checked against the model in use. Scoped to what changes
 for an **unattended, file-delivered, tool-holding** run — the shape
 `codex-run.sh` produces. General prompt craft that did not change with the
@@ -14,9 +14,9 @@ generation is not repeated here.
   https://developers.openai.com/api/docs/models/<slug> before choosing it. They
   move with each release, so this file does not copy them.
 - The ladder listing omits `none` for every gpt-6 model, yet `gpt-6-luna`
-  accepts it and runs at it; the 6.2 models reject it and the request errors —
-  OpenAI's guidance points to `low` instead. A rung that works for luna is not
-  portable to 6.2.
+  accepts it and runs at it; the 6.2 models and `gpt-6.3-astra` reject it and
+  the request errors — OpenAI's guidance points to `low` instead. A rung that
+  works for luna is not portable to 6.2 or 6.3.
 - Anything after the model's knowledge cutoff needs retrieval, and the prompt
   says so rather than assuming the model will notice.
 - From 6.2 on, the API drops a conversation's reasoning items when it detects a

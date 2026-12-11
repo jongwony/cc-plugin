@@ -12,18 +12,18 @@ set -euo pipefail
 CDPATH=
 
 # Defaults
-readonly DEFAULT_MODEL="gpt-6.2-astra"
+readonly DEFAULT_MODEL="gpt-6.3-astra"
 # medium is a starting point, not a ceiling. Raising effort is a per-call
 # judgment made from the task in front of the caller; a default cannot read the
 # task, so pinning the top of the ladder here spends it on every run that never
 # needed it. OpenAI's own guidance for the current generation is to start at
 # medium and compare against neighbours on representative work rather than
-# assume the highest effort wins. Callers escalate to high, xhigh, max or ultra
-# deliberately.
+# assume the highest effort wins. Callers escalate to high, xhigh, max, ultra or
+# persistent deliberately.
 #
-# astra's ladder is what `codex debug models` reports for it. It has no
-# `none` rung — passing one is codex's error to report, not this script's to
-# pre-empt.
+# astra's ladder is what `codex debug models` reports for it; `persistent` is
+# on gpt-6.3-astra's alone. It has no `none` rung — passing one is codex's
+# error to report, not this script's to pre-empt.
 readonly DEFAULT_EFFORT="medium"
 # Every sandbox runs with the network on: read-only and workspace-write through
 # the sandbox_mode block below.
@@ -46,10 +46,11 @@ usage() {
 Usage: codex-run.sh [options] <prompt_file>
 
 Options:
-  -m, --model MODEL      Model name (default: gpt-6.2-astra)
-  -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra (default:
-                         medium, a starting point rather than a ceiling —
-                         escalate per task. astra has no `none` rung)
+  -m, --model MODEL      Model name (default: gpt-6.3-astra)
+  -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra, and
+                         persistent on gpt-6.3-astra only (default: medium,
+                         a starting point rather than a ceiling — escalate
+                         per task. astra has no `none` rung)
   -t, --service-tier TIER
                          Request a codex service tier: a name the model's
                          additional_speed_tiers lists in `codex debug models`,
@@ -77,7 +78,7 @@ Options:
                          the only resume path — there is no --last fallback).
                          A resumed turn does not inherit the session's model or
                          effort: pass -m and -r again to stay on them, or the
-                         turn runs on this script's fallback (gpt-6.2-astra,
+                         turn runs on this script's fallback (gpt-6.3-astra,
                          medium). Pass -s again too: a resumed turn runs under
                          the -s given now (default workspace-write, as for a new
                          session)

@@ -42,15 +42,17 @@ TIER=""
 NO_SUBAGENTS=""
 
 usage() {
-  cat <<'USAGE'
+  LC_ALL=C sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
 Usage: codex-run.sh [options] <prompt_file>
 
 Options:
-  -m, --model MODEL      Model name (default: gpt-6.3-astra)
-  -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra, and
-                         persistent on gpt-6.3-astra only (default: medium,
-                         a starting point rather than a ceiling — escalate
-                         per task. astra has no `none` rung)
+  -m, --model MODEL      Model name (default: @DEFAULT_MODEL@)
+  -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra|
+                         persistent, as the model's ladder in
+                         `codex debug models` lists them. The ladder is codex's
+                         listing; codex reports an effort the model rejects when
+                         the run starts (default: @DEFAULT_EFFORT@, a starting
+                         point rather than a ceiling — escalate per task)
   -t, --service-tier TIER
                          Request a codex service tier: a name the model's
                          additional_speed_tiers lists in `codex debug models`,
@@ -61,9 +63,9 @@ Options:
                          config's service_tier applies. It is a request, not a
                          guarantee: where the model does not advertise the tier,
                          codex omits it and says so in a `warning:` line on
-                         stderr; where the tier's feature is off in `codex
-                         features list` (fast_mode, ultrafast_mode), codex omits
-                         it without a word
+                         stderr; where the tier's feature is off in
+                         `codex features list` (fast_mode, ultrafast_mode),
+                         codex omits it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
                          (default: workspace-write, which this wrapper always
                          runs with network access enabled). read-only runs

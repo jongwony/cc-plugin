@@ -225,9 +225,11 @@ def index(sid, paths, bad):
 
 def subagent_files(path, sid):
     """The agent-*.jsonl files at any depth under the session's subagents folder beside path; raises
-    OSError where that folder exists and a part of it cannot be listed."""
+    OSError where that folder, or the session folder holding it, cannot be read or listed."""
     folder = os.path.join(os.path.dirname(path), sid, 'subagents')
-    if not os.path.isdir(folder):
+    try:
+        os.stat(folder)
+    except (FileNotFoundError, NotADirectoryError):
         return []
     found, errors = [], []
     for root, _, files in os.walk(folder, onerror=errors.append):

@@ -39,7 +39,7 @@ inductive Mode | rest | working
     Stint was already spawned a second time today; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
     task on an every-day cron; `weekdayTask` — `CronList` shows it on
-    any other cron, a weekday-only one from an earlier version included;
+    any other cron, a weekday-only one included;
     `spawnedMode` — the `--rest` or `--working` flag of today's latest spawn, read at settlement from
     the spawn line the host issued or that Stint's initial prompt, and `none` where neither can be
     read. -/
@@ -143,7 +143,7 @@ end MorningBriefDaily
 
 - Created when the user asks for the daily brief: every day, at the one time the user named. A daily recurring task can start up to 30 minutes after its cron minute; choose the minute so the next-run time `CronCreate` prints falls near that time, and report the printed time.
 - Its prompt is `taskPrompt`, exactly.
-- It lives only in the host. The renewal on every fire keeps it clear of the 7-day expiry of recurring tasks; `hostStart` restores it where the host lost it, and moves a weekday-only task from an earlier version to every day.
+- It lives only in the host. The renewal on every fire keeps it clear of the 7-day expiry of recurring tasks; `hostStart` restores it where the host lost it, and moves a weekday-only task to every day.
 
 ## Acts
 

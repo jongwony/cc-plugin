@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools, every day — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, today's calendar and weather, and on rest days the personal brief alone — in the user's language",
-  "version": "0.24.9",
+  "version": "0.24.10",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -24,7 +24,7 @@
     "weather_location": {
       "type": "string",
       "title": "Weather location",
-      "description": "Place for the weather card on Today: a city name, lat,lon, or lat,lon,Label; the brief asks Open-Meteo's free API for that place's forecast. Leave empty for no weather and no weather request",
+      "description": "Place for the weather card on Today: a city name alone (no region), lat,lon, or lat,lon,Label; the brief asks Open-Meteo's free API for that place's forecast. Leave empty for no weather and no weather request",
       "required": false
     },
     "phone_session_link": {

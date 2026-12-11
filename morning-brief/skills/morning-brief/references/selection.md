@@ -99,7 +99,7 @@ The brief keeps what a source states apart from this run's own reading, in three
 
 ## Continuity
 
-Each brief's file opens with the mode and personal-area marker `SKILL.md` step 7 writes; a file without one is from an earlier version and counts as `working`. The previous brief is chosen per area, each read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any, and only that area's items are taken from it:
+Each brief's file opens with the mode and personal-area marker `SKILL.md` step 7 writes; a file without one counts as `working`. The previous brief is chosen per area, each read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any, and only that area's items are taken from it:
 
 - For `<personal area>`: the latest brief before this run, today's file included, of either mode whose marker names the same area; a brief marked for another area or `none` is no baseline, and an unmarked brief is one where it holds a part for that area or is a one-area brief for it.
 - For any other area: the latest brief before this run, today's file included, not in `rest` mode.

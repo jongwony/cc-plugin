@@ -31,8 +31,8 @@ of a plugin directory alone.
   invocation (the scope argument or the current-branch PR), never a layer cut during it, so
   records do not cross a stacked landing; on a layer PR, the reviewed PR's file is an earlier
   record the loop-start `/inquire` reads, its records bearing on the layer entering as
-  [PR scope](pr-scope.md) §Harvest takes this file's, an answer to one of its judgments written to
-  it. `mkdir -p` the
+  [PR scope](pr-scope.md) §Harvest takes this file's, an answer to one of its judgments, or a
+  `Decided` record made on one, written to it. `mkdir -p` the
   directory before the first write; each write applies its one update to the file's current
   contents in a temporary file there, `mv`'d over `state.json`; `trace.md` is appended to.
 

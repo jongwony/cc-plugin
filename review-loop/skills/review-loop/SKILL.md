@@ -155,9 +155,8 @@ axiom judgments : Session → List Judgment
     authorization, judged per act. A question the contract reserves for the user — an epistemic
     risk they would bear (Phase 4 step 2), a recurrence (Recurrence) — is settled only by
     `Answered`, their own answer to that item; neither a general grant nor a specific entrustment
-    settles it. A repair stands as reaching a settled direction only once the artifact shows it
-    delivers it, and where a reviewer's unrefuted challenge says the grant's words do not cover
-    `j`, this does not hold. Read over the session as it stands: a revised grant re-reads
+    settles it. Where a reviewer's unrefuted challenge says the grant's words do not cover `j`,
+    this does not hold. Read over the session as it stands: a revised grant re-reads
     the judgments already made. -/
 axiom Granted : Session → Judgment → Prop
 
@@ -581,7 +580,8 @@ absence, and any repair landed in one direction, as an open-ended direction ques
 
 A settled decision reaches a finding only where the finding lies within the limits the
 decision's terms set and those terms cover the finding's whole claim, its failure scenario and
-consequence included (`premise/recognition-and-authority.md` §Detection with Authority).
+consequence included (`premise/recognition-and-authority.md` §Detection with Authority). A repair
+stands as reaching a settled direction only once the artifact shows it delivers it.
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
 settled decision (a declared standing premise of the repository included) that reaches it, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that

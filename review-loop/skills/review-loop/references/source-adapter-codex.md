@@ -5,7 +5,7 @@ through the active codex-plus install's wrapper (`-h` lists its options), run as
 collection below says, at `scripts/codex-run.sh` two levels above the base directory the
 codex-plus `codex` skill announces when invoked. The model and effort the
 invocation does not designate come from `delegate-model.md` where the driving session's rules
-carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.2-astra`
+carry it; otherwise, unless the user specifies otherwise, the review recipe's `gpt-6.3-astra`
 model, with effort by the diff: `high` for small mechanical work, `xhigh` for substantive work,
 `max` for the most demanding reviews. Record the actual setting. A child using the driving
 model is a separate context, not a different-model comparison.

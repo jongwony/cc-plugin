@@ -52,7 +52,7 @@
     {
       "name": "morning-brief",
       "source": "./morning-brief",
-      "description": "Morning brief from connected work tools, every day — verified to-dos owed today, news, work to push forward, today's calendar and weather, and the personal brief alone on rest days — in the user's language"
+      "description": "Morning brief from connected work tools, every day — verified to-dos owed today, news, work to push forward, today's calendar and weather, the projects touched since the last morning, and the personal brief alone on rest days — in the user's language"
     },
     {
       "name": "handwriting",

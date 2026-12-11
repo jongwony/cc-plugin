@@ -33,7 +33,7 @@ Where a dependency or capability a step names is absent, the run reaches that st
 
 ## Procedure
 
-0. **Mode and continuity.** Take the local date and settle `<mode>`. Read the previous briefs (`references/selection.md` §Continuity).
+0. **Mode and continuity.** Take the local date and settle `<mode>`, reading the calendars `references/gathering.md` §Day kind names where no flag gives it. Read the previous briefs (`references/selection.md` §Continuity).
 1. **Context and sources.** Invoke `/inquire` for what `references/gathering.md` names, and read the weather (`references/gathering.md` §Weather).
 2. **Candidates.** Record every candidate with a provisional verdict (`references/gathering.md` §Candidates); in rest mode, give the verdicts `references/selection.md` §Rest day gives first.
 3. **Checks.** Verify each candidate at its source and run the independent checks (`references/selection.md` §Verified, §To-do); a candidate whose verdict is final takes none.

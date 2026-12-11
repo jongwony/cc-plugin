@@ -74,8 +74,8 @@ def deadlinePrompt : String :=
   "Settle today's brief Stint by the morning-brief:daily skill."
 
 inductive Act
-  /-- create the every-day recurring task with this prompt at the task's time, delete every
-      other recurring task with this prompt, list -/
+  /-- create the every-day recurring task with this prompt at the task's time, list, and only
+      where the list shows it, delete every other recurring task with this prompt -/
   | renew (prompt : String)
   /-- create the every-day recurring task with this prompt; none was present -/
   | recreate (prompt : String)
@@ -147,7 +147,7 @@ end MorningBriefDaily
 
 ## Acts
 
-- `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronDelete` every other recurring task whose prompt is `taskPrompt` (the task that fired, a weekday-only task, a duplicate an interrupted renewal left), then `CronList`.
+- `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronList`; only where it shows the new every-day task, `CronDelete` every other recurring task whose prompt is `taskPrompt` (the task that fired, a weekday-only task, a duplicate an interrupted renewal left), and otherwise report the failure and delete nothing.
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.

@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools, every day — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, today's calendar and weather, and on rest days the personal brief alone — in the user's language",
-  "version": "0.24.14",
+  "version": "0.24.15",
   "userConfig": {
     "output_dir": {
       "type": "string",

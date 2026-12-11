@@ -486,7 +486,9 @@ in the round, frozen or not.
    constitutive basis and the user's words where they establish direction. Where the sources
    in force are `staged`, read `challenge`.
 5. **Preserve reviewer independence.** Convey design intent, the grant among it as the
-   arrangement the user adopted — its kind, target and limit — with their words, allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
+   governing arrangement — its kind, target and limit — with its cited source: the user's words
+   where they set it, the text they accepted where they adopted a shown proposal, or the earlier
+   recorded decision that fixes it; allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
    fix-status claims, dispositions, do-not-reflag instructions, shared-cause hypotheses,
    split-consult answers, the judgments made on the grant and the state file's contents out of
    what the loop conveys to reviewers; a recorded answer enters only as

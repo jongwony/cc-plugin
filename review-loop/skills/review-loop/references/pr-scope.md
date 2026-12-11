@@ -85,7 +85,7 @@ beyond-the-ask work keeps ordinary handling.
 The exit also hands over the PR's reading, and the starting session, or the driving
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
-as handled by inference, with its verification ground and commit; the `Decided` records — each
+once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` records — each
 beyond-the-ask commit among them, with the defect it repairs — each with the grant's words
 quoted; and, apart from them, the `Answered` records with the user's words, and the judgments
 still open. Dispositions and the state file's other contents stay out of the

@@ -76,8 +76,9 @@ written for: you read it, and by inference over the context you settle each elem
 open. Every `axiom` is one of those judgments — a black box to the contract, yours to make from
 the material in front of you; its doc comment says what you judge there, and nothing in this
 block decides it for you. Every `def`, `inductive`, and `structure` is fixed by the contract.
-What lies outside the contract — the order of the phases, the calls the loop makes, what it
-presents, and where it holds for the user — is the prose below.
+What lies outside the contract — how a finding is verified and disposed of, the order of the
+phases, the calls the loop makes, what it presents, and where it holds for the user — is the
+prose below.
 -/
 
 namespace ReviewLoop
@@ -316,7 +317,7 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
   LatestB s ∧ ∀ x ∈ d.toList, FullyReviewed s x
 
 /-- **Your reading**: on the current artifact a repair is settled and writable on this pass, and
-    not yet written. A repair is Mechanical where, with any citable ground or answer fixed, its
+    not yet written. A repair is Mechanical where, with any ground or answer fixed, its
     plausible shapes do not materially diverge (`premise/recognition-and-authority.md` §Decision
     Tiering) or diverge only within a direction the user answered or entrusted, and writable where
     it is Mechanical and on the change's side or a citable scope license takes it in: the user's
@@ -569,8 +570,8 @@ an existing carrier before a new one, a removal before an addition
 (`premise/instruction-authoring.md` §Where a Repair Lands), on an instruction surface as the
 [editing rule](references/editing-rule.md) reads it — a recommendation, not the disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
 must hold on every path reaching the same end under the same cause, is instead that judgment
-placed once where every path passes, or the input domain narrowed. Unless a ground that
-reaches it settles the root (in PR scope a verified root does, its
+placed once where every path passes, or the input domain narrowed. Unless a ground settles
+the root or where that judgment goes (in PR scope a verified root does, its
 removal the repair and no carrier withheld), the choice between root and local is a plan-level Judgment item, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 

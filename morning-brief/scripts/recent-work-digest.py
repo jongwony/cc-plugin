@@ -529,16 +529,18 @@ def main(argv):
 
     active = []
     for sid, found in list(paths.items()):
-        newest = 0
+        newest, failed = 0, False
         for path in found:
             try:
                 newest = max(newest, os.stat(path).st_mtime)
                 for f in subagent_files(path, sid):
                     newest = max(newest, os.stat(f).st_mtime)
             except OSError:
-                pass
+                failed = True
         if newest >= start and load(sid):
             active.append(sid)
+        elif failed:
+            unreadable += 1
     sessions, sub_cache = [], {}
     for sid in active:
         own_sources, _, _, malformed = indexed[sid]

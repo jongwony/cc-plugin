@@ -48,8 +48,7 @@ The loop-start harvest takes the state file at the path the host reference names
 outstanding repairs enter round 1 as findings Phase 2 verifies on the current artifact; its open
 judgments enter `judgments`, each re-judged on the current artifact for whether it still stands,
 its consequence and `Rests`, an answer of the user's that arrived after an earlier exit written
-there as `Answered`; its `Decided` and `Answered` records and its recurrence history carry into
-this invocation. An exit after PR resolution and before the harvest still hands over that file's
+there as `Answered`; its `Decided` and `Answered` records, and its diagnosed rewrites and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
 open judgments.
 
 ## Provenance (Phase 2)
@@ -66,19 +65,18 @@ Recurrence makes the judgment the user's.
 
 The driving session keeps the per-PR state file the host reference names: the captured base and
 the PR head before the first loop repair; the landing and the current head; the sources and the
-scope; the `Decided` and `Answered` records, the user's words in their own words; each recurrence
-by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
+scope; the `Decided` and `Answered` records, the user's words in their own words; each diagnosed
+rewrite and each recurrence, by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
 and a pointer to each finding's evidence and provenance. Each round's trace is also appended to
 the trace beside the state file.
 
 ## Scope beyond the ask
 
 A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
-work, and taking it is a judgment. Work the landing `Rests` on is written as in-scope work is.
-Other beyond-the-ask work is written only in a pass that writes an in-scope repair, or as the
-user's selected batch, each in its own commit and named in the PR's reading; granted work with no
-such pass, and every later candidate once a batch is recorded, goes to successor work. Ungranted
-work the landing does not rest on is open, and the user's answer picks one batch, by default between invocations,
+work. Where this change exposes or worsens the defect, or a loop repair supplies it, it is written as in-scope work is. Taking other beyond-the-ask work is a judgment: it is
+written only in a pass that writes an in-scope repair, or as the user's selected batch, each in
+its own commit and named in the PR's reading; granted work with no such pass, and every later
+candidate once a batch is recorded, goes to successor work. Ungranted, it is open, and the user's answer picks one batch, by default between invocations,
 recorded and not reopened.
 
 ## The PR's reading (exit)
@@ -87,8 +85,9 @@ The exit also hands over the PR's reading, and the starting session, or the driv
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
-`Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
-repairs, one the landing rests on listed instead with the ground that admitted it, that this
-change exposes or worsens the defect — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
-words; and the judgments still open. Dispositions and the state file's other contents stay out of the
+`Answered` records — each beyond-the-ask commit a scope judgment admitted under the one that chose it, with the defect it
+repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
+words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and the
+ground §Scope beyond the ask wrote it on; and the
+judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

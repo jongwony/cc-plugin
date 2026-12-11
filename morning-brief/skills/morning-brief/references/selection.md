@@ -1,6 +1,6 @@
 # Selection
 
-Read at steps 0 and 3–5 of the procedure, and by the `morning-brief:refresh-brief` skill.
+Read at steps 0 and 2–5 of the procedure, and by the `morning-brief:refresh-brief` skill.
 
 ## Verified
 
@@ -18,7 +18,7 @@ A to-do is listed only while all three hold at its source's current state:
 2. **The user's.** They were asked, or they committed, or a record names them for the act, which needs no ask. A record naming a group — more than one possible actor — or their authorship only infers it; a role, repository or channel the record shows only the user holds is the user. The user's own record of a commitment is a commitment. An occasion makes a to-do only where the record shows what the user owes to it; attending is not owing.
 3. **Owed today.** A record shows another's work held on the act now — said by them, or set in that work's own state, queued behind it or marked blocked by it — or a loss that falls today. Instances, not its full extent: a deadline today, at the working day's end where it has no hour; a fresh ask to the user by name since their last act on the item; a date the user gave someone else, which is that person's deadline and stays owed each day until delivered or re-dated; a later step owed today that stalls on it. A date the user set only for themselves, once past, is a fact and not today's, and a gate nobody has reached yet is structural. A relative date resolves against its record's timestamp.
 
-Every candidate that could be the user's open act, a promise item excepted (§Promise items), gets an independent check, whatever its provisional verdict: a fresh-context subagent tests each condition both ways. Candidates that one record read settles share a check, and the steps of one chain are settled together. The checks run in parallel, and none is skipped to save time.
+Every candidate that could be the user's open act, a promise item excepted (§Promise items), gets an independent check, whatever its provisional verdict, a candidate whose verdict §Rest day makes final excepted: a fresh-context subagent tests each condition both ways. Candidates that one record read settles share a check, and the steps of one chain are settled together. The checks run in parallel, and none is skipped to save time.
 
 - **Hand-off**: the three conditions and the read-to-latest-activity criterion; who the user is; the current time; the candidate with its source, its history and any mark the user left on it; the chain it belongs to; and the Return below, with the session-id rule of `gathering.md` §Candidates.
 - **Return**: for each condition, held, failed or unreached, with the link of the record read — for a Claude Code session, its reference as `gathering.md` §Candidates records it — and that record's latest-activity time; and the action confirmed.
@@ -41,14 +41,26 @@ Where the user's instructions make the brief the way into an area's promise proj
 
 An item with a condition unreached — session records the host does not offer — is not placed; the closing names it with the missing condition.
 
+## Rest day
+
+In `rest` mode (`SKILL.md` §Settings) the brief is the personal area's whole brief. No item of another area is placed anywhere.
+
+- Every candidate of another area takes the verdict rest day — not placed, before its check and before every placement rule of §Promise items, and takes no check.
+- A source is personal only where the user's instructions place it in `<personal area>`, by account, calendar, project or record rule. A record that a rule places in another area takes the final verdict above silently; a calendar so placed shows its occasions only where the preview below takes them. A record from a source the instructions place in no area is withheld, candidate or occasion alike: a candidate takes the final verdict above with its area recorded as unplaced, the closing reports that a record went unclassified without its contents, and no section it could have reached — To-dos, Today, Ahead — calls itself empty, its index count marked incomplete. The entries `gathering.md` §Day kind reads as evidence of the day's kind — a holiday, a closure, the user's own leave — are neither withheld nor reported.
+- Today holds the personal occasions only, and one text line naming the rest reason, with no area. Ahead keeps its rule for the personal area, and where the next local date is a working day (`gathering.md` §Day kind) also lists that day's work occasions — only the user's own occasions on the calendars of an area the user's instructions identify as work, the occasions alone, each with its time, all-day and record-time precision kept. They bring no project, preparation, opening line, free-time estimate, masthead fact or "what left" line. Where Ahead holds any such occasion, every Ahead line carries its area; where it holds only those, Ahead opens with the line "tomorrow's work schedule" in `<language>`. Where no area is so identified, there is no preview, whatever `<personal area>` is. Where such a calendar was not read, or only in part, Ahead says so and its count is marked incomplete, and Ahead stands even with no line; the closing names the calendar's failure without its items.
+- Every sentence the brief derives stays within the personal area and that preview: the opening's ranking and free-time line, the closing's coverage, failures, withheld projects, questions and "what left", every claim that a section is empty, every link, and the facts the masthead's reading rests on. The weather line and card with their Open-Meteo attribution, and the closing's weather source or failure (§Shape Closing) and its failed-source lines for the calendars `gathering.md` §Day kind reads, are shared and stand outside that scope.
+- With `<personal area>` `none`, the brief places no item and no personal occasion — the preview, identified on its own, still stands — and the closing says the personal scope could not be established because no area is marked personal; it does not call any section empty, and the Opening carries that notice in place of its line saying there is none.
+- The brief is laid out as a one-area brief (`SKILL.md` §Settings): no part heading and no area on its lines, apart from Ahead's area words above.
+
 ## Shape
 
 In this order:
 
+- **Weather** — where the brief has weather (`gathering.md` §Weather), one line under the date, before the sections, in the reply and the saved brief: the place, the condition, the temperature with its forecast time, today's high and low, and the precipitation peak with the hours it falls in, listed separately or as contiguous ranges, never one span bridging separate hours, or, where every hour's probability was read and none is above 0, that no precipitation is expected. On the page it is Today's weather card (`visual.md` §Sections).
 - **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming the area of the item it concerns, or each area it spans; a line about no item or occasion names none.
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
-  - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act. Time the user is away counts as such a point: on the last working day before it, the line says so beside the work it cuts off.
-  - The user's own work that most bears on what they are responsible for, where it needs effort today and no record presses it: one line naming its next step, marked as an estimate (§Statement and estimate), with the free time today's calendar leaves for it, or that none is left. Where a line above already names that work, this line is left out.
+  - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act. Time the user is away counts as such a point: on the last working day before it, and today where half-day leave begins later today, the line says so beside the work it cuts off.
+  - The user's own work that most bears on what they are responsible for, where it needs effort today and no record presses it: one line naming its next step, marked as an estimate (§Statement and estimate), with the free time today's calendar leaves for it, leave hours excluded, or that none is left. Where a line above already names that work, this line is left out.
   - Where there is none, one line says so.
 - **One part per area**, by default in `<areas>` order (**Order** below), under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.
@@ -58,9 +70,9 @@ In this order:
   - It is shown while it still changes the reader's day or has changed since it was last told: an event once; a state while it holds, restated in one line with since when.
   - A dated change says when it lands. One ahead that bears on the user's work is a state until it lands.
   - A measured quantity is news only when its change moves the item's standing against the line it is held to.
-- **Today** — the day's occasions from the user's own calendars and records, across every area in one time order, each marked with the area of its source. A conflict among them is stated with the choice it forces.
-- **Ahead** — the next day's shape; on the week's first brief, the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
-- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; the closable projects an area's instructions withheld (§Promise items); questions for the user; and what left the previous brief with no place here, or that none was found. A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
+- **Today** — the day's occasions from the user's own calendars and records, across every area in one time order, each marked with the area of its source, each time from a record labelled as a record time, half-day leave among them with its hours where known. A conflict among them, an occasion inside leave hours included, is stated with the choice it forces.
+- **Ahead** — the next day's shape; on the week's first working-day brief (`gathering.md`), the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
+- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; the closable projects an area's instructions withheld (§Promise items); questions for the user; where `<weather location>` is set, its source (Open-Meteo, with its CC-BY 4.0 attribution) or its failure; and what left the previous brief with no place here, or that none was found, grouped by baseline where the areas' baselines differ (§Continuity). A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
@@ -87,9 +99,15 @@ The brief keeps what a source states apart from this run's own reading, in three
 
 ## Continuity
 
-The previous brief is the latest `<dir>/<YYYY-MM-DD>.md`, read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any. Its items are candidates again: nothing carries over without today's check.
+Each brief's file opens with the mode and personal-area marker `SKILL.md` step 7 writes; a file without one counts as `working`. The previous brief is chosen per area, each read as of its latest refresh checkpoint where `morning-brief:refresh-brief` appended any, and only that area's items are taken from it:
+
+- For `<personal area>`: the latest brief before this run, today's file included, of either mode whose marker names the same area; a brief marked for another area or `none` is no baseline, and an unmarked brief is one where it holds a part for that area or is a one-area brief for it.
+- For any other area: the latest brief before this run, today's file included, not in `rest` mode.
+- An area with no such brief has no prior comparison, and the brief says so where it would compare.
+
+Those items are candidates again: nothing carries over without today's check. A superseded checkpoint gives candidates only.
 
 - The saved file keeps the user's words verbatim and visibly apart from the run's own: every checkbox is written unticked, and a carried note is quoted and attributed beside its item.
 - A tick or a note is the user's report. Where the record speaks, the record decides. A record is silent on an act only where the act would leave no trace in it: where the thing delivered would appear in a record read to its latest activity and does not, the record has spoken. Where it is silent, the report stands for the user's own part, and what it says of another person's act stays attributed to the user until that person's record shows it.
-- Where an item's standing differs from the previous brief, the fact that moved it is stated where the item now stands, or in the closing where it has no place. A tick the record confirms needs neither.
+- Where an item's standing differs from its area's previous brief, the fact that moved it is stated where the item now stands, or in the closing where it has no place. A tick the record confirms needs neither.
 - A to-do still open is listed as it stands now, with since when it has been open, not in the previous wording.

@@ -8,9 +8,9 @@ home; the user may redirect or decline the offer. The PR's reading is not part o
   A decision redirecting PR work belongs with the issues that PR declares it closes.
   For stacked repairs, follow the PR links to the work's issue references. If no layer
   declares a home, say so.
-- **Delegated answers:** each with [PR scope](pr-scope.md) §Delegation's answer record, kept apart from
-  the user's own decisions.
-- **Open decisions:** carry each with its consequence and whether it blocks the merge;
+- **Judgments made on the grant:** each `Decided` record, kept apart from the user's own
+  decisions.
+- **Open judgments:** carry each with its consequence and its `Rests` reading;
   for an unsettled conflict, also both governing surfaces, their disagreement, and the
   authority relation or its absence. Preserve the open status.
 - **Settled withdrawals:** what the exit's fit pass withdrew, and whether the exit rested on it.

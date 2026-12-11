@@ -33,15 +33,6 @@ later invocation on the upper PR resolves its own incremental base. The repair l
 its relationship to the reviewed PR and declares no closing issues of its own; exit recording
 follows the work's issue links as [exit handover](exit-handover.md) says.
 
-## Delegation
-
-Where a starting session apart from the driving session holds a delegation Phase 0 rule 4's
-harvest found reaching a decision, none assumed (`premise/recognition-and-authority.md`
-§Judgment Across Delegation), its answer settles it; a repair resting on a value only the user
-holds, Phase 4 step 2's risk, the beyond-the-ask batch and the chain decisions §Chains and the state file reserves take the user's own even then. An answer is recorded when
-given, with who answered, its ground and the alternatives it set aside, its commits attached
-when they land.
-
 ## Landing (Phase 0 rule 3)
 
 For PR repairs, relay an already-settled `head` or `stacked` landing, a stated standing
@@ -53,14 +44,13 @@ where and stop for recovery direction. A different landing belongs to a new invo
 
 ## Harvest (Phase 0 rule 4)
 
-The loop-start harvest takes the state file at
-the path the host reference names, whose outstanding repairs enter round 1 as findings
-Phase 2 verifies on the current artifact, whose decisions the user's own answer, or a delegated
-one (a chain's where `store` took it), settles where the basis it cites still holds (the beyond-the-ask batch regardless), and whose
-other open decisions enter this invocation's exit decisions, re-judged on the current artifact for
-whether it still stands, its consequence and merge-blocking flag — a delegated reply that arrived after an earlier exit is
-written here, as §Chains and the state file or §Delegation records it. An exit after PR
-resolution and before the harvest still hands over that file's open decisions.
+The loop-start harvest takes the state file at the path the host reference names: its
+outstanding repairs enter round 1 as findings Phase 2 verifies on the current artifact; its open
+judgments enter `judgments`, each re-judged on the current artifact for whether it still stands,
+its consequence and `Rests`, an answer of the user's that arrived after an earlier exit written
+there as `Answered`; its `Decided` and `Answered` records and its recurrence history carry into
+this invocation. An exit after PR resolution and before the harvest still hands over that file's
+open judgments.
 
 ## Provenance (Phase 2)
 
@@ -68,57 +58,37 @@ resolution and before the harvest still hands over that file's open decisions.
 absent at the PR head before the first loop repair and a loop repair supplies it. A `loopIntroduced` survivor names the
 loop repair's commit, the invariant it promised and the counterexample, insertions and
 cross-file regressions included; a defect that would hold under any wording of loop-written
-text takes the base's provenance.
+text takes the base's provenance. A `loopIntroduced` survivor's repair re-derives the clause once
+from the obligation its invariant serves, with that history in the writer's hand, except where
+Recurrence makes the judgment the user's.
 
-## Chains and the state file
+## The state file
 
-A chain is an invariant a loop repair promised and its descendants. Which chain a
-`loopIntroduced` finding Phase 3 keeps belongs to, and whether it is a new link, is the driving
-session's reading by the recurrence rule's identity: a failed rewrite on a new head is a new
-link, and two reports of one failure on one head are one. That reading is recorded in the state
-file with the invariant, fix predicate, site and loop repair commit, a new link written as
-`Event.link` under the chain's key; links count across rounds and invocations. A first link
-whose repair Phase 3 reads writable is repaired as Phase 4 step 3 says for PR scope, any other
-is a decision taking the user's own answer; from the second link on, a link is the root-or-local decision, a broken loop addition left in
-the head blocking the merge, unless an answered direction takes it in before that answer's
-repair lands, or its root is verified on a chain not spent: that root is removed as Phase 3 settles, the link still
-counted, its ground, removal and commit under Relay. The starting session's answer to the decision, where §Delegation reaches
-it and no answer, the user's own included, has yet settled the chain, is written as `Event.answer` and its record in one update,
-and a writer acts on it only once `store` records it; an answer `store` does not take is
-recorded as not taken and goes to the exit's decisions. A chain verification shows violated again after its answered repair
-landed, by any counterexample, is spent: its findings, a verified root's included, go to the exit's decisions for the
-user's own answer, no delegated one written, merge-blocking ones flagged, asking to reconsider
-the approach as SKILL.md Phase 3's Recurrence asks it.
-
-The driving session keeps the per-PR state file the host reference names: the captured base
-and the PR head before the first loop repair; the landing and the current head; the sources
-and the scope; each beyond-the-ask repair's scope and commit; each chain's links as read above,
-with its answer and spend; the user's decisions in their own words and the delegated answers
-with their provenance; the open decisions and outstanding repairs; and a pointer to each
-finding's evidence and provenance. The user's batch is written to it before any writer acting
-on it is dispatched. Each round's trace is also appended to the trace beside the state file.
+The driving session keeps the per-PR state file the host reference names: the captured base and
+the PR head before the first loop repair; the landing and the current head; the sources and the
+scope; the `Decided` and `Answered` records, the user's words in their own words; each recurrence
+by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
+and a pointer to each finding's evidence and provenance. Each round's trace is also appended to
+the trace beside the state file.
 
 ## Scope beyond the ask
 
-A pre-existing-side repair licensed under the user's design delegation, and a defect
-any beyond-the-ask repair supplies (its chain link still written), are beyond-the-ask work, written
-only as this section says: each lands in its own commit, riding along
-only in a pass that writes an in-scope repair unless the user's batch takes it in; otherwise its
-non-blocking candidates read as Judgment (an unentrusted scope decision) and go unwritten to
-the exit's decisions; the user's answer picks one batch,
-by default between invocations, recorded as
-their decision and not reopened; the rest, every non-blocking candidate after it, and any left
-at the merge go to successor work. Merge-blocking
-beyond-the-ask work keeps ordinary handling; a pre-existing defect blocks the merge only where
-this change exposes or worsens it.
+A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
+work, and taking it is a judgment. Work the landing `Rests` on is written as in-scope work is.
+Other beyond-the-ask work is written only in a pass that writes an in-scope repair, or as the
+user's selected batch, each in its own commit and named in the PR's reading; granted work with no
+such pass, and every later candidate once a batch is recorded, goes to successor work. Ungranted
+work the landing does not rest on is open, and the user's answer picks one batch, by default between invocations,
+recorded and not reopened.
 
 ## The PR's reading (exit)
 
 The exit also hands over the PR's reading, and the starting session, or the driving
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
-linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed
-with its ground and commit, as inferred unless the user's answer chose it; each beyond-the-ask commit with the defect
-it repairs — written on the loop's own reading with the ground that admitted it, or on the user's
-answer — apart from the beyond-the-ask work still open as decisions, and the delegated answers
-with §Delegation's answer record.
-Dispositions, other chain state and the state file's other contents stay out of the PR body.
+linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
+once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
+`Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
+repairs, one the landing rests on listed instead with the ground that admitted it, that this
+change exposes or worsens the defect — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
+words; and the judgments still open. Dispositions and the state file's other contents stay out of the
+PR body.

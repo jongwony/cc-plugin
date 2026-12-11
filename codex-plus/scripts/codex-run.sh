@@ -21,9 +21,9 @@ readonly DEFAULT_MODEL="gpt-6.3-astra"
 # assume the highest effort wins. Callers escalate to high, xhigh, max or ultra
 # deliberately.
 #
-# astra's ladder is what `codex debug models` reports for it; `persistent` is
-# on gpt-6.3-astra's alone. It has no `none` rung — passing one is codex's
-# error to report, not this script's to pre-empt.
+# The default model's ladder is what `codex debug models` reports for it. It
+# has no `none` rung — passing one is codex's error to report, not this
+# script's to pre-empt.
 readonly DEFAULT_EFFORT="medium"
 # Every sandbox runs with the network on: read-only and workspace-write through
 # the sandbox_mode block below.

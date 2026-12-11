@@ -38,7 +38,8 @@ inductive Mode | rest | working
     today; `stintAlive` — today's `brief::<YYYY-MM-DD>` Stint is running; `respawned` — a brief
     Stint was already spawned a second time today; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
-    task on an every-day cron; `weekdayTask` — `CronList` shows it on a weekday-only cron;
+    task on an every-day cron; `weekdayTask` — `CronList` shows it on
+    any other cron, a weekday-only one from an earlier version included;
     `spawnedMode` — the `--rest` or `--working` flag of today's latest spawn, read at settlement from
     the spawn line the host issued or that Stint's initial prompt, and `none` where neither can be
     read. -/
@@ -53,7 +54,7 @@ structure Observed where
   spawnedMode  : Option Mode
 
 /-- **Your judgment**: how today stands for the user, by the rules of
-    `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. Leave that covers part of the day is `halfDayLeave`. -/
+    `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
 axiom dayKind : Context → DayKind
 
 /-- **Your judgment**: the user is using yesterday's brief Stint — its state is not idle, or the
@@ -78,7 +79,7 @@ inductive Act
   | renew (prompt : String)
   /-- create the every-day recurring task with this prompt; none was present -/
   | recreate (prompt : String)
-  /-- delete the weekday-only task where the every-day task is already present; create none -/
+  /-- delete the task on another cron where the every-day task is already present; create none -/
   | dropObsolete
   | retirePrevious
   /-- leave yesterday's Stint running and name it in the report -/
@@ -116,8 +117,8 @@ def settle (o : Observed) : List Act :=
     | some m => .reportFailure ::
         (if o.respawned then [] else [.spawn m, .scheduleDeadline deadlinePrompt])
 
-/-- What the host does about the recurring task on start: restore it, move a weekday-only task to
-    every day, or drop the weekday task an interrupted move left beside the every-day one. -/
+/-- What the host does about the recurring task on start: restore it, move a task on another cron
+    to every day, or drop the one an interrupted move left beside the every-day task. -/
 def taskActs (o : Observed) : List Act :=
   match o.dailyTask, o.weekdayTask with
   | false, false => [.recreate taskPrompt]
@@ -149,7 +150,7 @@ end MorningBriefDaily
 
 - `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronDelete` every other recurring task whose prompt is `taskPrompt` (the task that fired, a weekday-only task, a duplicate an interrupted renewal left), then `CronList`.
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
-- `dropObsolete` — `CronDelete` the weekday-only task, then `CronList`.
+- `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
 - `spawn` — a Stint in the given mode as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `scheduleDeadline` — a one-shot `CronCreate` 40 minutes after the spawn.

@@ -18,7 +18,7 @@ No turn waits on an answer before the brief is saved: `/inquire`'s questions are
 - A weekend is read from the local date alone.
 - A holiday is a day the user's public-holiday calendar marks, substitute and election days included.
 - A closure is a company-wide closure a calendar marks for the user.
-- Whole-day leave is the user's own leave or out-of-office covering the whole day, read from the user's own entries on a shared team-leave calendar the user is listed on and from out-of-office events on the user's own calendar; a colleague's entry on a shared calendar is not the user's. On a day that would otherwise be a working day, leave covering part of it is a half-day leave, and the day stays a working day.
+- Whole-day leave is the user's own leave or out-of-office covering the whole day, wherever the user's calendars record it — an out-of-office or all-day leave event on the user's own calendar, or the user's own entry on a shared team-leave calendar the user is listed on; a colleague's entry on a shared calendar is not the user's. On a day that would otherwise be a working day, leave covering part of it is a half-day leave, and the day stays a working day.
 - A rest reason one read establishes stands when another source fails.
 - A weekend, a holiday, a closure and whole-day leave are rest days, the first three whatever leave the day holds; any other day is a working day.
 - For the rest-day preview (`selection.md` §Rest day), the next local date is judged by the same rules.

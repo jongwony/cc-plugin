@@ -1,6 +1,6 @@
 # Gathering
 
-Read at steps 0, 1 and 2 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill. Establishing what is the case is `/inquire`'s.
+Read at steps 0, 1, 2 and 7 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill. Establishing what is the case is `/inquire`'s.
 
 ## What the brief needs established
 
@@ -25,9 +25,10 @@ No turn waits on an answer before the brief is saved: `/inquire`'s questions are
 
 ## Weather
 
-- With `<weather location>` set, read today's forecast for it from Open-Meteo, within `SKILL.md` §Boundaries, in the reader's time zone. A setting whose first two comma-separated fields are numbers is coordinates (`lat,lon` or `lat,lon,Label`, the label being everything after the second comma); any other setting is a city name. A city name is geocoded first, taking the first result, and the place shown is that result's name with its region; `lat,lon` and `lat,lon,Label` are used as given, and the place shown is the label or the coordinates rounded to two decimals. Coordinates stored in today's file or page record are reused with the place stored beside them, with no new geocoding, only where the setting stored with them (`SKILL.md` step 7) equals the current `<weather location>`.
-- What is kept: the place, the forecast time of the values, the condition, the temperature at that time, today's high and low, and the hourly precipitation probability over 00–24.
-- A failed request, a geocoding answer with no result among them, leaves the latest successful reading for the same `<weather location>` and date standing, where one exists — a superseded checkpoint's reading among them — labelled with its forecast time; with none, the brief has no weather. The closing names every failed request, beside the standing reading's forecast time where one stands. Missing values are shown as unavailable, never as zero.
+- With `<weather location>` set, read today's forecast for it from Open-Meteo, within `SKILL.md` §Boundaries, in the reader's time zone. A setting whose first two comma-separated fields are numbers is coordinates (`lat,lon` or `lat,lon,Label`, the label being everything after the second comma), shown as the label or as the coordinates rounded to two decimals; any other setting is a city name, geocoded first with its first result, shown as that result's name with its region.
+- A reading is the place, the forecast time of its values, the condition, the temperature at that time, today's high and low, and the hourly precipitation probability over 00–24.
+- Stored, wherever coordinates stand — given by the setting or resolved by geocoding: the line `<!-- morning-brief:weather for="<weather location>" place="<place>" lat=<lat> lon=<lon> -->`; wherever a reading stands, this run's or the one the fallback keeps, also the line `<!-- morning-brief:weather-reading date=<date> … -->` carrying that whole reading. Both go into the saved file — the morning's at `SKILL.md` step 7, a refresh's in its checkpoint — and the page record, never into the reply. Stored coordinates are reused with their place, with no new geocoding, only where their stored setting equals the current `<weather location>`.
+- A failed request, a geocoding answer with no result among them, leaves the latest stored reading for the same `<weather location>` and date standing — a superseded checkpoint's included — labelled with its forecast time; with none, the brief has no weather. The closing names every failed request, beside the standing reading's forecast time where one stands. Missing values are shown as unavailable, never as zero.
 
 ## Candidates
 

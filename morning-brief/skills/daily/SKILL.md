@@ -39,8 +39,9 @@ inductive Mode | rest | working
     Stint was already spawned a second time today; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
     task on an every-day cron; `weekdayTask` — `CronList` shows it on a weekday-only cron;
-    `spawnedMode` — the `--rest` or `--working` flag in today's brief Stint's initial prompt, read at
-    settlement, and `none` before a Stint exists or where the prompt cannot be read. -/
+    `spawnedMode` — the `--rest` or `--working` flag of today's latest spawn, read at settlement from
+    the spawn line the host issued or that Stint's initial prompt, and `none` where neither can be
+    read. -/
 structure Observed where
   briefSaved   : Bool
   stintAlive   : Bool

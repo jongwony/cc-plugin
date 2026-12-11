@@ -25,7 +25,7 @@ No turn waits on an answer before the brief is saved: `/inquire`'s questions are
 
 ## Weather
 
-- With `<weather location>` set, read today's forecast for it from Open-Meteo, within `SKILL.md` §Boundaries. A city name is geocoded first, taking the first result, and the place shown is that result's name with its region; `lat,lon` and `lat,lon,Label` are used as given, and the place shown is the label or the coordinates rounded to two decimals. Coordinates stored in today's file or page record are reused, with no new geocoding, while the place recorded with them was resolved from the current `<weather location>`.
+- With `<weather location>` set, read today's forecast for it from Open-Meteo, within `SKILL.md` §Boundaries. A city name is geocoded first, taking the first result, and the place shown is that result's name with its region; `lat,lon` and `lat,lon,Label` are used as given, and the place shown is the label or the coordinates rounded to two decimals. Coordinates stored in today's file or page record are reused, with no new geocoding, only where the setting stored with them (`SKILL.md` step 7) equals the current `<weather location>`.
 - What is kept: the place, the forecast time of the values, the condition, the temperature at that time, today's high and low, and the hourly precipitation probability over 00–24.
 - A failed request leaves the latest successful reading for the same place and date standing, where one exists, labelled with its forecast time; with none, the brief has no weather and the closing names the failure. Missing values are shown as unavailable, never as zero.
 

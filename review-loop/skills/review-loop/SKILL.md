@@ -327,7 +327,7 @@ def Reviewed (s : Session) (d : Sources) : Prop :=
     returned to Phase 3 — is not writable, wherever its sites lie; a pass writes only the repairs
     that rest on none, and a decision carries its dependent repair unrepaired with it. A repair
     `challenge` holds back from an A round 1's apply pass is not writable on that pass; it goes
-    through round 2's Phases 2 and 3 and is written in that round's apply pass. -/
+    through round 2's Phases 2 and 3. -/
 axiom Writable : Session → Prop
 
 /-- **Your reading**: every surfaced finding is read — dropped, carried, repaired, or left open
@@ -429,7 +429,8 @@ end ReviewLoop
 
 The phases run in order. A gate, a stop for recovery direction included, presents its question and ends the turn: silence settles
 nothing, what waits on the gate does not proceed, and the user's answer resumes the work where
-it held. A decision is not a gate: the exit hands it over. A decision takes
+it held. A decision is not a gate: the exit hands it over, and an answer arriving earlier
+re-enters through `route` and is carried out on the next apply pass that may write it. A decision takes
 the user's own answer, except as [PR scope](references/pr-scope.md) §Delegation says. The
 user's own words are kept where they answer.
 
@@ -617,8 +618,10 @@ driving session keeps, the driving session scans, writes and checks; where the h
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A writer returns whenever it
-stops — at a gate it cannot settle, or at the end of the pass — carrying what Trace and Exit requires of the pass so far,
-so the driving session records rather than re-derives it.
+stops — at a gate it cannot settle, at a live judgment of the kind `Writable` names, which goes to
+Phase 3 before anything resting on it is committed, or at the end of the pass — carrying what
+Trace and Exit requires of the pass so far, so the driving session records rather than
+re-derives it.
 
 1. The scanner scans planned change points, adjacent interactions, and repeated
    instances, derives each fix's predicate from the violated invariant and verified cause,
@@ -656,8 +659,8 @@ so the driving session records rather than re-derives it.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.
-6. A live judgment returns to Phase 3, and once settled resumes the pending step in the same
-   apply pass.
+6. A judgment returned to Phase 3 resumes the pending step in the same apply pass once Phase 3
+   settles it or records it as a decision.
 
 ### Phase 5 — Re-review and stop on evidence
 

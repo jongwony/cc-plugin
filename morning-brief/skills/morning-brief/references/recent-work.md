@@ -6,7 +6,7 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 
 - An area's range ("대상 구간") runs from the first-run start of that area's previous day file — the latest `<dir>/<YYYY-MM-DD>.md` dated before today that `selection.md` §Continuity admits as that area's baseline — to this run's start, its end ("기준 시각"). A result or quotation dated after the end belongs to the next range.
 - Each day file carries the marker `<!-- morning-brief:first-run <ISO 8601 time with offset> -->` at the place `SKILL.md` step 7 gives it. A run whose day file already holds the marker keeps the earlier of its time and this run's start, with the ` inferred` mark of a kept inferred time; where the file holds a brief without one, it writes that morning brief's as-of time followed by ` inferred`; otherwise this run's start.
-- Reading an area's previous day file: its marker's time, which a ` inferred` mark makes a fallback; without a marker, the as-of time of its morning brief, also a fallback; with no such day file, the start of the previous weekday in the reader's zone, a fallback too. Under a fallback the heading states where the range starts and the closing says the start was not recorded.
+- Reading an area's previous day file: its marker's time, which a ` inferred` mark makes a fallback; without a marker, the as-of time of its morning brief, also a fallback; with no such day file, the start of the previous weekday in the reader's zone, a fallback too. Under a fallback the closing says the start was not recorded.
 - The heading carries the range with dates and times, e.g. "지난 작업 · 12/1(화) 07:02 – 12/2(수) 07:02"; where the areas' ranges differ, each area's rows open with their own range instead.
 
 ## Reading
@@ -31,7 +31,7 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 
 ## Page
 
-- One section across the areas, its rows grouped under area words in the day's area sequence, placed as `selection.md` §Shape orders it.
+- One section across the areas, its rows grouped under area words in the day's area sequence.
 - The opened row's figure is the project's session tree: an edge means "spawned", drawn from the spawned session's `parent`, else unknown; a node shows its first and last observed events, never a duration; a result attaches to a node only where a record connects them ("작업한 PR #N · 병합 HH:MM"); a Stint whose work was another project's is a dim stub under its parent, counted under its own project. Nodes wrap, with a gloss in `<language>` in the body face, times in monospace, and the session name dimmed.
 - A result, a stop ("멈춤") and a session report each carry their own glyph and word.
 

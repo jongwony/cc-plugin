@@ -241,16 +241,23 @@ def subagent_files(path, sid):
 
 
 def subagent_uuids(sid, paths):
-    """The record uuids of a session's subagent transcripts, which a session derived from it may copy."""
-    uuids = set()
+    """The record uuids of a session's subagent transcripts, which a session derived from it may copy,
+    and the count of its subagent folders, files and lines that could not be read."""
+    uuids, bad = set(), [0]
     for path in paths:
         try:
-            for d in records(subagent_files(path, sid)):
-                if d.get('uuid'):
-                    uuids.add(d['uuid'])
-        except (OSError,) + MALFORMED:
-            pass
-    return uuids
+            files = subagent_files(path, sid)
+        except OSError:
+            bad[0] += 1
+            continue
+        for f in files:
+            try:
+                for d in records([f], bad):
+                    if d.get('uuid'):
+                        uuids.add(d['uuid'])
+            except (OSError,) + MALFORMED:
+                bad[0] += 1
+    return uuids, bad[0]
 
 
 def from_user(d, origin):
@@ -562,8 +569,9 @@ def main(argv):
                 if copies:
                     if src not in sub_cache:
                         sub_cache[src] = subagent_uuids(src, paths[src])
-                    copied |= sub_cache[src]
-                    if got[2]:
+                        unreadable += sub_cache[src][1]
+                    copied |= sub_cache[src][0]
+                    if got[2] or sub_cache[src][1]:
                         missing.append(src)
             elif copies:
                 missing.append(src)

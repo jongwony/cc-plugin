@@ -24,8 +24,9 @@ carries what changes when the creator holds shell but no tool.
   on a self-hosted pool.
 - **A Codex-driven launch is fire-and-forget.** Drop the handshake clause from
   the brief — the creator is not a peer and the worker has no one to ACK.
-- **Verify the launch with `claude agents --json`**: the row under the returned
-  jobId is live and carries the expected name. That check replaces the ACK.
+- **Verify the launch with `claude agents --json`**, read as `SKILL.md`
+  §Observing says: the row under the returned jobId is live and carries the
+  expected name. That check replaces the ACK.
 - **Codex reaches a Claude session through the CLI.** New work is the `--bg`
   spawn line above, and `claude --resume <sessionId> -- "<msg>"` continues a
   session that has stopped. Those cover what a Codex creator needs, so a

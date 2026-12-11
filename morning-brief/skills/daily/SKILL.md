@@ -28,7 +28,8 @@ noncomputable section
 axiom Context : Type
 
 /-- What the host observes now, each by a read: `briefSaved` — `<dir>/<YYYY-MM-DD>.md` exists for
-    today; `stintAlive` — today's `brief::<YYYY-MM-DD>` Stint is running; `respawned` — a brief
+    today; `stintAlive` — today's `brief::<YYYY-MM-DD>` Stint is running, read in the fleet listing as
+    `/stint` §Observing says; `respawned` — a brief
     Stint was already spawned a second time today; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `taskPresent` — `CronList` shows the
     recurring task. -/
@@ -125,7 +126,7 @@ end MorningBriefDaily
 
 - `renew` — `CronCreate` the same cron with the prompt, then `CronDelete` the task that fired, then `CronList`.
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
-- `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
+- `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`, read as `/stint` §Observing says: audit and retire it as `/stint` lays out, or leave it running.
 - `spawn` — a Stint as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `scheduleDeadline` — a one-shot `CronCreate` 40 minutes after the spawn.
 - `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief Stint's session in the Claude app; no brief content.

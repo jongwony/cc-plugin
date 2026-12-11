@@ -184,6 +184,7 @@ stint/
 ```bash
 # the CLI surfaces the skill depends on
 claude agents --json
+CLAUDE_CODE_ENTRYPOINT=remote claude agents --json   # can list sessions the line above omits
 command -v claude
 ```
 

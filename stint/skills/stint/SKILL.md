@@ -242,6 +242,11 @@ claude attach <jobId>         # open it in this terminal
 ### Observing
 
 - `claude agents --json` covers most needs and is where `state` lives.
+- **A listing can omit live sessions.** Wherever a session's presence or absence in the listing
+  decides an act — confirming a spawn, finding a jobId, judging a session gone or not yet
+  started — also read `CLAUDE_CODE_ENTRYPOINT=remote claude agents --json`, under the same
+  account prefix and with the same `--all`, and take the union of the two by `sessionId`. The
+  variable belongs on that listing alone: `logs`, `attach`, `stop` and `rm` run without it.
 - `<config>/sessions/<pid>.json` answers different questions: `bridgeSessionId` for app
   reachability, `statusUpdatedAt` for the staleness judgment.
 - **A cloud session's state is `get_session`'s `status_bucket`.** Its `task_summary` and

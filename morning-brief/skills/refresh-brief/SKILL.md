@@ -46,9 +46,10 @@ axiom Item : Type
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
     `requested` — the user asked for this refresh in their own turn; `pageable` — the host has an
     artifact tool and the page at `<dir>/artifact-url` declares the page contract and carries a
-    record dated today whose mode, and in `rest` mode its personal area, match both today's file's
-    marker and the mode and personal area this refresh read at its start, a record or file without
-    them counting as `working`; it is read again on each page a refusal hands back. -/
+    record dated today whose mode, and in `rest` mode its personal area, match today's file's
+    marker, a record or file without them counting as `working`, and whose record and file still
+    hold the morning brief with the as-of time this refresh read at its start; it is read again on
+    each page a refusal hands back. -/
 structure Observed where
   briefSaved : Bool
   requested  : Bool
@@ -179,7 +180,7 @@ Where the page at `<dir>/artifact-url` is `pageable` (the Lean block's `Observed
 
 ## The saved file
 
-Where today's file still carries the mode and personal area this refresh read at its start — an unmarked file reading as `working` at both reads — append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor and the arrivals with their verdicts (dropped ones with their reason), grouped by area in `<areas>` order; the weather lines `references/gathering.md` §Weather stores; then closing lines: the as-of time, how far back each read went, what could not be reached, and questions for the user, placed as the morning Closing places them (`references/selection.md` §Shape). The morning brief above it is not edited; its checkboxes stay unticked as `references/selection.md` §Continuity states. Where they changed, a rerun has replaced the brief: append nothing.
+Where today's file still holds the morning brief with the as-of time this refresh read at its start, append a block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->`, HH:MM the clock when the reads start, followed by the heading "HH:MM 갱신" in the brief's language, to today's `<dir>/<YYYY-MM-DD>.md`. It lists, without checkboxes, each item's arrival and standing as labels with time and actor and the arrivals with their verdicts (dropped ones with their reason), grouped by area in `<areas>` order; the weather lines `references/gathering.md` §Weather stores; then closing lines: the as-of time, how far back each read went, what could not be reached, and questions for the user, placed as the morning Closing places them (`references/selection.md` §Shape). The morning brief above it is not edited; its checkboxes stay unticked as `references/selection.md` §Continuity states. Where that as-of time changed, a rerun has replaced the brief: append nothing.
 
 ## Reply
 

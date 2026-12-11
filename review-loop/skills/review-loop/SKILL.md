@@ -434,7 +434,7 @@ user's own words are kept where they answer.
 
 ### A rounds and B rounds
 
-Every round, of either `RoundKind`, runs Phases 1–5.
+Every round, of either `RoundKind`, runs Phases 1–5, and neither kind has a round cap.
 
 ### Phase 0 — Set the invocation and its ground
 
@@ -655,8 +655,8 @@ so the driving session records rather than re-derives it.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.
-6. A judgment returned to Phase 3 and settled resumes the pending step in the same apply
-   pass.
+6. A live judgment returns to Phase 3, and once settled resumes the pending step in the same
+   apply pass.
 
 ### Phase 5 — Re-review and stop on evidence
 
@@ -684,6 +684,7 @@ runs the pass to report only. A pass's exit decisions stay open until answered o
 pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:
 
+- a settled repair it shows writable now is `Writable`, returning the unit through `route`;
 - an item it hands back as the user's, or a write it would make but may not, is an exit
   decision with its consequence and merge-blocking flag;
 - a settled discard is reported as a settled withdrawal;

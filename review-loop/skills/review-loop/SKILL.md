@@ -155,7 +155,7 @@ axiom judgments : Session → List Judgment
     authorization, judged per act. A question the contract reserves for the user — an epistemic
     risk they would bear (Phase 4 step 2), a recurrence (Recurrence) — is settled only by
     `Answered`, their own answer to that item; neither a general grant nor a specific entrustment
-    settles it. Where a reviewer's unrefuted challenge or the exit's fit sheet says the grant's words do not cover `j`,
+    settles it. Where a reviewer's unrefuted challenge or a fit sheet of this invocation says the grant's words do not cover `j`,
     this does not hold. Read over the session as it stands: a revised grant re-reads
     the judgments already made. -/
 axiom Granted : Session → Judgment → Prop
@@ -622,10 +622,10 @@ on the current artifact.
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
 within a direction the user answered, and writable where it is Mechanical and on the change's side or a citable scope license takes it
-in: the user's direction, the purpose, a mandated sweep, or settled precedent, and no Phase 4 step 2
-risk on it is open. Any other repair
+in: the user's direction, the purpose, a mandated sweep, or settled precedent. Any other repair
 rests on a judgment, and so does withholding a whole carrier where another repair keeps part of
-what it delivers; it is writable once that judgment is not `Open` and what settles it takes the repair.
+what it delivers; it is writable once that judgment is not `Open` and what settles it takes the repair. In PR scope,
+no repair is writable while a Phase 4 step 2 risk on it is open.
 
 A standing judgment the grant reaches and no answer settles, a choice that leaves no diff
 included, is decided by the driving session in context and recorded as `Decided` — the choice,

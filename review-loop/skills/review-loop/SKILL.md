@@ -665,7 +665,7 @@ driving session keeps, or a pass step 3 guards, the driving session scans, write
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A repair is dispatched only
-once no judgment it rests on is `Open`, an answer among them, the user's selected batch included,
+once it is writable as Phase 3 says, an answer it rests on, the user's selected batch included,
 recorded first. A writer that meets a judgment leaves the sites resting on it unwritten, and the
 pass runs to its end; the driving session decides it where `Granted` holds and records it before
 dispatching any repair resting on it. A writer returns at the end of the pass,
@@ -700,8 +700,8 @@ judgment it met among it, so the driving session records rather than re-derives 
    invariant along what the scan traced and against the failure case and anchor the repair
    carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
-   re-check the affected bundle before hand-forward; an edit the check finds resting on an
-   `Open` judgment is withdrawn before hand-forward and the judgment returned, as above, and the rest re-checked.
+   re-check the affected bundle before hand-forward; an edit the check finds no longer
+   writable as Phase 3 says is withdrawn before hand-forward and the judgment returned, as above, and the rest re-checked.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.

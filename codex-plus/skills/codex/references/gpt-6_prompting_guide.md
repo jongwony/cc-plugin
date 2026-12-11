@@ -15,8 +15,7 @@ generation is not repeated here.
   move with each release, so this file does not copy them.
 - The ladder listing omits `none` for every gpt-6 model, yet `gpt-6-luna`
   accepts it and runs at it; the 6.2 models and `gpt-6.3-astra` reject it and
-  the request errors — OpenAI's guidance points to `low` instead. A rung that
-  works for luna is not portable to 6.2 or 6.3.
+  the request errors — OpenAI's guidance points to `low` instead.
 - Anything after the model's knowledge cutoff needs retrieval, and the prompt
   says so rather than assuming the model will notice.
 - From 6.2 on, the API drops a conversation's reasoning items when it detects a

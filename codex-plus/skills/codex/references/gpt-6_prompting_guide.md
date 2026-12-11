@@ -15,7 +15,7 @@ generation is not repeated here.
   move with each release, so this file does not copy them.
 - The ladder listing omits `none` for every gpt-6 model, yet `gpt-6-luna`
   accepts it and runs at it; `gpt-6.3-astra` rejects it and the request
-  errors — OpenAI's guidance points to `low` instead.
+  errors — use `low`, the lowest rung `codex debug models` lists for it.
 - Anything after the model's knowledge cutoff needs retrieval, and the prompt
   says so rather than assuming the model will notice.
 - The API drops a conversation's reasoning items when a mid-conversation turn
@@ -29,8 +29,7 @@ generation is not repeated here.
   answer costs a `-S` resume.
 - So every prompt states how far to go without checking back, what "done"
   is, and that the work is checked against that "done" before the final
-  message. Where a long run stops short of its final checks, higher effort is
-  the lever OpenAI's guidance names for carrying it through them.
+  message.
 - Where a question is unavoidable, direct the model to **carry on under a stated
   assumption and name the assumption in its answer**, rather than stopping. The
   user resolves it on resume with the work already advanced.

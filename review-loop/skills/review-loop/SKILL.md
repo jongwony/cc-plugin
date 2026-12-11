@@ -571,7 +571,7 @@ agreement with the loop's reading is not independent corroboration. A shared-cau
 findings nor becomes constituted design intent. Recheck the falsifier when the surviving set
 changes or a repair lands; retire a defeated reading and reclassify unlanded work. Across
 rounds, compare new findings with prior fix predicates on the trace: a matching site a sweep
-missed calls for completing the enumeration, an instance outside the predicate for
+missed calls for completing the enumeration, the one rewrite Recurrence allows, an instance outside the predicate for
 reconsidering the abstraction; a later-created or newly matching site falsifies no sweep.
 
 Reopen only a genuinely live competing judgment: a settled direction stays settled whatever
@@ -638,8 +638,9 @@ recorded, and the loop goes on with what is settled.
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
 requires diagnosis before the loop ends. A still-self-evident incomplete repair, a site a sweep
 missed included, keeps its classification and is rewritten once in the next apply pass with the
-recurrence history in its hand-off. A recurrence — a return after that diagnosed rewrite, or one
-the diagnosis reads as a `Decided` or `Answered` judgment failing — discredits the
+recurrence history in its hand-off. A recurrence — a return after that diagnosed rewrite, or after
+a repair resting on a `Decided` or `Answered` judgment that the diagnosis does not read as a
+still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
 earlier answer or grant settling nothing of it. It shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the

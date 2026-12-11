@@ -42,13 +42,13 @@ TIER=""
 NO_SUBAGENTS=""
 
 usage() {
-  cat <<'USAGE'
+  sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
 Usage: codex-run.sh [options] <prompt_file>
 
 Options:
-  -m, --model MODEL      Model name (default: gpt-6.3-astra)
+  -m, --model MODEL      Model name (default: @DEFAULT_MODEL@)
   -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra, and
-                         persistent on gpt-6.3-astra only (default: medium,
+                         persistent on gpt-6.3-astra only (default: @DEFAULT_EFFORT@,
                          a starting point rather than a ceiling — escalate
                          per task. astra has no `none` rung)
   -t, --service-tier TIER

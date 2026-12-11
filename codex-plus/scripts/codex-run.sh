@@ -18,8 +18,8 @@ readonly DEFAULT_MODEL="gpt-6.3-astra"
 # task, so pinning the top of the ladder here spends it on every run that never
 # needed it. OpenAI's own guidance for the current generation is to start at
 # medium and compare against neighbours on representative work rather than
-# assume the highest effort wins. Callers escalate to high, xhigh, max, ultra or
-# persistent deliberately.
+# assume the highest effort wins. Callers escalate to high, xhigh, max or ultra
+# deliberately.
 #
 # astra's ladder is what `codex debug models` reports for it; `persistent` is
 # on gpt-6.3-astra's alone. It has no `none` rung — passing one is codex's

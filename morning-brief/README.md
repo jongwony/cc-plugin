@@ -89,7 +89,7 @@ flowchart TD
 ## 호출
 
 ```text
-/morning-brief               오늘 브리프를 만들고 저장. 쉬는 날인지는 캘린더로 가림
+/morning-brief               오늘 브리프를 만들고 저장. 쉬는 날인지는 날짜와 캘린더로 가림
 /morning-brief --rest        쉬는 날 브리프(개인 영역)로 만듦
 /morning-brief --working     근무일 브리프로 만듦
 /morning-brief --no-save     저장하지 않고 보여 주기만 함

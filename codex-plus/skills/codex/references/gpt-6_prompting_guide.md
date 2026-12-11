@@ -18,9 +18,9 @@ generation is not repeated here.
   errors — OpenAI's guidance points to `low` instead.
 - Anything after the model's knowledge cutoff needs retrieval, and the prompt
   says so rather than assuming the model will notice.
-- The API drops a conversation's reasoning items when it detects a
-  mid-conversation change such as a model downgrade, and answer quality can fall.
-  A resumed turn on a different `-m` pays that cost; `SKILL.md` step 6 is how a
+- The API drops a conversation's reasoning items when a mid-conversation turn
+  switches model family or moves to a less capable model, and answer quality can
+  fall. A resumed turn that does either pays that cost; `SKILL.md` step 6 is how a
   resume stays on the session's model.
 
 ## Autonomy and stop conditions

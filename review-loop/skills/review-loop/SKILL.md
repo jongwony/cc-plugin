@@ -149,11 +149,13 @@ axiom judgments : Session → List Judgment
     words, read for kind, target and limit and never wider, cover `j`'s whole claim. Outside any
     grant unless the user's own words answer or entrust that item or act: a value only the user
     holds — a choice that changes or contradicts a direction they stated or a decision already
-    settled, an unresolved conflict between governing authorities; an act that cannot be undone,
-    which needs its own authorization, judged per act. A question the contract reserves for the
-    user — an epistemic risk they would bear (Phase 4 step 2), a recurrence after the diagnosed
-    rewrite (Recurrence) — is settled only by their own answer to that item, never by an earlier
-    general grant. A repair stands as reaching a settled direction only once the artifact shows it
+    settled, an unresolved conflict between governing authorities; a judgment whose wrong answer
+    would reach a running service or its users through the merge, the merge act's own production
+    check staying the merge rule's; an act that cannot be undone, which needs its own
+    authorization, judged per act. A question the contract reserves for the user — an epistemic
+    risk they would bear (Phase 4 step 2), a recurrence after the diagnosed rewrite
+    (Recurrence) — is settled only by `Answered`, their own answer to that item; neither a general
+    grant nor a specific entrustment settles it. A repair stands as reaching a settled direction only once the artifact shows it
     delivers it, and a reviewer's unrefuted challenge that the grant's words do not cover `j`
     leaves its authority contested. Read over the session as it stands: a revised grant re-reads
     the judgments already made. -/
@@ -483,8 +485,8 @@ in the round, frozen or not.
    material as pointers, and loop-constituted design decisions as content with their
    constitutive basis and the user's words where they establish direction. Where the sources
    in force are `staged`, read `challenge`.
-5. **Preserve reviewer independence.** Convey design intent, the grant's words among it,
-   allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
+5. **Preserve reviewer independence.** Convey design intent, the grant among it as the
+   arrangement the user adopted — its kind, target and limit — with their words, allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
    fix-status claims, dispositions, do-not-reflag instructions, shared-cause hypotheses,
    split-consult answers, the judgments made on the grant and the state file's contents out of
    what the loop conveys to reviewers; a recorded answer enters only as
@@ -592,9 +594,10 @@ an existing carrier before a new one, a removal before an addition
 [editing rule](references/editing-rule.md) reads it — a recommendation, not the disposition. A repair adding a case so that a judgment holds on one path, where the same judgment
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
-ground settles the root or where that judgment goes, the choice between root and local, a
-verified root's removal included, is a judgment, for a shared-cause reading too, even when each
-isolated fix looks mechanical.
+ground settles the root or where that judgment goes (in PR scope a verified root does, its
+removal the repair and no carrier withheld, except on an invariant that recurred after the
+diagnosed rewrite), the choice between root and local is a judgment, for a shared-cause reading
+too, even when each isolated fix looks mechanical.
 
 A failure case Phase 2 exercised and did not reproduce on the operating path is read under
 `premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
@@ -616,9 +619,9 @@ rests on a judgment, and so does withholding a whole carrier where another repai
 what it delivers. Where `Granted` holds, the driving session decides it in context and the repair
 is writable. It is recorded as `Decided` — the choice, who chose, its basis, the alternative set
 aside, the grant's words it rests on, and its commits once they land: by the driving session when
-it makes it, in the trace and in PR scope the state file; a writer's goes in its commit message
-and its return, and the driving session records it when the pass returns, before the next round
-or the exit.
+it makes it, in the trace and in PR scope the state file; a writer's comes back in its return, as
+Phase 4 says, and the driving session records it when the pass returns, before the next round or
+the exit.
 Otherwise it is open: no repair is written for it, a landed one stays as it stands, its
 consequence — who would act on the wrong answer, how soon, and what could take it back — and its
 `Rests` reading go with it to the starting session or the user when it is recorded, and the loop
@@ -649,7 +652,7 @@ An apply pass runs where `route` gives `writing`; in a first round that is an A 
 `challenge` holds, its settled repairs go through round 2's Phases 2 and 3 and are written in
 its apply pass. For PR scope, follow [PR scope](references/pr-scope.md) before the first edit.
 The driving session takes the first writer route that applies: for a pass holding a risk action the
-driving session keeps, the driving session scans, writes and checks; where the host offers a
+driving session keeps, or a pass step 3 guards, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A repair is dispatched and
@@ -657,7 +660,8 @@ written only where it rests on no open judgment; a writer that meets a judgment 
 `Granted` holds, recording it as Phase 3 does, and otherwise leaves the sites resting on it
 unwritten, and the pass runs to its end. A writer returns at the end of the pass, or at a gate
 it cannot settle, carrying what Trace and Exit requires of the pass so far, every judgment it met
-among it, so the driving session records rather than re-derives it.
+among it, so the driving session records rather than re-derives it; where a commit exists, a
+judgment's rationale also goes in that commit's message.
 
 1. The scanner scans planned change points, adjacent interactions, and repeated
    instances, derives each fix's predicate from the violated invariant and verified cause,

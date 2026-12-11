@@ -4,7 +4,7 @@ Runs tasks through the OpenAI Codex CLI (`codex exec`) from Claude Code. The ski
 
 Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
-Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, the effort levels and the service tiers that each model takes.
+Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, each model's effort ladder and its service tiers. The ladder is codex's listing of a model's efforts; codex reports an effort the model rejects when the run starts.
 
 ## Behavior change in 3.3.0: the default model is gpt-6.3-astra
 

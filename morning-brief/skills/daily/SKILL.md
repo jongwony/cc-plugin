@@ -97,15 +97,14 @@ inductive Act
 /-! ── PHASE TRANSITIONS ── -/
 
 def startBrief (c : Context) : List Act :=
-  [if previousInUse c then .keepPrevious else .retirePrevious, .spawn (modeOf (dayKind c)),
-   .scheduleDeadline deadlinePrompt]
+  (if dayKind c = .halfDayLeave then [.noteHalfDay] else []) ++
+    [if previousInUse c then .keepPrevious else .retirePrevious, .spawn (modeOf (dayKind c)),
+     .scheduleDeadline deadlinePrompt]
 
 /-- The recurring task fires: every day, whatever the day's kind. -/
 def fire (c : Context) (o : Observed) : List Act :=
   .renew taskPrompt ::
-    (if !o.briefSaved && !o.stintAlive then
-      (if dayKind c = .halfDayLeave then [.noteHalfDay] else []) ++ startBrief c
-    else [])
+    (if !o.briefSaved && !o.stintAlive then startBrief c else [])
 
 /-- The brief Stint replies with its completion line, dies, or the deadline fires. A saved brief
     of either mode takes the ready push once; a failed one is respawned once, in the mode it was

@@ -19,7 +19,7 @@ An item is in the brief because this run verified it against its source's curren
 - `<host>`: the session id this run's initial prompt gives for the session that spawned it (the `morning-brief:daily` skill's §The brief Stint's initial prompt), noted at the start; otherwise none. Only the page uses it (`references/visual.md` §Layout).
 - `<areas>`: the areas the user's own instructions divide their work into, each with the sources, tools and accounts that belong to it, in the order those instructions name them, each labeled in `<language>`. Where the instructions name fewer than two, the brief has one area and no area parts, and nothing in it names or estimates an area.
 - `<personal area>`: the area of `<areas>` the user's instructions mark personal, recorded by the name those instructions give it, as they write it; `none` where no area is so marked.
-- `<mode>`: `rest` with `--rest`, `working` with `--working`; with neither, `rest` where today is a rest day and `working` otherwise, by `references/gathering.md` §Day kind. It is settled before step 0 and held for the whole run.
+- `<mode>`: `rest` with `--rest`, `working` with `--working`; with neither, `rest` where today is a rest day and `working` otherwise, by `references/gathering.md` §Day kind. It is settled at step 0 and held for the whole run.
 - `<weather location>`: `${user_config.weather_location}` on the same test as `<dir>` — a city name, `lat,lon`, or `lat,lon,Label`; otherwise none, and the brief has no weather.
 - `--no-save` skips the page in steps 4 and 5, and steps 6 and 7.
 
@@ -27,6 +27,7 @@ An item is in the brief because this run verified it against its source's curren
 
 - **Aitesis** (`/inquire`) — step 1 is written for it. It runs in the main conversation, and its reads may be delegated.
 - **The masthead picture** (`references/visual.md` §Masthead) — the artifact tool's asset store (the page declares the `assets` capability) to serve any picture, and, for a generated one, a Gemini API key in the environment (`GEMINI_API_KEY`). Without the asset store no picture is shown; without the key only a generated picture is unavailable. Where no picture can be had, the masthead takes the fallback `references/visual.md` §Masthead gives it.
+- **The weather** (`references/gathering.md` §Weather) — the host's web fetch, for the two Open-Meteo requests §Boundaries names. A fetch the host refuses or cannot make is a failed request.
 
 Where a dependency or capability a step names is absent, the run reaches that step's outcome by the means it has, and says so in the closing.
 

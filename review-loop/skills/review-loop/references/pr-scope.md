@@ -66,8 +66,8 @@ Recurrence makes the judgment the user's.
 
 The driving session keeps the per-PR state file the host reference names: the captured base and
 the PR head before the first loop repair; the landing and the current head; the sources and the
-scope; the `Decided` and `Answered` records, the user's words in their own words; each recurrence
-by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
+scope; the `Decided` and `Answered` records, the user's words in their own words; each diagnosed
+rewrite and each recurrence, by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
 and a pointer to each finding's evidence and provenance. Each round's trace is also appended to
 the trace beside the state file.
 
@@ -86,7 +86,7 @@ The exit also hands over the PR's reading, and the starting session, or the driv
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
-`Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
+`Answered` records — each beyond-the-ask commit a scope judgment admitted under the one that chose it, with the defect it
 repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
 words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and its
 ground: that this change exposes or worsens the defect, or that a loop repair supplied it; and the

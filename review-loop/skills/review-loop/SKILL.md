@@ -385,8 +385,8 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item made a
-    repair writable, or the direction the loop conveys to reviewers changed. -/
+/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item was
+    decided or made a repair writable, or the direction the loop conveys to reviewers changed. -/
 axiom Reentered : Session → Prop
 
 /-- The review qualifies the landing. Other gates — a failing check, a production deploy — are
@@ -664,10 +664,10 @@ driving session keeps, or a pass step 3 guards, the driving session scans, write
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
 written against the [editing rule](references/editing-rule.md). A repair is dispatched only
-once no judgment it rests on is `Open`. A writer that meets a judgment leaves the sites resting on
-it unwritten, and the pass runs to its end; the driving session decides it where `Granted` holds,
-and records it or the user's answer, the user's selected batch included, before dispatching any
-repair resting on it. A writer returns at the end of the pass,
+once no judgment it rests on is `Open`, an answer among them, the user's selected batch included,
+recorded first. A writer that meets a judgment leaves the sites resting on it unwritten, and the
+pass runs to its end; the driving session decides it where `Granted` holds and records it before
+dispatching any repair resting on it. A writer returns at the end of the pass,
 or at a gate it cannot settle, carrying what Trace and Exit requires of the pass so far, every
 judgment it met among it, so the driving session records rather than re-derives it.
 

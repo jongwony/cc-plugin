@@ -42,7 +42,7 @@ TIER=""
 NO_SUBAGENTS=""
 
 usage() {
-  sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
+  LC_ALL=C sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
 Usage: codex-run.sh [options] <prompt_file>
 
 Options:

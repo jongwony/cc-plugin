@@ -230,9 +230,10 @@ theorem landed_then_reviewed {t u : Session} {e : Clearance}
 
 /-! ── Judgments ── -/
 
-/-- When every standing judgment is decided on the grant and recorded, or answered, nothing
-    blocks the merge, and only carried work is owed after the landing. It follows from the definitions of `Open`,
-    `BlocksMerge` and `FollowUps`, and says nothing of a session holding an open judgment. -/
+/-- When every standing judgment is decided on the grant and recorded, or answered, no judgment
+    blocks the merge, and only carried work is owed after the landing. It follows from the
+    definitions of `Open`, `BlocksMerge` and `FollowUps`, and says nothing of a session holding an
+    open judgment. -/
 theorem settled_judgments_neither_block_nor_owe {s : Session}
     (h : ∀ j ∈ judgments s, (Granted s j ∧ Decided s j) ∨ Answered s j) :
     ¬ BlocksMerge s ∧ (FollowUps s ↔ Carried s) := by
@@ -251,8 +252,7 @@ theorem settled_judgments_neither_block_nor_owe {s : Session}
     · exact Or.inl
 
 /-! `ReadyToExit`, which licenses the fit pass, reads no judgment of that pass. The build fails if
-    it comes to depend on `FitSupportsExit`, on what `BlocksMerge` or `FollowUps` read, or on any
-    judgment not listed below. -/
+    it comes to depend on `FitSupportsExit` or on any judgment not listed below. -/
 
 /--
 info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,

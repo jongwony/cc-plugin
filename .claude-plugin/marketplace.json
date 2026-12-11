@@ -117,7 +117,7 @@
     {
       "name": "review-loop",
       "source": "./review-loop",
-      "description": "Review-resolve loop over a change and its governing surfaces — verifies each finding against the codebase and its base, decides each judgment the grant the user set through /bound reaches, applies the repairs that follow, and re-reviews until the review grants or withholds the landing; at the stop it reports how the change was read, what it judged on what basis, what it did, and the clearance (/review-loop)"
+      "description": "Review-resolve loop over a change and its governing surfaces — verifies each finding against the codebase and its base, decides each judgment the grant /bound reads from the user's dispositions reaches, applies the repairs that follow, and re-reviews until the review grants or withholds the landing; at the stop it reports how the change was read, what it judged on what basis, what it did, and the clearance (/review-loop)"
     },
     {
       "name": "motion",

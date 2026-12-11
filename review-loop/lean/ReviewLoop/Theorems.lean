@@ -138,7 +138,7 @@ theorem clearance_by_qualifies {s : Session} :
   · simp [hm]
 
 /-- An exit the merge may follow rests on readiness, on a fit pass that supports it and does not
-    defeat the verdict, and on no merge-blocking decision. -/
+    defeat the verdict, and on no open judgment the landing rests on. -/
 theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .withheld) : Qualifies s := by
   by_cases hm : Qualifies s
   · exact hm
@@ -229,10 +229,9 @@ theorem landed_then_reviewed {t u : Session} {e : Clearance}
 
 /-! ── Judgments ── -/
 
-/-- Where the grant or the user's own words settle every judgment the loop met, nothing blocks the
-    merge, and what is owed after the landing is the carried work alone. This follows from the
-    definitions of `Open`, `BlocksMerge` and `FollowUps`; it is stated so that a change to them that
-    lets a settled judgment block or owe breaks the build. -/
+/-- When every standing judgment is granted or answered, nothing blocks the merge, and only
+    carried work is owed after the landing. It follows from the definitions of `Open`,
+    `BlocksMerge` and `FollowUps`, and says nothing of a session holding an open judgment. -/
 theorem settled_judgments_neither_block_nor_owe {s : Session}
     (h : ∀ j ∈ judgments s, Granted s j ∨ Answered s j) :
     ¬ BlocksMerge s ∧ (FollowUps s ↔ Carried s) := by
@@ -251,8 +250,8 @@ theorem settled_judgments_neither_block_nor_owe {s : Session}
     · exact Or.inl
 
 /-! `ReadyToExit`, which licenses the fit pass, reads no judgment of that pass. The build fails if
-    it comes to depend on `FitSupportsExit`, `BlocksMerge`, `FollowUps`, or on any judgment not
-    listed below. -/
+    it comes to depend on `FitSupportsExit`, on what `BlocksMerge` or `FollowUps` read, or on any
+    judgment not listed below. -/
 
 /--
 info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,

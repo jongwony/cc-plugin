@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: "Review-resolve loop over a change and its governing surfaces. Verifies each finding against the codebase and the base it is measured from, decides each judgment the grant the user set through /bound reaches, applies the repairs that follow, and re-reviews until the review grants or withholds the landing; at the stop it reports how the change was read, what it judged on what basis, what it did, and the clearance, handing what stays the user's back as open questions."
+description: "Review-resolve loop over a change and its governing surfaces. Verifies each finding against the codebase and the base it is measured from, decides each judgment the grant /bound reads from the user's dispositions reaches, applies the repairs that follow, and re-reviews until the review grants or withholds the landing; at the stop it reports how the change was read, what it judged on what basis, what it did, and the clearance, handing what stays the user's back as open questions."
 skills:
   - aitesis:inquire
   - horismos:bound
@@ -13,7 +13,7 @@ skills:
 
 The loop runs in a session of its own, the driving session, which the session that started
 it starts as the driving host's reference names. The starting session stands where the user
-stands: each gate's question, in PR scope each open judgment as it is recorded, and the
+stands: each gate's question, each open judgment as it is recorded, and the
 exit presentation go to it as a message, the exit presentation also standing as the driving
 session's own closing reply; only a gate or the exit ends the turn. It relays the user's words
 or grant and adds no authority of its own: each reply is read whole for whose answer it carries
@@ -63,8 +63,7 @@ the change, or running state it could not read. Ask equally what the artifact ca
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
 which clause the [editing rule](references/editing-rule.md)'s reading would reshape. Where the
-user's grant words are conveyed, ask a source to flag a choice in the artifact that appears to
-exceed them.
+grant is conveyed (Phase 0 rule 5), ask a source to flag a choice that appears to exceed it.
 Ask each source for the reading `Full` requires, recovering before its verdict any span of it
 still unseen and naming in `exercised` any span it did not see.
 Distinguish source analysis from executed checks. Request `direction` after findings on a non-approval; no single mechanism is
@@ -138,9 +137,10 @@ axiom inForce : Session → Option Sources
     local repair, a risk, a disposition. -/
 axiom Judgment : Type
 
-/-- **Your reading**: the judgments that still stand on the artifact as it stands now — a
+/-- **Your reading**: the judgments met that still bear on the artifact as it stands — a
     finding's, one the loop-start `/inquire` handed back, one a writer returned, one the fit pass
-    returned, one the state file carried in; their history stays in the trace. -/
+    returned, one the state file carried in — decided and answered ones included while their
+    answer bears on it; their history stays in the trace. -/
 axiom judgments : Session → List Judgment
 
 /-- **Your judgment**: the grant reaches `j`. The arrangement governing `j`, as the loop-start
@@ -153,11 +153,11 @@ axiom judgments : Session → List Judgment
     would reach a running service or its users through the merge, the merge act's own production
     check staying the merge rule's; an act that cannot be undone, which needs its own
     authorization, judged per act. A question the contract reserves for the user — an epistemic
-    risk they would bear (Phase 4 step 2), a recurrence after the diagnosed rewrite
-    (Recurrence) — is settled only by `Answered`, their own answer to that item; neither a general
-    grant nor a specific entrustment settles it. A repair stands as reaching a settled direction only once the artifact shows it
-    delivers it, and a reviewer's unrefuted challenge that the grant's words do not cover `j`
-    leaves its authority contested. Read over the session as it stands: a revised grant re-reads
+    risk they would bear (Phase 4 step 2), a recurrence (Recurrence) — is settled only by
+    `Answered`, their own answer to that item; neither a general grant nor a specific entrustment
+    settles it. A repair stands as reaching a settled direction only once the artifact shows it
+    delivers it, and where a reviewer's unrefuted challenge says the grant's words do not cover
+    `j`, this does not hold. Read over the session as it stands: a revised grant re-reads
     the judgments already made. -/
 axiom Granted : Session → Judgment → Prop
 
@@ -480,8 +480,9 @@ in the round, frozen or not.
    decision superseding its predecessor with the retirement on the trace. A question it hands
    back as the user's enters `judgments`. Then invoke `/bound` — the skill call itself — once,
    on the judgments the review will meet: what it reads of the user's dispositions is the grant
-   `Granted` reads. Its map goes to the starting session or the user as drawn; the loop does not
-   wait on it, and a later utterance of the user's re-reads it. Convey repository
+   `Granted` reads, a brief's quotation of the user counting only as read at its source; where it
+   does not run or return, no grant stands. Its map goes to the starting session or the user as
+   drawn; the loop does not wait on it, and a later utterance of the user's re-reads it. Convey repository
    material as pointers, and loop-constituted design decisions as content with their
    constitutive basis and the user's words where they establish direction. Where the sources
    in force are `staged`, read `challenge`.
@@ -615,15 +616,13 @@ on the current artifact.
 
 A repair is Mechanical where, with any citable ground or answer fixed, its plausible shapes do
 not materially diverge (`premise/recognition-and-authority.md` §Decision Tiering) or diverge only
-within a direction the user answered or entrusted, and writable where it is Mechanical and on the change's side or a citable scope license takes it
+within a direction the user answered, and writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, or settled precedent. Any other repair
 rests on a judgment, and so does withholding a whole carrier where another repair keeps part of
-what it delivers. Where `Granted` holds, the driving session decides it in context and the repair
-is writable. It is recorded as `Decided` — the choice, who chose, its basis, the alternative set
-aside, the grant's words it rests on, and its commits once they land: by the driving session when
-it makes it, in the trace and in PR scope the state file; a writer's comes back in its return, as
-Phase 4 says, and the driving session records it when the pass returns, before the next round or
-the exit.
+what it delivers. Where `Granted` holds, the driving session decides it in context and records it
+as `Decided` — the choice, its basis, the alternative set aside, the grant's words it rests on,
+and its commits once they land — in the trace and in PR scope the state file, and the repair is
+writable.
 Otherwise it is open: no repair is written for it, a landed one stays as it stands, its
 consequence — who would act on the wrong answer, how soon, and what could take it back — and its
 `Rests` reading go with it to the starting session or the user when it is recorded, and the loop
@@ -633,8 +632,9 @@ goes on with what is settled.
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
 requires diagnosis before the loop ends. A still-self-evident incomplete repair stays
 Mechanical and is rewritten once in the next apply pass with the recurrence history in its
-hand-off; a recurrence after that diagnosed rewrite discredits the Mechanical diagnosis, and its
-judgment, which `Granted` no longer reaches, is open, showing the landed repair, its consequence
+hand-off. A recurrence — a return after that diagnosed rewrite, or after a repair resting on a
+`Decided` or `Answered` judgment — discredits the diagnosis or the judgment, and its judgment is
+the user's, open until `Answered`, showing the landed repair, its consequence
 and `Rests` judged with it in place, no further fix written for it while the loop goes on with
 what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
@@ -657,13 +657,13 @@ The driving session takes the first writer route that applies: for a pass holdin
 driving session keeps, or a pass step 3 guards, the driving session scans, writes and checks; where the host offers a
 full-context fork, one fork per pass does all three (the host reference names the mechanism);
 otherwise the driving session does all three. Whichever route writes, a site on an instruction surface is
-written against the [editing rule](references/editing-rule.md). A repair is dispatched and
-written only where it rests on no open judgment; a writer that meets a judgment decides it where
-`Granted` holds, recording it as Phase 3 does, and otherwise leaves the sites resting on it
-unwritten, and the pass runs to its end. A writer returns at the end of the pass, or at a gate
-it cannot settle, carrying what Trace and Exit requires of the pass so far, every judgment it met
-among it, so the driving session records rather than re-derives it; where a commit exists, a
-judgment's rationale also goes in that commit's message.
+written against the [editing rule](references/editing-rule.md). A repair is dispatched only
+once every judgment it rests on is recorded `Decided` or `Answered`, the user's selected batch
+included, or it rests on none. A writer that meets a judgment leaves the sites resting on it
+unwritten, and the pass runs to its end; the driving session decides it where `Granted` holds and
+records it before dispatching any repair resting on it. A writer returns at the end of the pass,
+or at a gate it cannot settle, carrying what Trace and Exit requires of the pass so far, every
+judgment it met among it, so the driving session records rather than re-derives it.
 
 1. The scanner scans planned change points, adjacent interactions, and repeated
    instances, derives each fix's predicate from the violated invariant and verified cause,
@@ -679,9 +679,8 @@ judgment's rationale also goes in that commit's message.
    site returns for screening. Matching sites are swept in this pass within the settled
    scope, reporting expansion.
 2. Risk is separate from Mechanical/Judgment classification. Route substrate actions to host
-   permissions; an unsettled epistemic risk is a judgment to apply, defer, or drop, and where
-   `Granted` does not reach it, it goes to the user in working-tree scope at a gate, and in PR
-   scope is open, its repair alone waiting unwritten. Rejection blocks an edit not yet written.
+   permissions; an unsettled epistemic risk to apply, defer, or drop goes to the user in
+   working-tree scope at a gate, and in PR scope is open, its repair alone waiting unwritten. Rejection blocks an edit not yet written.
 3. Repeated fix-induced follow-ups across consecutive rounds move judgment, not
    writing: before the next pass is dispatched, the driving session reads from its
    enumerated predicate and sites whether those repairs have become a chain in which
@@ -726,10 +725,11 @@ runs the pass to report only. A pass's open judgments stay open until answered o
 pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:
 
-- a settled repair it shows writable now is `Writable`, returning the unit through `route`;
-- an item it hands back as the user's, or a write it would make but may not, is an open
-  judgment; so is a judgment made on the grant whose words, the sheet shows, do not reach it, its
-  landed answer withdrawn as a writable repair where withdrawal is settled;
+- a repair it settles is `Writable`, returning the unit through `route`: settled under the grant,
+  it is recorded `Decided`; settled by the user's answer, `Answered`;
+- an item it hands back as the user's is an open judgment; so is a `Decided` item whose grant
+  words, the sheet shows, do not reach it, its landed answer withdrawn as a writable repair where
+  withdrawal is settled;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported with its consequence. A pass that
   did not run or finish creates no open judgment of its own.
@@ -747,7 +747,7 @@ Call: observed settings or diagnostics, when present; per source, what stayed un
 Goal: loop's goal reading and its findings, including none (omit if no declared goal)
 Roots: Phase 3 shared-cause reading — each shared cause with the findings it explains, or none; any split consult with its question and answer
 Relay: findings dispositioned on cited ground → applied | dropped: basis | carried: reason
-Decided: judgments made on the grant → the choice, who chose, basis, alternative set aside, grant words, commits
+Decided: judgments made on the grant → the record Phase 3 keeps
 Answered: judgments the user answered, at a gate or later → their words, applied | dropped: basis | carried: reason
 Open: judgments left the user's → consequence, `Rests` or not
 Apply: writer route (fork | driving session) → commits or new head, or tree state (omit if no pass ran)
@@ -765,7 +765,8 @@ and their reconciliation; carried reasons are records, and later reviews detect 
 fresh.
 
 At every exit, present in this order: how the change and the grant were read; the `Decided`
-and `Answered` records; what was done — the rounds this invocation ran and, where a review ran,
+and `Answered` records, each `Decided` item on its own with the grant's words quoted, a choice
+that left no diff included; what was done — the rounds this invocation ran and, where a review ran,
 the reviewed head or working-tree state (for `withheld`, edits and changes to the conveyed
 direction since it, and settled repairs left unwritten), the final round's kind and the sources
 in force; the clearance `exitAs` gives and what ended the loop: its own end, the user's stop, a
@@ -773,10 +774,9 @@ stop the procedure makes, or an outside interruption; the open judgments, heavie
 first, each judged afresh on the final reviewed artifact for whether it still stands, its
 consequence and `Rests`; and, where a review ran, the last pass's sheet, settled withdrawals and
 why the exit stands or is withheld, or that it did not run or did not finish, with no cause, and
-the accumulated dispositions and residual, standing source limits included — each `Decided` item,
-and a drop whose basis reads the user's words or decisions, shown on its own, with the words
-quoted, the reading taken and what was done, a drop or a choice that left no diff included, and
-every other drop as a count with its trace location. Read [exit
+the accumulated dispositions and residual, standing source limits included — a drop whose basis
+reads the user's words or decisions shown on its own, with the words quoted, the reading taken
+and the finding dropped, and every other drop as a count with its trace location. Read [exit
 handover](references/exit-handover.md) before offering durable recording.
 
 For PR scope, the exit also hands over the PR's reading as [PR scope](references/pr-scope.md) §The

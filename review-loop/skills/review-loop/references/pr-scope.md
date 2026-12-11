@@ -75,18 +75,18 @@ the trace beside the state file.
 A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
 work, and taking it is a judgment. It is written only in a pass that writes an in-scope repair,
 or as the user's selected batch, each in its own commit and named in the PR's reading. Granted
-work with no such pass is carried to successor work. Ungranted non-blocking work is open, and the
-user's answer picks one batch, by default between invocations, recorded and not reopened; once a
-batch is recorded, every later non-blocking candidate goes to successor work. Merge-blocking
-beyond-the-ask work keeps ordinary handling.
+work with no such pass, and every later candidate once a batch is recorded, goes to successor
+work unless the landing `Rests` on it, which keeps ordinary handling. Ungranted work the landing
+does not rest on is open, and the user's answer picks one batch, by default between invocations,
+recorded and not reopened.
 
 ## The PR's reading (exit)
 
 The exit also hands over the PR's reading, and the starting session, or the driving
 session where none is separate, writes it into the PR carrying the commits (a stacked layer's,
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
-once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` records — each
-beyond-the-ask commit among them, with the defect it repairs — each with the grant's words
-quoted; and, apart from them, the `Answered` records with the user's words, and the judgments
-still open. Dispositions and the state file's other contents stay out of the
+once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
+`Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
+repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
+words; and the judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

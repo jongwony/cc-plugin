@@ -629,7 +629,7 @@ what it delivers; it is writable once that judgment is not `Open`.
 A standing judgment the grant reaches and no answer settles, a choice that leaves no diff
 included, is decided by the driving session in context and recorded as `Decided` — the choice,
 its basis, the alternative set aside, the grant's words it rests on, and its commits once they
-land — in the trace and in PR scope the state file. Any other is open: a landed answer stays as it
+land — in the trace and in PR scope the state file. Any other that no answer settles is open: a landed answer stays as it
 stands, its consequence — who would act on the wrong answer, how soon, and what could take it
 back — and its `Rests` reading go with it to the starting session or the user when it is
 recorded, and the loop goes on with what is settled.

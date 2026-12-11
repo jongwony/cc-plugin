@@ -51,7 +51,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - The sections and the area parts render in the day's saved order, `selection.md` §Shape's. When Today immediately follows the opening, that pair sits side by side from about 1200px wide, the opening about 45% and Today about 55% of the width, each as tall as its own content, and stacks, opening first, below that; Today anywhere else renders in its saved place at the full width.
 - The record's `order` places every supported section of every area, those with no item this morning included, and gives the day's one area sequence; in `rest` mode, every supported section of the personal area. The index and the parts follow that sequence.
 - One index line under the masthead lists the sections the page renders, in their rendered order, each with its count. Where a section's sources went unread or were read only in part, a zero count gives way to a note that its coverage is incomplete, and any other count shows with its coverage marked incomplete. After a refresh, a section holding an item that is now a to-do keeps counting it there and marks it beside its count. In `rest` mode with `<personal area>` `none`, the note that no area is marked personal replaces the personal sections' counts; Ahead keeps its own count and incomplete mark. A coverage note, in place of a count or beside it, and a to-do mark are text in the body face.
-- Section names and ids stay the same every day, derived from area and section.
+- Section names and ids stay the same every day, derived from area and section as the hooks of §The page's contract with refresh give them.
 
 ## Sections
 

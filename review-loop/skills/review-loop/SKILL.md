@@ -735,7 +735,7 @@ pass carrying them. The sheet folds into the exit, one that defeats the verdict 
   is `Writable`, returning the unit through `route`, its judgment recorded `Decided` or
   `Answered`; an item the sheet hands back that no answer or grant settles is an open judgment;
 - a `Decided` item whose grant words, the sheet shows, do not reach it no longer counts as
-  `Decided`, its record marked withdrawn in PR scope's state file;
+  `Decided`;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported with its consequence. A pass that
   did not run or finish creates no open judgment of its own.

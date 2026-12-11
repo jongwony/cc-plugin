@@ -63,9 +63,9 @@ Options:
                          config's service_tier applies. It is a request, not a
                          guarantee: where the model does not advertise the tier,
                          codex omits it and says so in a `warning:` line on
-                         stderr; where the tier's feature is off in `codex
-                         features list` (fast_mode, ultrafast_mode), codex omits
-                         it without a word
+                         stderr; where the tier's feature is off in
+                         `codex features list` (fast_mode, ultrafast_mode),
+                         codex omits it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
                          (default: workspace-write, which this wrapper always
                          runs with network access enabled). read-only runs

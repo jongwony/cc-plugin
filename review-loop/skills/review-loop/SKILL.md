@@ -188,8 +188,8 @@ abbrev Artifact := String
     from Claude's first review, fixed then; no later finding joins it. A frozen repair is discharged
     when an A round's full Claude review (`Full`) of a head carrying it no longer returns its
     defect. The frozen set decides only how long A rounds run: an A round reads every finding it
-    verifies as a B round does, and its apply pass writes every repair settled in the round,
-    frozen or not. -/
+    verifies as a B round does, and its apply pass writes every repair settled and writable on
+    that pass, frozen or not. -/
 structure Round where
   /-- the round's number in this invocation -/
   number   : Nat

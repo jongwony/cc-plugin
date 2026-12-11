@@ -48,10 +48,10 @@ Usage: codex-run.sh [options] <prompt_file>
 Options:
   -m, --model MODEL      Model name (default: @DEFAULT_MODEL@)
   -r, --effort EFFORT    Reasoning effort: low|medium|high|xhigh|max|ultra|
-                         persistent, as the model's ladder in `codex debug
-                         models` lists them. The ladder is codex's listing;
-                         codex reports an effort the model rejects when the
-                         run starts (default: @DEFAULT_EFFORT@, a starting
+                         persistent, as the model's ladder in
+                         `codex debug models` lists them. The ladder is codex's
+                         listing; codex reports an effort the model rejects when
+                         the run starts (default: @DEFAULT_EFFORT@, a starting
                          point rather than a ceiling — escalate per task)
   -t, --service-tier TIER
                          Request a codex service tier: a name the model's

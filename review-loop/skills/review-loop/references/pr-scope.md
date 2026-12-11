@@ -87,7 +87,7 @@ linked from the reviewed PR; the reviewed PR where no layer was cut): each verif
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
 `Answered` records — each beyond-the-ask commit a scope judgment admitted under the one that chose it, with the defect it
 repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
-words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and its
-ground: that this change exposes or worsens the defect, or that a loop repair supplied it; and the
+words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and the
+ground §Scope beyond the ask wrote it on; and the
 judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

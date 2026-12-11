@@ -78,10 +78,9 @@ Options:
                          the only resume path — there is no --last fallback).
                          A resumed turn does not inherit the session's model or
                          effort: pass -m and -r again to stay on them, or the
-                         turn runs on this script's fallback (gpt-6.3-astra,
-                         medium). Pass -s again too: a resumed turn runs under
-                         the -s given now (default workspace-write, as for a new
-                         session)
+                         turn runs on the -m and -r defaults above. Pass -s
+                         again too: a resumed turn runs under the -s given now
+                         (default workspace-write, as for a new session)
   -o, --output-last-message FILE
                          Also write codex's final message to FILE (deterministic
                          capture, decoupled from stdout banner noise)

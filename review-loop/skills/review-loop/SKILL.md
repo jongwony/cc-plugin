@@ -385,8 +385,8 @@ axiom FitSupportsExit : Session → Prop
     verdict. -/
 axiom Defeated : Session → Prop
 
-/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item was
-    decided or made a repair writable, or the direction the loop conveys to reviewers changed. -/
+/-- **Your reading**: since this arrival at `ready`, an answer arrived, a sheet item made a
+    repair writable, or the direction the loop conveys to reviewers changed. -/
 axiom Reentered : Session → Prop
 
 /-- The review qualifies the landing. Other gates — a failing check, a production deploy — are
@@ -733,7 +733,7 @@ pass carrying them. The sheet folds into the exit, one that defeats the verdict 
 
 - a repair whose handling the sheet, an answer or the grant settles, and that is writable now,
   is `Writable`, returning the unit through `route`, its judgment recorded `Decided` or
-  `Answered`; any other item the sheet hands back is decided, or left open, as Phase 3 says;
+  `Answered`; an item the sheet hands back that no answer or grant settles is an open judgment;
 - a `Decided` item whose grant words, the sheet shows, do not reach it no longer counts as
   `Decided`;
 - a settled discard is reported as a settled withdrawal;

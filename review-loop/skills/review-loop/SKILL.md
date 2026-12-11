@@ -734,7 +734,7 @@ pass carrying them. The sheet folds into the exit, one that defeats the verdict 
 
 - a repair whose handling the sheet, an answer or the grant settles, and that is writable now,
   is `Writable`, returning the unit through `route`, its judgment recorded `Decided` or
-  `Answered`; an item the sheet hands back that no answer or grant settles is an open judgment;
+  `Answered`; any other item the sheet hands back is decided, or left open, as Phase 3 says;
 - a `Decided` item whose grant words, the sheet shows, do not reach it no longer counts as
   `Decided`;
 - a settled discard is reported as a settled withdrawal;

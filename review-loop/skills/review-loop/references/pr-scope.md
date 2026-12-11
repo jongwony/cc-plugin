@@ -74,8 +74,7 @@ the trace beside the state file.
 ## Scope beyond the ask
 
 A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
-work. Where this change exposes or worsens the defect, or a loop repair supplies it, it is written as in-scope work is and
-listed in the PR's reading with that ground. Taking other beyond-the-ask work is a judgment: it is
+work. Where this change exposes or worsens the defect, or a loop repair supplies it, it is written as in-scope work is. Taking other beyond-the-ask work is a judgment: it is
 written only in a pass that writes an in-scope repair, or as the user's selected batch, each in
 its own commit and named in the PR's reading; granted work with no such pass, and every later
 candidate once a batch is recorded, goes to successor work. Ungranted, it is open, and the user's answer picks one batch, by default between invocations,
@@ -89,5 +88,7 @@ linked from the reviewed PR; the reviewed PR where no layer was cut): each verif
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
 `Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
 repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
-words; and the judgments still open. Dispositions and the state file's other contents stay out of the
+words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and its
+ground: that this change exposes or worsens the defect, or that a loop repair supplied it; and the
+judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

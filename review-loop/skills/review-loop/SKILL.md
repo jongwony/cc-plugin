@@ -170,7 +170,7 @@ axiom Answered : Session → Judgment → Prop
 /-- **Your judgment**: merging the head as it stands would land a written answer to `j`, or carry
     `j`'s consequence to the running service, its users, or sessions loading a changed rule or
     skill; a pre-existing defect left unrepaired rests on this landing only where this change
-    exposes or worsens it. -/
+    exposes or worsens it, and a recurrence rests on it while its failed repair stays in the head. -/
 axiom Rests : Session → Judgment → Prop
 
 /-- **Your reading**: carried work remains — a finding a citable ground hands to successor work.
@@ -641,8 +641,7 @@ missed included, keeps its classification and is rewritten once in the next appl
 recurrence history in its hand-off. A recurrence — a return after that diagnosed rewrite, or one
 the diagnosis reads as a `Decided` or `Answered` judgment failing — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
-earlier answer or grant settling nothing of it; while its failed repair stays in the head, it
-rests on the landing. It shows the landed repair and its consequence, no further fix written for
+earlier answer or grant settling nothing of it. It shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
 already carries, the premise layer included, named where the driving session found it), or

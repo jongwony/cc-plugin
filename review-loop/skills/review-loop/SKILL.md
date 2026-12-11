@@ -636,10 +636,10 @@ recorded, and the loop goes on with what is settled.
 
 **Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
-requires diagnosis before the loop ends. A still-self-evident incomplete repair stays
-Mechanical and is rewritten once in the next apply pass with the recurrence history in its
-hand-off. A recurrence — a return after that diagnosed rewrite, or one the diagnosis reads as a
-`Decided` or `Answered` judgment failing rather than a site a sweep missed — discredits the
+requires diagnosis before the loop ends. A still-self-evident incomplete repair, a site a sweep
+missed included, keeps its classification and is rewritten once in the next apply pass with the
+recurrence history in its hand-off. A recurrence — a return after that diagnosed rewrite, or one
+the diagnosis reads as a `Decided` or `Answered` judgment failing — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
 earlier answer or grant settling nothing of it; while its failed repair stays in the head, it
 rests on the landing. It shows the landed repair and its consequence, no further fix written for

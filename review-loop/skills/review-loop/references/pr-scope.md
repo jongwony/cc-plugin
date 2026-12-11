@@ -74,7 +74,7 @@ the trace beside the state file.
 ## Scope beyond the ask
 
 A pre-existing-side repair, and a defect any beyond-the-ask repair supplies, are beyond-the-ask
-work. Where this change exposes or worsens the defect, it is written as in-scope work is and
+work. Where this change exposes or worsens the defect, or a loop repair supplies it, it is written as in-scope work is and
 listed in the PR's reading with that ground. Taking other beyond-the-ask work is a judgment: it is
 written only in a pass that writes an in-scope repair, or as the user's selected batch, each in
 its own commit and named in the PR's reading; granted work with no such pass, and every later

@@ -624,7 +624,7 @@ not materially diverge (`premise/recognition-and-authority.md` §Decision Tierin
 within a direction the user answered, and writable where it is Mechanical and on the change's side or a citable scope license takes it
 in: the user's direction, the purpose, a mandated sweep, or settled precedent. Any other repair
 rests on a judgment, and so does withholding a whole carrier where another repair keeps part of
-what it delivers; it is writable once that judgment is not `Open`.
+what it delivers; it is writable once that judgment is not `Open` and what settles it takes the repair.
 
 A standing judgment the grant reaches and no answer settles, a choice that leaves no diff
 included, is decided by the driving session in context and recorded as `Decided` — the choice,
@@ -727,8 +727,7 @@ itself — on the artifact the latest round reviewed and every `Decided` item, a
 the design-decision ledger and touched-surface conventions, before the exit is reported. The call
 states that nothing outside the conversation is within what this run may write. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
-runs the pass to report only. A pass's open judgments stay open until no longer `Open` or no longer standing, each later
-pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
+runs the pass to report only. A pass's open judgments that still stand carry into each later pass. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:
 
 - a repair whose handling the sheet, an answer or the grant settles, and that is writable now,

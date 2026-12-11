@@ -160,6 +160,10 @@ axiom judgments : Session → List Judgment
     the judgments already made. -/
 axiom Granted : Session → Judgment → Prop
 
+/-- **Your reading**: the driving session made the choice on the grant and recorded it as Phase
+    3's `Decided` record says. -/
+axiom Decided : Session → Judgment → Prop
+
 /-- **Your reading**: the user's own words answer `j`. -/
 axiom Answered : Session → Judgment → Prop
 
@@ -173,8 +177,8 @@ axiom Rests : Session → Judgment → Prop
     A drop's citation alone does not set it. -/
 axiom Carried : Session → Prop
 
-/-- Neither the grant nor the user's words settle `j`: it stays the user's. -/
-def Open (s : Session) (j : Judgment) : Prop := ¬ Granted s j ∧ ¬ Answered s j
+/-- Neither a recorded choice inside the grant nor the user's words settle `j`. -/
+def Open (s : Session) (j : Judgment) : Prop := ¬ (Granted s j ∧ Decided s j) ∧ ¬ Answered s j
 
 /-- An open judgment the landing rests on blocks the merge. -/
 def BlocksMerge (s : Session) : Prop := ∃ j ∈ judgments s, Open s j ∧ Rests s j

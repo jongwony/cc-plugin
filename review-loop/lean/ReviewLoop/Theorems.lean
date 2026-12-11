@@ -29,6 +29,7 @@ instance instNonemptyReentered : Nonempty (type_of% @Reentered) := ⟨fun _ => F
 instance instNonemptyJudgment : Nonempty (type_of% @Judgment) := ⟨Unit⟩
 instance instNonemptyJudgments : Nonempty (type_of% @judgments) := ⟨fun _ => []⟩
 instance instNonemptyGranted : Nonempty (type_of% @Granted) := ⟨fun _ _ => False⟩
+instance instNonemptyDecided : Nonempty (type_of% @Decided) := ⟨fun _ _ => False⟩
 instance instNonemptyAnswered : Nonempty (type_of% @Answered) := ⟨fun _ _ => False⟩
 instance instNonemptyRests : Nonempty (type_of% @Rests) := ⟨fun _ _ => False⟩
 instance instNonemptyCarried : Nonempty (type_of% @Carried) := ⟨fun _ => False⟩
@@ -229,11 +230,11 @@ theorem landed_then_reviewed {t u : Session} {e : Clearance}
 
 /-! ── Judgments ── -/
 
-/-- When every standing judgment is granted or answered, nothing blocks the merge, and only
-    carried work is owed after the landing. It follows from the definitions of `Open`,
+/-- When every standing judgment is decided on the grant and recorded, or answered, nothing
+    blocks the merge, and only carried work is owed after the landing. It follows from the definitions of `Open`,
     `BlocksMerge` and `FollowUps`, and says nothing of a session holding an open judgment. -/
 theorem settled_judgments_neither_block_nor_owe {s : Session}
-    (h : ∀ j ∈ judgments s, Granted s j ∨ Answered s j) :
+    (h : ∀ j ∈ judgments s, (Granted s j ∧ Decided s j) ∨ Answered s j) :
     ¬ BlocksMerge s ∧ (FollowUps s ↔ Carried s) := by
   have hno : ∀ j ∈ judgments s, ¬ Open s j := by
     intro j hj ho

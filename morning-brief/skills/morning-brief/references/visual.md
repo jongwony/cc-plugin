@@ -75,7 +75,7 @@ The page owns its record and these hooks; `morning-brief:refresh-brief` attaches
 - In the record, a line in the opening, Ahead or Closing that restates its item keeps the item's id as its target; a line that states another judgment leaves its target empty and marks its mention inline. An opening line that says a section is empty keeps that section's id as its target.
 - Every mention the record marks, one in a line a refresh rewords included, renders as a link to its item, with the item's standing, where it has one to show, at the end of that line, linked to the mention, never inside its sentence; a line with several mentions ends with their standings in the order of the mentions.
 - The renderer renders every item the record holds, a refresh's arrivals included, each at its section's place in the record's `order`; a section absent in the morning is rendered at that place on its first arrival.
-- Once the record holds a checkpoint, the renderer collapses Today's band to one line pointing to the overlay's day axis, and draws rain on the weather card alone; the weather card stays, drawing the record's latest successful weather reading with its forecast time, and the occasion list stays, the list labelled with the morning's as-of time, and in `rest` mode the morning's Ahead stays as of the morning.
+- Once the record holds a checkpoint, the renderer collapses Today's band to one line pointing to the overlay's day axis, and draws rain on the weather card alone; the weather card stays, drawing the record's latest successful weather reading with its forecast time, and the occasion list stays, the list labelled with the morning's as-of time, and in `rest` mode the morning's Ahead stays as of the morning, with no standing on any of its lines.
 
 ## Page
 

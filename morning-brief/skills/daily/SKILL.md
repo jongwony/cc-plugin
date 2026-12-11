@@ -51,8 +51,8 @@ structure Observed where
   weekdayTask  : Bool
   spawnedMode  : Option Mode
 
-/-- **Your judgment**: how today stands for the user, by the rules of the `morning-brief` skill's
-    `references/gathering.md` §Day kind. Leave that covers part of the day is `halfDayLeave`. -/
+/-- **Your judgment**: how today stands for the user, by the rules of
+    `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. Leave that covers part of the day is `halfDayLeave`. -/
 axiom dayKind : Context → DayKind
 
 /-- **Your judgment**: the user is using yesterday's brief Stint — its state is not idle, or the
@@ -72,8 +72,8 @@ def deadlinePrompt : String :=
   "Settle today's brief Stint by the morning-brief:daily skill."
 
 inductive Act
-  /-- create the every-day recurring task with this prompt at the task's time, delete the
-      recurring task it replaces, list -/
+  /-- create the every-day recurring task with this prompt at the task's time, delete every
+      other recurring task with this prompt, list -/
   | renew (prompt : String)
   /-- create the every-day recurring task with this prompt; none was present -/
   | recreate (prompt : String)
@@ -146,7 +146,7 @@ end MorningBriefDaily
 
 ## Acts
 
-- `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronDelete` the recurring task it replaces (the task that fired, or at `hostStart` the weekday-only task), then `CronList`.
+- `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronDelete` every other recurring task whose prompt is `taskPrompt` (the task that fired, a weekday-only task, a duplicate an interrupted renewal left), then `CronList`.
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `dropObsolete` — `CronDelete` the weekday-only task, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.

@@ -88,6 +88,7 @@ session where none is separate, writes it into the PR carrying the commits (a st
 linked from the reviewed PR; the reviewed PR where no layer was cut): each verified root removed,
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
 `Answered` records — each beyond-the-ask commit under the one that chose it, with the defect it
-repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
+repairs, one the landing rests on listed instead with the ground that admitted it, that this
+change exposes or worsens the defect — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
 words; and the judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

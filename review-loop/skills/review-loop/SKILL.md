@@ -165,8 +165,8 @@ axiom Answered : Session → Judgment → Prop
 
 /-- **Your judgment**: merging the head as it stands would land a written answer to `j`, or carry
     `j`'s consequence to the running service, its users, or sessions loading a changed rule or
-    skill; a pre-existing defect rests on this landing only where this change exposes or worsens
-    it. -/
+    skill; a pre-existing defect left unrepaired rests on this landing only where this change
+    exposes or worsens it. -/
 axiom Rests : Session → Judgment → Prop
 
 /-- **Your reading**: carried work remains — a finding a citable ground hands to successor work.
@@ -695,7 +695,7 @@ judgment it met among it, so the driving session records rather than re-derives 
    carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
    re-check the affected bundle before hand-forward; an edit the check finds resting on a
-   judgment not yet recorded is withdrawn before hand-forward and the judgment returned, as above.
+   judgment not yet recorded is withdrawn before hand-forward and the judgment returned, as above, and the rest re-checked.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.

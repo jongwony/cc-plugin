@@ -10,7 +10,6 @@ namespace ReviewLoop
     inhabits. Each witness names no judgment's value. -/
 instance instNonemptySession : Nonempty (type_of% @Session) := ⟨Unit⟩
 instance instNonemptyInForce : Nonempty (type_of% @inForce) := ⟨fun _ => none⟩
-instance instNonemptyWritten : Nonempty (type_of% @written) := ⟨fun _ => []⟩
 instance instNonemptyTrace : Nonempty (type_of% @trace) := ⟨fun _ => []⟩
 instance instNonemptyHead : Nonempty (type_of% @head) := ⟨fun _ => ""⟩
 instance instNonemptyFull : Nonempty (type_of% @Full) := ⟨fun _ _ _ => False⟩
@@ -27,8 +26,13 @@ instance instNonemptyAllHandled : Nonempty (type_of% @AllHandled) := ⟨fun _ =>
 instance instNonemptyFitSupportsExit : Nonempty (type_of% @FitSupportsExit) := ⟨fun _ => False⟩
 instance instNonemptyDefeated : Nonempty (type_of% @Defeated) := ⟨fun _ => False⟩
 instance instNonemptyReentered : Nonempty (type_of% @Reentered) := ⟨fun _ => False⟩
-instance instNonemptyBlocksMerge : Nonempty (type_of% @BlocksMerge) := ⟨fun _ => False⟩
-instance instNonemptyFollowUps : Nonempty (type_of% @FollowUps) := ⟨fun _ => False⟩
+instance instNonemptyJudgment : Nonempty (type_of% @Judgment) := ⟨Unit⟩
+instance instNonemptyJudgments : Nonempty (type_of% @judgments) := ⟨fun _ => []⟩
+instance instNonemptyGranted : Nonempty (type_of% @Granted) := ⟨fun _ _ => False⟩
+instance instNonemptyDecided : Nonempty (type_of% @Decided) := ⟨fun _ _ => False⟩
+instance instNonemptyAnswered : Nonempty (type_of% @Answered) := ⟨fun _ _ => False⟩
+instance instNonemptyRests : Nonempty (type_of% @Rests) := ⟨fun _ _ => False⟩
+instance instNonemptyCarried : Nonempty (type_of% @Carried) := ⟨fun _ => False⟩
 
 /-! ── Rounds ── -/
 
@@ -135,7 +139,7 @@ theorem clearance_by_qualifies {s : Session} :
   · simp [hm]
 
 /-- An exit the merge may follow rests on readiness, on a fit pass that supports it and does not
-    defeat the verdict, and on no merge-blocking decision. -/
+    defeat the verdict, and on no open judgment the landing rests on. -/
 theorem qualifying_exit_rests_on_fit {s : Session} (h : exitAs s ≠ .withheld) : Qualifies s := by
   by_cases hm : Qualifies s
   · exact hm
@@ -166,7 +170,7 @@ theorem exit_moves {s t : Session} {k : Stage} {e : Clearance} (h : Move s k t (
   cases h with
   | reviewed _ _ _ _ => exact absurd hu.symm (route_live _ _)
   | landed _ _ _ => cases hu
-  | returned _ => exact absurd hu.symm (route_live _ _)
+  | returned _ _ => exact absurd hu.symm (route_live _ _)
   | answered _ _ _ => exact absurd hu.symm (route_live _ _)
   | fit hr _ _ => cases hu; exact Or.inl ⟨rfl, hr, rfl⟩
   | moved _ _ _ => cases hu
@@ -224,87 +228,31 @@ theorem landed_then_reviewed {t u : Session} {e : Clearance}
       cases hx
       exact absurd rfl he
 
-/-! The per-PR state file, read as the fold of its writes. Nothing here says how the file is read
-    from or written to disk. -/
+/-! ── Judgments ── -/
 
-/-- A chain's first link records exactly one link and no delegated answer. -/
-theorem first_link_starts_chain {st : Store} {k : String} (hk : st.chains k = none) :
-    (st.step (.link k)).chains k = some ⟨1, false⟩ := by
-  simp [Store.step, hk, Store.set]
-
-/-- A link on a chain that exists adds exactly one link and keeps its delegated answer. -/
-theorem link_adds_one {st : Store} {k : String} {c : Chain} (hk : st.chains k = some c) :
-    (st.step (.link k)).chains k = some { c with links := c.links + 1 } := by
-  simp [Store.step, hk, Store.set]
-
-/-- A second delegated answer on a chain whose delegated answer is recorded leaves the store
-    unchanged: the starting session's delegated answer is taken at most once per chain. -/
-theorem delegated_answer_once {st : Store} {k : String} {c : Chain}
-    (hk : st.chains k = some c) (hc : c.answered = true) : st.step (.answer k) = st := by
-  simp [Store.step, hk, hc]
-
-/-- `st'` keeps everything `st` holds: each chain has no fewer links and keeps a recorded
-    delegated answer. -/
-private def Store.Keeps (st st' : Store) : Prop :=
-  ∀ k c, st.chains k = some c → ∃ c', st'.chains k = some c' ∧
-    c.links ≤ c'.links ∧ (c.answered = true → c'.answered = true)
-
-private theorem Store.Keeps.refl (st : Store) : st.Keeps st :=
-  fun _ c h => ⟨c, h, Nat.le_refl _, id⟩
-
-private theorem Store.Keeps.trans {a b c : Store} (h₁ : a.Keeps b) (h₂ : b.Keeps c) : a.Keeps c := by
-  intro k x hx
-  obtain ⟨y, hy, hl, hr⟩ := h₁ k x hx
-  obtain ⟨z, hz, hl', hr'⟩ := h₂ k y hy
-  exact ⟨z, hz, Nat.le_trans hl hl', fun h => hr' (hr h)⟩
-
-private theorem keeps_set {st : Store} {k : String} {c c' : Chain} (hk : st.chains k = some c)
-    (hl : c.links ≤ c'.links) (hr : c.answered = true → c'.answered = true) :
-    st.Keeps (st.set k c') := by
-  intro k' x hx
-  by_cases e : k' = k
-  · subst e
-    rw [hk] at hx
-    cases hx
-    exact ⟨c', by simp [Store.set], hl, hr⟩
-  · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
-
-/-- One write keeps everything the store held. -/
-theorem store_keeps_step (st : Store) (e : Event) : st.Keeps (st.step e) := by
-  cases e with
-  | link k =>
-    simp only [Store.step]
-    split
-    · next c hk => exact keeps_set hk (Nat.le_succ _) id
-    · next hk =>
-      intro k' x hx
-      by_cases e : k' = k
-      · subst e; rw [hk] at hx; cases hx
-      · exact ⟨x, by simp [Store.set, e, hx], Nat.le_refl _, id⟩
-  | answer k =>
-    simp only [Store.step]
-    split
-    · next c hk =>
-      split
-      · exact keeps_set hk (Nat.le_refl _) (fun _ => rfl)
-      · exact Store.Keeps.refl _
-    · exact Store.Keeps.refl _
-
-/-- Across any sequence of writes, no chain loses a link or takes back its delegated answer. -/
-theorem store_keeps_run (st : Store) (es : List Event) : st.Keeps (es.foldl Store.step st) := by
-  induction es generalizing st with
-  | nil => exact Store.Keeps.refl _
-  | cons e es ih => exact (store_keeps_step st e).trans (ih (st.step e))
-
-/-- What any prefix of the recorded writes holds, the whole state file keeps. -/
-theorem store_keeps_prefix {s : Session} {pre es : List Event} (h : written s = pre ++ es) :
-    (pre.foldl Store.step Store.empty).Keeps (store s) := by
-  have hk := store_keeps_run (pre.foldl Store.step Store.empty) es
-  simpa [store, h, List.foldl_append] using hk
+/-- When every standing judgment is decided on the grant and recorded, or answered, nothing
+    blocks the merge, and only carried work is owed after the landing. It follows from the definitions of `Open`,
+    `BlocksMerge` and `FollowUps`, and says nothing of a session holding an open judgment. -/
+theorem settled_judgments_neither_block_nor_owe {s : Session}
+    (h : ∀ j ∈ judgments s, (Granted s j ∧ Decided s j) ∨ Answered s j) :
+    ¬ BlocksMerge s ∧ (FollowUps s ↔ Carried s) := by
+  have hno : ∀ j ∈ judgments s, ¬ Open s j := by
+    intro j hj ho
+    rcases h j hj with hg | ha
+    · exact ho.1 hg
+    · exact ho.2 ha
+  refine ⟨?_, ?_⟩
+  · rintro ⟨j, hj, ho, -⟩
+    exact hno j hj ho
+  · constructor
+    · rintro (hc | ⟨j, hj, ho, -⟩)
+      · exact hc
+      · exact absurd ho (hno j hj)
+    · exact Or.inl
 
 /-! `ReadyToExit`, which licenses the fit pass, reads no judgment of that pass. The build fails if
-    it comes to depend on `FitSupportsExit`, `BlocksMerge`, `FollowUps`, or on any judgment not
-    listed below. -/
+    it comes to depend on `FitSupportsExit`, on what `BlocksMerge` or `FollowUps` read, or on any
+    judgment not listed below. -/
 
 /--
 info: 'ReviewLoop.ReadyToExit' depends on axioms: [AllHandled,

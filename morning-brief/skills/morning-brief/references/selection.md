@@ -47,7 +47,8 @@ In this order:
 
 - **Opening** — what the reader must know before choosing their first act, one line each, each in its own standing, across every area, each line naming the area of the item it concerns, or each area it spans; a line about no item or occasion names none.
   - The to-dos already costing someone, then those whose cost begins before the day's next fixed occasion; a chain by its first open step; within a tier, by impact on what the user is responsible for, whatever the area.
-  - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act.
+  - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act. Time the user is away counts as such a point: on the last working day before it, the line says so beside the work it cuts off.
+  - The user's own work that most bears on what they are responsible for, where it needs effort today and no record presses it: one line naming its next step, marked as an estimate (§Statement and estimate), with the free time today's calendar leaves for it, or that none is left. Where a line above already names that work, this line is left out.
   - Where there is none, one line says so.
 - **One part per area**, by default in `<areas>` order (**Order** below), under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.

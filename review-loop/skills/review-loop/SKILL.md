@@ -699,8 +699,8 @@ judgment it met among it, so the driving session records rather than re-derives 
    invariant along what the scan traced and against the failure case and anchor the repair
    carries; a check offered as a guard shows that it rejects
    the failure it names. Repair a known discrepancy within the settled disposition and
-   re-check the affected bundle before hand-forward; an edit the check finds resting on a
-   judgment not yet recorded is withdrawn before hand-forward and the judgment returned, as above, and the rest re-checked.
+   re-check the affected bundle before hand-forward; an edit the check finds resting on an
+   `Open` judgment is withdrawn before hand-forward and the judgment returned, as above, and the rest re-checked.
    Record unavailable checks with their reason and consequence for confidence.
 5. After the checks, unavailable-check limits included, the writer commits to the settled
    landing for PR scope, pushes where that landing has a remote, and returns.
@@ -727,7 +727,7 @@ itself — on the artifact the latest round reviewed and every `Decided` item, a
 the design-decision ledger and touched-surface conventions, before the exit is reported. The call
 states that nothing outside the conversation is within what this run may write. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
-runs the pass to report only. A pass's open judgments stay open until answered or no longer standing, each later
+runs the pass to report only. A pass's open judgments stay open until no longer `Open` or no longer standing, each later
 pass carrying them. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:
 
@@ -735,7 +735,7 @@ pass carrying them. The sheet folds into the exit, one that defeats the verdict 
   is `Writable`, returning the unit through `route`, its judgment recorded `Decided` or
   `Answered`; an item the sheet hands back that no answer or grant settles is an open judgment;
 - a `Decided` item whose grant words, the sheet shows, do not reach it no longer counts as
-  `Decided`;
+  `Decided`, its record marked withdrawn in PR scope's state file;
 - a settled discard is reported as a settled withdrawal;
 - a sheet that defeats the verdict (`Defeated`) is reported with its consequence. A pass that
   did not run or finish creates no open judgment of its own.

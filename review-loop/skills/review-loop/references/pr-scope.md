@@ -48,8 +48,8 @@ The loop-start harvest takes the state file at the path the host reference names
 outstanding repairs enter round 1 as findings Phase 2 verifies on the current artifact; its open
 judgments enter `judgments`, each re-judged on the current artifact for whether it still stands,
 its consequence and `Rests`, an answer of the user's that arrived after an earlier exit written
-there as `Answered`; its `Decided` and `Answered` records and its recurrence history carry into
-this invocation. An exit after PR resolution and before the harvest still hands over that file's
+there as `Answered`; its `Decided` records not marked withdrawn, its `Answered` records, and its diagnosed rewrites
+and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
 open judgments.
 
 ## Provenance (Phase 2)

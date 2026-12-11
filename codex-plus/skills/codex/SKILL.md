@@ -34,20 +34,20 @@ When the delegated task is to define, create, or refine a Codex goal — a goal-
 - Read the Codex Goals cookbook — https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex — for what a strong goal carries: outcome, verification surface, constraints, boundaries, iteration policy, and the blocked condition.
 
 ## Running a Task
-1. Choose the model, effort and tier. Whatever the caller named upstream — a model, an effort, a service tier, several models at once — IS the answer: pass it through and do not re-ask it. Otherwise take the model, effort and tier `references/run-brief.md` § Choosing the model, effort and tier names.
+1. Choose the model, effort and tier. Whatever the caller named upstream — a model, an effort, a service tier, several models at once — IS the answer: pass it through and do not re-ask it. On a resume, an option the caller does not name, the directory included, takes the value the session ran with: step 5's record, or for a record without the model or effort, that run's `.err` banner (`model:` and `reasoning effort:` lines) while the file exists; ask the user for any value still unknown rather than guess. A new run takes the model, effort and tier the caller left open from `references/run-brief.md` § Choosing the model, effort and tier.
 
    What a choice may name:
    - **Model** — any slug `codex debug models` lists.
-   - **Effort** — `low`, `medium`, `high`, `xhigh`, `max`, `ultra`. `ultra` is maximum reasoning with automatic task delegation, as the model catalog describes it. A model's ladder may stop short of the top — `gpt-6-luna`'s ends at `max` — and a parallel run needs an effort every model in it takes; `codex debug models` reports each model's ladder.
+   - **Effort** — `low`, `medium`, `high`, `xhigh`, `max`, `ultra`. `ultra` is maximum reasoning with automatic task delegation, as the model catalog describes it. `persistent`, on `gpt-6.3-astra`'s ladder alone, keeps working on long-running tasks, as the catalog describes it; that model's `model_messages` in `codex debug models` give it a 24-hour turn budget that refreshes every 12 hours (`persistent_turn_budget`) and instructions to anticipate and perform follow-up tasks beyond the immediate deliverables for the session until a later developer message disables it (`persistent_instructions`). How a `codex exec` run behaves over that span is unverified. A model's ladder may stop short of the top — `gpt-6-luna`'s ends at `max` — and a parallel run needs an effort every model in it takes; `codex debug models` reports each model's ladder.
    - **Service tier** — `-t TIER`, a name the model's `additional_speed_tiers` lists in `codex debug models`, under the caveat in the Quick Reference. Models carry different tiers, so read each model's list there before choosing one.
 
 2. Select sandbox mode. Omitting `-s` gives `workspace-write` with network access. `-s read-only` runs with network access too, through a codex permission profile; it needs a codex CLI whose permission profiles take `extends`; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`). `-s danger-full-access` is for a run that must write outside the workspace.
 3. Write the prompt per `references/run-brief.md` to `<scratchpad>/codex_prompt_<suffix>.txt`.
 4. Run the wrapper from this session in the background (`run_in_background: true`), its stdout and stderr redirected to files so codex's banner and transcript stay out of the context: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] -C <absolute DIR> -o <scratchpad>/codex_answer_<suffix>.txt <scratchpad>/codex_prompt_<suffix>.txt > <scratchpad>/codex_<suffix>.out 2> <scratchpad>/codex_<suffix>.err`, with `-m MODEL` / `-r EFFORT` / `-t TIER` / `-s SANDBOX` / `--no-subagents`, plus `-S <SESSION_ID>` to resume. Each run, a resume or a parallel one included, has its own files.
-   - Once the completion notice arrives, the `-o` file is the answer. From the `.err` file take only what the report needs: the banner's `session id: <uuid>` line, codex's `warning:` lines — a service tier codex dropped shows only there — the banner's `sandbox:` line — on `-s read-only`, a line without `(network access enabled)` means the run had no network — and, on a failure, the lines that say why.
+   - Once the completion notice arrives, the `-o` file is the answer. From the `.err` file take only what the report needs: the banner's `session id: <uuid>`, `model:` and `reasoning effort:` lines, codex's `warning:` lines — a service tier codex dropped shows only there — the banner's `sandbox:` line — on `-s read-only`, a line without `(network access enabled)` means the run had no network — and, on a failure, the lines that say why.
    - **Multiple models**: one background run per model, its `-o`, `.out` and `.err` names adding the model name, while the prompt file keeps its `<suffix>` — same prompt, sandbox, and effort, different `-m`, and `-t` set per model: one tier every model in the run advertises, or each model's own.
-5. Record each `SESSION_ID` against its purpose and the options its run used. This record is the only resume handle.
-6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory the session ran with. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory, tier or `--no-subagents`**: omit `-m`/`-r` and the wrapper falls back to `gpt-6.2-astra` at `medium`; omit `-s` and it runs workspace-write. Ask the user for any of them you do not know rather than guess.
+5. Record each `SESSION_ID` against its purpose, the options its run used, and the model and effort its banner shows. This record is the only resume handle.
+6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory step 1 settles. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory, tier or `--no-subagents`**: a flag left off runs on the wrapper's default (`codex-run.sh -h`), not the session's value.
 7. Summarize each outcome to the user; for parallel work, surface which `SESSION_ID` maps to which branch. Inform the user: "Resume anytime with 'codex resume'."
 
 ### Quick Reference
@@ -60,7 +60,7 @@ Base patterns:
 - Resume a session — as step 6 says.
 
 Modifiers, added to any base pattern above:
-- Model and effort — `-m MODEL`, `-r EFFORT` (omitted, the wrapper falls back to `gpt-6.2-astra` at `medium`)
+- Model and effort — `-m MODEL`, `-r EFFORT`
 - Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads; it omits one whose feature is off in `codex features list` without a word
 - No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`)
 
@@ -75,10 +75,10 @@ Modifiers, added to any base pattern above:
 Read the prompting guide before writing a prompt for a gpt-6 model, and again whenever a
 run came back having stopped early or asked a question instead of deciding.
 
-**File**: `references/gpt-6.2_prompting_guide.md`
+**File**: `references/gpt-6_prompting_guide.md`
 
 That file keeps only what changes for an unattended `codex exec` run. For the rest of
-prompting GPT-6.2 — its best practices and migration notes — read OpenAI's
+prompting the current gpt-6 model — its best practices and migration notes — read OpenAI's
 guide itself: https://developers.openai.com/api/docs/guides/latest-model
 
 - Before delegating browser or native computer-use work, read

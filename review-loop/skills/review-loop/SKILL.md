@@ -187,7 +187,7 @@ abbrev Artifact := String
     whose call gave a usable return. The frozen set is the verified writable mechanical repairs
     from Claude's first review, fixed then; no later finding joins it. A frozen repair is discharged
     when an A round's full Claude review (`Full`) of a head carrying it no longer returns its
-    defect. The frozen set decides only the round kind: an A round reads every finding it
+    defect. The frozen set decides only how long A rounds run: an A round reads every finding it
     verifies as a B round does, and its apply pass writes every repair settled in the round,
     frozen or not. -/
 structure Round where
@@ -253,7 +253,7 @@ def prevA : List Round → Option Nat
     | .b => none
   | [] => none
 
-/-- The round after the first A round, with none before it, is the confirmation round. -/
+/-- The A round after the first A round, with none before it, is the confirmation round. -/
 def nextKind (r : Round) (prev : Option Nat) : RoundKind :=
   match r.kind with
   | .b => .b
@@ -525,7 +525,8 @@ cost, not an observed failure.
 
 Once per round, even when the sources found nothing, examine the artifact against the
 project's stated goal: name the goal and consequence behind any additional finding, verify it
-through Phase 2, and classify it with the rest.
+through Phase 2, and classify it with the rest. Only where no declared goal was found is there
+no pass.
 
 Where `SplitConsult` holds of this round, consult across that split before reading the set:
 ask the source still holding findings what in the artifact would turn its verdict to approve,

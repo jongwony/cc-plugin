@@ -395,7 +395,8 @@ def Qualifies (s : Session) : Prop :=
   ReadyToExit s ∧ FitSupportsExit s ∧ ¬ Defeated s ∧ ¬ BlocksMerge s
 
 inductive Clearance
-  /-- the review clears the landing, nothing owed after it (a drop-only review included) -/
+  /-- the review clears the landing, no carried work or open judgment owed after it (a drop-only
+      review included); its `Decided` items are still reported -/
   | granted
   /-- cleared, with carried work or an open judgment owed after the landing -/
   | grantedWithFollowUps

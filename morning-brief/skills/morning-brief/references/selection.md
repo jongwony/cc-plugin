@@ -43,7 +43,7 @@ An item with a condition unreached — session records the host does not offer �
 
 ## Rest day
 
-In `rest` mode (`SKILL.md` §Settings) the brief is the personal area's whole brief: its opening, to-dos, push forward, open, not today, updates, Today, Ahead and closing. No item of another area is placed anywhere.
+In `rest` mode (`SKILL.md` §Settings) the brief is the personal area's whole brief. No item of another area is placed anywhere.
 
 - Every candidate of another area takes the verdict rest day — not placed, before its check and before every placement rule of §Promise items, and takes no check.
 - A source counts as personal only where the user's instructions place it in `<personal area>`, by account, calendar, project or record rule. A record not so placed, from a shared source or from a source the instructions do not place, is recorded with its area unplaced and the verdict rest day — not placed; the closing reports that a record went unclassified, without its contents.

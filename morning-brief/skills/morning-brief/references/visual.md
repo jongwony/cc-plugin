@@ -44,7 +44,7 @@ A page built quickly will still carry rendering errors. These clauses keep each 
 - The concept history is an append-only file, `<dir>/masthead-concepts.jsonl`, one line per run: date, concept, aliases, origin source. A term the user already uses is a line with no date, which the run only reads; it counts as shown. The choice prefers a concept never shown, and passes over one shown within about the last ninety days unless it alone fits precisely; aliases count as one concept. A refresh adds no line.
 - On a day no concept fits honestly, the panel shows the date and the as-of time beside a neutral band, with no concept, origin or reading. Where the picture cannot be had, a host without `assets` and a refused upload included, the concept and origin stay beside the neutral band, and the closing names the failure once.
 - The masthead is as tall as its content: a band beside the panel takes the panel's height; under the panel, a picture keeps its own wide aspect and a neutral band is a thin strip; an opened disclosure grows the panel. Nothing grows the masthead to fill a screen.
-- On the morning page, the opening and, where the day's order puts it there, today's schedule fall within a 1440×900 first screen with every disclosure closed; where they cannot, the panel keeps what it always shows and the fit gives way.
+- On the morning page, the opening and, where the day's order puts it there, Today fall within a 1440×900 first screen with every disclosure closed; where they cannot, the panel keeps what it always shows and the fit gives way.
 
 ## Order and findability
 
@@ -75,7 +75,7 @@ The page owns its record and these hooks; `morning-brief:refresh-brief` attaches
 - In the record, a line in the opening, Ahead or Closing that restates its item keeps the item's id as its target; a line that states another judgment leaves its target empty and marks its mention inline. An opening line that says a section is empty keeps that section's id as its target.
 - Every mention the record marks, one in a line a refresh rewords included, renders as a link to its item, with the item's standing, where it has one to show, at the end of that line, linked to the mention, never inside its sentence; a line with several mentions ends with their standings in the order of the mentions.
 - The renderer renders every item the record holds, a refresh's arrivals included, each at its section's place in the record's `order`; a section absent in the morning is rendered at that place on its first arrival.
-- Once the record holds a checkpoint, the renderer collapses Today's band to one line pointing to the overlay's day axis, and draws rain on the weather card alone; the weather card and the occasion list stay, the list labelled with the morning's as-of time, and in `rest` mode the morning's Ahead stays as of the morning.
+- Once the record holds a checkpoint, the renderer collapses Today's band to one line pointing to the overlay's day axis, and draws rain on the weather card alone; the weather card stays, drawing the record's latest successful weather reading with its forecast time, and the occasion list stays, the list labelled with the morning's as-of time, and in `rest` mode the morning's Ahead stays as of the morning.
 
 ## Page
 

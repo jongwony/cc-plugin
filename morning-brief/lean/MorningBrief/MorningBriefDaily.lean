@@ -67,7 +67,8 @@ theorem settle_no_third_spawn {o : Observed} (h : o.respawned = true) (m : Mode)
     task. -/
 theorem drop_obsolete_creates_none (c : Context) {o : Observed} (hd : o.dailyTask = true)
     (hw : o.weekdayTask = true) (p : String) :
-    Act.renew p ∉ hostStart c o ∧ Act.recreate p ∉ hostStart c o := by
+    Act.renew p ∉ hostStart c o ∧ Act.recreate p ∉ hostStart c o ∧
+      Act.dropObsolete ∈ hostStart c o := by
   simp [hostStart, taskActs, hd, hw, startBrief]
   split <;> simp
 

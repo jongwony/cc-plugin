@@ -6,6 +6,12 @@ Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, the effort levels and the service tiers that each model takes.
 
+## Behavior change in 3.3.0: the default model is gpt-6.3-astra
+
+`codex-run.sh` without `-m` now runs on `gpt-6.3-astra`. Before 3.3.0, it ran on `gpt-6.2-astra`.
+
+A resume (`-S`) without `-m` also runs on `gpt-6.3-astra`. Thus a session that started on the old default changes model when you resume it without `-m`. To keep such a session on its model, resume it with `-m gpt-6.2-astra`.
+
 ## Behavior change in 3.2.8: `-s read-only` has network access
 
 `codex-run.sh -s read-only` now runs with network access, through a codex permission profile (`codex_plus_read_only`, extending `:read-only`), and with `approval_policy` never. The default sandbox stays `workspace-write` with network access.

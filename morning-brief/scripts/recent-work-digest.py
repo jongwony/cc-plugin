@@ -23,7 +23,9 @@ carries records with their provenance and judges nothing. Each session:
                    turnOrigin is peer, task-notification or system, a compact summary, a turn
                    marked isMeta other than a scheduled first prompt, and a session's first
                    prompt where it has a launch or subprocess source (that prompt's provenance
-                   stays in first_prompt, marked launch_prompt); each text is carried whole.
+                   stays in first_prompt, marked launch_prompt); each text is carried whole. An
+                   AskUserQuestion result is carried as its answers and notes, marked
+                   answer_to; no other tool result is read.
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    and queued (sent mid-turn, with commandMode and humanTurn where recorded).
@@ -257,6 +259,24 @@ def subagent_uuids(sid, paths):
     return uuids, bad[0]
 
 
+def answer_text(d):
+    """The answers, and any annotation notes, of an AskUserQuestion result record, else None; no
+    other tool result is read."""
+    r = d.get('toolUseResult')
+    if not isinstance(r, dict) or not isinstance(r.get('answers'), dict):
+        return None
+    parts = []
+    for v in r['answers'].values():
+        for x in (v if isinstance(v, list) else [v]):
+            if isinstance(x, str) and x.strip():
+                parts.append(x.strip())
+    notes = r.get('annotations')
+    for v in (notes.values() if isinstance(notes, dict) else []):
+        if isinstance(v, dict) and isinstance(v.get('notes'), str) and v['notes'].strip():
+            parts.append(v['notes'].strip())
+    return ' / '.join(parts) or None
+
+
 def from_user(d, origin):
     """Not a peer, task-notification or system turn, nor a compact summary."""
     return (origin not in NOT_THE_USER and d.get('turnOrigin') not in NOT_THE_USER
@@ -408,7 +428,13 @@ def digest(paths, sid, sources, copied, start, end):
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
                 origin = kind_of(d.get('origin'))
-                if text is None or not text.strip():
+                answer = answer_text(d) if text is None else None
+                if answer:
+                    if in_range and not d.get('isMeta') and from_user(d, origin):
+                        turn = candidate(d, answer, origin, at(t))
+                        turn['answer_to'] = 'AskUserQuestion'
+                        s['user_turns'].append(turn)
+                elif text is None or not text.strip():
                     pass
                 elif not first_prompt_seen and (not d.get('isMeta') or d.get('turnOrigin') == 'scheduled'):
                     first_prompt_seen = True

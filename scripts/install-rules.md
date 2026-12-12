@@ -9,6 +9,7 @@ choi's portable Claude Code rules: the ones that hold on any machine and carry n
 | Claude Code on choi's machine | `<config>/rules/<file>.md` is a symlink into choi's working clone (`~/github/jongwony/cc-plugin/rules/`). The Mac follows that clone's checked-out branch (`main`) and changes when `git pull` runs there |
 | Claude Code cloud session | the cloud environment's setup script, `scripts/cloud-setup.sh`, runs `scripts/install-rules.sh`, which writes the files in `rules/` and `cloud-rules/` into `<config>/rules/` |
 | claude.ai chat | pasted by hand into the profile instructions (code-workflow rules left out) |
+| Claude Duet, every channel | `duet-rules/duet.md`, pasted whole by hand into Duet's memory (below) |
 
 Cloud environment setup script:
 
@@ -33,3 +34,19 @@ git -C "$dst" commit -m "rules: link the portable rules to the cc-plugin clone"
 ```
 
 Editing one of these rules: change it in cc-plugin through a branch and PR, not through the symlink.
+
+## Claude Duet
+
+Duet's Claude opens no file path and runs no hook: it reads only the text pasted into its memory. `duet-rules/duet.md` is that text, the whole file as it stands. It is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
+
+Each line of it is a compiled copy of an obligation whose authoritative home is below. A change to a line here, or to its home, is carried to the other end — in the same PR where both sit in this repository — and the changed `duet.md` is pasted into Duet's memory again.
+
+| `duet.md` line | Authoritative home |
+|---|---|
+| 직접 보지 못한 상태는 "확인 못 함" | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
+| 선택지는 각각 다른 결과로 이어질 때만 · 분석은 질문 앞에 | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
+| 해석만 애매하면 한 줄로 밝히고 진행 | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate |
+| 한국어는 뜻에서부터 | `rules/preferences.md` §Language |
+| 브리핑 문장은 ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing |
+| 모든 대상을 온전한 이름으로 | `rules/preferences.md` §Externalization → Human-facing |
+| 처음 쓸 때만 효과가 드러나는 설정 | `rules/preferences.md` §Programming (first-use watch) |

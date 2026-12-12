@@ -2,7 +2,7 @@
 
 ## Range
 
-- An area's range ("대상 구간") runs from the first-run start of that area's previous day file — the latest `<dir>/<YYYY-MM-DD>.md` dated before today that `selection.md` §Continuity admits as that area's baseline — to this run's start, its end ("기준 시각"). A result or quotation dated after the end belongs to the next range.
+- An area's range ("대상 구간") runs from the first-run start of that area's previous day file — the latest `<dir>/<YYYY-MM-DD>.md` dated before today whose mode and area marker `selection.md` §Continuity would admit for that area — to this run's start, its end ("기준 시각"). A result or quotation dated after the end belongs to the next range.
 - Each day file carries the marker `<!-- morning-brief:first-run <ISO 8601 time with offset> -->` at the place `SKILL.md` step 7 gives it. A run whose day file already holds the marker keeps the earlier of its time and this run's start, with the ` inferred` mark of a kept inferred time; where the file holds a brief without one, it writes that morning brief's as-of time followed by ` inferred`; otherwise this run's start.
 - Reading an area's previous day file: its marker's time, which a ` inferred` mark makes a fallback; without a marker, the as-of time of its morning brief, also a fallback; with no such day file, the start of the previous weekday in the reader's zone, a fallback too. Under a fallback the closing says the start was not recorded.
 - The heading carries the range with dates and times, e.g. "지난 작업 · 12/1(화) 07:02 – 12/2(수) 07:02"; where the areas' ranges differ, each area's rows open with their own range instead.

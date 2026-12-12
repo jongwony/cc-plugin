@@ -43,10 +43,10 @@ Each line of it is choi's compiled wording of an obligation whose authoritative 
 
 | `duet.md` line | Authoritative home |
 |---|---|
-| 직접 보지 못한 상태는 "확인 못 함" | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
-| 선택지는 각각 다른 결과로 이어질 때만 · 분석은 질문 앞에 | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
-| 해석만 애매하면 한 줄로 밝히고 진행 | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate |
-| 한국어는 뜻에서부터 | `rules/preferences.md` §Language |
-| 브리핑 문장은 ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing |
-| 모든 대상을 온전한 이름으로 | `rules/preferences.md` §Externalization → Human-facing |
-| 처음 쓸 때만 효과가 드러나는 설정 | `rules/preferences.md` §Programming (first-use watch) |
+| "not verified" for a state not directly observed | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
+| options only when each leads to a different outcome · analysis before the question | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
+| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate |
+| Korean from the meaning | `rules/preferences.md` §Language |
+| briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing |
+| every referent named in full | `rules/preferences.md` §Externalization → Human-facing |
+| settings whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |

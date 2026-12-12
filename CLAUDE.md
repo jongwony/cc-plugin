@@ -24,7 +24,9 @@ progressive disclosure — in the file that holds it or in code here that emits 
 — is a revision of a durable instruction layer, which is the moment
 `premise/instruction-authoring.md` governs — the premise layer the
 epistemic-protocols `route` plugin delivers, not a path in this repository; read
-it before drafting the change.
+it before drafting the change. A change to a `rules/preferences.md` section that
+`scripts/install-rules.md` §Claude Duet maps also takes the check that section
+names.
 
 ## Conventions
 

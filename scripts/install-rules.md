@@ -37,9 +37,9 @@ Editing one of these rules: change it in cc-plugin through a branch and PR, not 
 
 ## Claude Duet
 
-Duet's Claude opens no file path and runs no hook: it reads only the text pasted into its memory. `duet-rules/duet.md` is that text, the whole file as it stands. It is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
+Duet's Claude opens no file path and runs no hook: it reads only the text pasted into its memory. `duet-rules/duet.md` is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
 
-Each line of it is a compiled copy of an obligation whose authoritative home is below. A change to a line here, or to its home, is carried to the other end — in the same PR where both sit in this repository — and the changed `duet.md` is pasted into Duet's memory again.
+Each line of it is choi's compiled wording of an obligation whose authoritative home is below. When a home changes, check whether its line still says what the home requires; a line that no longer does goes to choi, who rewords it, and the changed `duet.md` is pasted into Duet's memory again. choi's rewording of a line changes no home.
 
 | `duet.md` line | Authoritative home |
 |---|---|

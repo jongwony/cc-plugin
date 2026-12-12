@@ -65,9 +65,6 @@ PROVENANCE = ('promptSource', 'entrypoint', 'isMeta', 'turnOrigin', 'isCompactSu
               'isVisibleInTranscriptOnly')
 
 
-MALFORMED = (ValueError, TypeError, AttributeError)
-
-
 def parse_time(value):
     """An aware datetime, or None for a value that is not ISO 8601 with an offset."""
     if not isinstance(value, str):
@@ -157,7 +154,7 @@ def records(paths, bad=None):
             for line in fh:
                 try:
                     d = json.loads(line)
-                except (ValueError, RecursionError):
+                except Exception:
                     d = None
                 if not isinstance(d, dict):
                     if bad is not None and line.strip() and line.endswith('\n'):
@@ -255,7 +252,7 @@ def subagent_uuids(sid, paths):
                 for d in records([f], bad):
                     if d.get('uuid'):
                         uuids.add(d['uuid'])
-            except (OSError,) + MALFORMED:
+            except Exception:
                 bad[0] += 1
     return uuids, bad[0]
 
@@ -317,7 +314,7 @@ def subagents(s, paths, start, end, at, bounds, copied):
                 if os.stat(entry).st_mtime < start:
                     continue
                 subagent(s, entry, start, end, at, bounds, seen)
-            except (OSError,) + MALFORMED:
+            except Exception:
                 s['_unreadable'] += 1
 
 
@@ -351,7 +348,7 @@ def subagent(s, path, start, end, at, bounds, seen):
                 s['errors'].append({'kind': error, 'at': at(t), 'agent': agent})
             if activity(d):
                 bounds.append(t)
-        except MALFORMED:
+        except Exception:
             s['_unreadable'] += 1
     s['_unreadable'] += bad[0]
 
@@ -458,7 +455,7 @@ def digest(paths, sid, sources, copied, start, end):
                 s['scheduled_fires'].append(at(t))
             if in_range and activity(d):
                 bounds.append(t)
-        except MALFORMED:
+        except Exception:
             s['_unreadable'] += 1
     s['_unreadable'] += bad[0]
     subagents(s, paths, start, end, at, bounds, copied)
@@ -533,7 +530,7 @@ def main(argv):
                 if indexed[sid] and partial:
                     indexed[sid] = indexed[sid][:2] + (True,) + indexed[sid][3:]
                 scanned += sum(size for _, _, size in readable)
-            except (OSError,) + MALFORMED:
+            except Exception:
                 unreadable += 1
                 indexed[sid] = None
             unreadable += bad[0]
@@ -580,7 +577,7 @@ def main(argv):
                 missing.append(src)
         try:
             s = digest(paths[sid], sid, sources, copied, start, end)
-        except (OSError,) + MALFORMED:
+        except Exception:
             unreadable += 1
             continue
         unreadable += s.pop('_unreadable')

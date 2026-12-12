@@ -1,6 +1,4 @@
-# Recent work
-
-The section "지난 작업" (in `<language>`): the projects the user's work touched in the range, what changed on each, and how the sessions behind it connect.
+# Recent work — "지난 작업" (in `<language>`)
 
 ## Range
 

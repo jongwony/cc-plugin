@@ -20,10 +20,10 @@ carries records with their provenance and judges nothing. Each session:
   first_prompt     the provenance of its first prompt where that prompt came before the range
                    end, in range or not, without text
   user_turns       turns in range with their provenance, leaving out a turn whose origin or
-                   turnOrigin is peer, task-notification or system, a compact summary, and a
-                   session's first prompt where it has a launch or subprocess source (that
-                   prompt's provenance stays in first_prompt, marked launch_prompt); each text
-                   is carried whole.
+                   turnOrigin is peer, task-notification or system, a compact summary, a turn
+                   marked isMeta other than a scheduled first prompt, and a session's first
+                   prompt where it has a launch or subprocess source (that prompt's provenance
+                   stays in first_prompt, marked launch_prompt); each text is carried whole.
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    and queued (sent mid-turn, with commandMode and humanTurn where recorded).
@@ -157,7 +157,7 @@ def records(paths, bad=None):
             for line in fh:
                 try:
                     d = json.loads(line)
-                except ValueError:
+                except (ValueError, RecursionError):
                     d = None
                 if not isinstance(d, dict):
                     if bad is not None and line.strip() and line.endswith('\n'):

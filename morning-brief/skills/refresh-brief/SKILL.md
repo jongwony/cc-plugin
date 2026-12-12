@@ -45,8 +45,8 @@ axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
     `requested` — the user asked for this refresh in their own turn; `pageable` — the host has an
-    artifact tool and the page at `<dir>/artifact-url` declares the page contract and carries a
-    record dated today whose mode, and in `rest` mode its personal area, match today's file's
+    artifact tool and the page at `<dir>/artifact-url`, shared with no one beyond its owner, declares
+    the page contract and carries a record dated today whose mode, and in `rest` mode its personal area, match today's file's
     marker, a record or file without them counting as `working`, and whose record and file still
     hold the morning brief with the as-of time this refresh read at its start; it is read again on
     each page a refusal hands back. -/

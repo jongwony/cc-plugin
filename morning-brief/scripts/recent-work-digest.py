@@ -524,11 +524,14 @@ def main(argv):
                     readable.append((st.st_mtime, path, st.st_size))
                 except OSError:
                     unreadable += 1
+            partial = len(readable) < len(paths[sid])
             readable.sort()
             paths[sid] = [path for _, path, _ in readable]
             bad = [0]
             try:
                 indexed[sid] = index(sid, paths[sid], bad) if paths[sid] else None
+                if indexed[sid] and partial:
+                    indexed[sid] = indexed[sid][:2] + (True,) + indexed[sid][3:]
                 scanned += sum(size for _, _, size in readable)
             except (OSError,) + MALFORMED:
                 unreadable += 1

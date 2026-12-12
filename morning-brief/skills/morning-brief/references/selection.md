@@ -111,5 +111,5 @@ Those items are candidates again: nothing carries over without today's check. A 
 
 - The saved file keeps the user's words verbatim and visibly apart from the run's own: every checkbox is written unticked, and a carried note is quoted and attributed beside its item.
 - A tick or a note is the user's report. Where the record speaks, the record decides. A record is silent on an act only where the act would leave no trace in it: where the thing delivered would appear in a record read to its latest activity and does not, the record has spoken. Where it is silent, the report stands for the user's own part, and what it says of another person's act stays attributed to the user until that person's record shows it.
-- Where an item's standing differs from its area's previous brief, the fact that moved it is stated where the item now stands, or in the closing where it has no place. A tick the record confirms needs neither.
+- Where an item's standing differs from its area's previous brief, the fact that moved it is stated where the item now stands, or in the closing where it has no place; a completion the recent-work section shows, verified at its owner, has its place there. A tick the record confirms needs neither.
 - A to-do still open is listed as it stands now, with since when it has been open, not in the previous wording.

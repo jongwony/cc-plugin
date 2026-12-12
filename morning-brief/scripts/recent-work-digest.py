@@ -23,9 +23,11 @@ carries records with their provenance and judges nothing. Each session:
                    turnOrigin is peer, task-notification or system, a compact summary, a turn
                    marked isMeta other than a scheduled first prompt, and a session's first
                    prompt where it has a launch or subprocess source (that prompt's provenance
-                   stays in first_prompt, marked launch_prompt); each text is carried whole. An
-                   AskUserQuestion result is carried as its answers and notes, marked
-                   answer_to; no other tool result is read.
+                   stays in first_prompt, marked launch_prompt); each text is carried whole.
+                   A result answering one of the session's AskUserQuestion calls is a turn
+                   marked answer_to, with no text: its answers, each with its question, whether
+                   it is an offered option label, and the user's notes apart; no other tool
+                   result is read.
                    Provenance is what the record carries: origin and, where set, promptSource,
                    entrypoint, isMeta, turnOrigin, isCompactSummary, isVisibleInTranscriptOnly;
                    and queued (sent mid-turn, with commandMode and humanTurn where recorded).
@@ -259,22 +261,38 @@ def subagent_uuids(sid, paths):
     return uuids, bad[0]
 
 
-def answer_text(d):
-    """The answers, and any annotation notes, of an AskUserQuestion result record, else None; no
-    other tool result is read."""
-    r = d.get('toolUseResult')
-    if not isinstance(r, dict) or not isinstance(r.get('answers'), dict):
+def answers_of(d, asked):
+    """The answered questions of a result record answering an AskUserQuestion call the session
+    issued (its id in asked, with the call's questions), else None; no other tool result is read.
+    Each: the question, the answer as recorded, option where every answer part is one of the
+    question's offered labels, and the user's notes on it apart."""
+    r, content = d.get('toolUseResult'), d.get('message', {}).get('content')
+    if not isinstance(r, dict) or not isinstance(r.get('answers'), dict) or not isinstance(content, list):
         return None
-    parts = []
-    for v in r['answers'].values():
-        for x in (v if isinstance(v, list) else [v]):
-            if isinstance(x, str) and x.strip():
-                parts.append(x.strip())
-    notes = r.get('annotations')
-    for v in (notes.values() if isinstance(notes, dict) else []):
-        if isinstance(v, dict) and isinstance(v.get('notes'), str) and v['notes'].strip():
-            parts.append(v['notes'].strip())
-    return ' / '.join(parts) or None
+    ids = [c.get('tool_use_id') for c in content if isinstance(c, dict) and c.get('type') == 'tool_result']
+    call = next((i for i in ids if i in asked), None)
+    if call is None:
+        return None
+    questions = r.get('questions') if isinstance(r.get('questions'), list) else asked[call]
+    offered = {}
+    for q in questions if isinstance(questions, list) else []:
+        if isinstance(q, dict) and isinstance(q.get('question'), str):
+            offered[q['question']] = {o.get('label') for o in q.get('options') or []
+                                      if isinstance(o, dict) and isinstance(o.get('label'), str)}
+    notes = r.get('annotations') if isinstance(r.get('annotations'), dict) else {}
+    out = []
+    for question, answer in r['answers'].items():
+        labels = offered.get(question, set())
+        parts = answer if isinstance(answer, list) else [answer]
+        if len(parts) == 1 and isinstance(answer, str) and answer not in labels:
+            parts = answer.split(', ')
+        entry = {'question': question, 'answer': answer,
+                 'option': bool(labels) and all(isinstance(x, str) and x in labels for x in parts)}
+        note = notes.get(question)
+        if isinstance(note, dict) and isinstance(note.get('notes'), str) and note['notes'].strip():
+            entry['notes'] = note['notes']
+        out.append(entry)
+    return out or None
 
 
 def from_user(d, origin):
@@ -389,7 +407,7 @@ def digest(paths, sid, sources, copied, start, end):
         return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).astimezone().isoformat(
             timespec='seconds')
 
-    first_prompt_seen, bounds, bad, recs = False, [], [0], []
+    first_prompt_seen, bounds, bad, recs, asked = False, [], [0], [], {}
     for path in paths:
         recs.extend((d, path) for d in records([path], bad))
     seen = set()
@@ -422,17 +440,24 @@ def digest(paths, sid, sources, copied, start, end):
             if in_range and isinstance(branch, str) and branch and branch not in s['branches']:
                 s['branches'].append(branch)
             error = api_error(d) if in_range else None
+            if kind == 'assistant':
+                for c in d.get('message', {}).get('content', []) or []:
+                    if (isinstance(c, dict) and c.get('type') == 'tool_use'
+                            and c.get('name') == 'AskUserQuestion'):
+                        args = c.get('input')
+                        asked[c.get('id')] = args.get('questions') if isinstance(args, dict) else None
             if kind == 'pr-link':
                 if in_range and d.get('prRepository') and d.get('prNumber'):
                     s['prs'].add(('{}#{}'.format(d['prRepository'], d['prNumber']), None))
             elif kind == 'user':
                 text = text_of(d.get('message', {}).get('content'))
                 origin = kind_of(d.get('origin'))
-                answer = answer_text(d) if text is None else None
-                if answer:
+                answers = answers_of(d, asked) if text is None else None
+                if answers:
                     if in_range and not d.get('isMeta') and from_user(d, origin):
-                        turn = candidate(d, answer, origin, at(t))
-                        turn['answer_to'] = 'AskUserQuestion'
+                        turn = candidate(d, '', origin, at(t))
+                        del turn['text']
+                        turn.update(answer_to='AskUserQuestion', answers=answers)
                         s['user_turns'].append(turn)
                 elif text is None or not text.strip():
                     pass

@@ -31,7 +31,7 @@ The section "지난 작업" (in `<language>`): the projects the user's work touc
 
 ## Page
 
-- One section across the areas, its rows grouped under area words in the day's area sequence.
+- One section across the areas; where the brief has area parts, its rows are grouped under area words in the day's area sequence.
 - The opened row's figure is the project's session tree: an edge means "spawned", drawn from the spawned session's `parent`, else unknown; a node shows its first and last observed events, never a duration; a result attaches to a node only where a record connects them ("작업한 PR #N · 병합 HH:MM"); a Stint whose work was another project's is a dim stub under its parent, counted under its own project. Nodes wrap, with a gloss in `<language>` in the body face, times in monospace, and the session name dimmed.
 - A result, a stop ("멈춤") and a session report each carry their own glyph and word.
 

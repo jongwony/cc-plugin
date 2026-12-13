@@ -1,7 +1,7 @@
 ---
 name: unpack
 description: "Unpack the labels in a session's state so the reader follows it without looking anything up: a one-line recap of what was done and what comes next with every label replaced by what it stands for, or one named label laid out. Use when the user returns to a session or reads a report and cannot follow a label, a bare number or a coined term in it, asks to unfold (펼치다) one, or wants a label-free recap."
-argument-hint: "[session-id | label…]"
+argument-hint: "[session-id] [label…]"
 ---
 
 # Unpack
@@ -13,7 +13,7 @@ A label is a token in the session's text whose meaning lives off the reader's sc
 - `/unpack` → a recap of the current session.
 - `/unpack <session-id>` → a recap of another session, read only; read `references/another-session.md` first.
 - `/unpack <label…>` → the named labels in the current session: one, several, or a range ("U1-U4", "3, 4").
-- An argument is a session id when it is a full session UUID or exactly eight hexadecimal characters (the form of the job id `claude attach` takes); `references/another-session.md` carries how it is matched and what a miss returns. Any other argument is a label.
+- An argument is a session id when it is a full session UUID or exactly eight hexadecimal characters (the form of the job id `claude attach` takes); `references/another-session.md` carries how it is matched and what a miss returns. Any other argument is a label; labels given after a session id are resolved in that session.
 
 ## Recap
 

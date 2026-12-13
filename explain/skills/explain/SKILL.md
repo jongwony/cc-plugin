@@ -9,7 +9,7 @@ Fix the reader model first: the four coordinates below are its contents. Every d
 
 ## A reference in the conversation
 
-Where the reader asks about wording in the conversation or a report — a marker for an option or an item, a bare number or letter pointing back, a pronoun or demonstrative, a coined term or notation, jargon, an identifier standing in for its subject — the target is what it stands for where it appeared. Resolve it first, as `references/in-context.md` says; Method then applies only to what the reader still lacks once it is resolved.
+Where the reader asks about wording from the conversation or a report — a marker for an option or an item, a bare number or letter pointing back, a pronoun or demonstrative, a coined term or notation, jargon, an identifier standing in for its subject — the target is what it stood for where it appeared. An expression given bare, with no question about its subject, is looked up in the conversation first, compacted turns included; an explicit question about the subject itself makes that subject the target. Read `references/in-context.md` before answering; Method applies only to what the reader still lacks once the reference is resolved.
 
 ## Four coordinates
 
@@ -37,7 +37,7 @@ Read them off the session before writing. Where the session does not settle one,
 ## Bounds
 
 - What this produces is material the reader does not yet hold — usually their first encounter with the target. Where they already hold an account of it and what they want is a verdict on that account — usually a second or later encounter — say in a clause that the reading here is theirs to check, and leave the checking to them and whatever they reach for next.
-- One turn, and it closes. The explanation is the whole delivery, and the reader's next move is theirs to start. The exceptions are the two already licensed above — where two readings of the four coordinates would produce different explanations, and where a reference in the conversation has several referents that would give different answers (`references/in-context.md`) — and that question is asked before writing.
+- One turn, and it closes. The explanation is the whole delivery, and the reader's next move is theirs to start. The exceptions are where two readings of the four coordinates would produce different explanations, and where a reference in the conversation has several referents that would give different answers; that question is asked before writing.
 - Propose or make edits only when asked; explaining is not changing.
 - Separate what is read from the material from what is inference, and say where a claim rests on something not in front of you.
 - For code: name the entry point, trace the path, say what each layer is responsible for, and cite as `file_path:line`.

@@ -17,7 +17,7 @@ A label is a token in the session's text whose meaning lives off the reader's sc
 
 ## Recap
 
-- The first line names what was done, who acts next and on what — or, where the record holds no next step, that nothing is owed — and, where a decision is pending, who decides it. It reads alone: no label remains in it beyond what §What stays keeps.
+- The first line names what was done, who acts next and on what — or, where the record shows none, that it shows none — and, where a decision is pending, who decides it. It reads alone: no label remains in it beyond what §What stays keeps.
 - Where "next" holds more than that line carries, a list follows, one line per item:
   - a pending decision: what it decides, the state or consequence that separates its alternatives, the alternatives, and any recommendation already made. It takes a second line only where one line would lose what separates the alternatives.
   - an owed act, an unanswered question, or a finding: what it is, in full nouns.

@@ -1,6 +1,6 @@
 # Unpack — another session's record
 
-Read this when `/unpack` is invoked with a session id. SKILL.md runs on the session that id names — the target — in place of the session running it, with these differences. The records below are Claude Code's; on another host, report that another session cannot be read there.
+Read this when `/unpack` is invoked with a session id. SKILL.md runs on the session that id names — the target — in place of the session running it, with these differences. The records below are Claude Code's; on another host, a full UUID is reported as a session that cannot be read there, and eight hexadecimal characters are a label in the current session.
 
 - **Resolving the argument to one session id.** `<config>` is `$CLAUDE_CONFIG_DIR` or `~/.claude`.
   - A full UUID is that id.

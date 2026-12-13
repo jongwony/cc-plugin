@@ -9,7 +9,7 @@ choi's portable Claude Code rules: the ones that hold on any machine and carry n
 | Claude Code on choi's machine | `<config>/rules/<file>.md` is a symlink into choi's working clone (`~/github/jongwony/cc-plugin/rules/`). The Mac follows that clone's checked-out branch (`main`) and changes when `git pull` runs there |
 | Claude Code cloud session | the cloud environment's setup script, `scripts/cloud-setup.sh`, runs `scripts/install-rules.sh`, which writes the files in `rules/` and `cloud-rules/` into `<config>/rules/` |
 | claude.ai chat | pasted by hand into the profile instructions (code-workflow rules left out) |
-| Claude Duet, every channel | `duet-rules/duet.md`, pasted whole by hand into Duet's memory (below) |
+| Claude Duet | `duet-rules/duet.md`, pasted whole by hand into Duet's memory (below) |
 
 Cloud environment setup script:
 
@@ -37,7 +37,7 @@ Editing one of these rules: change it in cc-plugin through a branch and PR, not 
 
 ## Claude Duet
 
-Duet's coordinator runs plugin hooks and reads files in its cloud container, but its synced plugin folder carries no premise documents, so the premise index reaches it empty (observed 2026-12-13; Duet's channels not observed). The coordinator therefore receives the obligations `duet.md` compiles through the text in its memory. `duet-rules/duet.md` is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
+Duet's Claude reads the text pasted into its memory; whether Duet's channels read it as its main coordinator does is not observed. On 2026-12-13, before premise became its own plugin, the coordinator was observed running plugin hooks and reading files in its cloud container, with an empty premise index. choi reports that Duet's account sync now holds premise 0.2.0 and route 0.29.0, with a 13-line premise index; delivery of that index to the coordinator and to the channels is not yet observed (ROO-553). Lines 1–3 of `duet.md` restate premise documents and stay only until that delivery is observed, then are dropped (ROO-554); until then a premise revision in epistemic-protocols sends no signal here. Neither the Mac link loop nor the cloud installer installs `duet-rules/duet.md`: it is not listed in `scripts/install-rules.manifest`.
 
 Each line of it is choi's compiled wording of an obligation whose authoritative home is below. When a line or its home changes, check whether the line still says what the home requires; a line that no longer does goes to choi to reword, and a rewording changes no home. Whenever `duet.md` changes, choi pastes it into Duet's memory again.
 

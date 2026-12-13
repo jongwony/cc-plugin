@@ -41,6 +41,17 @@ Where the user's instructions make the brief the way into an area's promise proj
 
 An item with a condition unreached — session records the host does not offer — is not placed; the closing names it with the missing condition.
 
+## Waits
+
+What waits on what among the open work the brief places, so the reader sees how much each of their acts frees. The section restates; it places no item, and no row makes a to-do.
+
+- **An act** is an open act that is the user's — an item the brief places, in any section, or an act issue of a promise whose line it places (§Promise items) — on which at least one open step waits.
+- **A step** is open work that is not the user's act: an issue, a deploy, a verification, a merge, or a stopped autonomous run's unfinished work, which counts as one step and appears as `SKILL.md` §Boundaries lets a session appear; work beyond that run counts only where a record other than its transcript states it.
+- **A wait** counts only where a record this run read for its items states it: a tracker edge that makes one issue wait on another, a step's own record marking it blocked by or queued behind the act or step, or a stopped run whose record shows it stopped on the user's act. A step waits on an act through any chain of counted waits. A relation only this run reads is not counted; where it would change the user's next act, it is written beside its row as an estimate (§Statement and estimate). In `rest` mode, a wait or step outside §Rest day's scope is not counted.
+- **A row** is one act, with the steps waiting on it split in two: those no other open act of the user's holds, which move once this act lands, and those that also wait on another of the user's acts, each named with the acts it also waits on. It carries the chain in wait order, the act's area where the brief has area parts, and the act's source link. A step that moves counts under one row only.
+- **Rows** are ordered by the number of steps that move, then by the number held with others, then in the brief's own order. That order states counts; the user's first act stays the opening's judgment (§Shape), and no row is worded as an instruction.
+- **Ready now** follows the rows: each open step that waits on no open act or step, that a later request to this assistant could take, and that no live session holds (§Promise items' session-hold test), named by its item, with the steps it leads to.
+
 ## Rest day
 
 In `rest` mode (`SKILL.md` §Settings) the brief is the personal area's whole brief. No item of another area is placed anywhere.
@@ -62,6 +73,7 @@ In this order:
   - A choice the day or a later fixed point forces on today's time, and an estimate or open question that would change the first act. Time the user is away counts as such a point: on the last working day before it, and today where half-day leave begins later today, the line says so beside the work it cuts off.
   - The user's own work that most bears on what they are responsible for, where it needs effort today and no record presses it: one line naming its next step, marked as an estimate (§Statement and estimate), with the free time today's calendar leaves for it, leave hours excluded, or that none is left. Where a line above already names that work, this line is left out.
   - Where there is none, one line says so.
+- **Waits** — what waits on what, across every area, as §Waits states.
 - **One part per area**, by default in `<areas>` order (**Order** below), under a heading naming the area. Each part holds the four sections below, filled only with its area's items. With one area, the four sections stand without a part heading (`SKILL.md` §Settings).
 - **To-dos** — every to-do, as a checklist, in order of impact on what the user is responsible for in that area. A chain's steps keep their order. Urgent wording raises nothing: what makes an item today's is given as the fact.
 - **Push forward** — each framed as the next step toward what the record shows it serves.
@@ -75,9 +87,9 @@ In this order:
 - **Ahead** — the next day's shape; on the week's first working-day brief (`gathering.md`), the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
 - **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; the closable projects an area's instructions withheld (§Promise items); questions for the user; where `<weather location>` is set, its source (Open-Meteo, with its CC-BY 4.0 attribution) or its failure; and what left the previous brief with no place here, or that none was found, grouped by baseline where the areas' baselines differ (§Continuity). A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 
-Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
+Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening, Waits and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 
-- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — those within each part, Recent work, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Masthead).
+- **Order** — the order above is the default skeleton. The run may order the area parts, and the sections after the opening — Waits, those within each part, Recent work, Today and Ahead — by the day's importance; the opening stays first and area parts never interleave. On the page, Today normally sits on the first screen (`visual.md` §Masthead).
 
 ## Writing
 
@@ -107,7 +119,7 @@ Each brief's file opens with the mode and personal-area marker `SKILL.md` step 7
 - For any other area: the latest brief before this run, today's file included, not in `rest` mode.
 - An area with no such brief has no prior comparison, and the brief says so where it would compare.
 
-Those items are candidates again: nothing carries over without today's check. A superseded checkpoint gives candidates only, and a brief's recent-work section (`recent-work.md`) gives none.
+Those items are candidates again: nothing carries over without today's check. A superseded checkpoint gives candidates only, and a brief's Waits section (§Waits) and recent-work section (`recent-work.md`) give none.
 
 - The saved file keeps the user's words verbatim and visibly apart from the run's own: every checkbox is written unticked, and a carried note is quoted and attributed beside its item.
 - A tick or a note is the user's report. Where the record speaks, the record decides. A record is silent on an act only where the act would leave no trace in it: where the thing delivered would appear in a record read to its latest activity and does not, the record has spoken. Where it is silent, the report stands for the user's own part, and what it says of another person's act stays attributed to the user until that person's record shows it.

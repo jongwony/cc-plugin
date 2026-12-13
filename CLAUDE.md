@@ -23,8 +23,10 @@ Changing anything `rules/instruction-surfaces.md` types as memory, skill or
 progressive disclosure — in the file that holds it or in code here that emits it
 — is a revision of a durable instruction layer, which is the moment
 `premise/instruction-authoring.md` governs — the premise layer the
-epistemic-protocols `route` plugin delivers, not a path in this repository; read
-it before drafting the change.
+epistemic-protocols `premise` plugin delivers, not a path in this repository; read
+it before drafting the change. A change to `duet-rules/duet.md`, or to a
+`rules/preferences.md` section that `scripts/install-rules.md` §Claude Duet
+maps, also follows `scripts/install-rules.md` §Claude Duet.
 
 ## Conventions
 

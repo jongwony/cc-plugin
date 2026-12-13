@@ -26,7 +26,7 @@ A label is a token in the session's text whose meaning lives off the reader's sc
 
 ## A named label
 
-- Resolve it inside the question or enumeration where it appears.
+- Resolve it where the record gives it its meaning: the question or enumeration a marker belongs to, or the passage that introduced or defined a term.
 - Lay it out in two or three lines: what it points to, its current state, and — for a pending decision — the alternatives still open and any recommendation already made.
 
 ## What stays

@@ -53,5 +53,5 @@ Each line of it is choi's compiled wording of an obligation whose authoritative 
 
 Settled departures, choi's decisions, which the check does not send back to choi:
 
-- Line 2 leaves out gate-design's exemption for verification-purpose questions.
-- Line 3 leaves out the Risk gate's condition.
+- "options only when each leads to a different outcome · analysis before the question" leaves out gate-design's exemption for verification-purpose questions.
+- "only the interpretation ambiguous → state the reading, proceed" leaves out the Risk gate's condition.

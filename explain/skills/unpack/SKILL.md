@@ -32,7 +32,7 @@ A label is a token in the session's text whose meaning lives off the reader's sc
 ## What stays
 
 - A stable external identifier (a pull request number, an issue key) stays, with its title or subject beside it — what that pull request or issue does, not only its kind.
-- A term stays as written where the user's own use of it in the session shows they hold its meaning. A term the user quoted in order to ask about it, and a marker coined in the session, are always unpacked.
+- A term stays as written where the user's own use of it in the session shows they hold its meaning; the user is the person running this skill, and a user turn an agent wrote — a brief, a relayed message — shows no one holds it. A term the user quoted in order to ask about it, and a marker coined in the session, are always unpacked.
 
 ## Reading the record
 

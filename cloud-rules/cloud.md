@@ -4,7 +4,7 @@ Installed into cloud sessions only.
 
 ## Personal Linear workspace
 
-Applies to repositories whose GitHub owner is `jongwony`, where the `linear-personal` MCP is connected. Linear work here follows `promise-unit.md` — the chart, its lookup, a chart left where it lives until the one-time migration (ROO-422), Git automation, closing and reopening; this section adds what the personal workspace sets on top of it.
+Applies to repositories whose GitHub owner is `jongwony`, where the `linear-personal` MCP is connected. Linear work here follows `promise-unit.md` — the chart, its lookup, Git automation, closing and reopening; this section adds what the personal workspace sets on top of it.
 
 - **A unit's intent lives on its chart** (`promise-unit.md`), in the shape of `epistemic-protocols/docs/intent-record.md`; nothing in a repository tree carries it. When the accumulated context and the utterance show an intent to write to a repository — an edit, a branch, a worktree, a spawn — and no chart is open for that unit, the rule's chart read fires at that moment; say in one line that the chart read fired, and where a write went out with no chart open, say which floor applied.
   - **Floor (do NOT fire)**: a self-contained change the user directed this turn that no other work's direction depends on; a machine-local or scratch file; any write once this unit's chart is already open.

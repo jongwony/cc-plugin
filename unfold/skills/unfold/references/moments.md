@@ -43,8 +43,7 @@ is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one the project description
 names as carrying it (a `Chart:` line, or a sentence that says so), an issue of the project, or the unit's
 project-less issue, whose chart is this unit's. Where more than one issue
-could carry this unit's chart, the session asks. That issue is the owner until the
-chart is moved to the project description, and its decision comments and
+could carry this unit's chart, the session asks. That issue is the owner, and its decision comments and
 chart-description writes go to it; its
 chart read is its description — a decision it records counts as a decision
 line — and its own decision lines (`list_comments` with `issueId`,

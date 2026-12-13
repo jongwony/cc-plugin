@@ -1,6 +1,6 @@
 ---
 name: explain
-description: "Explain a concept, topic, codebase, paper, or system — or a word, label or reference in the conversation — to the reader in front of you"
+description: "Explain a concept, topic, codebase, paper, or system — or a word, label or reference in the conversation or a report — to the reader in front of you"
 ---
 
 # Explain

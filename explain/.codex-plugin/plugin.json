@@ -1,6 +1,6 @@
 {
   "name": "explain",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Explain a concept, codebase, paper, or system to one specific reader, sequenced on what that reader already holds; or a pull request, around a drawn diff of the structure it reshapes; or a session's state with every label replaced by what it stands for — a one-line recap, or named labels laid out",
   "author": {
     "name": "Jongwon Choi",

@@ -92,7 +92,7 @@
     {
       "name": "explain",
       "source": "./explain",
-      "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive; a pull request around a drawn diff of the structure it reshapes; and a session's state with every label unpacked — a one-line recap, or one named label laid out"
+      "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive; a pull request around a drawn diff of the structure it reshapes; and a session's state with every label unpacked — a one-line recap, or named labels laid out"
     },
     {
       "name": "higgsfield",

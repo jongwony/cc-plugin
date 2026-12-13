@@ -185,7 +185,7 @@ below go out where that condition holds. Then the 종료 line:
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
 > asks of the closing note>.
-> PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`)>. 남는 것:
+> PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`) and of the issue carrying this unit's chart (§Shared), whatever its status>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 

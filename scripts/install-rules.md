@@ -46,4 +46,4 @@ Each line of it is compiled from an obligation whose authoritative home is below
 | Korean from the meaning | `rules/preferences.md` §Language |
 | briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing — documents |
 | every referent named in full | `rules/preferences.md` §Externalization → Human-facing — documents |
-| settings whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |
+| anything set up whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |

@@ -37,15 +37,15 @@ Editing one of these rules: change it in cc-plugin through a branch and PR, not 
 
 ## Claude Duet
 
-Duet's coordinator runs plugin hooks and reads files in its cloud container, but its synced plugin folder carries no premise documents, so the premise index reaches it empty (observed 2026-12-13; Duet's channels not observed). The obligations `duet.md` compiles therefore reach Duet only through the text in its memory. `duet-rules/duet.md` is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
+Duet's coordinator runs plugin hooks and reads files in its cloud container, but its synced plugin folder carries no premise documents, so the premise index reaches it empty (observed 2026-12-13; Duet's channels not observed). The coordinator therefore receives the obligations `duet.md` compiles through the text in its memory. `duet-rules/duet.md` is not listed in `scripts/install-rules.manifest`, so no Claude Code session, on the Mac or in the cloud, loads it beside the rules it is compiled from.
 
 Each line of it is choi's compiled wording of an obligation whose authoritative home is below. When a line or its home changes, check whether the line still says what the home requires; a line that no longer does goes to choi to reword, and a rewording changes no home. Whenever `duet.md` changes, choi pastes it into Duet's memory again.
 
 | `duet.md` line | Authoritative home |
 |---|---|
 | "not verified" for a state not directly observed | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
-| options only when each leads to a different outcome · analysis before the question | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
-| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate. The line leaves out the gate's condition by choi's decision: Duet's tool permission asks choi's consent just before a mail goes out, so the harness carries it |
+| options only when each leads to a different outcome · analysis before the question | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary. The line leaves out gate-design's exemption for verification-purpose questions by choi's decision, kept for now |
+| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate. The line leaves out the gate's condition by choi's decision, on choi's ground that Duet's tool permission asks choi's consent just before a mail goes out |
 | Korean from the meaning | `rules/preferences.md` §Language |
 | briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing — documents |
 | every referent named in full | `rules/preferences.md` §Externalization → Human-facing — documents |

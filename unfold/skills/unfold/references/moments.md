@@ -64,11 +64,6 @@ reported where no one can answer. Where no issue carries a chart
 either, `decide` and `group` say so and ask rather than writing; filing a
 first chart is how one comes to exist.
 
-The carrier's merged PRs are the pull requests among the `get_issue`
-attachments of the issue carrying this unit's chart that implement it (the
-host's rule says which do) and that their source shows merged, whatever the
-carrier's status.
-
 ## decide — decision log (write, one comment)
 
 Written each time the direction changes. Template (one line, plus optional
@@ -190,7 +185,7 @@ below go out where that condition holds. Then the 종료 line:
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
 > asks of the closing note>.
-> PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each other issue closed Done (`get_issue`), and the carrier's merged PRs (§Shared)>. 남는 것:
+> PR: <the PRs that merged for this unit's work — among its issues' attachments (`get_issue`), merge state read from their source (SKILL.md §Core rule)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
@@ -221,7 +216,7 @@ including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
 same project — a candidate read whole with `get_issue` where that judgment
-needs it —, the carrier's merged PRs (§Shared), and the decision lines of the chart read (§Shared) are what got settled,
+needs it —, the PRs that merged for this unit's work (its issues' attachments, `get_issue`, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`

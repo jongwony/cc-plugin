@@ -26,7 +26,7 @@ progressive disclosure — in the file that holds it or in code here that emits 
 epistemic-protocols `route` plugin delivers, not a path in this repository; read
 it before drafting the change. A change to `duet-rules/duet.md`, or to a
 `rules/preferences.md` section that `scripts/install-rules.md` §Claude Duet
-maps, also takes the check and the re-paste that section names.
+maps, also follows that section.
 
 ## Conventions
 

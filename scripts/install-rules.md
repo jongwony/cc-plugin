@@ -45,8 +45,8 @@ Each line of it is choi's compiled wording of an obligation whose authoritative 
 |---|---|
 | "not verified" for a state not directly observed | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
 | options only when each leads to a different outcome · analysis before the question | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
-| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate |
+| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate. The line leaves out the gate's condition by choi's decision: Duet's tool permission asks choi's consent just before a mail goes out, so the harness carries it |
 | Korean from the meaning | `rules/preferences.md` §Language |
-| briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing |
-| every referent named in full | `rules/preferences.md` §Externalization → Human-facing |
+| briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing — documents |
+| every referent named in full | `rules/preferences.md` §Externalization → Human-facing — documents |
 | settings whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |

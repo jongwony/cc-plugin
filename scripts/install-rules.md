@@ -37,21 +37,13 @@ Editing one of these rules: change it in cc-plugin through a branch and PR, not 
 
 ## Claude Duet
 
-Duet's Claude reads the text pasted into its memory; whether Duet's channels read it as its main coordinator does is not observed. On 2026-12-13, before premise became its own plugin, the coordinator was observed running plugin hooks and reading files in its cloud container, with an empty premise index. choi reports that Duet's account sync now holds premise 0.2.0 and route 0.29.0, with a 13-line premise index; delivery of that index to the coordinator and to the channels is not yet observed (ROO-553). Lines 1–3 of `duet.md` restate premise documents and stay only until that delivery is observed, then are dropped (ROO-554); until then a premise revision in epistemic-protocols sends no signal here. Neither the Mac link loop nor the cloud installer installs `duet-rules/duet.md`: it is not listed in `scripts/install-rules.manifest`.
+Duet's Claude reads the text pasted into its memory; whether Duet's channels read it as its main coordinator does is not observed. The premise layer reaches Duet through the premise plugin in the account sync: a Duet channel session saw the 13-line premise index in its starting instructions, each line pointing into `~/.claude/plugins/synced/` where the documents sit, and a fresh Duet run saw premise 0.2.0, route 0.29.0 and the same index (2026-12-13 05:41Z and 14:03Z, relayed through aiward; ROO-553). `duet.md` therefore carries only what no plugin delivers, the obligations whose home is `rules/preferences.md`. Neither the Mac link loop nor the cloud installer installs `duet-rules/duet.md`: it is not listed in `scripts/install-rules.manifest`.
 
 Each line of it is choi's compiled wording of an obligation whose authoritative home is below. When a line or its home changes, check whether the line still says what the home requires; a line that no longer does goes to choi to reword, and a rewording changes no home. Whenever `duet.md` changes, choi pastes it into Duet's memory again.
 
 | `duet.md` line | Authoritative home |
 |---|---|
-| "not verified" for a state not directly observed | epistemic-protocols `premise/verification-discipline.md` §Observation Before Claim |
-| options only when each leads to a different outcome · analysis before the question | epistemic-protocols `premise/gate-design.md` §Differential Future Requirement, §Content Placement Boundary |
-| only the interpretation ambiguous → state the reading, proceed | epistemic-protocols `premise/approach-verification.md` §Intent over grammatical mood, Risk gate |
 | Korean from the meaning | `rules/preferences.md` §Language |
 | briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing — documents |
 | every referent named in full | `rules/preferences.md` §Externalization → Human-facing — documents |
 | settings whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |
-
-Settled departures, choi's decisions, which the check does not send back to choi:
-
-- "options only when each leads to a different outcome · analysis before the question" leaves out gate-design's exemption for verification-purpose questions.
-- "only the interpretation ambiguous → state the reading, proceed" leaves out the Risk gate's condition.

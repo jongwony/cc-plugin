@@ -39,11 +39,11 @@ Editing one of these rules: change it in cc-plugin through a branch and PR, not 
 
 Duet's Claude reads the text pasted into its memory; whether Duet's channels read it as its main coordinator does is not observed. The premise plugin reaches Duet through the account sync, as reported from Duet through another Claude session and not observed directly here: at 2026-12-13 05:41Z a Duet monitoring run saw premise 0.2.0, route 0.29.0 and the 13-line premise index; at 14:03Z Duet's fleet channel session saw the same index in its starting instructions, each line pointing into `~/.claude/plugins/synced/` where the documents sit. Duet's main coordinator, its other channels, the index lines' own text (whether each carries its lead quote), and whether Duet follows the index are not observed. `duet.md` carries the four obligations compiled from `rules/preferences.md`. Neither the Mac link loop nor the cloud installer installs `duet-rules/duet.md`: it is not listed in `scripts/install-rules.manifest`.
 
-Each line of it is compiled from an obligation whose authoritative home is below. When a line or its home changes, check whether the line still says what the home requires; a line that no longer does goes to choi to reword, and a rewording changes no home. Whenever `duet.md` changes, choi pastes it into Duet's memory again.
+Each line of it is compiled from an obligation whose authoritative home is below. When a line or its home changes, check whether the line still says what the home requires; a line that no longer does goes to choi to reword, and a rewording changes no home. Whenever `duet.md` changes, choi pastes it into Duet's memory again. The first paste of the four-line body waits until a run of Duet's main coordinator shows the premise index (ROO-553); until then Duet's memory keeps the earlier seven-line body.
 
 | `duet.md` line | Authoritative home |
 |---|---|
 | Korean from the meaning | `rules/preferences.md` §Language |
 | briefing sentences follow ASD-STE100 | `rules/preferences.md` §Externalization → Human-facing — documents |
 | every referent named in full | `rules/preferences.md` §Externalization → Human-facing — documents |
-| anything set up whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch) |
+| anything set up whose effect shows only on first use | `rules/preferences.md` §Programming (first-use watch), §Language |

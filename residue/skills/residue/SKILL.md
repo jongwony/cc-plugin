@@ -70,9 +70,10 @@ settled, a finding the request did not ask for — and where each one goes.
    - **Stays in the session** — with the next act named.
    - **Proposed for the chart** — a settled direction through `/unfold decide`,
      the open set through `/unfold group`, once the user agrees to the move. A
-     chart in a completed or canceled status is closed and takes no write: read
-     the status immediately before proposing, say the unit is closed, and leave
-     the destination to the user.
+     unit is closed when its project is in a completed or canceled status —
+     with no project, when the issue carrying its chart is — and its chart then
+     takes no write: read the status immediately before proposing, say the unit
+     is closed, and leave the destination to the user.
    - **Needs the user's decision** — whether it leaves the session is itself
      undecided, or how it is handled is the user's to choose: say the decision is needed and what it turns on.
 5. **Report once**, one line per item: its kind, the item in plain words, the

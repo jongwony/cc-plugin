@@ -11,13 +11,13 @@ A label is a token in the session's text whose meaning lives off the reader's sc
 ## Invocation
 
 - `/unpack` → a recap of the current session.
-- `/unpack <session-id>` → a recap of another session, read only; read `references/another-session.md` first.
+- `/unpack <session-id> [label…]` → a recap of another session, or the named labels in it, read only; read `references/another-session.md` first.
 - `/unpack <label…>` → the named labels in the current session: one, several, or a range ("U1-U4", "3, 4").
-- An argument is a session id when it is a full session UUID or exactly eight hexadecimal characters (the form of the job id `claude attach` takes); `references/another-session.md` carries how it is matched and what a miss returns. Any other argument is a label; labels given after a session id are resolved in that session.
+- The first argument is a session id when it is a full session UUID or exactly eight hexadecimal characters (the form of the job id `claude attach` takes); `references/another-session.md` carries how it is matched and what a miss returns. Every other argument is a label, resolved in the session the first argument names, or in the current session where it names none.
 
 ## Recap
 
-- The first line names what was done, who acts next and on what, and — where a decision is pending — who decides it. It reads alone: no label remains in it.
+- The first line names what was done, who acts next and on what, and — where a decision is pending — who decides it. It reads alone: no label remains in it beyond what §What stays keeps.
 - Where "next" holds more than that line carries, a list follows, one line per item:
   - a pending decision: what it decides, the state or consequence that separates its alternatives, the alternatives, and any recommendation already made. It takes a second line only where one line would lose what separates the alternatives.
   - an owed act, an unanswered question, or a finding: what it is, in full nouns.

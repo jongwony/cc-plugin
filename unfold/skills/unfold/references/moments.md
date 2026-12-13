@@ -43,8 +43,7 @@ is the project where its description holds the chart. Where it does not, the
 chart stays on the issue that carries it — the one the project description
 names as carrying it (a `Chart:` line, or a sentence that says so), an issue of the project, or the unit's
 project-less issue, whose chart is this unit's. Where more than one issue
-could carry this unit's chart, the session asks. That issue is the owner until the
-chart is moved to the project description, and its decision comments and
+could carry this unit's chart, the session asks. That issue is the owner, and its decision comments and
 chart-description writes go to it; its
 chart read is its description — a decision it records counts as a decision
 line — and its own decision lines (`list_comments` with `issueId`,
@@ -186,7 +185,7 @@ below go out where that condition holds. Then the 종료 line:
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
 > asks of the closing note>.
-> PR: <the PRs that merged — merge state read from their source (SKILL.md §Core rule) — among the attachments of each issue closed Done (`get_issue`)>. 남는 것:
+> PR: <the PRs that merged for this unit's work — among its issues' attachments (`get_issue`), merge state read from their source (SKILL.md §Core rule)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
@@ -217,8 +216,7 @@ including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
 same project — a candidate read whole with `get_issue` where that judgment
-needs it —, the PRs attached to this unit's carrier (`get_issue`, its
-`attachments`), whatever its status, that their source shows merged, and the decision lines of the chart read (§Shared) are what got settled,
+needs it —, the PRs that merged for this unit's work (its issues' attachments, `get_issue`, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then `save_status_update` with `type: project`, `project`, `body`

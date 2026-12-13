@@ -9,7 +9,7 @@ Fix the reader model first: the four coordinates below are its contents. Every d
 
 ## A reference in the conversation
 
-Where the reader asks about wording from the conversation or a report — a marker for an option or an item, a bare number or letter pointing back, a pronoun or demonstrative, a coined term or notation, jargon, an identifier standing in for its subject — the target is what it stood for where it appeared. An expression given bare, with no question about its subject, is looked up in the conversation first, compacted turns included; an explicit question about the subject itself makes that subject the target. Read `references/in-context.md` before answering; Method applies only to what the reader still lacks once the reference is resolved.
+Where the reader asks about wording from the conversation or a report — a marker for an option or an item, a bare number or letter pointing back, a pronoun or demonstrative, a coined term or notation, jargon, an identifier standing in for its subject — the target is what it stood for where it appeared. Read `references/in-context.md` before answering; Method applies only to what the reader still lacks once the reference is resolved.
 
 ## Four coordinates
 

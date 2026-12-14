@@ -13,10 +13,14 @@ const BUNDLE = "com.meta.endo";
 const MAX_CHARS = 4000;
 const OCU_CAP_MS = 300000;
 const LOCK_WAIT_S = 60;
+// Budget per character typed and per line break (a key, a pause and a
+// composer read each); driver.mjs checks the same costs before typing.
+const PER_CHAR_MS = 60;
+const PER_BREAK_MS = 1500;
 const USAGE = `usage: muse send [--chat <name>] (--text <text> | --text-file <path|->) [--wait <seconds>]
        muse check [--chat <name>]
 --chat defaults to "To Muse"; "기본 채팅" is the main thread.
-A send's budget, 60 s + the wait + 60 ms per character, must fit ocu's ${OCU_CAP_MS / 1000} s cap.`;
+A send's budget, 60 s + the wait + ${PER_CHAR_MS} ms per character + ${PER_BREAK_MS / 1000} s per line break, must fit ocu's ${OCU_CAP_MS / 1000} s cap.`;
 
 function out(obj) {
   process.stdout.write(JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -24,7 +28,8 @@ function out(obj) {
 }
 const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
-const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * 60);
+const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * PER_CHAR_MS
+  + ((o.text ?? "").split("\n").length - 1) * PER_BREAK_MS);
 
 function parse(argv) {
   const [command, ...rest] = argv;
@@ -65,6 +70,8 @@ function parse(argv) {
   }
   if (budgetMs(o) > OCU_CAP_MS) usage(`the run would need ${Math.ceil(budgetMs(o) / 1000)} s, over ocu's ${OCU_CAP_MS / 1000} s cap; send a shorter text or a smaller --wait`);
   o.budgetMs = budgetMs(o);
+  o.perCharMs = PER_CHAR_MS;
+  o.perBreakMs = PER_BREAK_MS;
   return o;
 }
 
@@ -129,14 +136,15 @@ function readPhase() {
 // The result when no MUSE_RESULT could be read: the driver's phase decides
 // whether Return may have been pressed.
 function fallback(phase, code, tail, failed) {
-  return phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after Return was pressed; do not send again before looking`, stderr: tail }
+  return phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after a line break or Return was pressed; do not send again before looking`, stderr: tail }
     : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} while typing; Return was not pressed and the composer may hold the typed text`, stderr: tail }
     : code === 75 ? { exit: 5, status: "lock_busy", reason: `another session is driving Muse (waited ${LOCK_WAIT_S} s); retry later` }
     : null;
 }
 
 // lockf and its ocu child in their own process group: on the time limit the
-// whole group is killed, so no driver keeps typing once the lock is free.
+// whole group is killed. An action already handed to ocu's shared app agent,
+// which runs outside this group, may still finish after the lock is free.
 function runGroup(cmd, args, env, timeoutMs) {
   return new Promise(resolve => {
     const child = spawn(cmd, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });

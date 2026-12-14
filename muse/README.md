@@ -16,7 +16,7 @@ flowchart TD
   O -->|draft or Muse answering| X5O[exit 5 composer_busy, nothing clicked]
   O -->|yes| U{exactly one sidebar button titled the chat?}
   U -->|no, or query stopped early| X10[exit 10 / exit 9]
-  U -->|yes| C[Muse still behind? sky_click the sidebar button] --> S2{target within 6 s?}
+  U -->|yes| C[Muse still behind? sky_click the sidebar button] --> S2{target heading on a new page within 6 s?}
   S2 -->|no| X4[exit 4 selection_failed]
   S2 -->|yes| E
   S -->|yes| E{composer empty?}
@@ -28,17 +28,18 @@ flowchart TD
   G2 -->|yes| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
   BU -->|yes| T[sky_click composer, type with sky_key, shift+Return between lines]
-  T -->|a line break emptied the composer| X7
+  T -->|after a line break: no draft in the same chat| X7
   T --> D{draft shown, same chat, Muse still behind?}
-  D -->|no| X6[exit 6, Return not pressed]
-  D -->|yes| R[Return] --> V{polling about 15 s: composer no longer holds the draft, same chat?}
+  D -->|no, single line| X6[exit 6, Return not pressed]
+  D -->|no, after a line break| X7
+  D -->|yes| R[Return] --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```
 
-The composer's Accessibility title says which chat is open (`Message in <chat> 파일 첨부 메시지 받아쓰기` for a side chat, `메시지 보내기 파일 첨부 메시지 받아쓰기` for the main thread) and what it holds; the helper compares that whole first line. A second line `보내기` means a draft, `중지` means Muse is answering, and both mean a draft while Muse answers. With a chat open, its own sidebar row is not exposed under its bare name, so the sidebar is read only when switching chats. "Same chat" means the composer heading names the target and the page is the one pinned at selection: a side chat by its thread id (query and fragment ignored), the main thread by the exact URL `https://muse.ai/`.
+The composer's Accessibility title says which chat is open (`Message in <chat> 파일 첨부 메시지 받아쓰기` for a side chat, `메시지 보내기 파일 첨부 메시지 받아쓰기` for the main thread) and what it holds; the helper compares that whole first line. A second line `보내기` means a draft, `중지` means Muse is answering, and both mean a draft while Muse answers. With a chat open, its own sidebar row is not exposed under its bare name, so the sidebar is read only when switching chats. "Same chat" means the composer heading names the target and the page is the one pinned at selection: a side chat by its thread id, the main thread by `https://muse.ai` with path `/`; query and fragment are ignored. A switch counts once the heading names the target and the page has left the thread it was on. The main-thread path has not been run against Muse.
 
-The typed text itself is not exposed, so arrival is confirmed by the composer: after Return, the target chat's composer no longer holds the draft (it is empty, or Muse is answering). Only a submission or a person clears it, and no person types into desktop Muse during a run (see Boundaries). After each line break the composer must still hold the draft; one that emptied it may have posted part of the text, which ends as exit 7. The JSON's `landed` is best-effort: how often the first line (whitespace collapsed, up to 120 characters) shows in the chat before and after, which Muse's rendering of links and markdown can hide; it never decides the result.
+The typed text itself is not exposed, so arrival is confirmed by the composer and one more sign: after Return, the target chat's composer no longer holds the draft, and either Muse is answering (`중지`) or the first line's count in the chat rose. A composer that only emptied stays unconfirmed (exit 7). A line break is treated like Return: from the first one on, delivery is uncertain, and a composer without the draft after a line break ends as exit 7. The JSON's `matches_before` and `matches_after` count how often the first line (whitespace collapsed, up to 120 characters) shows in the chat; Muse's rendering of links and markdown can hide it, so `landed`, the matched chat text, may be null after a real send.
 
 ## Install
 
@@ -53,7 +54,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, refuses a busy composer, types, presses Return and confirms the text appeared. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, refuses a busy composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
@@ -69,7 +70,7 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught; arrival is confirmed by the composer clearing, not by the text.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.
 - A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. A long message that ocu reports as a bounded field does not count as that.
-- Every external wait is bounded: each preflight call (`ocu --version`, `ocu locked-use status`, `lsappinfo`) by its own timeout, the lock 60 s, and the `ocu js` run by its budget; a run stopped at its limit is killed with its whole process group and still prints JSON, decided by how far the driver got. On a locked Mac a `caffeinate -u -t` sized to the lock wait and the run, and ended with it, keeps the display on.
+- Every external wait is bounded: each preflight call (`ocu --version`, `ocu locked-use status`, `lsappinfo`) by its own timeout, the lock 60 s, and the `ocu js` run by its budget (60 s, the wait, and a cost per character and per line break); a run stopped at its limit is killed with its whole process group and still prints JSON, decided by how far the driver got. An action already handed to ocu's shared app agent, which runs outside that group, may still finish after the lock is released. On a locked Mac a `caffeinate -u -t` sized to the lock wait and the run, and ended with it, keeps the display on.
 - The UI labels it reads are Muse's Korean ones; another app language needs the constants at the top of `scripts/driver.mjs` changed.
 
 ## Checks

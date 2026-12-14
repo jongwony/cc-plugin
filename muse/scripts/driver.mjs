@@ -1,6 +1,7 @@
 // Runs inside one `ocu js` session (globals: cua, nodeRepl; top-level await).
 // Reads the request from the JSON file named by MUSE_REQ, records its phase in
-// "<MUSE_REQ>.phase" ("typing", then "returned"), and writes one line
+// "<MUSE_REQ>.phase" ("typing", then "returned" from the first line break or
+// the final Return, whichever comes first), and writes one line
 // "MUSE_RESULT <json>" as its last output. cli.mjs is the only caller.
 const fs = await import("node:fs");
 const { spawnSync } = await import("node:child_process");
@@ -9,7 +10,7 @@ const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
 
 const APP = "com.meta.endo";
 const MAIN_CHAT = "기본 채팅";
-const MAIN_URL = "https://muse.ai/";
+const MAIN_ORIGIN = "https://muse.ai";
 const COMPOSER_LABEL = "파일 첨부";
 // The composer button's whole first title line, as measured: side chat
 // `Message in <chat> 파일 첨부 메시지 받아쓰기`, main thread
@@ -77,15 +78,15 @@ async function composer() {
 
 const isSide = () => req.chat !== MAIN_CHAT;
 
-// Where a page is: a side chat by its thread id (query and fragment ignored),
-// the main thread by its exact URL.
+// Where a page is: a side chat by its thread id, the main thread by origin and
+// path `/`; query and fragment are ignored for both.
 function placeOf(pageUrl) {
   if (!pageUrl) return null;
   let u;
   try { u = new URL(pageUrl); } catch { return null; }
   const m = u.pathname.match(/^\/thread\/([^/]+)/);
   if (m) return `thread:${m[1]}`;
-  return pageUrl === MAIN_URL ? "main" : null;
+  return u.origin === MAIN_ORIGIN && u.pathname === "/" ? "main" : null;
 }
 
 function isTarget(head, pageUrl) {
@@ -123,6 +124,9 @@ async function select(deadline) {
       { composer_state: c.state, composer_title: c.title, url: u });
   }
   const row = await sidebarRow();
+  // The heading can re-render before the URL moves: a switch counts only once
+  // the page has left the thread it was on.
+  const fromPlace = placeOf(u);
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
@@ -140,7 +144,8 @@ async function select(deadline) {
       last = e;
       continue;
     }
-    if (isTarget(c.head, u)) return { selected: "switched", composer: c, url: u };
+    const moved = !fromPlace?.startsWith("thread:") || placeOf(u) !== fromPlace;
+    if (isTarget(c.head, u) && moved) return { selected: "switched", composer: c, url: u };
   }
   throw new Stop(4, "selection_failed", `clicked "${req.chat}" but the composer and page still name another chat`,
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
@@ -189,9 +194,10 @@ async function send() {
   const fragment = fragmentOf(req.text);
   const before = await count(fragment);
   c = await readyToType(pinned);
-  // The typing and the 15 s confirmation must fit what is left of ocu's budget.
+  // The typing, its line-break checks and the 15 s confirmation must fit what
+  // is left of ocu's budget; cli.mjs sets the per-character and per-break costs.
   const left = (req.budgetMs ?? Infinity) - (Date.now() - T0);
-  const need = [...req.text].length * 60 + 20000;
+  const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + 20000;
   if (left < need) {
     throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
@@ -201,20 +207,21 @@ async function send() {
   await sleep(300);
   let typedText = false;
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i]) { await app.typeText(lines[i], { keyMethod: "sky_key" }); typedText = true; }
+    if (lines[i]) {
+      await app.typeText(lines[i], { keyMethod: "sky_key" });
+      if (lines[i].trim()) typedText = true;
+    }
     if (i < lines.length - 1) {
+      // A line break that reached Muse as a plain Return submits what is typed,
+      // so from the first one on, delivery is uncertain.
+      setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
-      // A line break that reached Muse as a plain Return submits what is typed.
+      await sleep(300);
       const cb = await composer();
       const ub = await url();
       const ok = samePlace(cb.head, ub, pinned) && (cb.state === "draft" || (cb.state === "empty" && !typedText));
       if (!ok) {
-        if (typedText && (cb.state === "empty" || cb.state === "running")) {
-          setPhase("returned");
-          throw new Stop(7, "send_unconfirmed", "a line break may have submitted part of the text; do not send again before looking",
-            { composer_state: cb.state, composer_title: cb.title, url: ub, pinned_url: pinned, line: i + 1 });
-        }
-        throw new Stop(6, "draft_not_seen", "after a line break, the composer of the target chat shows no draft; Return was not pressed",
+        throw new Stop(7, "send_unconfirmed", "a line break may have submitted part of the text; do not send again before looking",
           { composer_state: cb.state, composer_title: cb.title, url: ub, pinned_url: pinned, line: i + 1 });
       }
     }
@@ -235,9 +242,9 @@ async function send() {
 
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
-  // Arrival: the target chat's composer no longer holds the draft. Only a
-  // submission or a person clears it, and no person types into desktop Muse
-  // during a run.
+  // Arrival: in the pinned chat, the composer no longer holds the draft and
+  // there is a sign of a new message: Muse is answering, or the first line's
+  // count rose. A composer cleared with neither sign stays unconfirmed.
   const until = Date.now() + CONFIRM_MS;
   while (Date.now() < until) {
     await sleep(500);
@@ -246,14 +253,15 @@ async function send() {
     if (c2.state !== "empty" && c2.state !== "running") continue;
     if (!samePlace(c2.head, u2, pinned)) continue;
     const after = await count(fragment);
-    const rose = before && after && after.n > before.n;
+    const rose = !!(before && after && after.n > before.n);
+    if (c2.state === "empty" && !rose) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before?.n ?? null, matches_after: after?.n ?? null,
       landed: rose ? after.hits.at(-1)?.value ?? null : null,
     };
   }
-  throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared; do not send again before looking",
+  throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared and Muse answering or the text counted; do not send again before looking",
     { fragment, matches_before: before?.n ?? null });
 }
 
@@ -271,7 +279,7 @@ try {
     : { exit: 9, status: "ocu_error", reason: String(e?.message ?? e) };
   if (phase === "returned" && base.exit !== 7) {
     result = { ...base, exit: 7, status: "send_unconfirmed", cause: base.status,
-      reason: `Return was pressed, then: ${base.reason}; do not send again before looking` };
+      reason: `a line break or Return may have submitted text, then: ${base.reason}; do not send again before looking` };
   } else if (phase === "typing" && base.exit !== 6) {
     result = { ...base, exit: 6, status: "typing_failed", cause: base.status,
       reason: `typing had started, then: ${base.reason}; Return was not pressed and the composer may hold the typed text` };

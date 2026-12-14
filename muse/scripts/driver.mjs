@@ -9,6 +9,7 @@ const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
 
 const APP = "com.meta.endo";
 const MAIN_CHAT = "기본 채팅";
+const MAIN_URL = "https://muse.ai/";
 const COMPOSER_LABEL = "파일 첨부";
 // The composer button's whole first title line, as measured: side chat
 // `Message in <chat> 파일 첨부 메시지 받아쓰기`, main thread
@@ -21,7 +22,7 @@ const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
 const COUNT_LIMIT = 100;
-const NEEDLE_MAX = 120;
+const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
 
@@ -43,7 +44,7 @@ function museInFront() {
   if (!asn) return true;
   const info = spawnSync("lsappinfo", ["info", asn], { encoding: "utf8", timeout: 5000 }).stdout ?? "";
   const bundle = (info.match(/bundleID="([^"]*)"/) || [])[1];
-  if (!info.trim()) return true;
+  if (!bundle) return true;
   return bundle === APP;
 }
 
@@ -76,14 +77,26 @@ async function composer() {
 
 const isSide = () => req.chat !== MAIN_CHAT;
 
-function isTarget(head, pageUrl) {
-  if (!isSide()) return head === MAIN_HEAD && !!pageUrl && !/\/thread\//.test(pageUrl);
-  return head === `${SIDE_PREFIX}${req.chat} ${COMPOSER_TAIL}` && /\/thread\//.test(pageUrl ?? "");
+// Where a page is: a side chat by its thread id (query and fragment ignored),
+// the main thread by its exact URL.
+function placeOf(pageUrl) {
+  if (!pageUrl) return null;
+  let u;
+  try { u = new URL(pageUrl); } catch { return null; }
+  const m = u.pathname.match(/^\/thread\/([^/]+)/);
+  if (m) return `thread:${m[1]}`;
+  return pageUrl === MAIN_URL ? "main" : null;
 }
 
-// Same chat as the one selected: the heading names it, and for a side chat the
-// thread URL is the one pinned at selection.
-const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && (!isSide() || pageUrl === pinned);
+function isTarget(head, pageUrl) {
+  const place = placeOf(pageUrl);
+  if (!isSide()) return head === MAIN_HEAD && place === "main";
+  return head === `${SIDE_PREFIX}${req.chat} ${COMPOSER_TAIL}` && !!place?.startsWith("thread:");
+}
+
+// Same chat as the one selected: the heading names it, and the page is the
+// place pinned at selection.
+const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && placeOf(pageUrl) === placeOf(pinned);
 
 // The sidebar row for the chat, read only when switching: with a chat open,
 // its own row is not exposed under its bare name.
@@ -133,41 +146,16 @@ async function select(deadline) {
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
 }
 
-// A fragment of the text that survives Muse's rich-text rendering: list and
-// quote markers become chrome, URLs and markdown markers split the text, and
-// whitespace collapses. The first line with a plain run of 4 or more.
-function needleOf(text) {
-  const lines = text.split("\n").map(collapse).filter(Boolean);
-  for (const line of lines) {
-    const body = line.replace(/^(?:[-+*>]|\d+[.)])\s+/, "");
-    const runs = body
-      .replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, "\n")
-      .replace(/\S+@\S+/g, "\n")
-      .replace(/\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b\S*/gi, "\n")
-      .replace(/[*_~`[\]()<>#|]/g, "\n")
-      .split("\n").map(collapse);
-    const longest = runs.reduce((a, b) => (Array.from(b).length > Array.from(a).length ? b : a), "");
-    if (Array.from(longest).length >= 4) return Array.from(longest).slice(0, NEEDLE_MAX).join("").trim();
-  }
-  return Array.from(lines[0]).slice(0, NEEDLE_MAX).join("").trim();
-}
+// Informational only: how often the first line shows in the open chat before
+// and after the send. Muse renders text its own way, so this never decides.
+const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
-async function count(needle) {
-  const r = await app.query({ text: needle, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
-  const hits = r.matches.filter(m => collapse(m.value).includes(needle));
-  return { n: hits.length, incomplete: incomplete(r), stop_reason: r.stop_reason, hits };
-}
-
-async function stableCount(needle) {
-  let prev = await count(needle);
-  for (let i = 0; i < 8; i++) {
-    await sleep(400);
-    const cur = await count(needle);
-    if (cur.incomplete) return cur;
-    if (cur.n === prev.n) return cur;
-    prev = cur;
-  }
-  return prev;
+async function count(fragment) {
+  try {
+    const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
+    const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
+    return { n: hits.length, hits };
+  } catch { return null; }
 }
 
 // The target composer, empty, at the pinned thread, with Muse behind: the
@@ -198,9 +186,8 @@ async function send() {
   c = await readyToType(pinned);
 
   const lines = req.text.split("\n");
-  const needle = needleOf(req.text);
-  const before = await stableCount(needle);
-  if (before.incomplete) throw new Stop(9, "query_truncated", `the AX query stopped early (${before.stop_reason}); arrival could not be counted`);
+  const fragment = fragmentOf(req.text);
+  const before = await count(fragment);
   c = await readyToType(pinned);
   // The typing and the 15 s confirmation must fit what is left of ocu's budget.
   const left = (req.budgetMs ?? Infinity) - (Date.now() - T0);
@@ -212,9 +199,25 @@ async function send() {
   setPhase("typing");
   await app.click(c.index, { clickMethod: "sky_click" });
   await sleep(300);
+  let typedText = false;
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i]) await app.typeText(lines[i], { keyMethod: "sky_key" });
-    if (i < lines.length - 1) await app.pressKey("shift+Return", { keyMethod: "sky_key" });
+    if (lines[i]) { await app.typeText(lines[i], { keyMethod: "sky_key" }); typedText = true; }
+    if (i < lines.length - 1) {
+      await app.pressKey("shift+Return", { keyMethod: "sky_key" });
+      // A line break that reached Muse as a plain Return submits what is typed.
+      const cb = await composer();
+      const ub = await url();
+      const ok = samePlace(cb.head, ub, pinned) && (cb.state === "draft" || (cb.state === "empty" && !typedText));
+      if (!ok) {
+        if (typedText && (cb.state === "empty" || cb.state === "running")) {
+          setPhase("returned");
+          throw new Stop(7, "send_unconfirmed", "a line break may have submitted part of the text; do not send again before looking",
+            { composer_state: cb.state, composer_title: cb.title, url: ub, pinned_url: pinned, line: i + 1 });
+        }
+        throw new Stop(6, "draft_not_seen", "after a line break, the composer of the target chat shows no draft; Return was not pressed",
+          { composer_state: cb.state, composer_title: cb.title, url: ub, pinned_url: pinned, line: i + 1 });
+      }
+    }
   }
   await sleep(400);
 
@@ -232,23 +235,26 @@ async function send() {
 
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
+  // Arrival: the target chat's composer no longer holds the draft. Only a
+  // submission or a person clears it, and no person types into desktop Muse
+  // during a run.
   const until = Date.now() + CONFIRM_MS;
   while (Date.now() < until) {
     await sleep(500);
-    const after = await count(needle);
-    if (after.incomplete || after.n <= before.n) continue;
     let c2, u2;
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
     if (!samePlace(c2.head, u2, pinned)) continue;
+    const after = await count(fragment);
+    const rose = before && after && after.n > before.n;
     return {
-      exit: 0, status: "sent", selected: sel.selected, url: u2,
-      composer_after: c2.state, needle, matches_before: before.n, matches_after: after.n,
-      landed: after.hits.at(-1)?.value ?? null,
+      exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
+      fragment, matches_before: before?.n ?? null, matches_after: after?.n ?? null,
+      landed: rose ? after.hits.at(-1)?.value ?? null : null,
     };
   }
-  throw new Stop(7, "send_unconfirmed", "Return was pressed but within 15 s the text did not appear in the target chat with its composer cleared; do not send again before looking",
-    { needle, matches_before: before.n });
+  throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared; do not send again before looking",
+    { fragment, matches_before: before?.n ?? null });
 }
 
 async function check() {

@@ -31,7 +31,7 @@ function parse(argv) {
   if (command === "--help" || command === "-h" || command === "help") { process.stdout.write(USAGE + "\n"); process.exit(0); }
   if (command !== "send" && command !== "check") usage(`unknown command: ${command ?? "(none)"}`);
   const o = { command, chat: "To Muse", waitSeconds: 0 };
-  let textFrom = null;
+  let textFrom = null, waitGiven = false;
   for (let i = 0; i < rest.length; i++) {
     const k = rest[i], v = rest[i + 1];
     if (!["--chat", "--text", "--text-file", "--wait"].includes(k)) usage(`unknown option: ${k}`);
@@ -47,6 +47,7 @@ function parse(argv) {
       try { o.text = fs.readFileSync(v === "-" ? 0 : v, "utf8"); } catch (e) { usage(`cannot read --text-file ${v}: ${e.code ?? e.message}`); }
     }
     else if (k === "--wait") {
+      waitGiven = true;
       o.waitSeconds = Number(v);
       if (!Number.isFinite(o.waitSeconds) || o.waitSeconds < 0) usage("--wait takes a number of seconds, 0 or more");
     }
@@ -58,14 +59,19 @@ function parse(argv) {
     if (/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(o.text)) usage("the text holds a control character other than a newline (a tab included); remove it");
     if (!o.text.trim()) usage("the text is empty");
     if ([...o.text].length > MAX_CHARS) usage(`the text is over ${MAX_CHARS} characters; send something shorter`);
-  } else if (o.text !== undefined) usage("check takes no text");
+  } else {
+    if (o.text !== undefined) usage("check takes no text");
+    if (waitGiven) usage("check takes no --wait");
+  }
   if (budgetMs(o) > OCU_CAP_MS) usage(`the run would need ${Math.ceil(budgetMs(o) / 1000)} s, over ocu's ${OCU_CAP_MS / 1000} s cap; send a shorter text or a smaller --wait`);
   o.budgetMs = budgetMs(o);
   return o;
 }
 
+// Every preflight call is bounded; SIGKILL, since a child that traps SIGTERM
+// would otherwise hold the run past its limit.
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: "utf8", ...opts });
+  const r = spawnSync(cmd, args, { encoding: "utf8", timeout: 10000, killSignal: "SIGKILL", ...opts });
   return { code: r.status, stdout: r.stdout ?? "", stderr: r.stderr ?? "", error: r.error };
 }
 
@@ -73,8 +79,9 @@ function frontApp() {
   const asn = run("lsappinfo", ["front"], { timeout: 5000 }).stdout.trim();
   if (!asn) return null;
   const info = run("lsappinfo", ["info", asn], { timeout: 5000 }).stdout;
-  if (!info.trim()) return null;
-  return { name: (info.match(/^"([^"]*)"/) || [])[1] ?? null, bundle_id: (info.match(/bundleID="([^"]*)"/) || [])[1] ?? null };
+  const bundle_id = (info.match(/bundleID="([^"]*)"/) || [])[1];
+  if (!bundle_id) return null;
+  return { name: (info.match(/^"([^"]*)"/) || [])[1] ?? null, bundle_id };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -91,11 +98,12 @@ async function preflight(req) {
   try { st = JSON.parse(lock.stdout); } catch { out({ exit: 9, status: "unavailable", reason: "ocu locked-use status gave no JSON", stderr: lock.stderr.slice(-400) }); }
   if (st?.session?.state === "locked") {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
-    // Keeps the display on for exactly as long as this run lives.
-    spawn("caffeinate", ["-u", "-w", String(process.pid)], { detached: true, stdio: "ignore" }).unref();
+    // -u alone lasts 5 s: -t covers the lock wait and the run, -w ends it with this process.
+    const awake = String(LOCK_WAIT_S + Math.ceil(req.budgetMs / 1000) + 60);
+    spawn("caffeinate", ["-u", "-t", awake, "-w", String(process.pid)], { detached: true, stdio: "ignore" }).unref();
     await sleep(2000);
   }
-  if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`]).stdout.trim()) {
+  if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
     out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching brings it to the front)" });
   }
   const front = frontApp();
@@ -127,6 +135,26 @@ function fallback(phase, code, tail, failed) {
     : null;
 }
 
+// lockf and its ocu child in their own process group: on the time limit the
+// whole group is killed, so no driver keeps typing once the lock is free.
+function runGroup(cmd, args, env, timeoutMs) {
+  return new Promise(resolve => {
+    const child = spawn(cmd, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "", stderr = "", timedOut = false;
+    child.stdout.setEncoding("utf8").on("data", d => { stdout += d; });
+    child.stderr.setEncoding("utf8").on("data", d => { stderr += d; });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try { process.kill(-child.pid, "SIGKILL"); } catch {}
+    }, timeoutMs);
+    child.on("error", e => { clearTimeout(timer); resolve({ code: null, stdout, stderr, error: e }); });
+    child.on("close", code => {
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr, error: timedOut ? { code: "ETIMEDOUT" } : null });
+    });
+  });
+}
+
 function parseResult(stdout) {
   const line = stdout.split("\n").reverse().find(l => l.startsWith("MUSE_RESULT "));
   if (!line) return null;
@@ -145,10 +173,9 @@ try {
     const front_before = frontApp();
     // Bounded so that a stuck run still ends with this JSON inside the caller's
     // Bash timeout; on a kill the phase file decides.
-    const r = run("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
+    const r = await runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
-      { env: { ...process.env, MUSE_REQ: reqFile }, maxBuffer: 16 * 1024 * 1024,
-        timeout: (LOCK_WAIT_S + 30) * 1000 + req.budgetMs, killSignal: "SIGKILL" });
+      { ...process.env, MUSE_REQ: reqFile }, (LOCK_WAIT_S + 30) * 1000 + req.budgetMs);
     const front_after = frontApp();
     const tail = (r.stderr || r.stdout).slice(-600);
     const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";

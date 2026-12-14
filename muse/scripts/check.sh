@@ -34,6 +34,7 @@ expect2 "$muse" send --text hi --bogus x
 expect2 "$muse" send --text hi --wait 999
 expect2 "$muse" send --text-file /nonexistent/file
 expect2 "$muse" check --text hi
+expect2 "$muse" check --wait 5
 expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
 expect2 "$muse" send --text "$(head -c 2000 /dev/zero | tr '\0' a)" --wait 239
 expect2 "$muse" send --text hi --text-file /dev/null

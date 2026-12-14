@@ -21,19 +21,14 @@ flowchart TD
   S2 -->|yes| E
   S -->|yes| E{Muse answering in the chat?}
   E -->|yes, after any --wait| X5[exit 5 composer_busy, nothing typed]
-  E -->|no| G{same thread, Muse still behind?}
-  G -->|no| X4G[exit 4 / exit 5, nothing typed]
-  G -->|yes| BU{budget left for typing and confirming?}
+  E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
-  BU -->|yes| K[sky_click composer; a draft in it is cleared with cmd+A, Backspace]
-  K --> G2{composer empty, same chat, Muse still behind?}
-  G2 -->|no| X4G
-  G2 -->|yes| T[type with sky_key, shift+Return between lines, Muse still behind before each]
-  T -->|after a line break: no draft in the same chat| X7
-  T --> D{draft shown, same chat, Muse still behind?}
-  D -->|no, single line| X6[exit 6, Return not pressed]
-  D -->|no, after a line break| X7
-  D -->|yes| R[Return] --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted by a complete query?}
+  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace; type with sky_key, shift+Return between lines; Return]
+  K -.->|before every click and key| G{guard: caller alive, Muse behind, same chat, then the composer state, read last}
+  G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
+  G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
+  G -->|fails after a line break| X7
+  K --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted by a complete query?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```
@@ -63,14 +58,13 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Boundaries
 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available.
-- It refuses while Muse is the frontmost app, or while the front app cannot be read, before clicking, before typing and again before Return. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
+- It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
-- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
-- A failure after Return reports exit 7, never exit 9, so a caller does not resend.
+- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Every click and key goes through one check that reads the composer last, right before the act. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
-- A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before the first keystroke, before each line break and before Return, and presses no further key once it is gone.
+- A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before every click and key, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.
 - A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. A long message that ocu reports as a bounded field does not count as that.
 - Every external wait is bounded: each preflight call (`ocu --version`, `ocu locked-use status`, `lsappinfo`) by its own timeout, the lock 60 s, and the `ocu js` run by its budget (60 s, the wait, and a cost per character and per line break); a run stopped at its limit is killed with its whole process group and still prints JSON, decided by how far the driver got. An action already handed to ocu's shared app agent, which runs outside that group, may still finish after the lock is released. On a locked Mac a `caffeinate -u -t` sized to the lock wait and the run, and ended with it, keeps the display on.

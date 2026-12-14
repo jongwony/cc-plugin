@@ -67,9 +67,12 @@ function museInFront() {
   return bundle === APP;
 }
 
-// A query is incomplete only when its traversal stopped early; `truncated`
-// alone also marks a long field that was bounded.
-const incomplete = r => r.stop_reason !== "complete";
+// The composer and sidebar queries count as finished when the traversal
+// completed, or stopped only because a long visible field was bounded (a long
+// Muse answer); any other stop is incomplete. The text count is stricter: see
+// count().
+const FINISHED = new Set(["complete", "text_limit", "textLimit"]);
+const incomplete = r => !FINISHED.has(r.stop_reason);
 
 async function url() {
   const state = await app.getAXState({ includeScreenshot: false, maxTreeNodes: 40, textLimit: 200, emit: false });
@@ -185,57 +188,53 @@ const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim
 async function count(fragment) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
-    if (incomplete(r) || r.matches.length >= COUNT_LIMIT) return null;
+    if (r.stop_reason !== "complete" || r.matches.length >= COUNT_LIMIT) return null;
     const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
     return { n: hits.length, hits };
   } catch { return null; }
 }
 
-// The target chat at the pinned thread, Muse not answering, Muse behind: the
-// state the focus click may start from. A draft is allowed here; it is
-// cleared after the click.
-async function prepare(pinned) {
-  const c = await composer();
-  const u = await url();
-  if (!samePlace(c.head, u, pinned)) {
-    throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
-      { composer_title: c.title, url: u, pinned_url: pinned });
-  }
-  if (c.state !== "empty" && c.state !== "draft") {
-    throw new Stop(5, "composer_busy", c.state === "unknown"
-      ? "the composer shows a state this helper does not know; nothing typed"
-      : "Muse is answering in this chat; nothing typed",
-      { composer_state: c.state, composer_title: c.title });
-  }
-  if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be typing in it; nothing typed");
-  return c;
+// A refusal raised before any key has typed text, or the one that says the
+// composer may hold the typed text once typing has started. After a line break
+// the catch-all below turns either into exit 7.
+const refuse = (pre, during) => (phase === null ? pre : during);
+
+function busy(c, what) {
+  const answering = c.state === "running" || c.state === "draft_running";
+  const pre = new Stop(5, "composer_busy", answering
+    ? `Muse is answering in this chat; stopped before ${what}, nothing typed`
+    : c.state === "draft"
+      ? `the composer's text did not clear; stopped before ${what}, nothing typed`
+      : `the composer shows a state this helper does not expect (${c.state}); stopped before ${what}, nothing typed`,
+    { composer_state: c.state, composer_title: c.title });
+  const during = new Stop(6, "draft_not_seen", c.state === "draft_running"
+    ? `Muse started answering while typing; stopped before ${what}; Return was not pressed and the composer holds the typed text`
+    : `the composer of the target chat shows no draft (${c.state}); stopped before ${what}; Return was not pressed`,
+    { composer_state: c.state, composer_title: c.title });
+  return refuse(pre, during);
 }
 
-// After the focus click settles: text already in the target composer is
-// discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."), and the composer must
-// then read empty at the pinned thread. This is the last read before the first
-// keystroke.
-async function clearForTyping(pinned) {
-  let c = await composer();
-  if (c.state === "draft") {
-    requireCaller("before clearing the composer");
-    await app.pressKey("super+a", { keyMethod: "sky_key" });
-    await app.pressKey("BackSpace", { keyMethod: "sky_key" });
-    await sleep(300);
-    c = await composer();
+// Read immediately before every key or click send() presses: the caller is
+// alive, Muse is behind, the open page is the pinned chat, and, read last, the
+// composer is in a state the act allows. Only synchronous checks run between
+// that composer read and the act.
+async function guard(pinned, allowed, what) {
+  requireCaller(`before ${what}`);
+  if (museInFront()) {
+    throw refuse(
+      new Stop(5, "muse_in_front", `Muse is the frontmost app, or the front app could not be read, so a person may be using it; stopped before ${what}, nothing typed`),
+      new Stop(6, "muse_in_front_after_typing", `Muse came to the front while typing, or the front app could not be read; stopped before ${what}; Return was not pressed and the composer may hold the typed text`));
   }
   const u = await url();
+  const c = await composer();
+  requireCaller(`before ${what}`);
   if (!samePlace(c.head, u, pinned)) {
-    throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
-      { composer_title: c.title, url: u, pinned_url: pinned });
+    const extra = { composer_title: c.title, url: u, pinned_url: pinned };
+    throw refuse(
+      new Stop(4, "selection_failed", `the open chat changed after it was selected; stopped before ${what}, nothing typed`, extra),
+      new Stop(6, "draft_not_seen", `the open chat changed while typing; stopped before ${what}; Return was not pressed`, extra));
   }
-  if (c.state !== "empty") {
-    throw new Stop(5, "composer_busy", c.state === "running"
-      ? "Muse started answering in this chat; nothing typed"
-      : "the composer's text did not clear; nothing typed",
-      { composer_state: c.state, composer_title: c.title });
-  }
-  if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be typing in it; nothing typed");
+  if (!allowed.includes(c.state)) throw busy(c, what);
   return c;
 }
 
@@ -246,70 +245,55 @@ async function send() {
   let c = sel.composer;
   const answering = st => st === "running" || st === "draft_running";
   while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-  c = await prepare(pinned);
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
   const before = await count(fragment);
-  // The typing, its line-break checks and the 15 s confirmation must fit what
-  // is left of ocu's budget; cli.mjs sets the per-character and per-break costs.
+  // The typing, its line breaks and the 15 s confirmation must fit what is left
+  // of ocu's budget; cli.mjs sets the per-character and per-break costs.
   const left = (req.budgetMs ?? Infinity) - (Date.now() - T0);
   const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + 20000;
   if (left < need) {
     throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
 
-  c = await prepare(pinned);
-  requireCaller("before the focus click");
+  c = await guard(pinned, ["empty", "draft"], "the focus click");
   await app.click(c.index, { clickMethod: "sky_click" });
   await sleep(300);
-  c = await clearForTyping(pinned);
-  requireCaller("before typing");
-  setPhase("typing");
-  let typedText = false, breaks = 0;
+  // Text already in the target composer is discarded (choi: "이미 글이 있다면
+  // 지우고 보내겠습니다."), only once guard has confirmed the chat and that Muse
+  // is behind.
+  c = await guard(pinned, ["empty", "draft"], "clearing the composer");
+  if (c.state === "draft") {
+    await app.pressKey("super+a", { keyMethod: "sky_key" });
+    c = await guard(pinned, ["empty", "draft"], "BackSpace");
+    if (c.state === "draft") await app.pressKey("BackSpace", { keyMethod: "sky_key" });
+    await sleep(300);
+  }
+
+  // A line break that reached Muse as a plain Return submits what is typed, so
+  // from the first one on, delivery is uncertain.
+  let started = false, typedText = false;
+  const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
   for (let i = 0; i < lines.length; i++) {
     if (lines[i]) {
-      requireCaller("while typing");
+      await guard(pinned, expectNow(), `typing line ${i + 1}`);
+      if (!started) setPhase("typing");
+      started = true;
       await app.typeText(lines[i], { keyMethod: "sky_key" });
       if (lines[i].trim()) typedText = true;
     }
     if (i < lines.length - 1) {
-      // A line break that reached Muse as a plain Return submits what is typed,
-      // so from the first one on, delivery is uncertain.
-      requireCaller("while typing");
-      if (museInFront()) {
-        throw breaks === 0
-          ? new Stop(6, "muse_in_front_after_typing", "Muse came to the front while typing, or the front app could not be read; no line break or Return was pressed and the composer may hold the typed text")
-          : new Stop(7, "send_unconfirmed", "Muse came to the front after a line break was pressed; a line break may have submitted part of the text; do not send again before looking");
-      }
+      await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
+      started = true;
       setPhase("returned");
-      breaks++;
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
       await sleep(300);
-      const cb = await composer();
-      const ub = await url();
-      const ok = samePlace(cb.head, ub, pinned) && (cb.state === "draft" || (cb.state === "empty" && !typedText));
-      if (!ok) {
-        throw new Stop(7, "send_unconfirmed", "a line break may have submitted part of the text; do not send again before looking",
-          { composer_state: cb.state, composer_title: cb.title, url: ub, pinned_url: pinned, line: i + 1 });
-      }
     }
   }
   await sleep(400);
 
-  c = await composer();
-  let u = await url();
-  if (c.state !== "draft" || !samePlace(c.head, u, pinned)) {
-    throw new Stop(6, "draft_not_seen", c.state === "draft_running"
-      ? "Muse started answering while typing; Return was not pressed and the composer holds the typed text"
-      : "after typing, the composer of the target chat shows no draft; Return was not pressed",
-      { composer_state: c.state, composer_title: c.title, url: u, pinned_url: pinned });
-  }
-  if (museInFront()) {
-    throw new Stop(6, "muse_in_front_after_typing", "Muse came to the front while typing, or the front app could not be read; Return was not pressed and the composer may hold the typed text");
-  }
-
-  requireCaller("before Return");
+  c = await guard(pinned, ["draft"], "Return");
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and

@@ -23,8 +23,8 @@ flowchart TD
   E -->|yes, after any --wait| X5[exit 5 composer_busy, nothing typed]
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
-  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace; type with sky_key, shift+Return between lines; Return]
-  K -.->|before every click and key| G{guard: read the page, then the composer; then caller alive, Muse behind; then same chat and composer state}
+  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait up to 2 s for it to read empty; type with sky_key in parts of at most 200 characters, shift+Return between lines; Return]
+  K -.->|before every click and key| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
@@ -60,7 +60,9 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available.
 - It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
-- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Every click and key goes through one check that reads the page and then the composer, checks the caller and that Muse is behind (both instant), and compares, right before the act. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
+- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."). Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
+- The composer read and the checks that Muse is behind (an `lsappinfo` call, which can take up to its timeout) and that the caller is alive run right before each act, not once at the start.
+- Each typing call is one ocu request, which ocu's REPL client abandons after 30 s; the helper types each line in parts of at most 200 characters.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.

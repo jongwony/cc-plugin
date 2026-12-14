@@ -28,6 +28,8 @@ const COUNT_LIMIT = 100;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
+const CLEAR_MS = 2000;
+const CHUNK_CPS = 200;
 
 const T0 = Date.now();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -225,7 +227,6 @@ function busy(c, what) {
 async function guard(pinned, allowed, what) {
   const u = await url();
   const c = await composer();
-  requireCaller(`before ${what}`);
   if (museInFront()) {
     throw refuse(
       new Stop(5, "muse_in_front", `Muse is the frontmost app, or the front app could not be read, so a person may be using it; stopped before ${what}, nothing typed`),
@@ -238,6 +239,7 @@ async function guard(pinned, allowed, what) {
       new Stop(6, "draft_not_seen", `the open chat changed while typing; stopped before ${what}; Return was not pressed`, extra));
   }
   if (!allowed.includes(c.state)) throw busy(c, what);
+  requireCaller(`before ${what}`);
   return c;
 }
 
@@ -273,7 +275,10 @@ async function send() {
     await app.pressKey("super+a", { keyMethod: "sky_key" });
     c = await guard(pinned, ["empty", "draft"], "BackSpace");
     if (c.state === "draft") await app.pressKey("BackSpace", { keyMethod: "sky_key" });
-    await sleep(300);
+    // The composer's title can lag the deletion; give it up to ~2 s to read empty.
+    const clearBy = Date.now() + CLEAR_MS;
+    do { await sleep(200); try { c = await composer(); } catch {} } while (c.state !== "empty" && Date.now() < clearBy);
+    if (c.state !== "empty") throw busy(c, "typing");
   }
 
   // A line break that reached Muse as a plain Return submits what is typed, so
@@ -281,14 +286,20 @@ async function send() {
   let started = false, typedText = false;
   const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i]) {
-      await guard(pinned, expectNow(), `typing line ${i + 1}`);
+    // Each typeText is one ocu request, which its REPL client abandons after
+    // 30 s, so a line goes in chunks, each behind its own guard.
+    const chunks = [];
+    const cps = Array.from(lines[i]);
+    for (let k = 0; k < cps.length; k += CHUNK_CPS) chunks.push(cps.slice(k, k + CHUNK_CPS).join(""));
+    for (let k = 0; k < chunks.length; k++) {
+      await guard(pinned, expectNow(), `typing line ${i + 1}${chunks.length > 1 ? `, part ${k + 1}` : ""}`);
       if (!started) setPhase("typing");
       started = true;
-      await app.typeText(lines[i], { keyMethod: "sky_key" });
-      if (lines[i].trim()) typedText = true;
+      await app.typeText(chunks[k], { keyMethod: "sky_key" });
+      if (chunks[k].trim()) typedText = true;
     }
     if (i < lines.length - 1) {
+      await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
       // A line break may submit, so it is pressed only while the rest of the
       // text, its breaks and the confirmation still fit the budget.
       const rest = lines.slice(i + 1);
@@ -296,7 +307,6 @@ async function send() {
       if (timeLeft() < needRest) {
         throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the rest needs ${Math.ceil(needRest / 1000)} s; stopped before the line break after line ${i + 1}${phase === "returned" ? "" : "; nothing submitted"}, and the composer holds the typed part`);
       }
-      await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
       started = true;
       setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });

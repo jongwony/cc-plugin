@@ -14,6 +14,7 @@ description: >
 - macOS with Muse (`/Applications/Muse.app`, `com.meta.endo`) running, its main window on screen in the current Space and no other Muse window open; the helper does not launch it.
 - `ocu` (open-computer-use) on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
 - Node.js 18+ (`brew install node`).
+- Muse's UI language is Korean: the helper reads Muse's Korean labels.
 
 ## Which path reaches Muse
 
@@ -28,6 +29,7 @@ description: >
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it takes no `--wait`.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
+- It types each line in parts of at most 200 characters, so no single typing call reaches ocu's 30 s request timeout.
 - Text already in the target chat's composer is discarded before the message is typed.
 - A chat name must be unique in Muse's sidebar; with that chat already open the helper cannot check it.
 

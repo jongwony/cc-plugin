@@ -126,6 +126,14 @@ function frontApp() {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// -u alone lasts 5 s: -t covers the lock wait and the run, -w ends it with this process.
+function wakeDisplay(req) {
+  const awake = String(LOCK_WAIT_S + Math.ceil(req.budgetMs / 1000) + 60);
+  const awaker = spawn("caffeinate", ["-u", "-t", awake, "-w", String(process.pid)], { detached: true, stdio: "ignore" });
+  awaker.on("error", () => {});
+  awaker.unref();
+}
+
 async function preflight(req) {
   const ver = run("ocu", ["--version"], { timeout: 10000 });
   if (ver.error?.code === "ENOENT") out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
@@ -142,11 +150,7 @@ async function preflight(req) {
   }
   if (state === "locked") {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
-    // -u alone lasts 5 s: -t covers the lock wait and the run, -w ends it with this process.
-    const awake = String(LOCK_WAIT_S + Math.ceil(req.budgetMs / 1000) + 60);
-    const awaker = spawn("caffeinate", ["-u", "-t", awake, "-w", String(process.pid)], { detached: true, stdio: "ignore" });
-    awaker.on("error", () => {});
-    awaker.unref();
+    wakeDisplay(req);
     await sleep(2000);
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
@@ -219,6 +223,13 @@ function runGroup(cmd, args, env, timeoutMs) {
   });
 }
 
+const MISSED_UNLOCK = "could not observe a protected GUI session becoming unlocked";
+function missedUnlock(r) {
+  const body = parseResult(r.stdout);
+  if (body && body.status !== "ocu_error") return false;
+  return [body?.reason, r.stdout, r.stderr].some(t => typeof t === "string" && t.includes(MISSED_UNLOCK));
+}
+
 function parseResult(stdout) {
   const line = stdout.split("\n").reverse().find(l => l.startsWith("MUSE_RESULT "));
   if (!line) return null;
@@ -255,9 +266,18 @@ try {
     const front_before = frontApp();
     // Bounded so that a stuck run still ends with this JSON inside the caller's
     // Bash timeout; on a kill the phase file decides.
-    const r = await runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
+    const runOnce = () => runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
       { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, (LOCK_WAIT_S + 30) * 1000 + req.budgetMs);
+    let r = await runOnce();
+    // ocu-agent references/locked-session.md §Failures: when Locked Use did not
+    // see the session open, wake the display again and retry once. Only a run
+    // that did nothing (no phase, no clear marker) is retried.
+    if (lockState === "locked" && missedUnlock(r) && readPhase() === null && readClear() === null) {
+      wakeDisplay(req);
+      await sleep(3000);
+      r = await runOnce();
+    }
     const front_after = frontApp();
     const tail = (r.stderr || r.stdout).slice(-600);
     const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";

@@ -66,7 +66,7 @@ flowchart TD
 
 ## 의존
 
-1단계에서 사실을 확보할 때 epistemic-protocols의 `aitesis` 플러그인(`/inquire`)을 부릅니다. 설치해 두기를 권합니다. 브리프에 세션이나 리뷰가 지은 꼬리표(선택지 글자, 질문·라운드 꼬리표)가 나오면 같은 마켓플레이스의 `explain` 플러그인(`/explain`)이 그 꼬리표가 가리킨 것을 읽어 내는 규칙을 따릅니다. 설치해 두기를 권합니다. 지난 작업의 세션 기록은 플러그인의 `scripts/recent-work-digest.py`로 읽으므로 `python3`가 필요합니다(macOS는 `xcode-select --install`). 없으면 GitHub·Linear·지난 브리프만으로 그 절을 만들고 범위가 모자랐다고 적습니다. 머리 그림은 아티팩트의 자산 저장소로 보여 주고, 그림을 생성할 때는 환경 변수 `GEMINI_API_KEY`의 Gemini API 키가 필요합니다. 키가 없으면 명화만 쓰고, 그림을 얻지 못한 날에는 개념과 유래 옆에 무늬 없는 띠를 둡니다. 날씨는 응답 본문을 받은 그대로 돌려주는 직접 요청(예: 셸의 `curl`)으로 Open-Meteo에서 받아 옵니다. 호스트가 그 요청을 막거나 하지 못하면, 또는 본문 대신 요약을 돌려받으면 날씨를 읽지 못한 것으로 다룹니다. `/inquire`나 `/explain`, 서브에이전트 도구, Artifact 도구, 커넥터가 없으면 스킬은 가진 수단으로 그 단계의 결과를 내고, 무엇 없이 돌았는지를 브리프 맺음 줄에 적습니다.
+1단계에서 사실을 확보할 때 epistemic-protocols의 `aitesis` 플러그인(`/inquire`)을 부릅니다. 설치해 두기를 권합니다. 브리프에 세션이나 리뷰가 지은 꼬리표(선택지 글자, 질문·라운드 꼬리표)가 나오면 `cc-plugin` 마켓플레이스의 `explain` 플러그인(`explain@cc-plugin`, `/explain`)이 그 꼬리표가 가리킨 것을 읽어 내는 규칙을 따릅니다. 설치해 두기를 권합니다. 지난 작업의 세션 기록은 플러그인의 `scripts/recent-work-digest.py`로 읽으므로 `python3`가 필요합니다(macOS는 `xcode-select --install`). 없으면 GitHub·Linear·지난 브리프만으로 그 절을 만들고 범위가 모자랐다고 적습니다. 머리 그림은 아티팩트의 자산 저장소로 보여 주고, 그림을 생성할 때는 환경 변수 `GEMINI_API_KEY`의 Gemini API 키가 필요합니다. 키가 없으면 명화만 쓰고, 그림을 얻지 못한 날에는 개념과 유래 옆에 무늬 없는 띠를 둡니다. 날씨는 응답 본문을 받은 그대로 돌려주는 직접 요청(예: 셸의 `curl`)으로 Open-Meteo에서 받아 옵니다. 호스트가 그 요청을 막거나 하지 못하면, 또는 본문 대신 요약을 돌려받으면 날씨를 읽지 못한 것으로 다룹니다. `/inquire`나 `/explain`, 서브에이전트 도구, Artifact 도구, 커넥터가 없으면 스킬은 가진 수단으로 그 단계의 결과를 내고, 무엇 없이 돌았는지를 브리프 맺음 줄에 적습니다.
 
 ```bash
 /plugin marketplace add jongwony/epistemic-protocols

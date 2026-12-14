@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Offline checks: syntax of both modules and the CLI paths that exit before
+# Muse or ocu is reached. Nothing here talks to Muse.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+muse="$root/scripts/muse"
+
+echo "== syntax"
+node --check "$root/scripts/cli.mjs"
+node --check "$root/scripts/driver.mjs"
+echo "ok"
+
+echo "== usage exits (2) before preflight"
+expect2() {
+  set +e
+  "$@" >/dev/null; rc=$?
+  set -e
+  [ "$rc" -eq 2 ] || { echo "expected exit 2 for: ${*:2}, got $rc" >&2; exit 1; }
+}
+expect2 "$muse"
+expect2 "$muse" nope
+expect2 "$muse" send
+expect2 "$muse" send --text "   "
+expect2 "$muse" send --text hi --bogus x
+expect2 "$muse" send --text hi --wait 999
+expect2 "$muse" send --text-file /nonexistent/file
+expect2 "$muse" check --text hi
+expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
+"$muse" --help | head -1
+echo "ok"

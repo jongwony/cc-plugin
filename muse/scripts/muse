@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Send a message into a Muse chat, or check that a chat can be selected.
+# Prints one JSON object; the exit code is its "exit".
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! command -v node >/dev/null 2>&1; then
+  echo '{"exit":9,"ok":false,"status":"unavailable","reason":"node not found; install Node.js 18+ (ocu needs it too)"}'
+  exit 9
+fi
+exec node "$root/cli.mjs" "$@"

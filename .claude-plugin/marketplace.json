@@ -135,6 +135,11 @@
       "description": "Several macOS KakaoTalk chat rooms in parallel, one Claude session per room window — opened in the background, then read, drafted, sent and screenshotted through Accessibility, with no server, keyboard events or window raising"
     },
     {
+      "name": "muse",
+      "source": "./muse",
+      "description": "Send a message from any Claude Code session into a chat of the macOS Muse app (Meta), by default the side chat \"To Muse\", in the background through ocu, confirming arrival by Accessibility"
+    },
+    {
       "name": "ntfy-checkpoint",
       "source": "./ntfy-checkpoint",
       "description": "Phone push at a set minute for a one-shot checkpoint, scheduled on ntfy ahead of time with no visible list — one ntfy MCP server per area, work and personal; a handoff goes through aiward where its sender is installed"

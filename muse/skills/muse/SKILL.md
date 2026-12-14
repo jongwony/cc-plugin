@@ -36,7 +36,7 @@ description: >
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
 - The target chat's composer is always cleared before the message is typed, so text already in it is discarded; after switching chats the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.
 - An attachment left in the target chat's composer is neither detected nor cleared, and goes out with the message.
-- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
 
 ## Exit codes
 

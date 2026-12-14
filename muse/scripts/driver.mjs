@@ -21,10 +21,18 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_BASE = `메시지 보내기 ${COMPOSER_LABEL}`;
 const headingIs = (first, base) => first === base || first === `${base}${DICTATION_SUFFIX}`;
 const DRAFT_MARK = "보내기";
-// With a chat open, its sidebar row's title gains an age and this options
-// label (measured: `To Muse 36m 대화 옵션 더 보기`); an inactive row's title is
-// the bare chat name.
+// A sidebar row's title is the chat name, then optional badges (measured,
+// Muse 16.1): an unread badge (`기본 채팅 읽지 않은 업데이트`) and, on the open
+// chat's row, an age and an options label (`To Muse 36m 대화 옵션 더 보기`).
+const ROW_UNREAD_SUFFIX = "읽지 않은 업데이트";
 const ROW_OPTIONS_SUFFIX = "대화 옵션 더 보기";
+const ROW_BADGES = new RegExp(`^(?: ${ROW_UNREAD_SUFFIX})?(?: \\S+ ${ROW_OPTIONS_SUFFIX})?$`);
+// The row of this chat: its title is the name, or the name followed by exactly
+// those badges, so a chat whose name only starts with this one never matches.
+const isChatRow = title => {
+  const t = title ?? "";
+  return t === req.chat || (t.startsWith(`${req.chat} `) && ROW_BADGES.test(t.slice(req.chat.length)));
+};
 const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
@@ -37,7 +45,9 @@ const RETURN_MARGIN_MS = 5000;
 const CLEAR_MS = 2000;
 // After a switch, the composer of the chat just opened can still change (a
 // saved draft rendering late): it counts as settled once its state has held
-// across reads spanning SETTLE_MS, read for at most SETTLE_CAP_MS.
+// across reads spanning SETTLE_MS, read for at most SETTLE_CAP_MS. Muse does
+// restore a chat's saved draft on reopening it; one observation saw it at the
+// first read, within 1.2 s of the click.
 const SETTLE_MS = 1500;
 const SETTLE_CAP_MS = 4000;
 const DRAFT_SETTLE_MS = 1500;
@@ -186,22 +196,20 @@ async function readableUrl(u) {
   return u;
 }
 
-// The sidebar row for the chat, read only when switching: with a chat open,
-// its own row is not exposed under its bare name.
+// The sidebar row for the chat, read only when switching.
 async function sidebarRow() {
-  const r = await app.query({ text: req.chat, role: "AXButton", exact: true, maxNodes: MAX_NODES });
+  const r = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
-  const rows = r.matches.filter(m => m.title === req.chat);
+  const rows = r.matches.filter(m => isChatRow(m.title));
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
-      `expected one sidebar button titled "${req.chat}", saw ${rows.length}`);
+      `expected one sidebar chat named "${req.chat}", saw ${rows.length}`, { rows: rows.map(m => m.title) });
   }
   return rows[0];
 }
 
-// With the chat already open, a second chat of the same name shows as a row
-// titled exactly the name beside the open chat's own row (name, age, options
-// label). Two or more such rows refuse, even from a query that stopped early;
+// With the chat already open, a second chat of the same name shows as another
+// row matching the name beside the open chat's own row. Two or more such rows refuse, even from a query that stopped early;
 // a query that stays incomplete after the ax_error retry, judged as the
 // composer query is, exits 9 like that query would.
 async function refuseOpenNamesake() {
@@ -210,10 +218,7 @@ async function refuseOpenNamesake() {
     if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error); the open chat could not be shown unique; nothing clicked");
     return q;
   });
-  const rows = r.matches.filter(m => {
-    const t = m.title ?? "";
-    return t === req.chat || (t.startsWith(`${req.chat} `) && t.endsWith(ROW_OPTIONS_SUFFIX));
-  });
+  const rows = r.matches.filter(m => isChatRow(m.title));
   if (rows.length >= 2) {
     throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
       { rows: rows.map(m => m.title) });

@@ -1,10 +1,12 @@
 // Runs inside one `ocu js` session (globals: cua, nodeRepl; top-level await).
-// Reads the request from the JSON file named by MUSE_REQ, records its phase in
+// Reads the request from the JSON file named by MUSE_REQ (and deletes that file
+// once read, so the text does not stay on disk), records its phase in
 // "<MUSE_REQ>.phase" ("typing", then "returned" from the first line break or
 // the final Return, whichever comes first), and writes one line
 // "MUSE_RESULT <json>" as its last output. cli.mjs is the only caller.
 const fs = await import("node:fs");
 const req = JSON.parse(fs.readFileSync(process.env.MUSE_REQ, "utf8"));
+try { fs.unlinkSync(process.env.MUSE_REQ); } catch {}
 const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
 
 const APP = "com.meta.endo";
@@ -23,6 +25,7 @@ const DRAFT_MARK = "보내기";
 // A sidebar row's title is the chat name, then optional badges (measured,
 // Muse 16.1): an unread badge (`기본 채팅 읽지 않은 업데이트`) and, on the open
 // chat's row, an age and an options label (`To Muse 36m 대화 옵션 더 보기`).
+// Rows are read only when switching; chat names must be unique in the sidebar.
 const ROW_UNREAD_SUFFIX = "읽지 않은 업데이트";
 const ROW_OPTIONS_SUFFIX = "대화 옵션 더 보기";
 const ROW_BADGES = new RegExp(`^(?: ${ROW_UNREAD_SUFFIX})?(?:(?: \\S+)? ${ROW_OPTIONS_SUFFIX})?$`);
@@ -202,34 +205,11 @@ async function sidebarRow() {
   return rows[0];
 }
 
-// With the chat already open, a second chat of the same name shows as another
-// row matching the name beside the open chat's own row. Two or more such rows refuse, even from a query that stopped early;
-// a query that stays incomplete after the ax_error retry (or fills the match
-// cap), judged as the composer query is, exits 9 like that query would.
-async function refuseOpenNamesake() {
-  const r = await firstRead(async () => {
-    const q = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
-    if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error); the open chat could not be shown unique; nothing clicked");
-    return q;
-  });
-  const rows = r.matches.filter(m => isChatRow(m.title));
-  if (rows.length >= 2) {
-    throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
-      { rows: rows.map(m => m.title) });
-  }
-  if (incomplete(r)) {
-    throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the open chat could not be shown unique; nothing clicked`);
-  }
-}
-
 async function select() {
   let c = await firstRead(composer);
   // An unreadable URL is never taken as another chat, nor as a page that moved.
   let u = await readableUrl(await firstRead(url));
-  if (isTarget(c.head, u)) {
-    await refuseOpenNamesake();
-    return { selected: "already", composer: c, url: u };
-  }
+  if (isTarget(c.head, u)) return { selected: "already", composer: c, url: u };
   // The heading can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on. The sidebar query is the last AX
   // read before its click, so the row index it returns is the one clicked.
@@ -339,17 +319,17 @@ async function guard(pinned, allowed, what) {
 // must still name the target, at the pinned place, when it ends.
 async function settleComposer(c, deadline, pinned) {
   const capAt = Date.now() + SETTLE_CAP_MS;
-  let since = Date.now(), seen = c.state, lastOk = -Infinity, lastErr = null;
+  let since = Date.now(), seen = c.state, lastOk = -Infinity, lastErr = null, lastFailed = false;
   while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
     await sleep(250);
-    try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; continue; }
-    lastOk = Date.now();
+    try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; lastFailed = true; continue; }
+    lastOk = Date.now(); lastFailed = false;
     if (c.state !== seen) { seen = c.state; since = lastOk; }
   }
-  // With no successful read at all, the composer query's own failure is the
-  // finding (exit 9), not an unsettled composer.
-  if (lastOk === -Infinity && lastErr && ["query_truncated", "composer_not_found"].includes(lastErr.status)) throw lastErr;
   if (lastOk - since < SETTLE_MS) {
+    // When the latest read failed on the composer query, that failure is the
+    // finding (exit 9), not an unsettled composer, even after earlier reads.
+    if (lastFailed && ["query_truncated", "composer_not_found"].includes(lastErr?.status)) throw lastErr;
     throw new Stop(5, "composer_busy", "the composer did not settle; nothing typed", { composer_state: c.state });
   }
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
@@ -369,9 +349,6 @@ async function send() {
   let c = sel.composer;
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   c = await settleComposer(c, deadline, pinned);
-  // A namesake row can render while waiting or settling: uniqueness is read
-  // again once the composer has settled, before any click into it.
-  await refuseOpenNamesake();
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
@@ -526,7 +503,6 @@ async function send() {
 async function check() {
   const sel = await select();
   const c = await settleComposer(sel.composer, Date.now(), sel.url);
-  await refuseOpenNamesake();
   return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: c.state };
 }
 

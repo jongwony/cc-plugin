@@ -264,14 +264,15 @@ try {
   tmpDir = tmp;
   try {
     reqFile = path.join(tmp, "req.json");
-    fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 });
     const front_before = frontApp();
     // Bounded so that a stuck run still ends with this JSON inside the caller's
     // Bash timeout; on a kill the phase file decides.
     const runTimeoutMs = (LOCK_WAIT_S + 30) * 1000 + req.budgetMs;
-    const runOnce = timeoutMs => runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
+    // The driver deletes the request file once it has read it, so each run
+    // writes it again.
+    const runOnce = timeoutMs => (fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 }), runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
-      { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, timeoutMs);
+      { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, timeoutMs));
     // The first run is bounded by the same ceiling, measured from T_START, so
     // time spent reading stdin or in preflight counts against it.
     const firstLeft = T_START + RUN_CEILING_MS - Date.now();

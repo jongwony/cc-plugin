@@ -35,12 +35,18 @@ const CONFIRM_MS = 15000;
 // Return is pressed only while the confirmation window and this margin still fit.
 const RETURN_MARGIN_MS = 5000;
 const CLEAR_MS = 2000;
+// After a switch, the composer of the chat just opened can still change (a
+// saved draft rendering late): it counts as settled once its state has held
+// across reads spanning SETTLE_MS, read for at most SETTLE_CAP_MS.
+const SETTLE_MS = 1500;
+const SETTLE_CAP_MS = 4000;
 const DRAFT_SETTLE_MS = 1500;
 
 const T0 = Date.now();
-// Set once the target composer has been cleared: every later result says so,
+// Set once the clear ran (BackSpace pressed) and once it was seen to empty the
+// composer: every later result says which,
 // and whether a draft was seen in it before the clear.
-let cleared = false, draftSeen = false;
+let clearAttempted = false, cleared = false, draftSeen = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
 const app = await cua.getApp(APP, { initialState: false });
@@ -190,7 +196,11 @@ async function sidebarRow() {
 // label). Two or more such rows refuse, even from a query that stopped early;
 // fewer from an unverifiable query never block the already-open path.
 async function refuseOpenNamesake() {
-  const r = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
+  const r = await firstRead(async () => {
+    const q = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
+    if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error)");
+    return q;
+  }).catch(e => (e instanceof Stop && e.status === "query_truncated" ? { matches: [] } : Promise.reject(e)));
   const rows = r.matches.filter(m => {
     const t = m.title ?? "";
     return t === req.chat || (t.startsWith(`${req.chat} `) && t.endsWith(ROW_OPTIONS_SUFFIX));
@@ -320,6 +330,19 @@ async function send() {
   const answering = st => st === "running" || st === "draft_running";
   while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
 
+  // A chat just switched to can render its saved draft late; wait until the
+  // composer's state holds steady before the clear (the time comes out of the
+  // budget checked next).
+  if (sel.selected === "switched") {
+    const capAt = Date.now() + SETTLE_CAP_MS;
+    let since = Date.now(), seen = c.state;
+    while (Date.now() < capAt && Date.now() - since < SETTLE_MS) {
+      await sleep(250);
+      try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; continue; }
+      if (c.state !== seen) { seen = c.state; since = Date.now(); }
+    }
+  }
+
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
   // The typing, its line breaks and the 15 s confirmation must fit what is left
@@ -350,7 +373,7 @@ async function send() {
   await app.pressKey("super+a", { keyMethod: "sky_key" });
   requireCaller("before BackSpace");
   await app.pressKey("BackSpace", { keyMethod: "sky_key" });
-  cleared = true;
+  clearAttempted = true;
   // The composer's title can lag the deletion; give it up to ~2 s to read empty.
   const clearBy = Date.now() + CLEAR_MS;
   // A read that never succeeds after the deletion reports its own failure,
@@ -363,6 +386,7 @@ async function send() {
   } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
   if (!fresh && lastErr) throw lastErr;
   if (c.state !== "empty") throw busy(c, "typing");
+  cleared = true;
 
   // A line break that reached Muse as a plain Return submits what is typed, so
   // from the first one on, delivery is uncertain.
@@ -454,7 +478,7 @@ async function send() {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before?.n ?? null, matches_after: after?.n ?? null,
       landed: rose ? after.hits.at(-1)?.value ?? null : null,
-      cleared, draft_seen: draftSeen,
+      clear_attempted: clearAttempted, cleared, draft_seen: draftSeen,
     };
   }
   throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared and Muse answering or the text counted; do not send again before looking",
@@ -481,9 +505,10 @@ try {
     result = { ...base, exit: 6, status: "typing_failed", cause: base.status,
       reason: `typing had started, then: ${base.reason}; Return was not pressed and the composer may hold the typed text` };
   } else result = base;
-  if (cleared) {
-    const note = draftSeen ? "the composer was cleared and its draft discarded" : "the composer was cleared";
-    result = { ...result, cleared, draft_seen: draftSeen,
+  if (clearAttempted) {
+    const note = !cleared ? "the clear was attempted (Select All, BackSpace) but the composer was not seen empty"
+      : draftSeen ? "the composer was cleared and its draft discarded" : "the composer was cleared";
+    result = { ...result, clear_attempted: clearAttempted, cleared, draft_seen: draftSeen,
       reason: /nothing typed/.test(result.reason ?? "") ? result.reason.replace(/nothing typed/g, `nothing typed; ${note}`) : `${result.reason}; ${note}` };
   }
 }

@@ -34,7 +34,7 @@ description: >
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it takes no `--wait`.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
-- The target chat's composer is always cleared before the message is typed, so text already in it is discarded; the JSON's `cleared` and `draft_seen` say the clear ran and whether a draft was seen. A refusal after the clear still means nothing was typed, but the composer was cleared.
+- The target chat's composer is always cleared before the message is typed, so text already in it is discarded; after switching chats the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen.
 - An attachment left in the target chat's composer is neither detected nor cleared, and goes out with the message.
 - A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
 

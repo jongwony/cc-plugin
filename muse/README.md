@@ -25,7 +25,7 @@ flowchart TD
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
-  K --> V{polling for a bounded time: same chat, draft gone, and Muse answering or the text counted by a complete query?}
+  K --> V{polling for a bounded time: arrival confirmed, as described below?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```
@@ -47,7 +47,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms arrival as described above. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`, except one ended by a signal, whose phase-based result carries no front fields. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
@@ -56,7 +56,7 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available, and the run leaves it unlocked until the Mac's own auto-lock closes it again. Right after the session opens, an AX read can fail once; the run retries its first read-only reads briefly (before any click) and refuses only if they keep failing. When Locked Use reports that it could not observe the session becoming unlocked and the run did nothing yet, the helper wakes the display again and runs once more, only while a full run still fits before its 570 s ceiling (under the 600 s Bash timeout); a second failure, or no time for one, is reported.
 - Desktop Muse is not used by a person; the helper is its only user. choi set this premise: "데스크탑 muse 쓰는 경로를 걷어냅시다 안쓴다고 하고요" (drop the desktop-Muse path; say it is not used). The helper therefore has no guard for a person typing in, focusing or editing desktop Muse during a run.
-- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view in the sidebar is not seen, so `chat_not_found` and the uniqueness check cover only rendered rows. Two or more rendered rows for the name refuse with exit 10, with the chat already open or not; a row's unread and options suffixes are ignored when matching it. A page URL that cannot be read before switching refuses the switch (exit 4).
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view in the sidebar is not seen, so `chat_not_found` and the uniqueness check cover only rendered rows. Two or more rendered rows for the name refuse with exit 10, with the chat already open or not; the check runs before and again after the composer settles, so a same-named row that appears later is not detected. A row's unread and options suffixes are ignored when matching it. A page URL that cannot be read before switching refuses the switch (exit 4).
 - The target chat's composer is always cleared before typing, so text already in it is discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."); on every run, already open or just switched, it first waits for the composer's state to hold steady for about 1.5 s, since a saved draft can render late, and then checks that the heading and page still name the target (else exit 4). The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen before it; a run that ends without its own result (time limit, interruption) carries them too. A composer that does not settle is refused with nothing typed, and an answer that starts while it settles, or while the clear runs, is waited out within `--wait`. A `check` also waits for the settle before it returns and releases the lock. Text that does not clear is refused with nothing typed.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.

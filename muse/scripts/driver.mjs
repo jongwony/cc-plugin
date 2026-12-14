@@ -38,6 +38,9 @@ const CLEAR_MS = 2000;
 const DRAFT_SETTLE_MS = 1500;
 
 const T0 = Date.now();
+// Set once the target composer has been cleared: every later result says so,
+// and whether a draft was seen in it before the clear.
+let cleared = false, draftSeen = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
 const app = await cua.getApp(APP, { initialState: false });
@@ -184,11 +187,10 @@ async function sidebarRow() {
 
 // With the chat already open, a second chat of the same name shows as a row
 // titled exactly the name beside the open chat's own row (name, age, options
-// label). Two or more such rows refuse; an unverifiable query never blocks the
-// already-open path.
+// label). Two or more such rows refuse, even from a query that stopped early;
+// fewer from an unverifiable query never block the already-open path.
 async function refuseOpenNamesake() {
   const r = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
-  if (incomplete(r)) return;
   const rows = r.matches.filter(m => {
     const t = m.title ?? "";
     return t === req.chat || (t.startsWith(`${req.chat} `) && t.endsWith(ROW_OPTIONS_SUFFIX));
@@ -337,28 +339,30 @@ async function send() {
   await sleep(300);
   // Text already in the target composer is discarded (choi: "이미 글이 있다면
   // 지우고 보내겠습니다."), only once guard has confirmed the chat and that Muse
-  // is behind.
+  // is behind. The clear runs whatever state the guard read: the title can lag
+  // a draft (one restored on opening the chat included), and BackSpace on an
+  // empty composer does nothing.
   c = await guard(pinned, ["empty", "draft"], "clearing the composer");
-  if (c.state === "draft") {
-    // Select-all and BackSpace go back to back, as measured: an awaited check
-    // between them can lose the selection, so the guard above covers the pair
-    // and only the synchronous caller check runs between the two keys.
-    await app.pressKey("super+a", { keyMethod: "sky_key" });
-    requireCaller("before BackSpace");
-    await app.pressKey("BackSpace", { keyMethod: "sky_key" });
-    // The composer's title can lag the deletion; give it up to ~2 s to read empty.
-    const clearBy = Date.now() + CLEAR_MS;
-    // A read that never succeeds after the deletion reports its own failure,
-    // not the draft seen before it.
-    let fresh = false, lastErr = null;
-    do {
-      await sleep(200);
-      try { c = await composer(); fresh = true; lastErr = null; }
-      catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; }
-    } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
-    if (!fresh && lastErr) throw lastErr;
-    if (c.state !== "empty") throw busy(c, "typing");
-  }
+  draftSeen = c.state === "draft";
+  // Select-all and BackSpace go back to back, as measured: an awaited check
+  // between them can lose the selection, so the guard above covers the pair
+  // and only the synchronous caller check runs between the two keys.
+  await app.pressKey("super+a", { keyMethod: "sky_key" });
+  requireCaller("before BackSpace");
+  await app.pressKey("BackSpace", { keyMethod: "sky_key" });
+  cleared = true;
+  // The composer's title can lag the deletion; give it up to ~2 s to read empty.
+  const clearBy = Date.now() + CLEAR_MS;
+  // A read that never succeeds after the deletion reports its own failure,
+  // not the state seen before it.
+  let fresh = false, lastErr = null;
+  do {
+    await sleep(200);
+    try { c = await composer(); fresh = true; lastErr = null; }
+    catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; }
+  } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
+  if (!fresh && lastErr) throw lastErr;
+  if (c.state !== "empty") throw busy(c, "typing");
 
   // A line break that reached Muse as a plain Return submits what is typed, so
   // from the first one on, delivery is uncertain.
@@ -450,6 +454,7 @@ async function send() {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before?.n ?? null, matches_after: after?.n ?? null,
       landed: rose ? after.hits.at(-1)?.value ?? null : null,
+      cleared, draft_seen: draftSeen,
     };
   }
   throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared and Muse answering or the text counted; do not send again before looking",
@@ -476,5 +481,10 @@ try {
     result = { ...base, exit: 6, status: "typing_failed", cause: base.status,
       reason: `typing had started, then: ${base.reason}; Return was not pressed and the composer may hold the typed text` };
   } else result = base;
+  if (cleared) {
+    const note = draftSeen ? "the composer was cleared and its draft discarded" : "the composer was cleared";
+    result = { ...result, cleared, draft_seen: draftSeen,
+      reason: /nothing typed/.test(result.reason ?? "") ? result.reason.replace(/nothing typed/g, `nothing typed; ${note}`) : `${result.reason}; ${note}` };
+  }
 }
 nodeRepl.write("MUSE_RESULT " + JSON.stringify({ command: req.command, chat: req.chat, ...result }));

@@ -22,8 +22,19 @@ const USAGE = `usage: muse send [--chat <name>] (--text <text> | --text-file <pa
 --chat defaults to "To Muse"; "기본 채팅" is the main thread.
 A send's budget, 60 s + the wait + ${PER_CHAR_MS} ms per character + ${PER_BREAK_MS / 1000} s per line break, must fit ocu's ${OCU_CAP_MS / 1000} s cap.`;
 
+// Writes all of `text` to stdout before returning, even into a slow pipe:
+// process.exit() right after an asynchronous write can cut the JSON short.
+function writeAll(text) {
+  const buf = Buffer.from(text);
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (let off = 0; off < buf.length;) {
+    try { off += fs.writeSync(1, buf, off); }
+    catch (e) { if (e.code !== "EAGAIN") throw e; Atomics.wait(pause, 0, 0, 5); }
+  }
+}
+
 function out(obj) {
-  process.stdout.write(JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
+  writeAll(JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
   process.exit(obj.exit);
 }
 const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
@@ -33,7 +44,7 @@ const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? ""
 
 function parse(argv) {
   const [command, ...rest] = argv;
-  if (command === "--help" || command === "-h" || command === "help") { process.stdout.write(USAGE + "\n"); process.exit(0); }
+  if (command === "--help" || command === "-h" || command === "help") { writeAll(USAGE + "\n"); process.exit(0); }
   if (command !== "send" && command !== "check") usage(`unknown command: ${command ?? "(none)"}`);
   const o = { command, chat: "To Muse", waitSeconds: 0 };
   let textFrom = null, waitGiven = false;
@@ -49,7 +60,9 @@ function parse(argv) {
     if (k === "--chat") o.chat = v;
     else if (k === "--text") o.text = v;
     else if (k === "--text-file") {
-      try { o.text = fs.readFileSync(v === "-" ? 0 : v, "utf8"); } catch (e) { usage(`cannot read --text-file ${v}: ${e.code ?? e.message}`); }
+      let bytes;
+      try { bytes = fs.readFileSync(v === "-" ? 0 : v); } catch (e) { usage(`cannot read --text-file ${v}: ${e.code ?? e.message}`); }
+      try { o.text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { usage(`the file is not valid UTF-8: ${v}`); }
     }
     else if (k === "--wait") {
       waitGiven = true;

@@ -69,10 +69,10 @@ function museInFront() {
   return bundle === APP;
 }
 
-// The composer and sidebar queries count as finished when the traversal
-// completed, or stopped only because a long visible field was bounded (a long
-// Muse answer); any other stop is incomplete. The text count is stricter: see
-// count().
+// The composer query counts as finished when the traversal completed, or
+// stopped only because a long visible field was bounded (a long Muse answer).
+// The sidebar query, whose uniqueness decides the click, and the text count
+// accept only a completed traversal.
 const FINISHED = new Set(["complete", "text_limit", "textLimit"]);
 const incomplete = r => !FINISHED.has(r.stop_reason);
 
@@ -134,7 +134,7 @@ const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && placeOf(
 // its own row is not exposed under its bare name.
 async function sidebarRow() {
   const r = await app.query({ text: req.chat, role: "AXButton", exact: true, maxNodes: MAX_NODES });
-  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
+  if (r.stop_reason !== "complete") throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
   const rows = r.matches.filter(m => m.title === req.chat);
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
@@ -217,20 +217,20 @@ function busy(c, what) {
   return refuse(pre, during);
 }
 
-// Read immediately before every key or click send() presses: the caller is
-// alive, Muse is behind, the open page is the pinned chat, and, read last, the
-// composer is in a state the act allows. Only synchronous checks run between
-// that composer read and the act.
+// Run immediately before every key or click send() presses. The awaited AX
+// reads come first, the page and then, last, the composer; then the synchronous
+// checks that the caller is alive and Muse is behind; then the chat and the
+// composer state are compared. Nothing is awaited between the last read and
+// the act the caller performs on return.
 async function guard(pinned, allowed, what) {
+  const u = await url();
+  const c = await composer();
   requireCaller(`before ${what}`);
   if (museInFront()) {
     throw refuse(
       new Stop(5, "muse_in_front", `Muse is the frontmost app, or the front app could not be read, so a person may be using it; stopped before ${what}, nothing typed`),
-      new Stop(6, "muse_in_front_after_typing", `Muse came to the front while typing, or the front app could not be read; stopped before ${what}; Return was not pressed and the composer may hold the typed text`));
+      new Stop(6, "muse_in_front_after_typing", `Muse came to the front while typing, or the front app could not be read; stopped before ${what}; the composer may hold the typed text`));
   }
-  const u = await url();
-  const c = await composer();
-  requireCaller(`before ${what}`);
   if (!samePlace(c.head, u, pinned)) {
     const extra = { composer_title: c.title, url: u, pinned_url: pinned };
     throw refuse(
@@ -254,8 +254,10 @@ async function send() {
   const before = await count(fragment);
   // The typing, its line breaks and the 15 s confirmation must fit what is left
   // of ocu's budget; cli.mjs sets the per-character and per-break costs.
-  const left = (req.budgetMs ?? Infinity) - (Date.now() - T0);
-  const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + 20000;
+  const CONFIRM_RESERVE_MS = 20000;
+  const timeLeft = () => (req.budgetMs ?? Infinity) - (Date.now() - T0);
+  const left = timeLeft();
+  const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + CONFIRM_RESERVE_MS;
   if (left < need) {
     throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
@@ -287,6 +289,13 @@ async function send() {
       if (lines[i].trim()) typedText = true;
     }
     if (i < lines.length - 1) {
+      // A line break may submit, so it is pressed only while the rest of the
+      // text, its breaks and the confirmation still fit the budget.
+      const rest = lines.slice(i + 1);
+      const needRest = [...rest.join("")].length * req.perCharMs + rest.length * req.perBreakMs + CONFIRM_RESERVE_MS;
+      if (timeLeft() < needRest) {
+        throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the rest needs ${Math.ceil(needRest / 1000)} s; stopped before the line break after line ${i + 1}${phase === "returned" ? "" : "; nothing submitted"}, and the composer holds the typed part`);
+      }
       await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
       started = true;
       setPhase("returned");
@@ -335,8 +344,9 @@ try {
     ? { exit: e.exit, status: e.status, reason: e.reason, ...e.extra }
     : { exit: 9, status: "ocu_error", reason: String(e?.message ?? e) };
   if (phase === "returned" && base.exit !== 7) {
+    const inner = String(base.reason ?? "").replace(/;?\s*Return was not pressed( and the composer (may hold|holds) the typed text)?/g, "");
     result = { ...base, exit: 7, status: "send_unconfirmed", cause: base.status,
-      reason: `a line break or Return may have submitted text, then: ${base.reason}; do not send again before looking` };
+      reason: `a line break or Return may have submitted text, then: ${inner}; do not send again before looking` };
   } else if (phase === "typing" && base.exit !== 6) {
     result = { ...base, exit: 6, status: "typing_failed", cause: base.status,
       reason: `typing had started, then: ${base.reason}; Return was not pressed and the composer may hold the typed text` };

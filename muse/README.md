@@ -24,7 +24,7 @@ flowchart TD
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
   BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace; type with sky_key, shift+Return between lines; Return]
-  K -.->|before every click and key| G{guard: caller alive, Muse behind, same chat, then the composer state, read last}
+  K -.->|before every click and key| G{guard: read the page, then the composer; then caller alive, Muse behind; then same chat and composer state}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
@@ -50,7 +50,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
@@ -60,13 +60,14 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available.
 - It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
-- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Every click and key goes through one check that reads the composer last, right before the act. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
+- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Every click and key goes through one check that reads the page and then the composer, checks the caller and that Muse is behind (both instant), and compares, right before the act. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
 - A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before every click and key, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.
-- A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. A long message that ocu reports as a bounded field does not count as that.
+- A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. For the composer, a long message that ocu reports as a bounded field does not count as that; the sidebar read, whose uniqueness decides the click, accepts only a completed traversal.
+- Before each line break the helper checks that the time left covers the rest of the text, its breaks and the confirmation; if not, it stops before the break (exit 6 `budget_exhausted`, or 7 once an earlier break was pressed).
 - Every external wait is bounded: each preflight call (`ocu --version`, `ocu locked-use status`, `lsappinfo`) by its own timeout, the lock 60 s, and the `ocu js` run by its budget (60 s, the wait, and a cost per character and per line break); a run stopped at its limit is killed with its whole process group and still prints JSON, decided by how far the driver got. An action already handed to ocu's shared app agent, which runs outside that group, may still finish after the lock is released. On a locked Mac a `caffeinate -u -t` sized to the lock wait and the run, and ended with it, keeps the display on.
 - The UI labels it reads are Muse's Korean ones; another app language needs the constants at the top of `scripts/driver.mjs` changed.
 

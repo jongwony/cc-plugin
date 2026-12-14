@@ -9,6 +9,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const T_START = Date.now();
+// The whole helper ends within this ceiling, under the 600 s Bash timeout
+// SKILL.md sets, so its JSON reaches the caller.
+const RUN_CEILING_MS = 570000;
 const BUNDLE = "com.meta.endo";
 const MAX_CHARS = 4000;
 const OCU_CAP_MS = 300000;
@@ -40,6 +44,7 @@ function out(obj) {
 const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const TEXT_FILE_MAX = 64 * 1024;
+const readPause = new Int32Array(new SharedArrayBuffer(4));
 // Reads at most TEXT_FILE_MAX bytes from a path or fd 0; null when there is more.
 function readCapped(src) {
   const fd = src === 0 ? 0 : fs.openSync(src, "r");
@@ -49,7 +54,11 @@ function readCapped(src) {
     for (;;) {
       let r;
       try { r = fs.readSync(fd, buf, n, buf.length - n, null); }
-      catch (e) { if (e.code === "EAGAIN") continue; if (e.code === "EOF") break; throw e; }
+      catch (e) {
+        if (e.code === "EAGAIN") { Atomics.wait(readPause, 0, 0, 10); continue; }
+        if (e.code === "EOF") break;
+        throw e;
+      }
       if (r === 0) break;
       n += r;
       if (n > TEXT_FILE_MAX) return null;
@@ -259,17 +268,23 @@ try {
     const front_before = frontApp();
     // Bounded so that a stuck run still ends with this JSON inside the caller's
     // Bash timeout; on a kill the phase file decides.
-    const runOnce = () => runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
+    const runTimeoutMs = (LOCK_WAIT_S + 30) * 1000 + req.budgetMs;
+    const runOnce = timeoutMs => runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
-      { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, (LOCK_WAIT_S + 30) * 1000 + req.budgetMs);
-    let r = await runOnce();
+      { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, timeoutMs);
+    let r = await runOnce(runTimeoutMs);
     // ocu-agent references/locked-session.md §Failures: when Locked Use did not
     // see the session open, wake the display again and retry once. Only a run
-    // that did nothing (no phase, no clear marker) is retried.
+    // that did nothing (no phase, no clear marker) is retried, and only while
+    // the lock wait and a full run still fit before RUN_CEILING_MS; the retry
+    // gets just the time left, otherwise the first failure is reported.
     if (lockState === "locked" && missedUnlock(r) && readPhase() === null && readClear() === null) {
-      wakeDisplay(req);
-      await sleep(3000);
-      r = await runOnce();
+      const remaining = T_START + RUN_CEILING_MS - Date.now() - 3000;
+      if (remaining >= LOCK_WAIT_S * 1000 + req.budgetMs) {
+        wakeDisplay(req);
+        await sleep(3000);
+        r = await runOnce(Math.min(runTimeoutMs, remaining));
+      }
     }
     const front_after = frontApp();
     const tail = (r.stderr || r.stdout).slice(-600);

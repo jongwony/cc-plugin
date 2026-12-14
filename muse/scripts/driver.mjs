@@ -36,6 +36,9 @@ const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
 const COUNT_LIMIT = 100;
+// The match cap passed to the composer and sidebar queries; a result that
+// fills it may have left a match out, so it counts as incomplete.
+const QUERY_LIMIT = 100;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
@@ -101,7 +104,8 @@ class Stop extends Error {
 // reason, so the traversal finished, and a field over 1000 code units cannot
 // exactly match a short chat name. The text count accepts only "complete".
 const FINISHED = new Set(["complete", "text_limit", "textLimit"]);
-const incomplete = r => !FINISHED.has(r.stop_reason);
+const incomplete = r => !FINISHED.has(r.stop_reason) || r.matches.length >= QUERY_LIMIT;
+const why = r => (r.matches.length >= QUERY_LIMIT ? `${r.stop_reason}, ${QUERY_LIMIT}-match cap filled` : r.stop_reason);
 
 async function url() {
   const state = await app.getAXState({ includeScreenshot: false, maxTreeNodes: 40, textLimit: 200, emit: false });
@@ -109,8 +113,8 @@ async function url() {
 }
 
 async function composer() {
-  const r = await app.query({ text: COMPOSER_LABEL, role: "AXButton", maxNodes: MAX_NODES });
-  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the composer stopped early (${r.stop_reason}); its state could not be read`);
+  const r = await app.query({ text: COMPOSER_LABEL, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
+  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the composer stopped early (${why(r)}); its state could not be read`);
   // A sidebar chat whose name holds the label matches too; only a composer
   // heading counts.
   const isComposer = m => {
@@ -187,8 +191,8 @@ async function readableUrl(u) {
 
 // The sidebar row for the chat, read only when switching.
 async function sidebarRow() {
-  const r = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
-  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
+  const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
+  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
   const rows = r.matches.filter(m => isChatRow(m.title));
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
@@ -199,11 +203,11 @@ async function sidebarRow() {
 
 // With the chat already open, a second chat of the same name shows as another
 // row matching the name beside the open chat's own row. Two or more such rows refuse, even from a query that stopped early;
-// a query that stays incomplete after the ax_error retry, judged as the
-// composer query is, exits 9 like that query would.
+// a query that stays incomplete after the ax_error retry (or fills the match
+// cap), judged as the composer query is, exits 9 like that query would.
 async function refuseOpenNamesake() {
   const r = await firstRead(async () => {
-    const q = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
+    const q = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
     if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error); the open chat could not be shown unique; nothing clicked");
     return q;
   });
@@ -212,15 +216,8 @@ async function refuseOpenNamesake() {
     throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
       { rows: rows.map(m => m.title) });
   }
-  // An unread badge marks a chat that is not the one open, so a rendered row
-  // carrying it is a namesake even when the open chat's own row is not rendered.
-  const unread = rows.filter(m => (m.title ?? "").includes(` ${ROW_UNREAD_SUFFIX}`));
-  if (unread.length) {
-    throw new Stop(10, "chat_not_unique", `a rendered chat named "${req.chat}" is not the open one (it shows unread updates); nothing clicked`,
-      { rows: rows.map(m => m.title) });
-  }
   if (incomplete(r)) {
-    throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the open chat could not be shown unique; nothing clicked`);
+    throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the open chat could not be shown unique; nothing clicked`);
   }
 }
 
@@ -303,13 +300,23 @@ function busy(c, what) {
   return refuse(pre, during);
 }
 
+// The --wait deadline: before typing starts, a guard that finds Muse answering
+// waits it out until then instead of refusing.
+let waitUntil = 0;
+const isAnswering = st => st === "running" || st === "draft_running";
+
 // Run immediately before every key or click send() presses. The awaited AX
 // reads come first, the page and then, last, the composer; then the chat and
 // the composer state are compared and the caller is checked alive. Nothing is
 // awaited between the last read and the act the caller performs on return.
 async function guard(pinned, allowed, what) {
-  const u = await url();
-  const c = await composer();
+  let u = await url();
+  let c = await composer();
+  while (phase === null && isAnswering(c.state) && Date.now() < waitUntil) {
+    await sleep(1000);
+    u = await url();
+    c = await composer();
+  }
   if (!samePlace(c.head, u, pinned)) {
     const extra = { composer_title: c.title, url: u, pinned_url: pinned };
     throw refuse(
@@ -323,6 +330,7 @@ async function guard(pinned, allowed, what) {
 
 async function send() {
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
+  waitUntil = deadline;
   const sel = await select();
   const pinned = sel.url;
   let c = sel.composer;
@@ -369,8 +377,7 @@ async function send() {
   await app.click(c.index, { clickMethod: "sky_click" });
   await sleep(300);
   // Text already in the target composer is discarded (choi: "이미 글이 있다면
-  // 지우고 보내겠습니다."), only once guard has confirmed the chat and that Muse
-  // is behind. The clear runs whatever state the guard read: the title can lag
+  // 지우고 보내겠습니다."), only once guard has confirmed the chat. The clear runs whatever state the guard read: the title can lag
   // a draft (one restored on opening the chat included), and BackSpace on an
   // empty composer does nothing.
   c = await guard(pinned, ["empty", "draft"], "clearing the composer");
@@ -463,8 +470,7 @@ async function send() {
   const before = await count(fragment);
   c = await guardAfterBreak("Return");
   // Return is pressed only while the confirmation window still fits the budget,
-  // read after the guard (whose lsappinfo calls can take seconds) and with
-  // nothing awaited between this check and the key.
+  // read after the guard and with nothing awaited between this check and the key.
   if (timeLeft() < CONFIRM_RESERVE_MS) {
     const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil(CONFIRM_RESERVE_MS / 1000)} s; stopped before Return`;
     throw breaks > 0

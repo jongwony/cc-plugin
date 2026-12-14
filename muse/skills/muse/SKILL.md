@@ -35,7 +35,7 @@ description: >
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - Desktop Muse is not used by a person (choi's premise); the helper is its only user and has no guard against a person using desktop Muse during a run.
 - The target chat's composer is always cleared before the message is typed, so text already in it is discarded; after switching chats the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.
-- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not; with it open, a rendered row for the name that shows unread updates also refuses, since it is another chat.
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
 
 ## Exit codes
 

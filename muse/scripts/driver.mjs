@@ -15,7 +15,10 @@ const SIDE_PREFIX = "Message in ";
 const DRAFT_MARK = "보내기";
 const RUNNING_MARK = "중지";
 const MAX_NODES = 10000;
+const COUNT_LIMIT = 1000;
 const NEEDLE_MAX = 120;
+const SELECT_MS = 6000;
+const CONFIRM_MS = 15000;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
@@ -51,9 +54,9 @@ async function composer() {
   const [head, ...rest] = title.split("\n");
   const tail = rest.map(s => s.trim()).filter(Boolean);
   const state = tail.length === 0 ? "empty"
-    : tail.includes(RUNNING_MARK) ? "running"
-    : tail.includes(DRAFT_MARK) ? "draft" : "unknown";
-  return { index: r.matches[0].index, head, title, state };
+    : tail.includes(DRAFT_MARK) ? "draft"
+    : tail.includes(RUNNING_MARK) ? "running" : "unknown";
+  return { index: r.matches[0].index, bounds: r.matches[0].bounds, head, title, state };
 }
 
 function isTarget(head, pageUrl) {
@@ -61,16 +64,24 @@ function isTarget(head, pageUrl) {
   return head.startsWith(`${SIDE_PREFIX}${req.chat} ${COMPOSER_LABEL}`) && /\/thread\//.test(pageUrl ?? "");
 }
 
-async function select(deadline) {
-  let c = await composer();
-  let u = await url();
+// The sidebar row for the chat: exact-title buttons left of the composer, so a
+// header or breadcrumb button in the chat pane does not count.
+async function sidebarRow(c) {
   const r = await app.query({ text: req.chat, role: "AXButton", exact: true, maxNodes: MAX_NODES });
   if (r.truncated) throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early; the chat could not be shown unique");
-  const rows = r.matches.filter(m => m.title === req.chat);
+  const left = c.bounds?.x;
+  const rows = r.matches.filter(m => m.title === req.chat && m.bounds && left !== undefined && m.bounds.x + m.bounds.w <= left);
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
       `expected one sidebar button titled "${req.chat}", saw ${rows.length}`);
   }
+  return rows[0];
+}
+
+async function select(deadline) {
+  let c = await composer();
+  let u = await url();
+  await sidebarRow(c);
   if (isTarget(c.head, u)) return { selected: "already", composer: c, url: u };
   while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   if (c.state !== "empty") {
@@ -79,8 +90,11 @@ async function select(deadline) {
       : "the chat open now holds text in its composer (a draft someone is writing); nothing clicked",
       { composer_state: c.state, composer_title: c.title, url: u });
   }
-  await app.click(rows[0].index, { clickMethod: "sky_click" });
-  for (let i = 0; i < 15; i++) {
+  const row = await sidebarRow(c);
+  if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, so a person may be using it; nothing clicked");
+  await app.click(row.index, { clickMethod: "sky_click" });
+  const until = Date.now() + SELECT_MS;
+  while (Date.now() < until) {
     await sleep(400);
     c = await composer();
     u = await url();
@@ -90,18 +104,22 @@ async function select(deadline) {
     { composer_title: c.title, url: u });
 }
 
-// A fragment of the first line that survives Muse's rich-text rendering: URLs
-// and markdown markers split it, whitespace collapses.
+// A fragment of the text that survives Muse's rich-text rendering: list and
+// quote markers become chrome, URLs and markdown markers split the text, and
+// whitespace collapses. The first line with a plain run of 4 or more.
 function needleOf(text) {
-  const first = text.split("\n").map(collapse).find(Boolean);
-  const runs = first.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, "\n").replace(/[*_~`[\]()<>#|]/g, "\n").split("\n").map(collapse);
-  const longest = runs.reduce((a, b) => (Array.from(b).length > Array.from(a).length ? b : a), "");
-  const pick = Array.from(longest).length >= 4 ? longest : first;
-  return Array.from(pick).slice(0, NEEDLE_MAX).join("").trim();
+  const lines = text.split("\n").map(collapse).filter(Boolean);
+  for (const line of lines) {
+    const body = line.replace(/^(?:[-+*>]|\d+[.)])\s+/, "");
+    const runs = body.replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, "\n").replace(/[*_~`[\]()<>#|]/g, "\n").split("\n").map(collapse);
+    const longest = runs.reduce((a, b) => (Array.from(b).length > Array.from(a).length ? b : a), "");
+    if (Array.from(longest).length >= 4) return Array.from(longest).slice(0, NEEDLE_MAX).join("").trim();
+  }
+  return Array.from(lines[0]).slice(0, NEEDLE_MAX).join("").trim();
 }
 
 async function count(needle) {
-  const r = await app.query({ text: needle, role: "AXStaticText", limit: 200, maxNodes: MAX_NODES });
+  const r = await app.query({ text: needle, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
   const hits = r.matches.filter(m => collapse(m.value).includes(needle));
   return { n: hits.length, truncated: r.truncated, hits };
 }
@@ -118,29 +136,38 @@ async function stableCount(needle) {
   return prev;
 }
 
-async function send() {
-  const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
-  const sel = await select(deadline);
-  const pinned = sel.url;
-  let c = sel.composer;
-  while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+// The target composer, empty, at the pinned thread, with Muse behind: the
+// state typing may start from.
+async function readyToType(pinned) {
+  const c = await composer();
+  const u = await url();
+  if (!isTarget(c.head, u) || u !== pinned) {
+    throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
+      { composer_title: c.title, url: u, pinned_url: pinned });
+  }
   if (c.state !== "empty") {
     throw new Stop(5, "composer_busy", c.state === "running"
       ? "Muse is answering in this chat; nothing typed"
       : "the composer already holds text (a draft someone is writing); nothing typed",
       { composer_state: c.state, composer_title: c.title });
   }
-  let u = await url();
-  if (!isTarget(c.head, u) || u !== pinned) {
-    throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
-      { composer_title: c.title, url: u, pinned_url: pinned });
-  }
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, so a person may be typing in it; nothing typed");
+  return c;
+}
+
+async function send() {
+  const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
+  const sel = await select(deadline);
+  const pinned = sel.url;
+  let c = sel.composer;
+  while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  c = await readyToType(pinned);
 
   const lines = req.text.split("\n");
   const needle = needleOf(req.text);
   const before = await stableCount(needle);
   if (before.truncated) throw new Stop(9, "query_truncated", "the AX query stopped early; arrival could not be counted");
+  c = await readyToType(pinned);
 
   setPhase("typing");
   await app.click(c.index, { clickMethod: "sky_click" });
@@ -152,7 +179,7 @@ async function send() {
   await sleep(400);
 
   c = await composer();
-  u = await url();
+  let u = await url();
   if (c.state !== "draft" || !isTarget(c.head, u) || u !== pinned) {
     throw new Stop(6, "draft_not_seen", "after typing, the composer of the target chat shows no draft; Return was not pressed",
       { composer_state: c.state, composer_title: c.title, url: u, pinned_url: pinned });
@@ -163,21 +190,22 @@ async function send() {
 
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
-  for (let i = 0; i < 30; i++) {
+  const until = Date.now() + CONFIRM_MS;
+  while (Date.now() < until) {
     await sleep(500);
     const after = await count(needle);
     if (after.truncated || after.n <= before.n) continue;
     let c2, u2;
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
+    if (!isTarget(c2.head, u2) || u2 !== pinned) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2,
-      in_target: isTarget(c2.head, u2) && u2 === pinned,
       composer_after: c2.state, needle, matches_before: before.n, matches_after: after.n,
       landed: after.hits.at(-1)?.value ?? null,
     };
   }
-  throw new Stop(7, "send_unconfirmed", "Return was pressed but within 15 s the text did not appear in the chat with the composer cleared; do not send again before looking",
+  throw new Stop(7, "send_unconfirmed", "Return was pressed but within 15 s the text did not appear in the target chat with its composer cleared; do not send again before looking",
     { needle, matches_before: before.n });
 }
 

@@ -24,7 +24,7 @@ function out(obj) {
 }
 const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
-const budgetMs = o => 60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * 60;
+const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * 60);
 
 function parse(argv) {
   const [command, ...rest] = argv;
@@ -98,32 +98,54 @@ async function preflight(req) {
   return st.session?.state ?? null;
 }
 
-function stateDir() {
-  return process.env.MUSE_STATE_DIR || path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), ".local/state"), "muse");
+// One lock path for every caller, whatever its environment: the runs it
+// serializes all drive the same Muse window.
+const LOCK_FILE = path.join(os.userInfo().homedir, ".local/state/muse/muse.lock");
+
+let reqFile = null;
+let lastPhase = null;
+function readPhase() {
+  try { return reqFile ? fs.readFileSync(`${reqFile}.phase`, "utf8").trim() : null; } catch { return null; }
+}
+
+// The result when no MUSE_RESULT could be read: the driver's phase decides
+// whether Return may have been pressed.
+function fallback(phase, code, tail, failed) {
+  return phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after Return was pressed; do not send again before looking`, stderr: tail }
+    : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} while typing; Return was not pressed and the composer may hold the typed text`, stderr: tail }
+    : code === 75 ? { exit: 5, status: "lock_busy", reason: `another session is driving Muse (waited ${LOCK_WAIT_S} s); retry later` }
+    : null;
+}
+
+function parseResult(stdout) {
+  const line = stdout.split("\n").reverse().find(l => l.startsWith("MUSE_RESULT "));
+  if (!line) return null;
+  try { return JSON.parse(line.slice("MUSE_RESULT ".length)); } catch { return null; }
 }
 
 const req = parse(process.argv.slice(2));
-const lockState = await preflight(req);
-fs.mkdirSync(stateDir(), { recursive: true });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "muse-"));
 let result;
 try {
-  const reqFile = path.join(tmp, "req.json");
-  fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 });
-  const front_before = frontApp();
-  const r = run("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), path.join(stateDir(), "muse.lock"),
-    "ocu", "js", "--timeout", String(budgetMs(req)), "--file", path.join(here, "driver.mjs")],
-    { env: { ...process.env, MUSE_REQ: reqFile }, maxBuffer: 16 * 1024 * 1024 });
-  const front_after = frontApp();
-  let phase = null;
-  try { phase = fs.readFileSync(`${reqFile}.phase`, "utf8").trim(); } catch {}
-  const line = r.stdout.split("\n").reverse().find(l => l.startsWith("MUSE_RESULT "));
-  const tail = (r.stderr || r.stdout).slice(-600);
-  const body = line ? JSON.parse(line.slice("MUSE_RESULT ".length))
-    : phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: "ocu js ended without a result after Return was pressed; do not send again before looking", stderr: tail }
-    : phase === "typing" ? { exit: 6, status: "typing_failed", reason: "ocu js ended without a result while typing; Return was not pressed and the composer may hold the typed text", stderr: tail }
-    : r.code === 75 ? { exit: 5, status: "lock_busy", reason: `another session is driving Muse (waited ${LOCK_WAIT_S} s); retry later` }
-    : { exit: 9, status: "ocu_failed", reason: "ocu js ended without a result", stderr: tail };
-  result = { command: req.command, chat: req.chat, ...body, lock_state: lockState, front_before, front_after };
-} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const lockState = await preflight(req);
+  fs.mkdirSync(path.dirname(LOCK_FILE), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "muse-"));
+  try {
+    reqFile = path.join(tmp, "req.json");
+    fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 });
+    const front_before = frontApp();
+    const r = run("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
+      "ocu", "js", "--timeout", String(budgetMs(req)), "--file", path.join(here, "driver.mjs")],
+      { env: { ...process.env, MUSE_REQ: reqFile }, maxBuffer: 16 * 1024 * 1024 });
+    const front_after = frontApp();
+    const tail = (r.stderr || r.stdout).slice(-600);
+    const body = parseResult(r.stdout)
+      ?? fallback(readPhase(), r.code, tail, "ocu js ended without a readable result")
+      ?? { exit: 9, status: "ocu_failed", reason: "ocu js ended without a readable result", stderr: tail };
+    result = { command: req.command, chat: req.chat, ...body, lock_state: lockState, front_before, front_after };
+  } finally { lastPhase = readPhase(); fs.rmSync(tmp, { recursive: true, force: true }); }
+} catch (e) {
+  const failed = `the helper failed (${String(e?.message ?? e)})`;
+  result = { command: req.command, chat: req.chat,
+    ...(fallback(lastPhase ?? readPhase(), null, null, failed) ?? { exit: 9, status: "helper_error", reason: failed }) };
+}
 out(result);

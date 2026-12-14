@@ -30,12 +30,13 @@ description: >
 - `--chat '<sidebar name>'` picks another chat than "To Muse".
 - `--chat '기본 채팅'` is the main thread, a path not yet run against Muse.
 - The run prints one JSON object; its `status` and the exit code decide what follows.
+- If the Bash sandbox blocks writing `~/.local/state/muse` or reaching `ocu`, run the call outside the sandbox.
 - Send the text as it is: add no sender label such as `[Claude Code]`.
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it returns only once the composer has settled.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - Desktop Muse is not used by a person (choi's premise); the helper is its only user and has no guard against a person using desktop Muse during a run.
 - The target chat's composer is always cleared before the message is typed, so text already in it is discarded; on every run the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.
-- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not, checked again once the composer has settled.
 
 ## Exit codes
 

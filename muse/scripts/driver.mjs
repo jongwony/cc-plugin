@@ -25,7 +25,7 @@ const DRAFT_MARK = "보내기";
 // chat's row, an age and an options label (`To Muse 36m 대화 옵션 더 보기`).
 const ROW_UNREAD_SUFFIX = "읽지 않은 업데이트";
 const ROW_OPTIONS_SUFFIX = "대화 옵션 더 보기";
-const ROW_BADGES = new RegExp(`^(?: ${ROW_UNREAD_SUFFIX})?(?: \\S+ ${ROW_OPTIONS_SUFFIX})?$`);
+const ROW_BADGES = new RegExp(`^(?: ${ROW_UNREAD_SUFFIX})?(?:(?: \\S+)? ${ROW_OPTIONS_SUFFIX})?$`);
 // The row of this chat: its title is the name, or the name followed by exactly
 // those badges, so a chat whose name only starts with this one never matches.
 const isChatRow = title => {
@@ -339,13 +339,16 @@ async function guard(pinned, allowed, what) {
 // must still name the target, at the pinned place, when it ends.
 async function settleComposer(c, deadline, pinned) {
   const capAt = Date.now() + SETTLE_CAP_MS;
-  let since = Date.now(), seen = c.state, lastOk = -Infinity;
+  let since = Date.now(), seen = c.state, lastOk = -Infinity, lastErr = null;
   while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
     await sleep(250);
-    try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; continue; }
+    try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; continue; }
     lastOk = Date.now();
     if (c.state !== seen) { seen = c.state; since = lastOk; }
   }
+  // With no successful read at all, the composer query's own failure is the
+  // finding (exit 9), not an unsettled composer.
+  if (lastOk === -Infinity && lastErr && ["query_truncated", "composer_not_found"].includes(lastErr.status)) throw lastErr;
   if (lastOk - since < SETTLE_MS) {
     throw new Stop(5, "composer_busy", "the composer did not settle; nothing typed", { composer_state: c.state });
   }
@@ -366,6 +369,9 @@ async function send() {
   let c = sel.composer;
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   c = await settleComposer(c, deadline, pinned);
+  // A namesake row can render while waiting or settling: uniqueness is read
+  // again once the composer has settled, before any click into it.
+  await refuseOpenNamesake();
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
@@ -520,6 +526,7 @@ async function send() {
 async function check() {
   const sel = await select();
   const c = await settleComposer(sel.composer, Date.now(), sel.url);
+  await refuseOpenNamesake();
   return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: c.state };
 }
 

@@ -71,10 +71,11 @@ function museInFront() {
   return bundle === APP;
 }
 
-// The composer query counts as finished when the traversal completed, or
-// stopped only because a long visible field was bounded (a long Muse answer).
-// The sidebar query, whose uniqueness decides the click, and the text count
-// accept only a completed traversal.
+// The composer and sidebar queries count as finished when the traversal
+// completed, or stopped only because a long visible field was bounded (a long
+// Muse answer); a bounded field over 1000 code units cannot exactly match a
+// short chat name, so the sidebar's uniqueness is not at risk. The text count
+// accepts only a completed traversal.
 const FINISHED = new Set(["complete", "text_limit", "textLimit"]);
 const incomplete = r => !FINISHED.has(r.stop_reason);
 
@@ -132,11 +133,22 @@ function isTarget(head, pageUrl) {
 // place pinned at selection.
 const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && placeOf(pageUrl) === placeOf(pinned);
 
+// An absolute URL: null and relative or unparseable values are not.
+const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { return false; } };
+
+// The page's URL, read again up to 3 times while it is unreadable or not an
+// absolute URL; still so → exit 4, nothing clicked.
+async function readableUrl(u) {
+  for (let i = 0; i < 3 && !parseable(u); i++) { await sleep(200); u = await url(); }
+  if (!parseable(u)) throw new Stop(4, "selection_failed", "the open page's URL could not be read; nothing clicked", { url: u });
+  return u;
+}
+
 // The sidebar row for the chat, read only when switching: with a chat open,
 // its own row is not exposed under its bare name.
 async function sidebarRow() {
   const r = await app.query({ text: req.chat, role: "AXButton", exact: true, maxNodes: MAX_NODES });
-  if (r.stop_reason !== "complete") throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
+  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the chat could not be shown unique`);
   const rows = r.matches.filter(m => m.title === req.chat);
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
@@ -147,7 +159,8 @@ async function sidebarRow() {
 
 async function select(deadline) {
   let c = await composer();
-  let u = await url();
+  // An unreadable URL is never taken as another chat, nor as a page that moved.
+  let u = await readableUrl(await url());
   if (isTarget(c.head, u)) return { selected: "already", composer: c, url: u };
   while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   if (c.state !== "empty") {
@@ -159,9 +172,7 @@ async function select(deadline) {
   const row = await sidebarRow();
   // The heading can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on.
-  // An unreadable URL is never taken as a page that already moved.
-  for (let i = 0; i < 3 && u === null; i++) { await sleep(200); u = await url(); }
-  if (u === null) throw new Stop(4, "selection_failed", "the open page's URL could not be read; nothing clicked");
+  u = await readableUrl(await url());
   const fromPlace = placeOf(u);
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
   requireCaller("before the sidebar click");
@@ -262,7 +273,9 @@ async function send() {
   // The typing, its line breaks and the 15 s confirmation must fit what is left
   // of ocu's budget; cli.mjs sets the per-character and per-break costs.
   const CONFIRM_RESERVE_MS = 20000;
-  const timeLeft = () => (req.budgetMs ?? Infinity) - (Date.now() - T0);
+  // ocu's clock starts before this driver's T0; OCU_START_MS covers that gap.
+  const OCU_START_MS = 3000;
+  const timeLeft = () => (req.budgetMs ?? Infinity) - OCU_START_MS - (Date.now() - T0);
   const left = timeLeft();
   const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + CONFIRM_RESERVE_MS;
   if (left < need) {
@@ -288,10 +301,22 @@ async function send() {
 
   // A line break that reached Muse as a plain Return submits what is typed, so
   // from the first one on, delivery is uncertain.
-  let started = false, typedText = false, breaks = 0;
+  // submitted: a line break was pressed after nonblank text, so a draft that
+  // then reads empty, or Muse answering, means that break submitted the text.
+  let started = false, typedText = false, breaks = 0, submittable = false;
+  const lostAfterBreak = () =>
+    new Stop(7, "send_unconfirmed", "the draft was gone after a line break; that line break submitted the earlier text; do not send again");
   const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
+  // A guard after a line break that reads the draft gone ends the run as 7.
+  const guardAfterBreak = async what => {
+    try { return await guard(pinned, expectNow(), what); }
+    catch (e) {
+      if (submittable && e instanceof Stop && e.extra?.composer_state === "empty") throw lostAfterBreak();
+      throw e;
+    }
+  };
   for (let i = 0; i < lines.length; i++) {
-    await guard(pinned, expectNow(), `typing line ${i + 1}`);
+    await guardAfterBreak(`typing line ${i + 1}`);
     if (!started) setPhase("typing");
     started = true;
     if (lines[i]) await app.typeText(lines[i], { keyMethod: "sky_key" });
@@ -306,10 +331,11 @@ async function send() {
         try { s = (await composer()).state; } catch {}
         // Muse answering after a line break means that break submitted text.
         if (breaks > 0 && (s === "running" || s === "draft_running")) throw answeredAfterBreak();
+        if (submittable && s === "empty") throw lostAfterBreak();
       } while (s !== "draft" && Date.now() < settleBy);
     }
     if (i < lines.length - 1) {
-      await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
+      await guardAfterBreak(`the line break after line ${i + 1}`);
       // A line break may submit, so it is pressed only while the rest of the
       // text, its breaks and the confirmation still fit the budget.
       const rest = lines.slice(i + 1);
@@ -320,10 +346,12 @@ async function send() {
       setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
       breaks++;
+      if (typedText) submittable = true;
       await sleep(300);
       let after;
       try { after = (await composer()).state; } catch {}
       if (after === "running" || after === "draft_running") throw answeredAfterBreak();
+      if (submittable && after === "empty") throw lostAfterBreak();
     }
   }
 
@@ -332,7 +360,15 @@ async function send() {
   // It runs before the Return guard so nothing awaits between that guard and
   // the key.
   const before = await count(fragment);
-  c = await guard(pinned, ["draft"], "Return");
+  // Return is pressed only while the confirmation window still fits the budget.
+  const RETURN_MARGIN_MS = 5000;
+  if (timeLeft() < CONFIRM_MS + RETURN_MARGIN_MS) {
+    const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil((CONFIRM_MS + RETURN_MARGIN_MS) / 1000)} s; stopped before Return`;
+    throw breaks > 0
+      ? new Stop(7, "send_unconfirmed", `${msg}; an earlier line break may have submitted text; do not send again before looking`)
+      : new Stop(6, "budget_exhausted", `${msg}; nothing submitted, and the composer holds the typed text`);
+  }
+  c = await guardAfterBreak("Return");
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and

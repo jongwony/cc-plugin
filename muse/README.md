@@ -55,7 +55,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 | `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
-Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
+Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`, except one ended by a signal, whose phase-based result carries no front fields. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
 
 ## Boundaries
 
@@ -68,8 +68,8 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
 - A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before every click and key, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.
-- A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. For the composer, a long message that ocu reports as a bounded field does not count as that; the sidebar read, whose uniqueness decides the click, accepts only a completed traversal.
-- Before each line break the helper checks that the time left covers the rest of the text, its breaks and the confirmation; if not, it stops before the break (exit 6 `budget_exhausted`, or 7 once an earlier break was pressed).
+- A chat whose Accessibility tree outgrows ocu's query budget (5,000 nodes, 2 s) makes the composer and sidebar reads refuse with exit 9 `query_truncated` rather than guess. A long message that ocu reports as a bounded field does not count as that, for the composer or the sidebar read (a field over 1000 code units cannot exactly match a short chat name).
+- Before each line break the helper checks that the time left covers the rest of the text, its breaks and the confirmation; if not, it stops before the break (exit 6 `budget_exhausted`, or 7 once an earlier break was pressed). Return is pressed only while the confirmation window and a margin still fit, by the same rule.
 - Every external wait is bounded: each preflight call (`ocu --version`, `ocu locked-use status`, `lsappinfo`) by its own timeout, the lock 60 s, and the `ocu js` run by its budget (60 s, the wait, and a cost per character and per line break); a run stopped at its limit is killed with its whole process group and still prints JSON, decided by how far the driver got. An action already handed to ocu's shared app agent, which runs outside that group, may still finish after the lock is released. On a locked Mac a `caffeinate -u -t` sized to the lock wait and the run, and ended with it, keeps the display on.
 - The UI labels it reads are Muse's Korean ones; another app language needs the constants at the top of `scripts/driver.mjs` changed.
 

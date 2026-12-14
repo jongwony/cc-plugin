@@ -272,7 +272,16 @@ try {
     const runOnce = timeoutMs => runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
       { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, timeoutMs);
-    let r = await runOnce(runTimeoutMs);
+    // The first run is bounded by the same ceiling, measured from T_START, so
+    // time spent reading stdin or in preflight counts against it.
+    const firstLeft = T_START + RUN_CEILING_MS - Date.now();
+    if (firstLeft < LOCK_WAIT_S * 1000 + req.budgetMs) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      out({ command: req.command, chat: req.chat, exit: 9, status: "unavailable",
+        reason: `not enough time left in the caller's 600 s window (${Math.floor(firstLeft / 1000)} s left, the lock wait and the run need ${Math.ceil((LOCK_WAIT_S * 1000 + req.budgetMs) / 1000)} s); nothing typed`,
+        lock_state: lockState, front_before });
+    }
+    let r = await runOnce(Math.min(runTimeoutMs, firstLeft));
     // ocu-agent references/locked-session.md §Failures: when Locked Use did not
     // see the session open, wake the display again and retry once. Only a run
     // that did nothing (no phase, no clear marker) is retried, and only while

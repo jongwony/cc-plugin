@@ -328,36 +328,37 @@ async function guard(pinned, allowed, what) {
   return c;
 }
 
+// A chat just switched to can render its saved draft late; wait until the
+// composer's state holds steady (the time comes out of the run's budget).
+// Stability needs successful reads spanning SETTLE_MS; a cap reached without
+// one, or a loop whose reads all failed, refuses before any click into the
+// composer. An answer that shows up while settling is waited out against the
+// --wait deadline. check runs it too, so the lock is held until the chat a
+// check switched to has settled.
+async function settleAfterSwitch(c, deadline) {
+  const capAt = Date.now() + SETTLE_CAP_MS;
+  let since = Date.now(), seen = c.state, lastOk = -Infinity;
+  while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
+    await sleep(250);
+    try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; continue; }
+    lastOk = Date.now();
+    if (c.state !== seen) { seen = c.state; since = lastOk; }
+  }
+  if (lastOk - since < SETTLE_MS) {
+    throw new Stop(5, "composer_busy", "the composer did not settle after switching; nothing typed", { composer_state: c.state });
+  }
+  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  return c;
+}
+
 async function send() {
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
   waitUntil = deadline;
   const sel = await select();
   const pinned = sel.url;
   let c = sel.composer;
-  const answering = st => st === "running" || st === "draft_running";
-  while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-
-  // A chat just switched to can render its saved draft late; wait until the
-  // composer's state holds steady before the clear (the time comes out of the
-  // budget checked next).
-  // Stability needs successful reads spanning SETTLE_MS; a cap reached without
-  // one, or a loop whose reads all failed, refuses before any click into the
-  // composer. An answer that shows up while settling is waited out against the
-  // same --wait deadline.
-  if (sel.selected === "switched") {
-    const capAt = Date.now() + SETTLE_CAP_MS;
-    let since = Date.now(), seen = c.state, lastOk = -Infinity;
-    while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
-      await sleep(250);
-      try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; continue; }
-      lastOk = Date.now();
-      if (c.state !== seen) { seen = c.state; since = lastOk; }
-    }
-    if (lastOk - since < SETTLE_MS) {
-      throw new Stop(5, "composer_busy", "the composer did not settle after switching; nothing typed", { composer_state: c.state });
-    }
-    while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-  }
+  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  if (sel.selected === "switched") c = await settleAfterSwitch(c, deadline);
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
@@ -393,7 +394,7 @@ async function send() {
   writeClear();
   await app.pressKey("BackSpace", { keyMethod: "sky_key" });
   // The composer's title can lag the deletion; give it up to ~2 s to read empty.
-  const clearBy = Date.now() + CLEAR_MS;
+  let clearBy = Date.now() + CLEAR_MS;
   // A read that never succeeds after the deletion reports its own failure,
   // not the state seen before it.
   let fresh = false, lastErr = null;
@@ -401,6 +402,12 @@ async function send() {
     await sleep(200);
     try { c = await composer(); fresh = true; lastErr = null; }
     catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; }
+    // An answer that starts during the clear is waited out against --wait;
+    // the poll for empty then goes on.
+    if (fresh && isAnswering(c.state) && Date.now() < waitUntil) {
+      while (isAnswering(c.state) && Date.now() < waitUntil) { await sleep(1000); c = await composer(); }
+      clearBy = Math.max(clearBy, Date.now() + CLEAR_MS);
+    }
   } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
   if (!fresh && lastErr) throw lastErr;
   if (c.state !== "empty") throw busy(c, "typing");
@@ -505,7 +512,8 @@ async function send() {
 
 async function check() {
   const sel = await select();
-  return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: sel.composer.state };
+  const c = sel.selected === "switched" ? await settleAfterSwitch(sel.composer, Date.now()) : sel.composer;
+  return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: c.state };
 }
 
 let result;

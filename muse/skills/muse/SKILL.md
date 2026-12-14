@@ -31,7 +31,7 @@ description: >
 - `--chat '기본 채팅'` is the main thread, a path not yet run against Muse.
 - The run prints one JSON object; its `status` and the exit code decide what follows.
 - Send the text as it is: add no sender label such as `[Claude Code]`.
-- `check [--chat '<name>']` selects the chat and reports `composer_state` without typing.
+- `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; after switching chats it returns only once the composer has settled.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - Desktop Muse is not used by a person (choi's premise); the helper is its only user and has no guard against a person using desktop Muse during a run.
 - The target chat's composer is always cleared before the message is typed, so text already in it is discarded; after switching chats the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.

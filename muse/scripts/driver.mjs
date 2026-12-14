@@ -22,18 +22,15 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_BASE = `메시지 보내기 ${COMPOSER_LABEL}`;
 const headingIs = (first, base) => first === base || first === `${base}${DICTATION_SUFFIX}`;
 const DRAFT_MARK = "보내기";
-// A sidebar row's title is the chat name, then optional badges (measured,
-// Muse 16.1): an unread badge (`기본 채팅 읽지 않은 업데이트`) and, on the open
-// chat's row, an age and an options label (`To Muse 36m 대화 옵션 더 보기`).
-// Rows are read only when switching; chat names must be unique in the sidebar.
-const ROW_UNREAD_SUFFIX = "읽지 않은 업데이트";
-const ROW_OPTIONS_SUFFIX = "대화 옵션 더 보기";
-const ROW_BADGES = new RegExp(`^(?: ${ROW_UNREAD_SUFFIX})?(?:(?: \\S+)? ${ROW_OPTIONS_SUFFIX})?$`);
-// The row of this chat: its title is the name, or the name followed by exactly
-// those badges, so a chat whose name only starts with this one never matches.
+// A sidebar row's title is the chat name, or the name followed by an unread
+// badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
+// when switching; chat names must be unique in the sidebar.
+const ROW_UNREAD_SUFFIX = " 읽지 않은 업데이트";
+// The row of this chat: exactly the name, or the name plus the unread badge, so
+// a chat whose name only starts with this one never matches.
 const isChatRow = title => {
   const t = title ?? "";
-  return t === req.chat || (t.startsWith(`${req.chat} `) && ROW_BADGES.test(t.slice(req.chat.length)));
+  return t === req.chat || t === `${req.chat}${ROW_UNREAD_SUFFIX}`;
 };
 const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
@@ -342,9 +339,10 @@ async function settleComposer(c, deadline, pinned) {
 }
 
 async function send() {
+  const sel = await select();
+  // --wait counts from the moment the target chat is selected.
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
   waitUntil = deadline;
-  const sel = await select();
   const pinned = sel.url;
   let c = sel.composer;
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
@@ -399,7 +397,9 @@ async function send() {
       clearBy = Math.max(clearBy, Date.now() + CLEAR_MS);
     }
   } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
-  if (!fresh && lastErr) throw lastErr;
+  // A poll that ends on a query failure reports it, even after an earlier
+  // successful read: the last state seen is not current.
+  if (lastErr && (!fresh || ["query_truncated", "composer_not_found"].includes(lastErr.status))) throw lastErr;
   if (c.state !== "empty") throw busy(c, "typing");
   cleared = true;
   writeClear();

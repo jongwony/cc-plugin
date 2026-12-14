@@ -9,7 +9,7 @@ Muse has no programmatic way in: no URL scheme that takes text, no Services, App
 ```mermaid
 flowchart TD
   P[preflight: ocu present, screen lock, Muse running, Muse not in front] -->|Muse in front| X5F[exit 5 muse_in_front]
-  P --> L[kernel lock via lockf, 60 s]
+  P --> L[kernel lock via lockf]
   L -->|held by another run| X5L[exit 5 lock_busy]
   L --> S{composer heading names the target chat?}
   S -->|no| O{open chat's composer empty?}
@@ -18,19 +18,19 @@ flowchart TD
   O -->|draft| X5O
   O -->|yes| U{exactly one sidebar button titled the chat?}
   U -->|no, or query stopped early| X10[exit 10 / exit 9]
-  U -->|yes| C[Muse still behind? sky_click the sidebar button] --> S2{target heading on a new page within 6 s?}
+  U -->|yes| C[selection check: Muse behind, caller alive; then sky_click the sidebar button] --> S2{target heading on a new page in time?}
   S2 -->|no| X4[exit 4 selection_failed]
   S2 -->|yes| E
   S -->|yes| E{Muse answering in the chat?}
   E -->|yes, after any --wait| X5[exit 5 composer_busy, nothing typed]
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
-  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait up to 2 s for it to read empty; type each line with sky_key, wait up to 1.5 s for the draft to show, shift+Return between lines; Return]
-  K -.->|before every click and key| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
+  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait for it to read empty; type each line with sky_key, wait for the draft to show, shift+Return between lines; Return]
+  K -.->|before each click and key of the send| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
-  K --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted by a complete query?}
+  K --> V{polling for a bounded time: same chat, draft gone, and Muse answering or the text counted by a complete query?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```

@@ -47,6 +47,14 @@ const T0 = Date.now();
 // composer: every later result says which,
 // and whether a draft was seen in it before the clear.
 let clearAttempted = false, cleared = false, draftSeen = false;
+// What the clear did, kept beside the phase so cli.mjs can report it when no
+// result line arrives.
+const CLEAR_FILE = `${process.env.MUSE_REQ}.clear`;
+function writeClear() {
+  const tmp = `${CLEAR_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ clear_attempted: clearAttempted, cleared, draft_seen: draftSeen }));
+  fs.renameSync(tmp, CLEAR_FILE);
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
 const app = await cua.getApp(APP, { initialState: false });
@@ -194,13 +202,14 @@ async function sidebarRow() {
 // With the chat already open, a second chat of the same name shows as a row
 // titled exactly the name beside the open chat's own row (name, age, options
 // label). Two or more such rows refuse, even from a query that stopped early;
-// fewer from an unverifiable query never block the already-open path.
+// a query that stays incomplete after the ax_error retry, judged as the
+// composer query is, exits 9 like that query would.
 async function refuseOpenNamesake() {
   const r = await firstRead(async () => {
     const q = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
-    if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error)");
+    if (q.stop_reason === "ax_error") throw new Stop(9, "query_truncated", "the AX query for the sidebar stopped early (ax_error); the open chat could not be shown unique; nothing clicked");
     return q;
-  }).catch(e => (e instanceof Stop && e.status === "query_truncated" ? { matches: [] } : Promise.reject(e)));
+  });
   const rows = r.matches.filter(m => {
     const t = m.title ?? "";
     return t === req.chat || (t.startsWith(`${req.chat} `) && t.endsWith(ROW_OPTIONS_SUFFIX));
@@ -208,6 +217,9 @@ async function refuseOpenNamesake() {
   if (rows.length >= 2) {
     throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
       { rows: rows.map(m => m.title) });
+  }
+  if (incomplete(r)) {
+    throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the open chat could not be shown unique; nothing clicked`);
   }
 }
 
@@ -333,14 +345,23 @@ async function send() {
   // A chat just switched to can render its saved draft late; wait until the
   // composer's state holds steady before the clear (the time comes out of the
   // budget checked next).
+  // Stability needs successful reads spanning SETTLE_MS; a cap reached without
+  // one, or a loop whose reads all failed, refuses before any click into the
+  // composer. An answer that shows up while settling is waited out against the
+  // same --wait deadline.
   if (sel.selected === "switched") {
     const capAt = Date.now() + SETTLE_CAP_MS;
-    let since = Date.now(), seen = c.state;
-    while (Date.now() < capAt && Date.now() - since < SETTLE_MS) {
+    let since = Date.now(), seen = c.state, lastOk = -Infinity;
+    while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
       await sleep(250);
       try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; continue; }
-      if (c.state !== seen) { seen = c.state; since = Date.now(); }
+      lastOk = Date.now();
+      if (c.state !== seen) { seen = c.state; since = lastOk; }
     }
+    if (lastOk - since < SETTLE_MS) {
+      throw new Stop(5, "composer_busy", "the composer did not settle after switching; nothing typed", { composer_state: c.state });
+    }
+    while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   }
 
   const lines = req.text.split("\n");
@@ -374,6 +395,7 @@ async function send() {
   requireCaller("before BackSpace");
   await app.pressKey("BackSpace", { keyMethod: "sky_key" });
   clearAttempted = true;
+  writeClear();
   // The composer's title can lag the deletion; give it up to ~2 s to read empty.
   const clearBy = Date.now() + CLEAR_MS;
   // A read that never succeeds after the deletion reports its own failure,
@@ -387,6 +409,7 @@ async function send() {
   if (!fresh && lastErr) throw lastErr;
   if (c.state !== "empty") throw busy(c, "typing");
   cleared = true;
+  writeClear();
 
   // A line break that reached Muse as a plain Return submits what is typed, so
   // from the first one on, delivery is uncertain.

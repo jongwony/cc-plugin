@@ -174,9 +174,20 @@ function readPhase() {
   try { return fs.readFileSync(`${reqFile}.phase`, "utf8").trim(); } catch (e) { return e.code === "ENOENT" ? null : "unreadable"; }
 }
 
+// What the driver's clear did (clear_attempted, cleared, draft_seen), when it ran.
+let lastClear = null;
+function readClear() {
+  if (!reqFile) return null;
+  try { return JSON.parse(fs.readFileSync(`${reqFile}.clear`, "utf8")); } catch { return null; }
+}
+
 // The result when no MUSE_RESULT could be read: the driver's phase decides
-// whether Return may have been pressed.
-function fallback(phase, code, tail, failed) {
+// whether Return may have been pressed; the clear's fields ride along.
+function fallback(phase, code, tail, failed, clear = lastClear ?? readClear()) {
+  const r = fallbackBody(phase, code, tail, failed);
+  return r && clear ? { ...r, ...clear } : r;
+}
+function fallbackBody(phase, code, tail, failed) {
   return phase === "unreadable" ? { exit: 7, status: "send_unconfirmed", reason: `${failed}, and the driver's phase could not be read, so delivery is uncertain; do not send again before looking`, stderr: tail }
     : phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after a line break or Return was pressed; do not send again before looking`, stderr: tail }
     : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} while typing; Return was not pressed and the composer may hold the typed text`, stderr: tail }
@@ -224,10 +235,11 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(sig, () => {
     if (liveChild) { try { process.kill(-liveChild.pid, "SIGKILL"); } catch {} }
     const phase = readPhase();
+    const clear = readClear();
     if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} }
     const failed = `the run was interrupted by ${sig}`;
     out({ command: req.command, chat: req.chat,
-      ...(fallback(phase, null, null, failed) ?? { exit: 9, status: "interrupted", reason: `${failed} before typing; nothing typed` }) });
+      ...(fallback(phase, null, null, failed, clear) ?? { exit: 9, status: "interrupted", reason: `${failed} before typing; nothing typed`, ...(clear ?? {}) }) });
   });
 }
 
@@ -251,12 +263,12 @@ try {
     const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";
     const body = parseResult(r.stdout)
       ?? fallback(readPhase(), r.error ? null : r.code, tail, failed)
-      ?? { exit: 9, status: "ocu_failed", reason: failed, stderr: tail };
+      ?? { exit: 9, status: "ocu_failed", reason: failed, stderr: tail, ...(readClear() ?? {}) };
     result = { command: req.command, chat: req.chat, ...body, lock_state: lockState, front_before, front_after };
-  } finally { lastPhase = readPhase(); fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { lastPhase = readPhase(); lastClear = readClear(); fs.rmSync(tmp, { recursive: true, force: true }); }
 } catch (e) {
   const failed = `the helper failed (${String(e?.message ?? e)})`;
   result = { command: req.command, chat: req.chat,
-    ...(fallback(lastPhase ?? readPhase(), null, null, failed) ?? { exit: 9, status: "helper_error", reason: failed }) };
+    ...(fallback(lastPhase ?? readPhase(), null, null, failed) ?? { exit: 9, status: "helper_error", reason: failed, ...(lastClear ?? readClear() ?? {}) }) };
 }
 out(result);

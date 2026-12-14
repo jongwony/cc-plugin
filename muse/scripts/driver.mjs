@@ -173,11 +173,12 @@ async function select(deadline) {
       : "the chat open now holds text in its composer (a draft someone is writing); nothing clicked",
       { composer_state: c.state, composer_title: c.title, url: u });
   }
-  const row = await sidebarRow();
   // The heading can re-render before the URL moves: a switch counts only once
-  // the page has left the thread it was on.
+  // the page has left the thread it was on. The sidebar query is the last AX
+  // read before its click, so the row index it returns is the one clicked.
   u = await readableUrl(await url());
   const fromPlace = placeOf(u);
+  const row = await sidebarRow();
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
   requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });

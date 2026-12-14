@@ -25,7 +25,11 @@ description: >
 
 ## Running
 
-- One Bash call with `timeout: 600000`. Pass the text on stdin through a quoted heredoc, which the shell leaves as written: `"${CLAUDE_PLUGIN_ROOT}/scripts/muse" send --text-file - <<'MUSE_TEXT_END'`, the text, then `MUSE_TEXT_END` on its own line; pick another delimiter when the text holds that line. `--text '<text>'` fits text with no single quote; a double-quoted `--text` lets the shell expand `$`, backticks and `\`. `--chat '<sidebar name>'` picks another chat; `기본 채팅` is the main thread, a path not yet run against Muse. It prints one JSON object; `status` and the exit code decide.
+- Run it as one Bash call with `timeout: 600000`, the text on stdin through a quoted heredoc, which the shell leaves as written: `"${CLAUDE_PLUGIN_ROOT}/scripts/muse" send --text-file - <<'MUSE_TEXT_END'`, the text, then `MUSE_TEXT_END` on its own line; pick another delimiter when the text holds that line.
+- `--text '<text>'` in single quotes fits text with no single quote; a double-quoted `--text` lets the shell expand `$`, backticks and `\`.
+- `--chat '<sidebar name>'` picks another chat than "To Muse".
+- `--chat '기본 채팅'` is the main thread, a path not yet run against Muse.
+- The run prints one JSON object; its `status` and the exit code decide what follows.
 - Send the text as it is: add no sender label such as `[Claude Code]`.
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it takes no `--wait`.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.

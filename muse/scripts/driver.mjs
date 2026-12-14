@@ -253,7 +253,6 @@ async function send() {
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
-  const before = await count(fragment);
   // The typing, its line breaks and the 15 s confirmation must fit what is left
   // of ocu's budget; cli.mjs sets the per-character and per-break costs.
   const CONFIRM_RESERVE_MS = 20000;
@@ -307,13 +306,17 @@ async function send() {
       if (timeLeft() < needRest) {
         throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the rest needs ${Math.ceil(needRest / 1000)} s; stopped before the line break after line ${i + 1}${phase === "returned" ? "" : "; nothing submitted"}, and the composer holds the typed part`);
       }
-      started = true;
       setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
       await sleep(300);
     }
   }
 
+  // The baseline for the informational count is taken after the typing, with
+  // the chat open the whole time, so history that rendered meanwhile is in it.
+  // It runs before the Return guard so nothing awaits between that guard and
+  // the key.
+  const before = await count(fragment);
   c = await guard(pinned, ["draft"], "Return");
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });

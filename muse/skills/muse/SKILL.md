@@ -31,6 +31,7 @@ description: >
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
 - Text already in the target chat's composer is discarded before the message is typed.
+- An attachment left in the target chat's composer is neither detected nor cleared, and goes out with the message.
 - A chat name must be unique in Muse's sidebar; with that chat already open the helper cannot check it.
 
 ## Exit codes

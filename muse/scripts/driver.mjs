@@ -32,8 +32,26 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
 const app = await cua.getApp(APP, { initialState: false });
 
+// Once "returned" is recorded it stands for the rest of the run. Each write goes
+// to a temporary file renamed over the phase file, so a kill never leaves it empty.
 let phase = null;
-function setPhase(p) { phase = p; fs.writeFileSync(PHASE_FILE, p); }
+function setPhase(p) {
+  if (phase === "returned") return;
+  phase = p;
+  const tmp = `${PHASE_FILE}.tmp`;
+  fs.writeFileSync(tmp, p);
+  fs.renameSync(tmp, PHASE_FILE);
+}
+
+// cli.mjs's pid: a run whose caller has ended presses no further key.
+const CALLER = Number(process.env.MUSE_CLI_PID) || null;
+function callerAlive() {
+  if (!CALLER) return true;
+  try { process.kill(CALLER, 0); return true; } catch (e) { return e.code === "EPERM"; }
+}
+function requireCaller(when) {
+  if (!callerAlive()) throw new Stop(9, "caller_gone", `the helper's caller ended ${when}; no further key was pressed`);
+}
 
 class Stop extends Error {
   constructor(exit, status, reason, extra = {}) { super(reason); Object.assign(this, { exit, status, reason, extra }); }
@@ -61,11 +79,18 @@ async function url() {
 async function composer() {
   const r = await app.query({ text: COMPOSER_LABEL, role: "AXButton", maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the composer stopped early (${r.stop_reason}); its state could not be read`);
-  if (r.matches.length !== 1) {
-    throw new Stop(9, "composer_not_found", `expected one composer button holding "${COMPOSER_LABEL}", saw ${r.matches.length}`,
+  // A sidebar chat whose name holds the label matches too; only a composer
+  // heading counts.
+  const isComposer = m => {
+    const first = (m.title ?? "").split("\n")[0];
+    return first === MAIN_HEAD || (first.startsWith(SIDE_PREFIX) && first.endsWith(COMPOSER_TAIL));
+  };
+  const found = r.matches.filter(isComposer);
+  if (found.length !== 1) {
+    throw new Stop(9, "composer_not_found", `expected one composer button holding "${COMPOSER_LABEL}", saw ${found.length}`,
       { candidates: r.matches.map(m => m.title) });
   }
-  const title = r.matches[0].title ?? "";
+  const title = found[0].title ?? "";
   const [head, ...rest] = title.split("\n");
   const tail = rest.map(s => s.trim()).filter(Boolean);
   const draft = tail.includes(DRAFT_MARK), running = tail.includes(RUNNING_MARK);
@@ -73,7 +98,7 @@ async function composer() {
     : draft && running ? "draft_running"
     : draft ? "draft"
     : running ? "running" : "unknown";
-  return { index: r.matches[0].index, head, title, state };
+  return { index: found[0].index, head, title, state };
 }
 
 const isSide = () => req.chat !== MAIN_CHAT;
@@ -151,8 +176,7 @@ async function select(deadline) {
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
 }
 
-// Informational only: how often the first line shows in the open chat before
-// and after the send. Muse renders text its own way, so this never decides.
+// How often the first line shows in the open chat before and after the send.
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
 async function count(fragment) {
@@ -202,6 +226,7 @@ async function send() {
     throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
 
+  requireCaller("before typing");
   setPhase("typing");
   await app.click(c.index, { clickMethod: "sky_click" });
   await sleep(300);
@@ -214,6 +239,7 @@ async function send() {
     if (i < lines.length - 1) {
       // A line break that reached Muse as a plain Return submits what is typed,
       // so from the first one on, delivery is uncertain.
+      requireCaller("while typing");
       setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
       await sleep(300);
@@ -240,6 +266,7 @@ async function send() {
     throw new Stop(6, "muse_in_front_after_typing", "Muse came to the front while typing, or the front app could not be read; Return was not pressed and the composer may hold the typed text");
   }
 
+  requireCaller("before Return");
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and

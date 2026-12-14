@@ -145,9 +145,11 @@ function fallback(phase, code, tail, failed) {
 // lockf and its ocu child in their own process group: on the time limit the
 // whole group is killed. An action already handed to ocu's shared app agent,
 // which runs outside this group, may still finish after the lock is free.
+let liveChild = null;
 function runGroup(cmd, args, env, timeoutMs) {
   return new Promise(resolve => {
     const child = spawn(cmd, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    liveChild = child;
     let stdout = "", stderr = "", timedOut = false;
     child.stdout.setEncoding("utf8").on("data", d => { stdout += d; });
     child.stderr.setEncoding("utf8").on("data", d => { stderr += d; });
@@ -155,9 +157,10 @@ function runGroup(cmd, args, env, timeoutMs) {
       timedOut = true;
       try { process.kill(-child.pid, "SIGKILL"); } catch {}
     }, timeoutMs);
-    child.on("error", e => { clearTimeout(timer); resolve({ code: null, stdout, stderr, error: e }); });
+    child.on("error", e => { clearTimeout(timer); liveChild = null; resolve({ code: null, stdout, stderr, error: e }); });
     child.on("close", code => {
       clearTimeout(timer);
+      liveChild = null;
       resolve({ code, stdout, stderr, error: timedOut ? { code: "ETIMEDOUT" } : null });
     });
   });
@@ -170,11 +173,28 @@ function parseResult(stdout) {
 }
 
 const req = parse(process.argv.slice(2));
+
+// The run's group is detached, so it would outlive this process: when the
+// caller interrupts it, the group is killed and the phase decides the report.
+// A SIGKILL cannot be caught; the driver then sees MUSE_CLI_PID gone.
+let tmpDir = null;
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  process.on(sig, () => {
+    if (liveChild) { try { process.kill(-liveChild.pid, "SIGKILL"); } catch {} }
+    const phase = readPhase();
+    if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} }
+    const failed = `the run was interrupted by ${sig}`;
+    out({ command: req.command, chat: req.chat,
+      ...(fallback(phase, null, null, failed) ?? { exit: 9, status: "interrupted", reason: `${failed} before typing; nothing typed` }) });
+  });
+}
+
 let result;
 try {
   const lockState = await preflight(req);
   fs.mkdirSync(path.dirname(LOCK_FILE), { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "muse-"));
+  tmpDir = tmp;
   try {
     reqFile = path.join(tmp, "req.json");
     fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 });
@@ -183,7 +203,7 @@ try {
     // Bash timeout; on a kill the phase file decides.
     const r = await runGroup("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
       "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
-      { ...process.env, MUSE_REQ: reqFile }, (LOCK_WAIT_S + 30) * 1000 + req.budgetMs);
+      { ...process.env, MUSE_REQ: reqFile, MUSE_CLI_PID: String(process.pid) }, (LOCK_WAIT_S + 30) * 1000 + req.budgetMs);
     const front_after = frontApp();
     const tail = (r.stderr || r.stdout).slice(-600);
     const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";

@@ -223,6 +223,13 @@ async function refuseOpenNamesake() {
     throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
       { rows: rows.map(m => m.title) });
   }
+  // An unread badge marks a chat that is not the one open, so a rendered row
+  // carrying it is a namesake even when the open chat's own row is not rendered.
+  const unread = rows.filter(m => (m.title ?? "").includes(` ${ROW_UNREAD_SUFFIX}`));
+  if (unread.length) {
+    throw new Stop(10, "chat_not_unique", `a rendered chat named "${req.chat}" is not the open one (it shows unread updates); nothing clicked`,
+      { rows: rows.map(m => m.title) });
+  }
   if (incomplete(r)) {
     throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${r.stop_reason}); the open chat could not be shown unique; nothing clicked`);
   }
@@ -398,9 +405,11 @@ async function send() {
   // and only the synchronous caller check runs between the two keys.
   await app.pressKey("super+a", { keyMethod: "sky_key" });
   requireCaller("before BackSpace");
-  await app.pressKey("BackSpace", { keyMethod: "sky_key" });
+  // Recorded before BackSpace goes out, so a lost response or an interruption
+  // during it still reports that the clear was attempted.
   clearAttempted = true;
   writeClear();
+  await app.pressKey("BackSpace", { keyMethod: "sky_key" });
   // The composer's title can lag the deletion; give it up to ~2 s to read empty.
   const clearBy = Date.now() + CLEAR_MS;
   // A read that never succeeds after the deletion reports its own failure,

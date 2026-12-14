@@ -13,11 +13,13 @@ const MAIN_CHAT = "기본 채팅";
 const MAIN_ORIGIN = "https://muse.ai";
 const COMPOSER_LABEL = "파일 첨부";
 // The composer button's whole first title line, as measured: side chat
-// `Message in <chat> 파일 첨부 메시지 받아쓰기`, main thread
-// `메시지 보내기 파일 첨부 메시지 받아쓰기`.
-const COMPOSER_TAIL = `${COMPOSER_LABEL} 메시지 받아쓰기`;
+// `Message in <chat> 파일 첨부`, main thread `메시지 보내기 파일 첨부`, each
+// followed by DICTATION_SUFFIX or by nothing (the dictation word was absent
+// during a Zoom call).
+const DICTATION_SUFFIX = " 메시지 받아쓰기";
 const SIDE_PREFIX = "Message in ";
-const MAIN_HEAD = `메시지 보내기 ${COMPOSER_TAIL}`;
+const MAIN_BASE = `메시지 보내기 ${COMPOSER_LABEL}`;
+const headingIs = (first, base) => first === base || first === `${base}${DICTATION_SUFFIX}`;
 const DRAFT_MARK = "보내기";
 const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
@@ -86,7 +88,8 @@ async function composer() {
   // heading counts.
   const isComposer = m => {
     const first = (m.title ?? "").split("\n")[0];
-    return first === MAIN_HEAD || (first.startsWith(SIDE_PREFIX) && first.endsWith(COMPOSER_TAIL));
+    return headingIs(first, MAIN_BASE) || (first.startsWith(SIDE_PREFIX)
+      && (first.endsWith(COMPOSER_LABEL) || first.endsWith(`${COMPOSER_LABEL}${DICTATION_SUFFIX}`)));
   };
   const found = r.matches.filter(isComposer);
   if (found.length !== 1) {
@@ -119,8 +122,8 @@ function placeOf(pageUrl) {
 
 function isTarget(head, pageUrl) {
   const place = placeOf(pageUrl);
-  if (!isSide()) return head === MAIN_HEAD && place === "main";
-  return head === `${SIDE_PREFIX}${req.chat} ${COMPOSER_TAIL}` && !!place?.startsWith("thread:");
+  if (!isSide()) return headingIs(head, MAIN_BASE) && place === "main";
+  return headingIs(head, `${SIDE_PREFIX}${req.chat} ${COMPOSER_LABEL}`) && !!place?.startsWith("thread:");
 }
 
 // Same chat as the one selected: the heading names it, and the page is the

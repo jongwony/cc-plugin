@@ -28,6 +28,8 @@ const COUNT_LIMIT = 100;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
+// Return is pressed only while the confirmation window and this margin still fit.
+const RETURN_MARGIN_MS = 5000;
 const CLEAR_MS = 2000;
 const DRAFT_SETTLE_MS = 1500;
 
@@ -72,10 +74,12 @@ function museInFront() {
 }
 
 // The composer and sidebar queries count as finished when the traversal
-// completed, or stopped only because a long visible field was bounded (a long
-// Muse answer); a bounded field over 1000 code units cannot exactly match a
-// short chat name, so the sidebar's uniqueness is not at risk. The text count
-// accepts only a completed traversal.
+// completed, or reported only that a long visible field was bounded (a long
+// Muse answer). In ocu v1.1.5 (AccessibilitySnapshot.swift, targetedSearch) the
+// reason is `result.stopReason ?? (textTruncated ? "text_limit" : nil)`:
+// "text_limit" appears only when the bounded walk itself reported no stop
+// reason, so the traversal finished, and a field over 1000 code units cannot
+// exactly match a short chat name. The text count accepts only "complete".
 const FINISHED = new Set(["complete", "text_limit", "textLimit"]);
 const incomplete = r => !FINISHED.has(r.stop_reason);
 
@@ -276,7 +280,7 @@ async function send() {
   const fragment = fragmentOf(req.text);
   // The typing, its line breaks and the 15 s confirmation must fit what is left
   // of ocu's budget; cli.mjs sets the per-character and per-break costs.
-  const CONFIRM_RESERVE_MS = 20000;
+  const CONFIRM_RESERVE_MS = CONFIRM_MS + RETURN_MARGIN_MS;
   // ocu's clock starts before this driver's T0; OCU_START_MS covers that gap.
   const OCU_START_MS = 3000;
   const timeLeft = () => (req.budgetMs ?? Infinity) - OCU_START_MS - (Date.now() - T0);
@@ -295,8 +299,10 @@ async function send() {
   c = await guard(pinned, ["empty", "draft"], "clearing the composer");
   if (c.state === "draft") {
     // Select-all and BackSpace go back to back, as measured: an awaited check
-    // between them can lose the selection, so the guard above covers the pair.
+    // between them can lose the selection, so the guard above covers the pair
+    // and only the synchronous caller check runs between the two keys.
     await app.pressKey("super+a", { keyMethod: "sky_key" });
+    requireCaller("before BackSpace");
     await app.pressKey("BackSpace", { keyMethod: "sky_key" });
     // The composer's title can lag the deletion; give it up to ~2 s to read empty.
     const clearBy = Date.now() + CLEAR_MS;
@@ -369,9 +375,8 @@ async function send() {
   // Return is pressed only while the confirmation window still fits the budget,
   // read after the guard (whose lsappinfo calls can take seconds) and with
   // nothing awaited between this check and the key.
-  const RETURN_MARGIN_MS = 5000;
-  if (timeLeft() < CONFIRM_MS + RETURN_MARGIN_MS) {
-    const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil((CONFIRM_MS + RETURN_MARGIN_MS) / 1000)} s; stopped before Return`;
+  if (timeLeft() < CONFIRM_RESERVE_MS) {
+    const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil(CONFIRM_RESERVE_MS / 1000)} s; stopped before Return`;
     throw breaks > 0
       ? new Stop(7, "send_unconfirmed", `${msg}; an earlier line break may have submitted text; do not send again before looking`)
       : new Stop(6, "budget_exhausted", `${msg}; nothing submitted, and the composer holds the typed text`);

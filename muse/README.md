@@ -26,7 +26,7 @@ flowchart TD
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
   BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait for it to read empty; type each line with sky_key, wait for the draft to show, shift+Return between lines; Return]
-  K -.->|before each click and key of the send| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
+  K -.->|before each click and key of the send; one guard before cmd+A covers the cmd+A, Backspace pair| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
@@ -60,7 +60,7 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Boundaries
 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available, and the run leaves it unlocked until the Mac's own auto-lock closes it again.
-- It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
+- It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat; the clearing pair (Select All, then Backspace) shares one guard before Select All, with only a caller check between the two keys. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view in the sidebar is not seen, so `chat_not_found` and the uniqueness check cover only rendered rows. When the target chat is already open the helper cannot check uniqueness, since the open chat's row is not exposed under its bare name. A page URL that cannot be read before switching refuses the switch (exit 4).
 - Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."). Text that does not clear is refused with nothing typed. Only text is read from the composer, through its title: an attachment left in the composer is not detected, and the clear removes text only. It never switches away from another chat whose composer holds a draft.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.

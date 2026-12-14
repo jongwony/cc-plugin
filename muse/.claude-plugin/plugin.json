@@ -1,7 +1,7 @@
 {
   "name": "muse",
   "description": "Send a message from any Claude Code session into a chat of the macOS Muse app (Meta) — by default the side chat \"To Muse\" — in the background through ocu, clearing a draft in the target composer first and confirming arrival by Accessibility",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

@@ -178,13 +178,14 @@ async function select(deadline) {
   requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
-  let last = null;
+  let last = null, observed = false;
   while (Date.now() < until) {
     await sleep(400);
     try {
       c = await composer();
       u = await url();
       last = null;
+      observed = true;
     } catch (e) {
       // The page re-renders after the click; a missing or doubled composer is
       // read again until the deadline.
@@ -195,6 +196,9 @@ async function select(deadline) {
     const moved = !fromPlace?.startsWith("thread:") || placeOf(u) !== fromPlace;
     if (isTarget(c.head, u) && moved) return { selected: "switched", composer: c, url: u };
   }
+  // With no successful read after the click, the composer query's own failure
+  // is the finding, not the heading seen before the click.
+  if (!observed && last) throw last;
   throw new Stop(4, "selection_failed", `clicked "${req.chat}" but the composer and page still name another chat`,
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
 }
@@ -290,9 +294,10 @@ async function send() {
   // is behind.
   c = await guard(pinned, ["empty", "draft"], "clearing the composer");
   if (c.state === "draft") {
+    // Select-all and BackSpace go back to back, as measured: an awaited check
+    // between them can lose the selection, so the guard above covers the pair.
     await app.pressKey("super+a", { keyMethod: "sky_key" });
-    c = await guard(pinned, ["empty", "draft"], "BackSpace");
-    if (c.state === "draft") await app.pressKey("BackSpace", { keyMethod: "sky_key" });
+    await app.pressKey("BackSpace", { keyMethod: "sky_key" });
     // The composer's title can lag the deletion; give it up to ~2 s to read empty.
     const clearBy = Date.now() + CLEAR_MS;
     do { await sleep(200); try { c = await composer(); } catch {} } while (c.state !== "empty" && Date.now() < clearBy);
@@ -360,7 +365,10 @@ async function send() {
   // It runs before the Return guard so nothing awaits between that guard and
   // the key.
   const before = await count(fragment);
-  // Return is pressed only while the confirmation window still fits the budget.
+  c = await guardAfterBreak("Return");
+  // Return is pressed only while the confirmation window still fits the budget,
+  // read after the guard (whose lsappinfo calls can take seconds) and with
+  // nothing awaited between this check and the key.
   const RETURN_MARGIN_MS = 5000;
   if (timeLeft() < CONFIRM_MS + RETURN_MARGIN_MS) {
     const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil((CONFIRM_MS + RETURN_MARGIN_MS) / 1000)} s; stopped before Return`;
@@ -368,7 +376,6 @@ async function send() {
       ? new Stop(7, "send_unconfirmed", `${msg}; an earlier line break may have submitted text; do not send again before looking`)
       : new Stop(6, "budget_exhausted", `${msg}; nothing submitted, and the composer holds the typed text`);
   }
-  c = await guardAfterBreak("Return");
   setPhase("returned");
   await app.pressKey("Return", { keyMethod: "sky_key" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and

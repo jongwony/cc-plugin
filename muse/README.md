@@ -8,17 +8,12 @@ Muse has no programmatic way in: no URL scheme that takes text, no Services, App
 
 ```mermaid
 flowchart TD
-  P[preflight: ocu present, screen lock, Muse running, Muse not in front] -->|Muse in front| X5F[exit 5 muse_in_front]
-  P --> L[kernel lock via lockf]
+  P[preflight: ocu present, screen lock, Muse running] --> L[kernel lock via lockf]
   L -->|held by another run| X5L[exit 5 lock_busy]
   L --> S{composer heading names the target chat?}
-  S -->|no| O{open chat's composer empty?}
-  O -->|Muse answering| OW[send: wait with --wait] -->|still answering| X5O[exit 5 composer_busy, nothing clicked]
-  OW -->|done| O
-  O -->|draft| X5O
-  O -->|yes| U{exactly one sidebar row named the chat?}
+  S -->|no| U{exactly one sidebar row named the chat?}
   U -->|no, or query stopped early| X10[exit 10 / exit 9]
-  U -->|yes| C[selection check: Muse behind, caller alive; then sky_click the sidebar row] --> S2{target heading on a new page in time?}
+  U -->|yes| C[caller alive; then sky_click the sidebar row] --> S2{target heading on a new page in time?}
   S2 -->|no| X4[exit 4 selection_failed]
   S2 -->|yes| E
   S -->|yes| E{Muse answering in the chat?}
@@ -26,7 +21,7 @@ flowchart TD
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
   BU -->|yes| K[after a switch, wait for the composer to settle; sky_click composer; always clear with cmd+A, Backspace, wait for it to read empty; type each line with sky_key, wait for the draft to show, shift+Return between lines; Return]
-  K -.->|before each click and key of the send; one guard before cmd+A covers the cmd+A, Backspace pair| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
+  K -.->|before each click and key of the send; one guard before cmd+A covers the cmd+A, Backspace pair| G{guard, right before each act: read the page, then the composer; then same chat, composer state and caller alive}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
   G -->|fails after a line break| X7
@@ -60,11 +55,12 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Boundaries
 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available, and the run leaves it unlocked until the Mac's own auto-lock closes it again. Right after the session opens, an AX read can fail once; the run retries its first read-only reads briefly (before any click) and refuses only if they keep failing. When Locked Use reports that it could not observe the session becoming unlocked and the run did nothing yet, the helper wakes the display again and runs once more; a second failure is reported.
-- It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat; the clearing pair (Select All, then Backspace) shares one guard before Select All, with only a caller check between the two keys. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
+- Desktop Muse is not used by a person; the helper is its only user. choi set this premise: "데스크탑 muse 쓰는 경로를 걷어냅시다 안쓴다고 하고요" (drop the desktop-Muse path; say it is not used). The helper therefore has no guard for a person typing in, focusing or editing desktop Muse during a run.
 - A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view in the sidebar is not seen, so `chat_not_found` and the uniqueness check cover only rendered rows. Two or more rendered rows for the name refuse with exit 10, with the chat already open or not; with it open, a rendered row for the name that shows unread updates refuses too, since the open chat's own row carries no unread badge; a row's unread and options suffixes are ignored when matching it. A page URL that cannot be read before switching refuses the switch (exit 4).
-- The target chat's composer is always cleared before typing, so text already in it is discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."); after switching chats it first waits for the composer's state to hold steady for about 1.5 s, since a saved draft can render late. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen before it; a run that ends without its own result (time limit, interruption) carries them too. A composer that does not settle after switching is refused with nothing typed, and an answer that starts while it settles is waited out within `--wait`. Text that does not clear is refused with nothing typed. Only text is read from the composer, through its title: an attachment left in the composer is not detected, and the clear removes text only. It never switches away from another chat whose composer holds a draft.
+- The target chat's composer is always cleared before typing, so text already in it is discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."); after switching chats it first waits for the composer's state to hold steady for about 1.5 s, since a saved draft can render late. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen before it; a run that ends without its own result (time limit, interruption) carries them too. A composer that does not settle after switching is refused with nothing typed, and an answer that starts while it settles is waited out within `--wait`. Text that does not clear is refused with nothing typed.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
+- Not covered: a previous run killed while typing whose in-flight keystrokes still arrive after its lock is released; a saved draft that Muse restores after the settle wait; a page reload after Return that shows older history matching the first line (it can read as `sent`).
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
 - A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before every click and key, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.

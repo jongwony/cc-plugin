@@ -1,5 +1,5 @@
 // Entry point behind scripts/muse: argument checks, preflight (ocu, screen
-// lock, Muse running and not in front), then one `ocu js` run of driver.mjs
+// lock, Muse running), then one `ocu js` run of driver.mjs
 // under a kernel lock (lockf). Prints one JSON object; its "exit" is the
 // process exit code.
 import { spawnSync, spawn } from "node:child_process";
@@ -155,13 +155,6 @@ async function preflight(req) {
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
     out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching brings it to the front)" });
-  }
-  const front = frontApp();
-  if (!front) {
-    out({ exit: 5, status: "muse_in_front", reason: "the front app could not be read, so Muse may be in front with a person typing in it; nothing typed", front_before: null });
-  }
-  if (front.bundle_id === BUNDLE) {
-    out({ exit: 5, status: "muse_in_front", reason: "Muse is the frontmost app, so a person may be typing in it; nothing typed", front_before: front });
   }
   return st?.session?.state ?? null;
 }

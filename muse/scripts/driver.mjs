@@ -4,7 +4,6 @@
 // the final Return, whichever comes first), and writes one line
 // "MUSE_RESULT <json>" as its last output. cli.mjs is the only caller.
 const fs = await import("node:fs");
-const { spawnSync } = await import("node:child_process");
 const req = JSON.parse(fs.readFileSync(process.env.MUSE_REQ, "utf8"));
 const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
 
@@ -92,16 +91,6 @@ function requireCaller(when) {
 
 class Stop extends Error {
   constructor(exit, status, reason, extra = {}) { super(reason); Object.assign(this, { exit, status, reason, extra }); }
-}
-
-// True when Muse is the frontmost app, and when the front app cannot be read.
-function museInFront() {
-  const asn = spawnSync("lsappinfo", ["front"], { encoding: "utf8", timeout: 5000 }).stdout?.trim();
-  if (!asn) return true;
-  const info = spawnSync("lsappinfo", ["info", asn], { encoding: "utf8", timeout: 5000 }).stdout ?? "";
-  const bundle = (info.match(/bundleID="([^"]*)"/) || [])[1];
-  if (!bundle) return true;
-  return bundle === APP;
 }
 
 // The composer and sidebar queries count as finished when the traversal
@@ -235,7 +224,7 @@ async function refuseOpenNamesake() {
   }
 }
 
-async function select(deadline) {
+async function select() {
   let c = await firstRead(composer);
   // An unreadable URL is never taken as another chat, nor as a page that moved.
   let u = await readableUrl(await firstRead(url));
@@ -243,20 +232,12 @@ async function select(deadline) {
     await refuseOpenNamesake();
     return { selected: "already", composer: c, url: u };
   }
-  while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-  if (c.state !== "empty") {
-    throw new Stop(5, "composer_busy", c.state === "running"
-      ? "Muse is answering in the chat open now; nothing clicked"
-      : "the chat open now holds text in its composer (a draft someone is writing); nothing clicked",
-      { composer_state: c.state, composer_title: c.title, url: u });
-  }
   // The heading can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on. The sidebar query is the last AX
   // read before its click, so the row index it returns is the one clicked.
   u = await readableUrl(await url());
   const fromPlace = placeOf(u);
   const row = await sidebarRow();
-  if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
   requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
@@ -323,18 +304,12 @@ function busy(c, what) {
 }
 
 // Run immediately before every key or click send() presses. The awaited AX
-// reads come first, the page and then, last, the composer; then the synchronous
-// checks that the caller is alive and Muse is behind; then the chat and the
-// composer state are compared. Nothing is awaited between the last read and
-// the act the caller performs on return.
+// reads come first, the page and then, last, the composer; then the chat and
+// the composer state are compared and the caller is checked alive. Nothing is
+// awaited between the last read and the act the caller performs on return.
 async function guard(pinned, allowed, what) {
   const u = await url();
   const c = await composer();
-  if (museInFront()) {
-    throw refuse(
-      new Stop(5, "muse_in_front", `Muse is the frontmost app, or the front app could not be read, so a person may be using it; stopped before ${what}, nothing typed`),
-      new Stop(6, "muse_in_front_after_typing", `Muse came to the front while typing, or the front app could not be read; stopped before ${what}; the composer may hold the typed text`));
-  }
   if (!samePlace(c.head, u, pinned)) {
     const extra = { composer_title: c.title, url: u, pinned_url: pinned };
     throw refuse(
@@ -348,7 +323,7 @@ async function guard(pinned, allowed, what) {
 
 async function send() {
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
-  const sel = await select(deadline);
+  const sel = await select();
   const pinned = sel.url;
   let c = sel.composer;
   const answering = st => st === "running" || st === "draft_running";
@@ -523,7 +498,7 @@ async function send() {
 }
 
 async function check() {
-  const sel = await select(Date.now());
+  const sel = await select();
   return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: sel.composer.state };
 }
 

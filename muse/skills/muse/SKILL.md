@@ -31,10 +31,10 @@ description: >
 - `--chat '기본 채팅'` is the main thread, a path not yet run against Muse.
 - The run prints one JSON object; its `status` and the exit code decide what follows.
 - Send the text as it is: add no sender label such as `[Claude Code]`.
-- `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; after switching chats it returns only once the composer has settled.
+- `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it returns only once the composer has settled.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - Desktop Muse is not used by a person (choi's premise); the helper is its only user and has no guard against a person using desktop Muse during a run.
-- The target chat's composer is always cleared before the message is typed, so text already in it is discarded; after switching chats the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.
+- The target chat's composer is always cleared before the message is typed, so text already in it is discarded; on every run the helper first waits for the composer to settle. The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen; they are also present when the run ends without its own result.
 - A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. Rows are matched by name, ignoring Muse's unread and options suffixes. Two or more rendered rows for the name refuse (exit 10), with the target chat open or not.
 
 ## Exit codes
@@ -42,7 +42,7 @@ description: >
 - 0 — `sent` (send): after Return the selected chat's composer no longer held the draft, and Muse was answering or the text was counted in the chat by complete queries. The typed text is not read back, so a doubled or dropped keystroke is not caught; `landed` is best-effort and may be null after a real send. `selected` (check): the chat is open; `composer_state` says what its composer holds.
 - 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines, one of `--text` / `--text-file`, within ocu's 300 s cap.
 - 4 — `selection_failed`: nothing typed; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
-- 5 — nothing typed. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), the target composer's text would not clear, or the composer did not settle after switching (retry). `lock_busy`: another session holds the helper (retry later).
+- 5 — nothing typed. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), the target composer's text would not clear, or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (Muse started answering while typing included), `typing_failed`, `budget_exhausted` (the time left would not cover a line break, the rest and the confirmation, or the confirmation before Return): no line break and no Return was pressed; the composer may hold the typed text, so look before retrying.
 - 7 — `send_unconfirmed`: a line break or Return may have submitted text, and delivery is uncertain; every failure from the first line break on ends here, and so do Muse answering or the draft reading empty after a line break. Do not send again; `check`, then look for the text in the chat.
 - 9 — nothing typed; act on `reason`. `unavailable`, `screen_locked`, `muse_not_running` (these two need a person), `composer_not_found`, `query_truncated`, `budget_exhausted` (before typing), `ocu_error`, `ocu_failed`, `helper_error`, `interrupted` (a signal ended the run before typing).

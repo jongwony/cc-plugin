@@ -45,11 +45,12 @@ const CONFIRM_MS = 15000;
 // Return is pressed only while the confirmation window and this margin still fit.
 const RETURN_MARGIN_MS = 5000;
 const CLEAR_MS = 2000;
-// After a switch, the composer of the chat just opened can still change (a
-// saved draft rendering late): it counts as settled once its state has held
-// across reads spanning SETTLE_MS, read for at most SETTLE_CAP_MS. Muse does
-// restore a chat's saved draft on reopening it; one observation saw it at the
-// first read, within 1.2 s of the click.
+// The composer can still change after selection (a saved draft rendering late,
+// also after an earlier run switched chats): it counts as settled once its
+// state has held across reads spanning SETTLE_MS, read for at most
+// SETTLE_CAP_MS, on every run. Muse does restore a chat's saved draft on
+// reopening it; one observation saw it at the first read, within 1.2 s of the
+// click.
 const SETTLE_MS = 1500;
 const SETTLE_CAP_MS = 4000;
 const DRAFT_SETTLE_MS = 1500;
@@ -328,14 +329,15 @@ async function guard(pinned, allowed, what) {
   return c;
 }
 
-// A chat just switched to can render its saved draft late; wait until the
-// composer's state holds steady (the time comes out of the run's budget).
-// Stability needs successful reads spanning SETTLE_MS; a cap reached without
-// one, or a loop whose reads all failed, refuses before any click into the
-// composer. An answer that shows up while settling is waited out against the
-// --wait deadline. check runs it too, so the lock is held until the chat a
-// check switched to has settled.
-async function settleAfterSwitch(c, deadline) {
+// Every run, already-open or switched, send or check, waits until the
+// composer's state holds steady (the time comes out of the run's budget), so
+// a saved draft that renders late, after this run's or an earlier run's
+// switch, is seen before the clear. Stability needs successful reads spanning
+// SETTLE_MS; a cap reached without one, or a loop whose reads all failed,
+// refuses before any click into the composer. An answer that shows up while
+// settling is waited out against the --wait deadline. The heading and page
+// must still name the target, at the pinned place, when it ends.
+async function settleComposer(c, deadline, pinned) {
   const capAt = Date.now() + SETTLE_CAP_MS;
   let since = Date.now(), seen = c.state, lastOk = -Infinity;
   while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
@@ -345,9 +347,14 @@ async function settleAfterSwitch(c, deadline) {
     if (c.state !== seen) { seen = c.state; since = lastOk; }
   }
   if (lastOk - since < SETTLE_MS) {
-    throw new Stop(5, "composer_busy", "the composer did not settle after switching; nothing typed", { composer_state: c.state });
+    throw new Stop(5, "composer_busy", "the composer did not settle; nothing typed", { composer_state: c.state });
   }
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  const u = await url();
+  if (!samePlace(c.head, u, pinned)) {
+    throw new Stop(4, "selection_failed", "the open chat changed while the composer settled; nothing typed",
+      { composer_title: c.title, url: u, pinned_url: pinned });
+  }
   return c;
 }
 
@@ -358,7 +365,7 @@ async function send() {
   const pinned = sel.url;
   let c = sel.composer;
   while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-  if (sel.selected === "switched") c = await settleAfterSwitch(c, deadline);
+  c = await settleComposer(c, deadline, pinned);
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
@@ -512,7 +519,7 @@ async function send() {
 
 async function check() {
   const sel = await select();
-  const c = sel.selected === "switched" ? await settleAfterSwitch(sel.composer, Date.now()) : sel.composer;
+  const c = await settleComposer(sel.composer, Date.now(), sel.url);
   return { exit: 0, status: "selected", selected: sel.selected, url: sel.url, composer_state: c.state };
 }
 

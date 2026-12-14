@@ -60,6 +60,7 @@ function parse(argv) {
     if ([...o.text].length > MAX_CHARS) usage(`the text is over ${MAX_CHARS} characters; send something shorter`);
   } else if (o.text !== undefined) usage("check takes no text");
   if (budgetMs(o) > OCU_CAP_MS) usage(`the run would need ${Math.ceil(budgetMs(o) / 1000)} s, over ocu's ${OCU_CAP_MS / 1000} s cap; send a shorter text or a smaller --wait`);
+  o.budgetMs = budgetMs(o);
   return o;
 }
 
@@ -69,33 +70,42 @@ function run(cmd, args, opts = {}) {
 }
 
 function frontApp() {
-  const asn = run("lsappinfo", ["front"]).stdout.trim();
+  const asn = run("lsappinfo", ["front"], { timeout: 5000 }).stdout.trim();
   if (!asn) return null;
-  const info = run("lsappinfo", ["info", asn]).stdout;
+  const info = run("lsappinfo", ["info", asn], { timeout: 5000 }).stdout;
+  if (!info.trim()) return null;
   return { name: (info.match(/^"([^"]*)"/) || [])[1] ?? null, bundle_id: (info.match(/bundleID="([^"]*)"/) || [])[1] ?? null };
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function preflight(req) {
-  if (run("ocu", ["--version"]).error) out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
-  const lock = run("ocu", ["locked-use", "status", "--json"]);
+  const ver = run("ocu", ["--version"], { timeout: 10000 });
+  if (ver.error?.code === "ENOENT") out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
+  if (ver.error) out({ exit: 9, status: "unavailable", reason: `ocu --version did not answer within 10 s (${ver.error.code ?? ver.error.message})` });
+  // The status is answered through ocu's shared app agent, which is silent while
+  // that agent is stuck.
+  const lock = run("ocu", ["locked-use", "status", "--json"], { timeout: 15000 });
+  if (lock.error) out({ exit: 9, status: "unavailable", reason: `ocu locked-use status did not answer within 15 s (${lock.error.code ?? lock.error.message}); ocu's app agent may be stuck` });
   let st;
   try { st = JSON.parse(lock.stdout); } catch { out({ exit: 9, status: "unavailable", reason: "ocu locked-use status gave no JSON", stderr: lock.stderr.slice(-400) }); }
-  if (st.session?.state === "locked") {
+  if (st?.session?.state === "locked") {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
-    const awake = String(LOCK_WAIT_S + Math.ceil(budgetMs(req) / 1000) + 30);
-    if (run("pgrep", ["-f", "caffeinate -u"]).code !== 0) spawn("caffeinate", ["-u", "-t", awake], { detached: true, stdio: "ignore" }).unref();
+    // Keeps the display on for exactly as long as this run lives.
+    spawn("caffeinate", ["-u", "-w", String(process.pid)], { detached: true, stdio: "ignore" }).unref();
     await sleep(2000);
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`]).stdout.trim()) {
     out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching brings it to the front)" });
   }
   const front = frontApp();
-  if (front?.bundle_id === BUNDLE) {
+  if (!front) {
+    out({ exit: 5, status: "muse_in_front", reason: "the front app could not be read, so Muse may be in front with a person typing in it; nothing typed", front_before: null });
+  }
+  if (front.bundle_id === BUNDLE) {
     out({ exit: 5, status: "muse_in_front", reason: "Muse is the frontmost app, so a person may be typing in it; nothing typed", front_before: front });
   }
-  return st.session?.state ?? null;
+  return st?.session?.state ?? null;
 }
 
 // One lock path for every caller, whatever its environment: the runs it
@@ -133,14 +143,18 @@ try {
     reqFile = path.join(tmp, "req.json");
     fs.writeFileSync(reqFile, JSON.stringify(req), { mode: 0o600 });
     const front_before = frontApp();
+    // Bounded so that a stuck run still ends with this JSON inside the caller's
+    // Bash timeout; on a kill the phase file decides.
     const r = run("/usr/bin/lockf", ["-k", "-s", "-t", String(LOCK_WAIT_S), LOCK_FILE,
-      "ocu", "js", "--timeout", String(budgetMs(req)), "--file", path.join(here, "driver.mjs")],
-      { env: { ...process.env, MUSE_REQ: reqFile }, maxBuffer: 16 * 1024 * 1024 });
+      "ocu", "js", "--timeout", String(req.budgetMs), "--file", path.join(here, "driver.mjs")],
+      { env: { ...process.env, MUSE_REQ: reqFile }, maxBuffer: 16 * 1024 * 1024,
+        timeout: (LOCK_WAIT_S + 30) * 1000 + req.budgetMs, killSignal: "SIGKILL" });
     const front_after = frontApp();
     const tail = (r.stderr || r.stdout).slice(-600);
+    const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";
     const body = parseResult(r.stdout)
-      ?? fallback(readPhase(), r.code, tail, "ocu js ended without a readable result")
-      ?? { exit: 9, status: "ocu_failed", reason: "ocu js ended without a readable result", stderr: tail };
+      ?? fallback(readPhase(), r.error ? null : r.code, tail, failed)
+      ?? { exit: 9, status: "ocu_failed", reason: failed, stderr: tail };
     result = { command: req.command, chat: req.chat, ...body, lock_state: lockState, front_before, front_after };
   } finally { lastPhase = readPhase(); fs.rmSync(tmp, { recursive: true, force: true }); }
 } catch (e) {

@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # Offline checks: syntax of both modules and the CLI paths that exit before
-# Muse or ocu is reached. Nothing here talks to Muse.
+# Muse or ocu is reached. Nothing here talks to Muse: ocu is stubbed.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 muse="$root/scripts/muse"
+
+# A stub ocu first on PATH: a regression that accepts a bad argument stops at
+# preflight (exit 9) instead of reaching Muse with the test text.
+stub="$(mktemp -d)"
+trap 'rm -rf "$stub"' EXIT
+printf '#!/bin/sh\nexit 1\n' > "$stub/ocu"
+chmod +x "$stub/ocu"
+export PATH="$stub:$PATH"
 
 echo "== syntax"
 node --check "$root/scripts/cli.mjs"

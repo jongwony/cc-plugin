@@ -39,5 +39,7 @@ expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
 expect2 "$muse" send --text "$(head -c 2000 /dev/zero | tr '\0' a)" --wait 239
 expect2 "$muse" send --text hi --text-file /dev/null
 expect2 "$muse" send --text "$(printf 'a\tb')"
+big="$stub/big.txt"; head -c 70000 /dev/zero | tr '\0' a > "$big"
+expect2 "$muse" send --text-file "$big"
 "$muse" --help | head -1
 echo "ok"

@@ -39,6 +39,25 @@ function out(obj) {
 }
 const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
+const TEXT_FILE_MAX = 64 * 1024;
+// Reads at most TEXT_FILE_MAX bytes from a path or fd 0; null when there is more.
+function readCapped(src) {
+  const fd = src === 0 ? 0 : fs.openSync(src, "r");
+  try {
+    const buf = Buffer.alloc(TEXT_FILE_MAX + 1);
+    let n = 0;
+    for (;;) {
+      let r;
+      try { r = fs.readSync(fd, buf, n, buf.length - n, null); }
+      catch (e) { if (e.code === "EAGAIN") continue; if (e.code === "EOF") break; throw e; }
+      if (r === 0) break;
+      n += r;
+      if (n > TEXT_FILE_MAX) return null;
+    }
+    return buf.subarray(0, n);
+  } finally { if (fd !== 0) fs.closeSync(fd); }
+}
+
 const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * PER_CHAR_MS
   + ((o.text ?? "").split("\n").length - 1) * PER_BREAK_MS);
 
@@ -61,7 +80,8 @@ function parse(argv) {
     else if (k === "--text") o.text = v;
     else if (k === "--text-file") {
       let bytes;
-      try { bytes = fs.readFileSync(v === "-" ? 0 : v); } catch (e) { usage(`cannot read --text-file ${v}: ${e.code ?? e.message}`); }
+      try { bytes = readCapped(v === "-" ? 0 : v); } catch (e) { usage(`cannot read --text-file ${v}: ${e.code ?? e.message}`); }
+      if (bytes === null) usage(`the text file is over ${TEXT_FILE_MAX / 1024} KiB: ${v}`);
       try { o.text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { usage(`the file is not valid UTF-8: ${v}`); }
     }
     else if (k === "--wait") {

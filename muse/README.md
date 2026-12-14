@@ -26,12 +26,12 @@ flowchart TD
   G -->|yes| B[count a fragment of the first line until the count holds] --> T[sky_click composer, type with sky_key, shift+Return between lines]
   T --> D{draft shown, same thread URL, Muse still behind?}
   D -->|no| X6[exit 6, Return not pressed]
-  D -->|yes| R[Return] --> V{count rose within 15 s?}
+  D -->|yes| R[Return] --> V{within 15 s: count rose and composer no longer holds the draft?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```
 
-The composer's Accessibility title says which chat is open (`Message in <chat> 파일 첨부 …` for a side chat, `메시지 보내기 …` for the main thread at `https://muse.ai/`) and what it holds. A second line `보내기` means a draft, and `중지` means Muse is answering. The typed text itself is not exposed, so arrival is confirmed by counting a fragment of the text's first line in the chat before and after: the longest run left once URLs and markdown markers are cut out, with whitespace collapsed, up to 120 characters. Later lines are not checked.
+The composer's Accessibility title says which chat is open (`Message in <chat> 파일 첨부 …` for a side chat, `메시지 보내기 …` for the main thread at `https://muse.ai/`) and what it holds. A second line `보내기` means a draft, and `중지` means Muse is answering. The typed text itself is not exposed, so arrival is confirmed by two signals together: the count of a fragment of the text's first line in the chat rose (the longest run left once URLs and markdown markers are cut out, with whitespace collapsed, up to 120 characters), and the composer no longer holds the draft. Later lines are not checked.
 
 ## Install
 

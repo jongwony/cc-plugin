@@ -166,18 +166,18 @@ async function send() {
   for (let i = 0; i < 30; i++) {
     await sleep(500);
     const after = await count(needle);
-    if (!after.truncated && after.n > before.n) {
-      let c2 = null, u2 = null;
-      try { c2 = await composer(); u2 = await url(); } catch {}
-      return {
-        exit: 0, status: "sent", selected: sel.selected, url: u2,
-        in_target: c2 && u2 ? isTarget(c2.head, u2) && u2 === pinned : null,
-        composer_after: c2?.state ?? null, needle, matches_before: before.n, matches_after: after.n,
-        landed: after.hits.at(-1)?.value ?? null,
-      };
-    }
+    if (after.truncated || after.n <= before.n) continue;
+    let c2, u2;
+    try { c2 = await composer(); u2 = await url(); } catch { continue; }
+    if (c2.state !== "empty" && c2.state !== "running") continue;
+    return {
+      exit: 0, status: "sent", selected: sel.selected, url: u2,
+      in_target: isTarget(c2.head, u2) && u2 === pinned,
+      composer_after: c2.state, needle, matches_before: before.n, matches_after: after.n,
+      landed: after.hits.at(-1)?.value ?? null,
+    };
   }
-  throw new Stop(7, "send_unconfirmed", "Return was pressed but the text did not appear in the chat within 15 s; do not send again before looking",
+  throw new Stop(7, "send_unconfirmed", "Return was pressed but within 15 s the text did not appear in the chat with the composer cleared; do not send again before looking",
     { needle, matches_before: before.n });
 }
 

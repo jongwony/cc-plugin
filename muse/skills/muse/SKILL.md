@@ -36,7 +36,7 @@ description: >
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
 - Text already in the target chat's composer is discarded before the message is typed.
 - An attachment left in the target chat's composer is neither detected nor cleared, and goes out with the message.
-- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen, and with the target chat already open the helper cannot check it.
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen. With the target chat already open, a second chat of the same name is detected when its row is rendered.
 
 ## Exit codes
 

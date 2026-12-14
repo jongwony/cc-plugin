@@ -21,6 +21,10 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_BASE = `메시지 보내기 ${COMPOSER_LABEL}`;
 const headingIs = (first, base) => first === base || first === `${base}${DICTATION_SUFFIX}`;
 const DRAFT_MARK = "보내기";
+// With a chat open, its sidebar row's title gains an age and this options
+// label (measured: `To Muse 36m 대화 옵션 더 보기`); an inactive row's title is
+// the bare chat name.
+const ROW_OPTIONS_SUFFIX = "대화 옵션 더 보기";
 const RUNNING_MARK = "중지";
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
@@ -161,11 +165,31 @@ async function sidebarRow() {
   return rows[0];
 }
 
+// With the chat already open, a second chat of the same name shows as a row
+// titled exactly the name beside the open chat's own row (name, age, options
+// label). Two or more such rows refuse; an unverifiable query never blocks the
+// already-open path.
+async function refuseOpenNamesake() {
+  const r = await app.query({ text: req.chat, role: "AXButton", maxNodes: MAX_NODES });
+  if (incomplete(r)) return;
+  const rows = r.matches.filter(m => {
+    const t = m.title ?? "";
+    return t === req.chat || (t.startsWith(`${req.chat} `) && t.endsWith(ROW_OPTIONS_SUFFIX));
+  });
+  if (rows.length >= 2) {
+    throw new Stop(10, "chat_not_unique", `the open chat's name "${req.chat}" belongs to ${rows.length} sidebar chats; nothing clicked`,
+      { rows: rows.map(m => m.title) });
+  }
+}
+
 async function select(deadline) {
   let c = await composer();
   // An unreadable URL is never taken as another chat, nor as a page that moved.
   let u = await readableUrl(await url());
-  if (isTarget(c.head, u)) return { selected: "already", composer: c, url: u };
+  if (isTarget(c.head, u)) {
+    await refuseOpenNamesake();
+    return { selected: "already", composer: c, url: u };
+  }
   while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
   if (c.state !== "empty") {
     throw new Stop(5, "composer_busy", c.state === "running"
@@ -307,7 +331,15 @@ async function send() {
     await app.pressKey("BackSpace", { keyMethod: "sky_key" });
     // The composer's title can lag the deletion; give it up to ~2 s to read empty.
     const clearBy = Date.now() + CLEAR_MS;
-    do { await sleep(200); try { c = await composer(); } catch {} } while (c.state !== "empty" && Date.now() < clearBy);
+    // A read that never succeeds after the deletion reports its own failure,
+    // not the draft seen before it.
+    let fresh = false, lastErr = null;
+    do {
+      await sleep(200);
+      try { c = await composer(); fresh = true; lastErr = null; }
+      catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; }
+    } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
+    if (!fresh && lastErr) throw lastErr;
     if (c.state !== "empty") throw busy(c, "typing");
   }
 

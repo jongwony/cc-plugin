@@ -159,6 +159,9 @@ async function select(deadline) {
   const row = await sidebarRow();
   // The heading can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on.
+  // An unreadable URL is never taken as a page that already moved.
+  for (let i = 0; i < 3 && u === null; i++) { await sleep(200); u = await url(); }
+  if (u === null) throw new Stop(4, "selection_failed", "the open page's URL could not be read; nothing clicked");
   const fromPlace = placeOf(u);
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
   requireCaller("before the sidebar click");
@@ -203,6 +206,9 @@ async function count(fragment) {
 // composer may hold the typed text once typing has started. After a line break
 // the catch-all below turns either into exit 7.
 const refuse = (pre, during) => (phase === null ? pre : during);
+
+const answeredAfterBreak = () =>
+  new Stop(7, "send_unconfirmed", "Muse started answering after a line break; that line break submitted text; do not send again");
 
 function busy(c, what) {
   const answering = c.state === "running" || c.state === "draft_running";
@@ -282,7 +288,7 @@ async function send() {
 
   // A line break that reached Muse as a plain Return submits what is typed, so
   // from the first one on, delivery is uncertain.
-  let started = false, typedText = false;
+  let started = false, typedText = false, breaks = 0;
   const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
   for (let i = 0; i < lines.length; i++) {
     await guard(pinned, expectNow(), `typing line ${i + 1}`);
@@ -295,7 +301,12 @@ async function send() {
     if (typedText) {
       const settleBy = Date.now() + DRAFT_SETTLE_MS;
       let s;
-      do { await sleep(200); try { s = (await composer()).state; } catch {} } while (s !== "draft" && Date.now() < settleBy);
+      do {
+        await sleep(200);
+        try { s = (await composer()).state; } catch {}
+        // Muse answering after a line break means that break submitted text.
+        if (breaks > 0 && (s === "running" || s === "draft_running")) throw answeredAfterBreak();
+      } while (s !== "draft" && Date.now() < settleBy);
     }
     if (i < lines.length - 1) {
       await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
@@ -308,7 +319,11 @@ async function send() {
       }
       setPhase("returned");
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
+      breaks++;
       await sleep(300);
+      let after;
+      try { after = (await composer()).state; } catch {}
+      if (after === "running" || after === "draft_running") throw answeredAfterBreak();
     }
   }
 

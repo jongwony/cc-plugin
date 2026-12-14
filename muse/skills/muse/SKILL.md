@@ -32,7 +32,7 @@ description: >
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
 - Text already in the target chat's composer is discarded before the message is typed.
 - An attachment left in the target chat's composer is neither detected nor cleared, and goes out with the message.
-- A chat name must be unique in Muse's sidebar; with that chat already open the helper cannot check it.
+- A chat name must be unique among the sidebar rows Muse renders; a chat scrolled out of view is not seen, and with the target chat already open the helper cannot check it.
 
 ## Exit codes
 
@@ -41,6 +41,6 @@ description: >
 - 4 — `selection_failed`: nothing typed; the chat did not open, or the open chat changed after it was selected. Report the JSON.
 - 5 — nothing typed. `composer_busy` from `send`: Muse is answering (retry with `--wait`), the target composer's text would not clear, or the chat open before switching holds a draft (leave it; ask choi). From `check`, which returns `selected` even while Muse answers in the chat already open, it means the helper could not switch away from a chat that was answering or held a draft (retry later). `muse_in_front`: Muse is the frontmost app or the front app could not be read (choi may be using it; retry later). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (Muse started answering while typing included), `muse_in_front_after_typing`, `typing_failed`, `budget_exhausted` (the time left would not cover a line break, the rest and the confirmation): no line break and no Return was pressed; the composer may hold the typed text, so look before retrying.
-- 7 — `send_unconfirmed`: a line break or Return may have submitted text, and delivery is uncertain; every failure from the first line break on ends here. Do not send again; `check`, then look for the text in the chat.
-- 9 — nothing typed; act on `reason`. `unavailable`, `screen_locked`, `muse_not_running` (these two need a person), `composer_not_found`, `query_truncated`, `budget_exhausted` (before typing), `ocu_error`, `ocu_failed`, `helper_error`, `caller_gone`, `interrupted` (the run's caller ended or interrupted it before typing).
-- 10 — `chat_not_found`, `chat_not_unique`: the sidebar must hold exactly one chat with that name; ask choi.
+- 7 — `send_unconfirmed`: a line break or Return may have submitted text, and delivery is uncertain; every failure from the first line break on ends here, and so does Muse answering after a line break. Do not send again; `check`, then look for the text in the chat.
+- 9 — nothing typed; act on `reason`. `unavailable`, `screen_locked`, `muse_not_running` (these two need a person), `composer_not_found`, `query_truncated`, `budget_exhausted` (before typing), `ocu_error`, `ocu_failed`, `helper_error`, `interrupted` (a signal ended the run before typing).
+- 10 — `chat_not_found`, `chat_not_unique`: the rendered sidebar must hold exactly one chat with that name; a chat scrolled out of view is not seen. Ask choi.

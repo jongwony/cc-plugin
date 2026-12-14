@@ -7,7 +7,7 @@ effort: medium
 
 # Morning brief, refresh
 
-A refresh is a checkpoint on today's brief, made when the user asks for one. It reads the day's movement and lays it over the morning text; it does not rewrite the brief. The `morning-brief` skill's Dependency and Boundaries hold here unchanged. `references/…` below names that skill's files: `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/`, the `morning-brief` folder beside this skill's own. Every text a refresh writes — the checkpoint block in the saved file, what the page overlays, and the reply — follows `references/selection.md` §Writing.
+A refresh is a checkpoint on today's brief, made when the user asks for one. It reads the day's movement and lays it over the morning text; it does not rewrite the brief. The `morning-brief` skill's Dependency and Boundaries hold here unchanged. `references/…` below names that skill's files: `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/`, the `morning-brief` folder beside this skill's own. Every text a refresh writes follows `references/selection.md` §Writing.
 
 ## Settings
 

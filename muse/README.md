@@ -19,27 +19,28 @@ flowchart TD
   U -->|yes| C[Muse still behind? sky_click the sidebar button] --> S2{target heading on a new page within 6 s?}
   S2 -->|no| X4[exit 4 selection_failed]
   S2 -->|yes| E
-  S -->|yes| E{composer empty?}
-  E -->|draft or Muse answering| X5[exit 5 composer_busy, nothing typed]
-  E -->|yes| G{same thread URL, Muse still behind?}
+  S -->|yes| E{Muse answering in the chat?}
+  E -->|yes, after any --wait| X5[exit 5 composer_busy, nothing typed]
+  E -->|no| G{same thread, Muse still behind?}
   G -->|no| X4G[exit 4 / exit 5, nothing typed]
-  G -->|yes| G2{still empty, same chat, Muse still behind?}
-  G2 -->|no| X4G
-  G2 -->|yes| BU{budget left for typing and confirming?}
+  G -->|yes| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
-  BU -->|yes| T[sky_click composer, type with sky_key, shift+Return between lines]
+  BU -->|yes| K[sky_click composer; a draft in it is cleared with cmd+A, Backspace]
+  K --> G2{composer empty, same chat, Muse still behind?}
+  G2 -->|no| X4G
+  G2 -->|yes| T[type with sky_key, shift+Return between lines, Muse still behind before each]
   T -->|after a line break: no draft in the same chat| X7
   T --> D{draft shown, same chat, Muse still behind?}
   D -->|no, single line| X6[exit 6, Return not pressed]
   D -->|no, after a line break| X7
-  D -->|yes| R[Return] --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted?}
+  D -->|yes| R[Return] --> V{polling about 15 s: same chat, draft gone, and Muse answering or the text counted by a complete query?}
   V -->|yes| OK[exit 0 sent]
   V -->|no, or any failure after Return| X7[exit 7 send_unconfirmed, do not resend]
 ```
 
 The composer's Accessibility title says which chat is open (`Message in <chat> 파일 첨부 메시지 받아쓰기` for a side chat, `메시지 보내기 파일 첨부 메시지 받아쓰기` for the main thread) and what it holds; the helper compares that whole first line. A second line `보내기` means a draft, `중지` means Muse is answering, and both mean a draft while Muse answers. With a chat open, its own sidebar row is not exposed under its bare name, so the sidebar is read only when switching chats. "Same chat" means the composer heading names the target and the page is the one pinned at selection: a side chat by its thread id, the main thread by `https://muse.ai` with path `/`; query and fragment are ignored. A switch counts once the heading names the target and the page has left the thread it was on. The main-thread path has not been run against Muse.
 
-The typed text itself is not exposed, so arrival is confirmed by the composer and one more sign: after Return, the target chat's composer no longer holds the draft, and either Muse is answering (`중지`) or the first line's count in the chat rose. A composer that only emptied stays unconfirmed (exit 7). A line break is treated like Return: from the first one on, delivery is uncertain, and a composer without the draft after a line break ends as exit 7. The JSON's `matches_before` and `matches_after` count how often the first line (whitespace collapsed, up to 120 characters) shows in the chat; Muse's rendering of links and markdown can hide it, so `landed`, the matched chat text, may be null after a real send.
+The typed text itself is not exposed, so arrival is confirmed by the composer and one more sign: after Return, the target chat's composer no longer holds the draft, and either Muse is answering (`중지`) or the first line's count in the chat rose. A count is evidence only when both its queries completed and stayed under ocu's 100-match cap; otherwise only Muse answering confirms. A composer that only emptied stays unconfirmed (exit 7). A line break is treated like Return: from the first one on, delivery is uncertain, and a composer without the draft after a line break ends as exit 7. The JSON's `matches_before` and `matches_after` count how often the first line (whitespace collapsed, up to 120 characters) shows in the chat; Muse's rendering of links and markdown can hide it, so `landed`, the matched chat text, may be null after a real send.
 
 ## Install
 
@@ -54,7 +55,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, refuses a busy composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms that the chat's composer cleared, with Muse answering or the text counted in the chat. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
@@ -64,10 +65,10 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available.
 - It refuses while Muse is the frontmost app, or while the front app cannot be read, before clicking, before typing and again before Return. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
-- It never clears or replaces text already in a composer, and never switches away from a chat whose composer holds a draft.
+- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."): the helper clicks the composer, clears it with cmd+A and Backspace, and types only once it reads empty in the same chat. Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
 - A failure after Return reports exit 7, never exit 9, so a caller does not resend.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
-- The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught; arrival is confirmed by the composer leaving the draft with Muse answering or the first line's count rising, as described above.
+- The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
 - A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before the first keystroke, before each line break and before Return, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.

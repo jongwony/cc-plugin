@@ -153,6 +153,7 @@ async function select(deadline) {
   // the page has left the thread it was on.
   const fromPlace = placeOf(u);
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be using it; nothing clicked");
+  requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
   let last = null;
@@ -177,20 +178,52 @@ async function select(deadline) {
 }
 
 // How often the first line shows in the open chat before and after the send.
+// A count is evidence only from a query that completed under ocu's match cap;
+// otherwise it is null and proves nothing.
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
 async function count(fragment) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
+    if (incomplete(r) || r.matches.length >= COUNT_LIMIT) return null;
     const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
     return { n: hits.length, hits };
   } catch { return null; }
 }
 
-// The target composer, empty, at the pinned thread, with Muse behind: the
-// state typing may start from.
-async function readyToType(pinned) {
+// The target chat at the pinned thread, Muse not answering, Muse behind: the
+// state the focus click may start from. A draft is allowed here; it is
+// cleared after the click.
+async function prepare(pinned) {
   const c = await composer();
+  const u = await url();
+  if (!samePlace(c.head, u, pinned)) {
+    throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
+      { composer_title: c.title, url: u, pinned_url: pinned });
+  }
+  if (c.state !== "empty" && c.state !== "draft") {
+    throw new Stop(5, "composer_busy", c.state === "unknown"
+      ? "the composer shows a state this helper does not know; nothing typed"
+      : "Muse is answering in this chat; nothing typed",
+      { composer_state: c.state, composer_title: c.title });
+  }
+  if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be typing in it; nothing typed");
+  return c;
+}
+
+// After the focus click settles: text already in the target composer is
+// discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."), and the composer must
+// then read empty at the pinned thread. This is the last read before the first
+// keystroke.
+async function clearForTyping(pinned) {
+  let c = await composer();
+  if (c.state === "draft") {
+    requireCaller("before clearing the composer");
+    await app.pressKey("super+a", { keyMethod: "sky_key" });
+    await app.pressKey("BackSpace", { keyMethod: "sky_key" });
+    await sleep(300);
+    c = await composer();
+  }
   const u = await url();
   if (!samePlace(c.head, u, pinned)) {
     throw new Stop(4, "selection_failed", "the open chat changed after it was selected; nothing typed",
@@ -198,8 +231,8 @@ async function readyToType(pinned) {
   }
   if (c.state !== "empty") {
     throw new Stop(5, "composer_busy", c.state === "running"
-      ? "Muse is answering in this chat; nothing typed"
-      : "the composer already holds text (a draft someone is writing); nothing typed",
+      ? "Muse started answering in this chat; nothing typed"
+      : "the composer's text did not clear; nothing typed",
       { composer_state: c.state, composer_title: c.title });
   }
   if (museInFront()) throw new Stop(5, "muse_in_front", "Muse is the frontmost app, or the front app could not be read, so a person may be typing in it; nothing typed");
@@ -211,13 +244,13 @@ async function send() {
   const sel = await select(deadline);
   const pinned = sel.url;
   let c = sel.composer;
-  while (c.state === "running" && Date.now() < deadline) { await sleep(1000); c = await composer(); }
-  c = await readyToType(pinned);
+  const answering = st => st === "running" || st === "draft_running";
+  while (answering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  c = await prepare(pinned);
 
   const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
   const before = await count(fragment);
-  c = await readyToType(pinned);
   // The typing, its line-break checks and the 15 s confirmation must fit what
   // is left of ocu's budget; cli.mjs sets the per-character and per-break costs.
   const left = (req.budgetMs ?? Infinity) - (Date.now() - T0);
@@ -226,13 +259,17 @@ async function send() {
     throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
 
-  requireCaller("before typing");
-  setPhase("typing");
+  c = await prepare(pinned);
+  requireCaller("before the focus click");
   await app.click(c.index, { clickMethod: "sky_click" });
   await sleep(300);
-  let typedText = false;
+  c = await clearForTyping(pinned);
+  requireCaller("before typing");
+  setPhase("typing");
+  let typedText = false, breaks = 0;
   for (let i = 0; i < lines.length; i++) {
     if (lines[i]) {
+      requireCaller("while typing");
       await app.typeText(lines[i], { keyMethod: "sky_key" });
       if (lines[i].trim()) typedText = true;
     }
@@ -240,7 +277,13 @@ async function send() {
       // A line break that reached Muse as a plain Return submits what is typed,
       // so from the first one on, delivery is uncertain.
       requireCaller("while typing");
+      if (museInFront()) {
+        throw breaks === 0
+          ? new Stop(6, "muse_in_front_after_typing", "Muse came to the front while typing, or the front app could not be read; no line break or Return was pressed and the composer may hold the typed text")
+          : new Stop(7, "send_unconfirmed", "Muse came to the front after a line break was pressed; a line break may have submitted part of the text; do not send again before looking");
+      }
       setPhase("returned");
+      breaks++;
       await app.pressKey("shift+Return", { keyMethod: "sky_key" });
       await sleep(300);
       const cb = await composer();

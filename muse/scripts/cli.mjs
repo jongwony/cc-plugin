@@ -107,7 +107,9 @@ async function preflight(req) {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
     // -u alone lasts 5 s: -t covers the lock wait and the run, -w ends it with this process.
     const awake = String(LOCK_WAIT_S + Math.ceil(req.budgetMs / 1000) + 60);
-    spawn("caffeinate", ["-u", "-t", awake, "-w", String(process.pid)], { detached: true, stdio: "ignore" }).unref();
+    const awaker = spawn("caffeinate", ["-u", "-t", awake, "-w", String(process.pid)], { detached: true, stdio: "ignore" });
+    awaker.on("error", () => {});
+    awaker.unref();
     await sleep(2000);
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
@@ -129,14 +131,17 @@ const LOCK_FILE = path.join(os.userInfo().homedir, ".local/state/muse/muse.lock"
 
 let reqFile = null;
 let lastPhase = null;
+// A phase file that exists but cannot be read leaves delivery uncertain.
 function readPhase() {
-  try { return reqFile ? fs.readFileSync(`${reqFile}.phase`, "utf8").trim() : null; } catch { return null; }
+  if (!reqFile) return null;
+  try { return fs.readFileSync(`${reqFile}.phase`, "utf8").trim(); } catch (e) { return e.code === "ENOENT" ? null : "unreadable"; }
 }
 
 // The result when no MUSE_RESULT could be read: the driver's phase decides
 // whether Return may have been pressed.
 function fallback(phase, code, tail, failed) {
-  return phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after a line break or Return was pressed; do not send again before looking`, stderr: tail }
+  return phase === "unreadable" ? { exit: 7, status: "send_unconfirmed", reason: `${failed}, and the driver's phase could not be read, so delivery is uncertain; do not send again before looking`, stderr: tail }
+    : phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after a line break or Return was pressed; do not send again before looking`, stderr: tail }
     : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} while typing; Return was not pressed and the composer may hold the typed text`, stderr: tail }
     : code === 75 ? { exit: 5, status: "lock_busy", reason: `another session is driving Muse (waited ${LOCK_WAIT_S} s); retry later` }
     : null;

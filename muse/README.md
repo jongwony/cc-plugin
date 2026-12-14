@@ -57,10 +57,10 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 
 ## Boundaries
 
-- The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available.
+- The helper never launches Muse and never brings its window forward. A locked Mac is opened through ocu Locked Use where it is available, and the run leaves it unlocked until the Mac's own auto-lock closes it again.
 - It refuses while Muse is the frontmost app, or while the front app cannot be read, before every click and key it presses in the chat. That is the whole guard against a person's own typing: it does not detect a person who brings desktop Muse forward, types and leaves again during a run. choi set this condition: "데스크탑은 포커싱만 나가있어도 충분합니다 동시에 데스크탑 뮤즈 앱에 입력할 일은 거의 없습니다" (focus being elsewhere on the desktop is enough; he almost never types into desktop Muse at the same time).
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
-- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."). Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
+- Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."). Text that does not clear is refused with nothing typed. Only text is read from the composer, through its title: an attachment left in the composer is not detected, and the clear removes text only. It never switches away from another chat whose composer holds a draft.
 - The composer read and the checks that Muse is behind (an `lsappinfo` call, which can take up to its timeout) and that the caller is alive run right before each act, not once at the start.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.

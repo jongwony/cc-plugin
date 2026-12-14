@@ -116,7 +116,11 @@ async function preflight(req) {
   if (lock.error) out({ exit: 9, status: "unavailable", reason: `ocu locked-use status did not answer within 15 s (${lock.error.code ?? lock.error.message}); ocu's app agent may be stuck` });
   let st;
   try { st = JSON.parse(lock.stdout); } catch { out({ exit: 9, status: "unavailable", reason: "ocu locked-use status gave no JSON", stderr: lock.stderr.slice(-400) }); }
-  if (st?.session?.state === "locked") {
+  const state = st?.session?.state;
+  if (lock.code !== 0 || (state !== "locked" && state !== "unlocked")) {
+    out({ exit: 9, status: "unavailable", reason: `ocu locked-use status exited ${lock.code} with session.state ${JSON.stringify(state ?? null)}; the lock state could not be read`, stderr: lock.stderr.slice(-400) });
+  }
+  if (state === "locked") {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
     // -u alone lasts 5 s: -t covers the lock wait and the run, -w ends it with this process.
     const awake = String(LOCK_WAIT_S + Math.ceil(req.budgetMs / 1000) + 60);

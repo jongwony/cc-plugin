@@ -144,6 +144,23 @@ const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && placeOf(
 // An absolute URL: null and relative or unparseable values are not.
 const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { return false; } };
 
+// The first reads of a run, before any click: right after ocu Locked Use opens
+// the session, a query can stop with "ax_error" (or the AX read can throw) and
+// succeed when read again. Only these read-only reads are retried; nothing is
+// retried around a click or a key.
+const FIRST_READ_TRIES = 3;
+const FIRST_READ_GAP_MS = 500;
+const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))
+  || (!(e instanceof Stop) && /AX|accessib|stateUnavailable/i.test(String(e?.message ?? e)));
+async function firstRead(read) {
+  for (let i = 0; ; i++) {
+    try { return await read(); } catch (e) {
+      if (i >= FIRST_READ_TRIES || !axTransient(e)) throw e;
+      await sleep(FIRST_READ_GAP_MS);
+    }
+  }
+}
+
 // The page's URL, read again up to 3 times while it is unreadable or not an
 // absolute URL; still so → exit 4, nothing clicked.
 async function readableUrl(u) {
@@ -183,9 +200,9 @@ async function refuseOpenNamesake() {
 }
 
 async function select(deadline) {
-  let c = await composer();
+  let c = await firstRead(composer);
   // An unreadable URL is never taken as another chat, nor as a page that moved.
-  let u = await readableUrl(await url());
+  let u = await readableUrl(await firstRead(url));
   if (isTarget(c.head, u)) {
     await refuseOpenNamesake();
     return { selected: "already", composer: c, url: u };

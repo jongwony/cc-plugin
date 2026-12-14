@@ -23,7 +23,7 @@ flowchart TD
   E -->|yes, after any --wait| X5[exit 5 composer_busy, nothing typed]
   E -->|no| BU{budget left for typing and confirming?}
   BU -->|no| X9B[exit 9 budget_exhausted, nothing typed]
-  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait up to 2 s for it to read empty; type with sky_key in parts of at most 200 characters, shift+Return between lines; Return]
+  BU -->|yes| K[sky_click composer; clear a draft with cmd+A, Backspace, wait up to 2 s for it to read empty; type each line with sky_key, wait up to 1.5 s for the draft to show, shift+Return between lines; Return]
   K -.->|before every click and key| G{guard, right before each act: read the page, then the composer; then same chat and composer state; then Muse behind, caller alive}
   G -->|fails before typing| X4G[exit 4 / 5 / 9, nothing typed]
   G -->|fails while typing, no line break yet| X6[exit 6, Return not pressed]
@@ -62,7 +62,6 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - A chat name must be unique in the sidebar. When the target chat is already open the helper cannot check that, since the open chat's row is not exposed under its bare name.
 - Text already in the target chat's composer is discarded before typing (choi: "이미 글이 있다면 지우고 보내겠습니다."). Text that does not clear is refused with nothing typed. It never switches away from another chat whose composer holds a draft.
 - The composer read and the checks that Muse is behind (an `lsappinfo` call, which can take up to its timeout) and that the caller is alive run right before each act, not once at the start.
-- Each typing call is one ocu request, which ocu's REPL client abandons after 30 s; the helper types each line in parts of at most 200 characters.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.

@@ -24,12 +24,11 @@ description: >
 
 ## Running
 
-- One Bash call with `timeout: 600000`. Pass the text on stdin through a quoted heredoc, which the shell leaves as written: `"${CLAUDE_PLUGIN_ROOT}/scripts/muse" send --text-file - <<'MUSE_TEXT_END'`, the text, then `MUSE_TEXT_END` on its own line; pick another delimiter when the text holds that line. `--text '<text>'` fits text with no single quote; a double-quoted `--text` lets the shell expand `$`, backticks and `\`. `--chat '<sidebar name>'` picks another chat; `기본 채팅` is the main thread. It prints one JSON object; `status` and the exit code decide.
+- One Bash call with `timeout: 600000`. Pass the text on stdin through a quoted heredoc, which the shell leaves as written: `"${CLAUDE_PLUGIN_ROOT}/scripts/muse" send --text-file - <<'MUSE_TEXT_END'`, the text, then `MUSE_TEXT_END` on its own line; pick another delimiter when the text holds that line. `--text '<text>'` fits text with no single quote; a double-quoted `--text` lets the shell expand `$`, backticks and `\`. `--chat '<sidebar name>'` picks another chat; `기본 채팅` is the main thread, a path not yet run against Muse. It prints one JSON object; `status` and the exit code decide.
 - Send the text as it is: add no sender label such as `[Claude Code]`.
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without typing; it takes no `--wait`.
 - `--wait <seconds>` (send only) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - The helper refuses while Muse is the frontmost app, or while the front app cannot be read; it does not guard against a person typing into desktop Muse during a run.
-- It types each line in parts of at most 200 characters, so no single typing call reaches ocu's 30 s request timeout.
 - Text already in the target chat's composer is discarded before the message is typed.
 - A chat name must be unique in Muse's sidebar; with that chat already open the helper cannot check it.
 

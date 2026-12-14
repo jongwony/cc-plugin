@@ -29,7 +29,7 @@ const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
 const CLEAR_MS = 2000;
-const CHUNK_CPS = 200;
+const DRAFT_SETTLE_MS = 1500;
 
 const T0 = Date.now();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -286,17 +286,17 @@ async function send() {
   let started = false, typedText = false;
   const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
   for (let i = 0; i < lines.length; i++) {
-    // Each typeText is one ocu request, which its REPL client abandons after
-    // 30 s, so a line goes in chunks, each behind its own guard.
-    const chunks = [];
-    const cps = Array.from(lines[i]);
-    for (let k = 0; k < cps.length; k += CHUNK_CPS) chunks.push(cps.slice(k, k + CHUNK_CPS).join(""));
-    for (let k = 0; k < chunks.length; k++) {
-      await guard(pinned, expectNow(), `typing line ${i + 1}${chunks.length > 1 ? `, part ${k + 1}` : ""}`);
-      if (!started) setPhase("typing");
-      started = true;
-      await app.typeText(chunks[k], { keyMethod: "sky_key" });
-      if (chunks[k].trim()) typedText = true;
+    await guard(pinned, expectNow(), `typing line ${i + 1}`);
+    if (!started) setPhase("typing");
+    started = true;
+    if (lines[i]) await app.typeText(lines[i], { keyMethod: "sky_key" });
+    if (lines[i].trim()) typedText = true;
+    // The composer's title can lag the typing; give it up to DRAFT_SETTLE_MS to
+    // show the draft before the next guard demands it.
+    if (typedText) {
+      const settleBy = Date.now() + DRAFT_SETTLE_MS;
+      let s;
+      do { await sleep(200); try { s = (await composer()).state; } catch {} } while (s !== "draft" && Date.now() < settleBy);
     }
     if (i < lines.length - 1) {
       await guard(pinned, expectNow(), `the line break after line ${i + 1}`);
@@ -313,7 +313,6 @@ async function send() {
       await sleep(300);
     }
   }
-  await sleep(400);
 
   c = await guard(pinned, ["draft"], "Return");
   setPhase("returned");

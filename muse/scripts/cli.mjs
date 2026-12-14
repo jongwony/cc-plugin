@@ -13,10 +13,10 @@ const BUNDLE = "com.meta.endo";
 const MAX_CHARS = 4000;
 const OCU_CAP_MS = 300000;
 const LOCK_WAIT_S = 60;
-// Budget per character typed and per line break (a key, a pause and a
-// composer read each); driver.mjs checks the same costs before typing.
+// Budget per character typed and per line break (two guards, the draft settle
+// wait, a key and a pause each); driver.mjs checks the same costs before typing.
 const PER_CHAR_MS = 60;
-const PER_BREAK_MS = 1500;
+const PER_BREAK_MS = 4000;
 const USAGE = `usage: muse send [--chat <name>] (--text <text> | --text-file <path|->) [--wait <seconds>]
        muse check [--chat <name>]
 --chat defaults to "To Muse"; "기본 채팅" is the main thread.

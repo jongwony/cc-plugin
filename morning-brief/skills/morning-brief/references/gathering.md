@@ -1,6 +1,6 @@
 # Gathering
 
-Read at steps 0, 1, 2 and 7 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill.
+Read at steps 0, 1, 2 and 7 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill. `/inquire` collects what this file names; it runs in the main conversation, and its reads may be delegated.
 
 ## What the brief needs established
 

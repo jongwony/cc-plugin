@@ -1,0 +1,30 @@
+{
+  "name": "iphone-unlock",
+  "description": "Unlock a test iPhone attached by USB without touching it: a small tool types the passcode kept in the macOS Keychain, started only by the user's own `!` line or by a button on a push to their phone",
+  "version": "0.1.1",
+  "userConfig": {
+    "device_udid": {
+      "type": "string",
+      "title": "Test iPhone UDID",
+      "description": "UDID of the iPhone to unlock, as `xcrun devicectl list devices` prints it",
+      "required": true
+    },
+    "button_device": {
+      "type": "string",
+      "title": "Phone allowed to press the button",
+      "description": "Needed only for the push button: Tailscale StableID of the one phone whose button press is accepted",
+      "required": false
+    },
+    "topic_command": {
+      "type": "string",
+      "title": "Command that prints the ntfy topic",
+      "description": "Needed only for the push button: shell command whose output is the ntfy topic; its output goes straight into the tool and is never shown",
+      "required": false
+    }
+  },
+  "author": {
+    "name": "Jongwon Choi",
+    "url": "https://github.com/jongwony"
+  },
+  "license": "MIT"
+}

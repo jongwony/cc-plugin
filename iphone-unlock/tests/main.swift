@@ -118,7 +118,14 @@ do {
     let phone = FakePhone(), attempts = fresh()
     phone.failsAtDigit = 3
     let message = stopped { _ = try unlock(phone, attempts) { code } }
-    expect("a failed send lifts the key, stops and stays counted", message?.contains("6개 중 2개") == true && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+    expect("a failed key release lifts the key, stops, stays counted and says the digit is uncertain",
+           message?.contains("6개 중 2개를 넣었고") == true && message?.contains("들어갔는지 모릅니다") == true && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    let message = stopped { _ = try unlock(phone, attempts) { phone.isLit = false; return code } }
+    expect("a screen gone dark before the first digit gets no digit and stays counted",
+           message?.contains("아무 숫자도 넣지 않았습니다") == true && phone.typed == 0 && attempts.count == 1)
 }
 do {
     let phone = FakePhone(), attempts = fresh()
@@ -177,7 +184,7 @@ do {
     }
     let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { _ in peers.removeFirst() }
     done.wait()
-    expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("200 OK") } == [false, false, false, true])
+    expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("404 Not Found") } == [true, true, true, false] && answers[3].contains("200 OK"))
     expect("a stuck client is dropped after about 3 s", (2.5...8).contains(Date().timeIntervalSince(start)))
     expect("nothing listens after the press", ask(listener.port, good).isEmpty)
 }

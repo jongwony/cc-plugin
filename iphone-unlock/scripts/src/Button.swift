@@ -26,20 +26,25 @@ struct Gate {
 
 /// Listens on 127.0.0.1 only. tailnet-inbound's tailscaled hands it the tailnet's connections.
 struct Listener {
+    static let buttonPort: UInt16 = 8791        // the ACL lets the pressing phone reach this port (README)
     let socket: Int32, port: UInt16
 
-    init() throws {
+    /// `port` 0 takes any free port.
+    init(port: UInt16 = 0) throws {
         let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        var reuse: Int32 = 1        // a fixed port is free again at once; a second listener is still refused
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = port.bigEndian
         let listening = withUnsafeMutablePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 bind(fd, $0, size) == 0 && listen(fd, 8) == 0 && getsockname(fd, $0, &size) == 0
             }
         }
         guard fd >= 0, listening else { throw Stop("누름을 받을 자리를 열지 못했습니다.") }
-        (socket, port) = (fd, UInt16(bigEndian: address.sin_port))
+        (self.socket, self.port) = (fd, UInt16(bigEndian: address.sin_port))
     }
 
     /// Waits for the press and stops listening. False: the time ran out.
@@ -93,7 +98,7 @@ struct Tailnet {
     init(presser device: String) throws {
         guard FileManager.default.isExecutableFile(atPath: Self.cli) else { throw Stop("tailnet-inbound가 설치되어 있지 않습니다(\(Self.cli) 없음).") }
         let status = try? Self.ask(["status", "--json"])
-        guard let address = ((status?["Self"] as? [String: Any])?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
+        guard status?["BackendState"] as? String == "Running", let address = ((status?["Self"] as? [String: Any])?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
             throw Stop("개인 tailnet에 연결되어 있지 않습니다. tailnet-inbound를 켜세요.")
         }
         guard (status?["Peer"] as? [String: [String: Any]] ?? [:]).values.contains(where: { $0["ID"] as? String == device }) else {

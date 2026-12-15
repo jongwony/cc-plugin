@@ -26,7 +26,7 @@ struct Attempts {
 
     func requireRoom() throws {
         if count >= Self.limit {
-            throw Stop("비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone을 직접 푼 뒤 check를 실행하거나, store로 비밀번호를 다시 저장하면 다시 쓸 수 있습니다.")
+            throw Stop("비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone을 직접 푼 뒤 check를 실행하면 다시 쓸 수 있습니다. 저장된 비밀번호가 틀렸다면 그 전에 store로 다시 저장하세요.")
         }
     }
 
@@ -76,10 +76,15 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     do {
         for digit in digits {
             guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
+            if typed == 0, try !phone.lit() { throw Dark() }
             try tap(phone, digit)
             typed += 1
             phone.pause(0.15)
         }
+    } catch is Dark {
+        throw Stop("숫자를 넣기 직전에 화면이 꺼져 아무 숫자도 넣지 않았습니다. \(failures)")
+    } catch let error as KeyUp {
+        throw Stop("숫자 \(digits.count)개 중 \(typed)개를 넣었고, 한 개는 눌린 뒤 떼지 못해 들어갔는지 모릅니다. \(error.message) \(failures)")
     } catch {
         throw Stop("숫자 \(digits.count)개 중 \(typed)개를 넣고 멈췄습니다. \((error as? Stop)?.message ?? "알 수 없는 오류입니다.") \(failures)")
     }
@@ -93,15 +98,22 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     throw Stop("숫자를 모두 넣었지만 \(answered ? "아직 잠겨 있습니다." : "풀렸는지 읽지 못했습니다.") \(failures)")
 }
 
+/// The screen went dark before the first digit.
+struct Dark: Error {}
+
+/// A key went down and its release failed: the digit may have gone in.
+struct KeyUp: Error { let message = "키 입력을 보내지 못했습니다." }
+
 /// Presses one digit key and lifts it whatever happens in between.
 func tap(_ phone: Phone, _ digit: UInt8) throws {
     let usage: UInt16 = digit == 0 ? 0x27 : 0x1D + UInt16(digit)    // HID keyboard page: 1...9 are 0x1E...0x26, 0 is 0x27
-    do {
-        try phone.key(usage, down: true)
-        phone.pause(0.06)
-        try phone.key(usage, down: false)
-    } catch {
+    do { try phone.key(usage, down: true) } catch {
         try? phone.key(usage, down: false)
         throw Stop("키 입력을 보내지 못했습니다.")
+    }
+    phone.pause(0.06)
+    do { try phone.key(usage, down: false) } catch {
+        try? phone.key(usage, down: false)
+        throw KeyUp()
     }
 }

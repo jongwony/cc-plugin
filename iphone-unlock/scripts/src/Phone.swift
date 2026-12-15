@@ -24,6 +24,7 @@ struct USBPhone: Phone {
                    withReason: "iphone-unlock", options: UsageAssertionOptions(requiredPreparedness: .developerDiskImageServicesEnabled)),
                let button = try? await device.getImplementation(for: .hid.button),
                let keyboard = try? await device.getImplementation(for: .hid.keyboard) {
+                for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
                 return USBPhone(udid: udid, button: button, keyboard: keyboard, assertion: assertion)
             }
             try await Task.sleep(for: .milliseconds(250))

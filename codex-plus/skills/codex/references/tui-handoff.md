@@ -1,16 +1,17 @@
 # Interactive TUI — a codex run in a terminal the user can see
 
-Two situations open codex's interactive TUI in a terminal the user can see: the user asks
-for a new run there, and a `codex exec` run stops on a request that waits on an answer,
-which `codex exec` cannot show. Every other step stays in `codex exec`.
+Open codex's interactive TUI only for the two situations below; every other step stays in
+`codex exec`.
 
 ## A new run the user asks to see
 
 - **Launch from the work directory, with the prompt as the first turn**:
-  `codex --no-daemon -C <DIR> -m <MODEL> -s <SANDBOX> -a on-request -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> -c sandbox_workspace_write.network_access=true -- "$(cat <prompt file>)"`.
+  `codex --no-daemon -C <absolute DIR> -m <MODEL> -s <SANDBOX> -a on-request -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> -c sandbox_workspace_write.network_access=true -- "$(cat <prompt file>)"`.
   Model, effort, tier, sandbox and the prompt file come from SKILL.md, Running a Task,
-  steps 1–3; leave `-c service_tier` out where step 1 gives no tier. Unlike the wrapper's,
-  a `-s read-only` run launched this way has no network.
+  steps 1–3; leave `-c service_tier` out where step 1 gives no tier.
+- **With `-s read-only`, pass `-a never`**, as the wrapper does: under `on-request` an
+  approved request runs its command outside the sandbox and can write. Unlike the
+  wrapper's, such a run has no network.
 - **Keep the terminal open after codex exits.** codex ends at startup on a flag it
   rejects, and a terminal that closes with it takes the error along.
 - **The session id is the `id` of the run's line in `$CODEX_HOME/session_index.jsonl`**,

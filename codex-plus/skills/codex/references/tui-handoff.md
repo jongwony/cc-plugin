@@ -11,9 +11,9 @@
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
   terminal leaves the run going. SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the
   run; SIGKILL does not.
-- **A `.err` line starting with `waiting for an answer`** means the run has stopped on a
-  request that only the user can answer, in the opened session. `codex agents` shows such a
-  run as `Needs input`.
+- **A `.err` line starting with `waiting for an answer`** means the run asks the user
+  something that only they can answer, in the opened session; it may not complete until they
+  answer. `codex agents` shows such a run as `Needs input`.
 - **A session first opened after its run has ended takes the codex config's sandbox**, so
   what the user types there is not held to the run's `-s`.
 - **A resume of a session that has a turn running exits 1**; resume once that turn ends.
@@ -31,6 +31,8 @@
   keys**: no `writable_roots`, and network access is on.
 - **The run's commands get the daemon's environment**, not what is exported to the
   wrapper.
+- **The banner's `model:`, `reasoning effort:` and `sandbox:` lines repeat what the wrapper
+  asked for**; its `warning:` lines are codex's own.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 

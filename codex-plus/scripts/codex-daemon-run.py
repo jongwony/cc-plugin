@@ -9,10 +9,12 @@ diagnostics on stderr, exit 0 only when the turn completed.
 
 import argparse
 import base64
+import errno
 import json
 import os
 import signal
 import socket
+import stat
 import struct
 import subprocess
 import sys
@@ -48,9 +50,11 @@ def daemon_socket(codex):
         [codex, "app-server", "daemon", "version"], capture_output=True, text=True
     )
     if result.returncode != 0:
+        lines = (result.stderr or result.stdout).strip().splitlines()
+        reason = lines[-1].strip() if lines else f"exit {result.returncode}"
         raise Failure(
-            "codex's daemon is not running: start it in your own terminal with "
-            "`codex app-server daemon start`"
+            f"codex's daemon is not reachable ({reason}): if it is not running, start it "
+            "in your own terminal with `codex app-server daemon start`"
         )
     try:
         info = json.loads(result.stdout)
@@ -155,6 +159,33 @@ class AppServer:
             yield self.pending.pop(0) if self.pending else self._receive()
 
 
+def qualifies(item):
+    """An answer is a final or unphased agent message with text beyond whitespace."""
+    return (
+        item.get("type") == "agentMessage"
+        and item.get("phase") in (None, "final_answer")
+        and bool((item.get("text") or "").strip())
+    )
+
+
+def write_output(path, answer):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
+    try:
+        fd = os.open(path, flags, 0o644)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise Failure(f"{path} is a symbolic link: the answer was not written")
+        raise Failure(f"{path}: {error.strerror}: the answer was not written")
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+            raise Failure(
+                f"{path} is not a regular file with a single link: the answer was not written"
+            )
+        os.ftruncate(fd, 0)
+        file.write(answer)
+
+
 class Run:
     def __init__(self, server):
         self.server = server
@@ -203,8 +234,6 @@ class Run:
         self.thread = opened["thread"]["id"]
         log(f"session id: {self.thread}")
 
-        # A session another terminal has open keeps its own settings through
-        # thread/resume, so the turn carries every one of them.
         turn = {
             "threadId": self.thread,
             "input": [{"type": "text", "text": prompt}],
@@ -252,19 +281,15 @@ class Run:
             elif method == "model/rerouted":
                 log(f"warning: model rerouted from {params['fromModel']} to {params['toModel']}")
             elif method == "item/completed" and params.get("turnId") == self.turn:
-                item = params["item"]
-                if (
-                    item["type"] == "agentMessage"
-                    and item.get("phase") in (None, "final_answer")
-                    and item["text"]
-                ):
-                    answer = item["text"]
+                if qualifies(params["item"]):
+                    answer = params["item"]["text"]
             elif method == "turn/completed" and params["turn"]["id"] == self.turn:
                 turn = params["turn"]
                 if turn["status"] != "completed":
                     detail = (turn.get("error") or {}).get("message")
                     raise Failure(f"turn {turn['status']}" + (f": {detail}" if detail else ""))
-                return answer or ""
+                final = [item for item in turn.get("items") or [] if qualifies(item)]
+                return final[-1]["text"] if final else answer or ""
 
 
 def main():
@@ -280,14 +305,11 @@ def main():
     parser.add_argument("--no-subagents", action="store_true")
     parser.add_argument("prompt_file")
     args = parser.parse_args()
-    with open(args.prompt_file, encoding="utf-8") as file:
-        prompt = file.read()
 
     run = None
-    output = None
     try:
-        if args.output:
-            output = open(args.output, "w", encoding="utf-8")
+        with open(args.prompt_file, encoding="utf-8") as file:
+            prompt = file.read()
         run = Run(AppServer(daemon_socket(args.codex)))
         for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(signum, run.stop)
@@ -305,12 +327,27 @@ def main():
         if run and run.stopped_by is not None:
             return 128 + run.stopped_by
         return 1
+    except Exception as error:
+        log(f"Error: {type(error).__name__}: {error}")
+        if run and run.turn is not None:
+            try:
+                run.interrupt()
+            except Exception:
+                pass
+        if run and run.thread:
+            log(f"The run may still be going: check session {run.thread} in `codex agents`.")
+        if run and run.stopped_by is not None:
+            return 128 + run.stopped_by
+        return 1
     if run.stopped_by is not None:
         log(f"Error: stopped by signal {run.stopped_by} after the turn completed")
         return 128 + run.stopped_by
-    if output:
-        with output:
-            output.write(answer)
+    if args.output:
+        try:
+            write_output(args.output, answer)
+        except Failure as error:
+            log(f"Error: {error}")
+            return 1
     print(answer)
     return 0
 

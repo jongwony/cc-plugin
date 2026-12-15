@@ -86,7 +86,7 @@ function weatherCard(reading, labels) {
   const first = peak ? runs[0][0] : -1;
   const caps = first < 0 ? '' : `<b class="wxc-cap${first > 21 ? ' wxc-capend' : first < 1 ? ' wxc-capstart' : ''}" style="left:${at(first + 0.5)}%;bottom:${Math.min(100, peak)}%">${pct(peak)}</b>`;
   const dry = read.length === 24 && peak === 0;
-  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${peak || read.length < 24 ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
+  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${!dry ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
   if (read.length) gutter = Math.max(gutter, wide(L.precipitation) * 1.15);
   const rain = !read.length ? '' : dry
     ? `<div class="wxc-plot wxc-rain wxc-dry" aria-hidden="true"><i class="wxc-level" style="top:100%"></i><span class="wxc-axis wxc-name" style="top:50%">${esc(L.precipitation)}</span><b class="wxc-cap wxc-capstart" style="left:${at(0.5)}%;bottom:0">0%</b></div>`
@@ -133,7 +133,7 @@ function weatherCard(reading, labels) {
 .wxc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:12px;color:var(--wxc-dim);margin-top:2px}.wxc-foot a{color:inherit;padding:2px 0}.wxc details{flex:1 1 auto}.wxc details[open]{flex-basis:100%}.wxc summary{cursor:pointer;width:fit-content;padding:2px 0}
 .wxc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-variant-numeric:tabular-nums}.wxc li{display:flex;gap:8px;margin:0}.wxc li b{font-weight:600}
 @container(max-width:260px){.wxc-ticks span:nth-child(even){display:none}}
-@container(min-width:560px){.wxc-card.wxc-full{grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:20px}}
+@container(min-width:560px){.wxc-card.wxc-full{grid-template-columns:minmax(min-content,200px) minmax(0,1fr);gap:20px}}
 </style>`;
 
   const high = [[L.high, hi], [L.low, lo]].filter(([, v]) => !warm || v === null).map(([k, v]) => `${esc(k)} ${deg(v)}`).join(' · ');

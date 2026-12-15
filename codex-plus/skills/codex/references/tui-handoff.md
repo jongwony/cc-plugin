@@ -14,9 +14,8 @@ Open codex's interactive TUI only for the two situations below; every other step
   wrapper's, such a run has no network.
 - **Keep the terminal open after codex exits.** codex ends at startup on a flag it
   rejects, and a terminal that closes with it takes the error along.
-- **The session id is the `id` of the run's line in `$CODEX_HOME/session_index.jsonl`**,
-  there while the TUI is open; codex also prints it when the TUI quits. Record it as
-  SKILL.md step 5 says.
+- **When the TUI quits, codex prints `codex resume <SESSION_ID>` in that terminal**; record
+  the id as SKILL.md step 5 says.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 

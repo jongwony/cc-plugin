@@ -40,6 +40,7 @@ CWD=""
 OUTPUT_FILE=""
 TIER=""
 NO_SUBAGENTS=""
+DAEMON=""
 
 usage() {
   LC_ALL=C sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
@@ -91,6 +92,10 @@ Options:
                          on resume where the session started with it. The
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
+      --daemon           Run on codex's shared app-server daemon, so the session
+                         can be opened in a terminal while it runs. The other
+                         options, the output and the exit status work as they do
+                         without it. Needs python3
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -130,6 +135,7 @@ while [[ $# -gt 0 ]]; do
     -S|--session-id) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; SESSION_ID="$2"; shift 2 ;;
     -o|--output-last-message) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; OUTPUT_FILE="$2"; shift 2 ;;
     --no-subagents) NO_SUBAGENTS=1; shift ;;
+    --daemon) DAEMON=1; shift ;;
     -h|--help) usage 0 ;;
     -*) echo "Unknown option: $1" >&2; usage 1 ;;
     *) [[ -z "${PROMPT_FILE:-}" ]] || { echo "Error: only one prompt file is accepted, got \"$PROMPT_FILE\" and \"$1\"" >&2; usage 1; }; PROMPT_FILE="$1"; shift ;;
@@ -175,6 +181,20 @@ CODEX_BIN="$(command -v codex)" || {
   exit 1
 }
 [[ "$CODEX_BIN" == /* ]] || CODEX_BIN="$PWD/$CODEX_BIN"
+
+# `codex exec --remote` takes no sandbox, directory or tier ("configure other
+# agent settings on the server"), so the helper sets them on the session through
+# the daemon's own protocol.
+if [[ -n "$DAEMON" ]]; then
+  HELPER="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/codex-daemon-run.py"
+  RUN_DIR="$(cd -P -- "${CWD:-.}" && pwd -P)"
+  DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
+  [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
+  [[ -n "$SESSION_ID" ]] && DAEMON_ARGS+=(--session="$SESSION_ID")
+  [[ -n "$OUTPUT_FILE" ]] && DAEMON_ARGS+=(--output "$OUTPUT_FILE")
+  [[ -n "$NO_SUBAGENTS" ]] && DAEMON_ARGS+=(--no-subagents)
+  exec python3 "$HELPER" "${DAEMON_ARGS[@]}" -- "$PROMPT_FILE"
+fi
 
 # Build codex argv. Resume iff a session id was given.
 CODEX_ARGS=(exec --skip-git-repo-check)

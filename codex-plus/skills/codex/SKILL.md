@@ -43,11 +43,11 @@ When the delegated task is to define, create, or refine a Codex goal — a goal-
 
 2. Select sandbox mode. Omitting `-s` gives `workspace-write` with network access. `-s read-only` runs with network access too, through a codex permission profile; it needs a codex CLI whose permission profiles take `extends`; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`). `-s danger-full-access` is for a run that must write outside the workspace.
 3. Write the prompt per `references/run-brief.md` to `<scratchpad>/codex_prompt_<suffix>.txt`.
-4. Run the wrapper from this session in the background (`run_in_background: true`), its stdout and stderr redirected to files so codex's banner and transcript stay out of the context: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] -C <absolute DIR> -o <scratchpad>/codex_answer_<suffix>.txt <scratchpad>/codex_prompt_<suffix>.txt > <scratchpad>/codex_<suffix>.out 2> <scratchpad>/codex_<suffix>.err`, with `-m MODEL` / `-r EFFORT` / `-t TIER` / `-s SANDBOX` / `--no-subagents`, plus `-S <SESSION_ID>` to resume. Each run, a resume or a parallel one included, has its own files.
+4. Run the wrapper from this session in the background (`run_in_background: true`), its stdout and stderr redirected to files so codex's banner and transcript stay out of the context: `${CLAUDE_PLUGIN_ROOT}/scripts/codex-run.sh [options] -C <absolute DIR> -o <scratchpad>/codex_answer_<suffix>.txt <scratchpad>/codex_prompt_<suffix>.txt > <scratchpad>/codex_<suffix>.out 2> <scratchpad>/codex_<suffix>.err`, with `-m MODEL` / `-r EFFORT` / `-t TIER` / `-s SANDBOX` / `--no-subagents` / `--daemon`, plus `-S <SESSION_ID>` to resume. Each run, a resume or a parallel one included, has its own files.
    - Once the completion notice arrives, the `-o` file is the answer. From the `.err` file take only what the report needs: the banner's `session id: <uuid>`, `model:` and `reasoning effort:` lines, codex's `warning:` lines — a service tier codex dropped shows only there — the banner's `sandbox:` line — on `-s read-only`, a line without `(network access enabled)` means the run had no network — and, on a failure, the lines that say why.
    - **Multiple models**: one background run per model, its `-o`, `.out` and `.err` names adding the model name, while the prompt file keeps its `<suffix>` — same prompt, sandbox, and effort, different `-m`, and `-t` set per model: one tier every model in the run advertises, or each model's own.
 5. Record each `SESSION_ID` against its purpose, the options its run used, and the model and effort its banner shows. This record is the only resume handle.
-6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory step 1 settles. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory, tier or `--no-subagents`**: a flag left off runs on the wrapper's default (`codex-run.sh -h`), not the session's value.
+6. Resume: write new instructions to a fresh `<scratchpad>/codex_prompt_<suffix>.txt`, then run step 4's command with `-S <SESSION_ID>` and the options and directory step 1 settles. Resume is always by explicit id, which stays deterministic under parallel sessions. **A resumed turn inherits none of the session's model, effort, sandbox, directory, tier or `--no-subagents`**: a flag left off runs on the wrapper's default (`codex-run.sh -h`), not the session's value. A session that ran with `--daemon` is resumed with `--daemon`: the daemon still holds it, and a resume without it fails with `already has an active writer`.
 7. Summarize each outcome to the user; for parallel work, surface which `SESSION_ID` maps to which branch. Inform the user: "Resume anytime with 'codex resume'."
 
 ### Quick Reference
@@ -62,7 +62,8 @@ Base patterns:
 Modifiers, added to any base pattern above:
 - Model and effort — `-m MODEL`, `-r EFFORT`
 - Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads; it omits one whose feature is off in `codex features list` without a word
-- No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`)
+- No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`). On a session a terminal has open, `--daemon` does not apply it
+- Open to the user while it runs — `--daemon`, on a new session or a resumed one: `references/tui-handoff.md`. It needs `python3`, and the run's commands get the daemon's environment, not what is exported to the wrapper
 
 ## Error Handling
 - Stop and report failures whenever a run exits non-zero, with the lines that say why; request direction before retrying.
@@ -81,8 +82,8 @@ That file keeps only what changes for an unattended `codex exec` run. For the re
 prompting the current gpt-6 model — its best practices and migration notes — read OpenAI's
 guide itself: https://developers.openai.com/api/docs/guides/latest-model
 
-- When the user asks for a new run in a terminal they can see, or a `codex exec` run stops
-  on a Computer Use app approval, read `references/tui-handoff.md`.
+- When the user asks to see or join a run in a terminal, or a `codex exec` run stops on a
+  Computer Use app approval, read `references/tui-handoff.md`.
 - Before delegating browser or native computer-use work, read
   `references/computer-use.md` and pass it to the child prompt. Select the entry
   point from that child's actual tools and returned runtime documentation.

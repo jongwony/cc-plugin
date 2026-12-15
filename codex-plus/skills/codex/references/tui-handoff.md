@@ -1,23 +1,23 @@
-# Interactive TUI — a codex run in a terminal the user can see
+# A codex session in a terminal the user can see
 
-Open codex's interactive TUI only for the two situations below; every other step stays in
-`codex exec`.
+## A run the user asks to see or join
 
-## A new run the user asks to see
-
-- **Launch from the work directory, with the prompt as the first turn**:
-  `codex --no-daemon -C <absolute DIR> -m <MODEL> -s <SANDBOX> -a on-request -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> -c sandbox_workspace_write.network_access=true -- "$(cat <prompt file>)"`.
-  Model, effort, tier, sandbox and the prompt file come from SKILL.md, Running a Task,
-  steps 1–3; leave `-c service_tier` out where step 1 gives no tier.
-- **With `-s read-only`, pass `-a never`**, as the wrapper does: under `on-request` an
-  approved request runs its command outside the sandbox and can write. Unlike the
-  wrapper's, such a run has no network.
-- **Keep the terminal open after codex exits.** codex ends at startup on a flag it
-  rejects, and a terminal that closes with it takes the error along.
-- **When the TUI quits, codex prints `codex resume <SESSION_ID>` in that terminal**; record
-  the id as SKILL.md step 5 says.
+- **Start or resume it as SKILL.md says, with `--daemon`.** It runs on codex's shared
+  daemon, and the wrapper waits for it as for any other run. A run started without
+  `--daemon` cannot be opened until it ends.
+- **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
+  in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
+  terminal leaves the run going; terminating the wrapper interrupts it.
+- **A `.err` line starting with `waiting for an answer`** means the run has stopped on a
+  request that only the user can answer, in the opened session. `codex agents` shows such a
+  run as `Needs input`.
+- **A session first opened after its run has ended takes the codex config's sandbox**, so
+  what the user types there is not held to the run's `-s`.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
+
+`codex exec` cannot show this request. Open the same session in codex's interactive TUI
+for that one step; every other step stays in `codex exec`.
 
 - **Signal**: a computer-use call such as `cua.getApp("<App>")` returns
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
@@ -27,23 +27,19 @@ Open codex's interactive TUI only for the two situations below; every other step
   Pass the session's model and sandbox again. After `Allow` the same call returns
   `not approved` again in the headless continuation; after `Always allow` it succeeds
   there and in a new `codex exec` session.
-- **The user approves the request in that terminal**, and the gated call runs in the
-  TUI turn.
-- **Once the gated call has succeeded in the TUI turn and the TUI has been quit (Either
-  way, below), continue headless with the work after it**: resume the session with
-  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
-  `auto_review` keeps it through this hand-off, so the resumed run's escalation
-  requests still go to it.
-
-## Either way
-
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
-- **A headless resume waits until the TUI has been quit with `/quit`**; a new run is the
-  user's to quit. With `--no-daemon` the TUI process holds the session's
+- **The user approves the request in that terminal**, and the gated call runs in the
+  TUI turn.
+- **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
   after the TUI quits, and the next resume fails with
   `thread <SESSION_ID> already has an active writer`.
+- **Once the gated call has succeeded in the TUI turn, continue headless with the work
+  after it**: resume the session with
+  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
+  `auto_review` keeps it through this hand-off, so the resumed run's escalation
+  requests still go to it.

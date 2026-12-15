@@ -38,7 +38,7 @@ flowchart TD
 | `Screen.swift` | iPhone 화면 사진에서 글자를 읽고, 빈 비밀번호 화면인지 판정합니다. | Apple의 공개 기능 Vision |
 | `Phone.swift` | 잠금 상태·화면 켜짐·화면 사진을 읽고, 홈 버튼과 숫자 키를 보냅니다. | 읽기는 Xcode의 `devicectl`, 누르기는 **비공개** CoreDevice |
 | `Secret.swift` | 비밀번호를 키체인에 저장하고 읽습니다. | macOS 키체인 |
-| `Button.swift` | 한 번만 쓰는 주소를 열고, 푸시를 보내고, 누른 기기를 확인합니다. | `tailnet-inbound` 플러그인, ntfy.sh |
+| `Button.swift` | 한 번만 쓰는 주소를 열고, 푸시를 보내고, 누른 기기를 확인합니다. | `tailnet-inbound` 플러그인(그 안의 `tailscale`), ntfy.sh |
 
 ### 비공개 API
 
@@ -65,11 +65,13 @@ claude plugin install iphone-unlock@cc-plugin
      | claude plugin configure iphone-unlock@cc-plugin --values-stdin
    ```
 
-3. 도구를 빌드합니다. `~/.local/bin/iphone-unlock`에 놓입니다.
+3. 도구를 빌드합니다. Claude에게 시켜도 되고, 직접 할 때는 설치된 플러그인의 스크립트를 부릅니다. `~/.local/bin/iphone-unlock`에 놓입니다.
 
    ```bash
-   scripts/build.sh
+   bash "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/cache/cc-plugin/iphone-unlock/<version>/scripts/build.sh"
    ```
+
+   아래 명령을 이름만으로 부르려면 `~/.local/bin`이 PATH에 있어야 합니다. 플러그인을 올린 뒤에는 다시 빌드합니다.
 
 4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다.
 
@@ -83,12 +85,12 @@ claude plugin install iphone-unlock@cc-plugin
    iphone-unlock check
    ```
 
-`scripts/build.sh --adhoc --out <폴더>`는 인증서 없이 빌드합니다. `check`를 시험할 때만 쓰며, 이렇게 만든 도구는 저장된 비밀번호를 읽지 못합니다.
+`build.sh --adhoc --out <폴더>`는 인증서 없이 빌드합니다. `check`를 시험할 때만 쓰며, 이렇게 만든 도구는 저장된 비밀번호를 읽지 못합니다.
 
 ## 비밀번호를 다루는 방법
 
 - 키체인의 `iphone-unlock` 항목 하나에만 있습니다. 명령 인자, 출력, 기록, 파일, 환경 변수에는 넣지 않습니다.
-- 항목을 읽는 것은 같은 Apple Development 인증서로 서명된 이 도구뿐입니다. 다시 빌드해도 인증서가 같으면 묻지 않고 읽습니다. 인증서가 바뀌면 `store`를 다시 합니다.
+- 항목을 읽는 것은 같은 Apple Development 인증서로 서명된 이 도구뿐입니다. 다시 빌드해도 인증서가 같으면 묻지 않고 읽습니다. 인증서가 바뀌면 새 도구는 예전 항목을 읽지도 지우지도 못하므로, `security delete-generic-password -s iphone-unlock`으로 지운 뒤 `store`를 다시 합니다.
 - 화면이 빈 비밀번호 화면으로 확인된 뒤에야 읽습니다.
 - **막지 못하는 것:** 이 Mac에서 내 계정으로 도는 프로그램은 같은 인증서로 서명한 도구를 만들거나 이 도구를 직접 실행할 수 있습니다. 키체인은 다른 프로그램이 우연히 읽는 것은 막지만, 내 계정을 쓰는 프로그램이 작정하면 막지 못합니다. Claude가 `unlock`을 실행하지 않는 것도 스킬의 규칙이지 기술적인 잠금이 아닙니다.
 
@@ -101,22 +103,25 @@ claude plugin install iphone-unlock@cc-plugin
 
 ## 멈추는 경우
 
-모르는 화면에는 입력하지 않습니다.
+모르는 화면에는 입력하지 않습니다. 다만 화면을 확인한 때와 숫자를 넣는 때 사이에는 1초 안팎의 틈이 있습니다. 도구는 돌아가는 동안 아무도 iPhone을 만지지 않는다고 봅니다.
 
 | 상황 | 하는 일 |
 |---|---|
 | 이미 풀려 있음 | 아무것도 누르지 않습니다. |
+| USB로 연결되어 있지 않음 | 아무것도 누르지 않습니다. Wi-Fi로만 닿는 iPhone은 누구 손에 있는지 알 수 없습니다. |
 | 화면이 가로(StandBy) | 멈춥니다. |
 | 비밀번호 칸에 이미 숫자가 있음 | 멈춥니다. 화면이 꺼진 뒤 다시 해 봅니다. |
-| iPhone이 입력을 막아 둠("사용할 수 없음", "다시 시도") | 멈춥니다. |
+| 여러 번 틀려 iPhone이 입력을 막아 둠 | 숫자판이 나오지 않으므로 홈을 몇 번 눌러 본 뒤 멈춥니다. |
 | 입력 중에 iPhone이 풀림 | 남은 숫자를 넣지 않습니다. |
 | 이어서 3번 실패 | iPhone을 직접 풀고 `check`를 하거나 `store`를 다시 할 때까지 입력하지 않습니다. iOS가 입력을 막기 시작하기 전에 멈추려는 것입니다. 도구는 자기가 넣은 횟수만 압니다. |
+| 버튼을 보낸 뒤 저장된 iPhone이 바뀜 | 아무것도 누르지 않습니다. |
 | 다른 실행이 진행 중 | 멈춥니다. 두 시작 방법이 같은 자물쇠를 씁니다. |
 
 ## 잰 것과 모르는 것
 
 2026-12-15에 iPhone 15 Pro(iOS 27.2.1, 한국어), Xcode 27.1, macOS 27.0.1로 쟀습니다.
 
+- `! iphone-unlock unlock` 한 줄로 첫 시도에 풀렸습니다.
 - 잠기고 꺼진 화면에서 홈 두 번으로 비밀번호 화면이 뜹니다. 도구로는 5~8초 걸립니다.
 - 새로 빌드한 도구는 첫 글자 인식에 약 17초가 걸립니다. 그래서 버튼을 누르기 전에 인식을 한 번 돌려 둡니다.
 - 셀룰러에 있는 iPhone에서 푸시 버튼(`http`)이 이 Mac에 닿습니다. 주소를 여는 방식(`view`)은 한 번 눌러도 요청이 두 번 와서 쓰지 않습니다.
@@ -124,7 +129,7 @@ claude plugin install iphone-unlock@cc-plugin
 
 아직 모르는 것:
 
-- 숫자 키로 실제로 풀리는지. 사람이 처음 실행해 확인합니다.
+- 푸시 버튼을 눌러 실제로 풀리는지. 누른 요청이 Mac에 닿는 것까지만 쟀습니다.
 - iPhone을 다시 켠 뒤 한 번도 풀지 않은 상태, 오래 잠겨 있던 상태에서 되는지.
 - Mac 화면이 잠긴 동안 키체인을 읽는지. 이 Mac의 로그인 키체인은 시간이 지나도 잠기지 않게 되어 있습니다.
 - 영어 화면. 문구는 넣어 두었지만 실제 화면으로 재지 않았습니다.

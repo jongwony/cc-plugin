@@ -10,8 +10,10 @@ struct USBPhone: Phone {
     private let assertion: DeviceUsageAssertion     // held while in use: keeps the phone's developer services up
 
     static func connect(_ udid: String) async throws -> USBPhone {
-        guard let text = try lockState(udid)["deviceIdentifier"] as? String, let id = UUID(uuidString: text) else {
-            throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.")
+        let details = try devicectl(["device", "info", "details", "--device", udid])
+        guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
+        guard (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired" else {     // over Wi-Fi it could be in anyone's hands
+            throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.")
         }
         Screen.warmUp()
         let manager = DeviceManager.shared

@@ -61,7 +61,7 @@ func reachPasscodeScreen(_ phone: Phone) throws -> Bool {
             if try phone.screen().isEmptyPasscodeScreen() { return true }
         }
     }
-    throw Stop("홈 버튼을 눌렀지만 비밀번호 화면이 나오지 않았습니다. 아무 숫자도 넣지 않았습니다.")
+    throw Stop("홈 버튼을 눌렀지만 비밀번호 화면이 나오지 않았습니다. 아무 숫자도 넣지 않았습니다. 여러 번 틀려 iPhone이 입력을 막아 둔 상태일 수도 있습니다.")
 }
 
 /// One entry. `passcode` is called only once the passcode screen has passed its checks.
@@ -71,16 +71,26 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     guard try reachPasscodeScreen(phone) else { attempts.clear(); return "숫자를 넣기 전에 iPhone이 풀렸습니다." }
     let digits = try passcode()
     try attempts.add()
-    for (typed, digit) in digits.enumerated() {
-        guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
-        try tap(phone, digit)
-        phone.pause(0.15)
+    let failures = "이어진 실패 \(attempts.count)/\(Attempts.limit)번."
+    var typed = 0
+    do {
+        for digit in digits {
+            guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
+            try tap(phone, digit)
+            typed += 1
+            phone.pause(0.15)
+        }
+    } catch {
+        throw Stop("숫자 \(digits.count)개 중 \(typed)개를 넣고 멈췄습니다. \((error as? Stop)?.message ?? "알 수 없는 오류입니다.") \(failures)")
     }
+    var answered = false
     for _ in 1...8 {
         phone.pause(0.5)
-        if try !phone.locked() { attempts.clear(); return "풀렸습니다." }
+        guard let locked = try? phone.locked() else { continue }        // one lost answer says nothing about the entry
+        if !locked { attempts.clear(); return "풀렸습니다." }
+        answered = true
     }
-    throw Stop("비밀번호를 넣었지만 아직 잠겨 있습니다. 이어진 실패 \(attempts.count)/\(Attempts.limit)번.")
+    throw Stop("숫자를 모두 넣었지만 \(answered ? "아직 잠겨 있습니다." : "풀렸는지 읽지 못했습니다.") \(failures)")
 }
 
 /// Presses one digit key and lifts it whatever happens in between.
@@ -92,6 +102,6 @@ func tap(_ phone: Phone, _ digit: UInt8) throws {
         try phone.key(usage, down: false)
     } catch {
         try? phone.key(usage, down: false)
-        throw Stop("키 입력을 보내지 못해 멈췄습니다. 숫자가 일부만 들어갔을 수 있습니다.")
+        throw Stop("키 입력을 보내지 못했습니다.")
     }
 }

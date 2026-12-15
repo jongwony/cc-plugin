@@ -8,10 +8,10 @@ func stopped(_ work: () throws -> Void) -> String? { do { try work(); return nil
 
 // What the Mac's text recognition read off the real screens (iOS 27.2.1, Korean)
 let keypad = ["2", "ABC", "3", "DEF", "4", "GHI", "5", "JKL", "6", "M N O", "7", "PQRS", "8", "TUV", "9", "WXYZ"]
-let lockScreen = Screen(words: ["100% 충전됨", "11:13"], sideways: false)
-let empty = Screen(words: ["암호 입력", "Face ID를 활성화하려면", "사용자 암호가 필요합니다."] + keypad + ["긴급 상황", "취소"], sideways: false)
-let split = Screen(words: ["위로 쓸어올려서 Face ID 사용 또는 암호", "입력", "0", "0", "0"] + keypad + ["긴급 상황", "취소"], sideways: false)
-let standBy = Screen(words: ["오후 5시", "3개의 이벤트"], sideways: true)
+let lockScreen = Screen(words: ["100% 충전됨", "11:13"], corner: [], sideways: false)
+let empty = Screen(words: ["암호 입력", "Face ID를 활성화하려면", "사용자 암호가 필요합니다."] + keypad + ["긴급 상황", "취소"], corner: ["취소"], sideways: false)
+let split = Screen(words: ["위로 쓸어올려서 Face ID 사용 또는 암호", "입력", "0", "0", "0"] + keypad + ["긴급 상황", "취소"], corner: ["취소"], sideways: false)
+let standBy = Screen(words: ["오후 5시", "3개의 이벤트"], corner: [], sideways: true)
 
 final class FakePhone: Phone {
     var isLocked = true, isLit = false, screens = [lockScreen, empty], log: [String] = []
@@ -19,8 +19,14 @@ final class FakePhone: Phone {
     var down: Set<UInt16> = []
     var unlocksAfter = Int.max          // digits typed until the phone opens
     var failsAtDigit = Int.max          // the key-up of this digit fails once
+    var lostAnswers: ClosedRange<Int>?  // lock-state reads, counted from the first digit on, that fail
+    var reads = 0
     var typed = 0, onDigit: () -> Void = {}
-    func locked() -> Bool { isLocked }
+    func locked() throws -> Bool {
+        if typed > 0 { reads += 1 }
+        if lostAnswers?.contains(reads) == true { throw Stop("no answer") }
+        return isLocked
+    }
     func lit() -> Bool { isLit }
     func pressHome() { isLit = true; log.append("home") }
     func screen() -> Screen {
@@ -44,13 +50,14 @@ let code: [UInt8] = [1, 2, 3, 4, 9, 0]          // made up
 // The screen
 expect("empty passcode screen passes", (try? empty.isEmptyPasscodeScreen()) == true)
 expect("a prompt split over two lines passes", (try? split.isEmptyPasscodeScreen()) == true)
-expect("an English passcode screen passes", (try? Screen(words: ["Enter Passcode"] + keypad + ["Emergency", "Cancel"], sideways: false).isEmptyPasscodeScreen()) == true)
+expect("an English passcode screen passes", (try? Screen(words: ["Enter Passcode"] + keypad + ["Emergency", "Cancel"], corner: ["Cancel"], sideways: false).isEmptyPasscodeScreen()) == true)
 expect("the Lock Screen is not it", (try? lockScreen.isEmptyPasscodeScreen()) == false)
-expect("a notification with the prompt's words is not it", (try? Screen(words: ["11:13", "암호 입력", "취소"], sideways: false).isEmptyPasscodeScreen()) == false)
-expect("no Cancel is not it", (try? Screen(words: ["암호 입력"] + keypad, sideways: false).isEmptyPasscodeScreen()) == false)
-expect("digits already in stop it", stopped { _ = try Screen(words: ["암호 입력"] + keypad + ["긴급 상황", "삭제"], sideways: false).isEmptyPasscodeScreen() }?.contains("이미 숫자") == true)
-expect("a lockout stops it", stopped { _ = try Screen(words: ["iPhone을 사용할 수 없음", "5분 후에 다시 시도", "암호 입력"] + keypad + ["취소"], sideways: false).isEmptyPasscodeScreen() }?.contains("막아 둔") == true)
-expect("an English lockout stops it", stopped { _ = try Screen(words: ["iPhone Unavailable", "try again in 5 minutes"], sideways: false).isEmptyPasscodeScreen() } != nil)
+expect("a notification with the prompt's words is not it", (try? Screen(words: ["11:13", "암호 입력", "취소"], corner: ["취소"], sideways: false).isEmptyPasscodeScreen()) == false)
+expect("no Cancel is not it", (try? Screen(words: ["암호 입력"] + keypad, corner: [], sideways: false).isEmptyPasscodeScreen()) == false)
+expect("digits already in stop it", stopped { _ = try Screen(words: ["암호 입력"] + keypad + ["긴급 상황", "삭제"], corner: ["삭제"], sideways: false).isEmptyPasscodeScreen() }?.contains("이미 숫자") == true)
+expect("Cancel elsewhere does not make up for an unread corner", (try? Screen(words: ["취소", "암호 입력"] + keypad, corner: [], sideways: false).isEmptyPasscodeScreen()) == false)
+let lockout = Screen(words: ["iPhone을 사용할 수 없음", "5분 후에 다시 시도", "긴급 상황"], corner: [], sideways: false)
+let notification = Screen(words: ["11:13", "업로드 실패, 다시 시도하세요"], corner: [], sideways: false)
 expect("StandBy stops it", stopped { _ = try standBy.isEmptyPasscodeScreen() }?.contains("StandBy") == true)
 
 // The sequence
@@ -76,7 +83,12 @@ do {
     (phone.screens, phone.darkAfterReads) = ([lockScreen, empty], 1)
     expect("wakes the phone again when it goes dark while waiting", try reachPasscodeScreen(phone) && phone.log == ["home", "home", "home", "home"])
 }
-for (name, screen) in [("StandBy", standBy), ("the Lock Screen only", lockScreen), ("a started entry", Screen(words: ["암호 입력"] + keypad + ["삭제"], sideways: false))] {
+do {
+    let phone = FakePhone()
+    phone.screens = [notification, notification, empty]
+    expect("a notification with a lockout's words does not stop it", try reachPasscodeScreen(phone))
+}
+for (name, screen) in [("StandBy", standBy), ("the Lock Screen only", lockScreen), ("a started entry", Screen(words: ["암호 입력"] + keypad + ["삭제"], corner: ["삭제"], sideways: false)), ("a lockout", lockout)] {
     let phone = FakePhone(), attempts = fresh()
     phone.screens = [screen]
     var read = false
@@ -106,7 +118,23 @@ do {
     let phone = FakePhone(), attempts = fresh()
     phone.failsAtDigit = 3
     let message = stopped { _ = try unlock(phone, attempts) { code } }
-    expect("a failed send lifts the key, stops and stays counted", message != nil && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+    expect("a failed send lifts the key, stops and stays counted", message?.contains("6개 중 2개") == true && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.lostAnswers = 3...3
+    let message = stopped { _ = try unlock(phone, attempts) { code } }
+    expect("an answer lost part-way stops it and says how many went in", message?.contains("6개 중 3개") == true && phone.typed == 3 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    (phone.unlocksAfter, phone.lostAnswers) = (6, 6...8)
+    expect("answers lost after the last digit do not hide an unlock", try unlock(phone, attempts) { code } == "풀렸습니다." && attempts.count == 0)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.lostAnswers = 6...99
+    expect("no answer at all is not called locked", stopped { _ = try unlock(phone, attempts) { code } }?.contains("읽지 못했습니다") == true && attempts.count == 1)
 }
 do {
     let phone = FakePhone()
@@ -157,6 +185,15 @@ do {
     let listener = try Listener()
     var gate = Gate(nonce: nonce, device: "phone")
     expect("the wait ends on time", !listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.3)) { _ in "phone" })
+}
+do {
+    let listener = try Listener()
+    var gate = Gate(nonce: nonce, device: "phone"), answer = ""
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async { answer = ask(listener.port, good); done.signal() }
+    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.5)) { _ in usleep(800_000); return "phone" }
+    done.wait()
+    expect("a press decided after the end is refused", !pressed && answer.contains("404"))
 }
 
 print(failed == 0 ? "all passed" : "\(failed) failed")

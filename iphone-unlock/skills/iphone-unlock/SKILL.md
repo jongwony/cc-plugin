@@ -12,27 +12,27 @@ description: >
 ## Who runs what
 
 - The user starts every passcode entry. Claude, a subagent included, never runs `unlock` or `store` and never sends the request the button sends, also when asked to; it hands over the line or the button below.
-- Claude runs `check` and starts `button`. The entry that follows a press is the user's act.
 
 ## Prerequisites
 
 - macOS with Xcode, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
 - The iPhone paired, on USB, Developer Mode on, StandBy off (Settings → StandBy), a passcode of 4 or 6 digits, its language Korean or English.
-- The tool: `"${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"` builds it into `~/.local/bin`. Run it again after a plugin update that changed `scripts/`.
+- Plugin options: `device_udid` always, `button_device` and `topic_command` for the button. Where a command below shows one empty or as literal `${user_config.…}` text, have the user set it (`claude plugin configure iphone-unlock@cc-plugin`) before running that command.
+- The tool, `~/.local/bin/iphone-unlock`, built from the installed plugin version: where the file is missing, or `find "${CLAUDE_PLUGIN_ROOT}/scripts" -newer "$HOME/.local/bin/iphone-unlock"` prints anything, run `"${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"`.
 - The passcode, stored once by the user in a terminal window of their own (a `!` line has no terminal to type into): `iphone-unlock store ${user_config.device_udid}`.
-- For the button only: the tailnet-inbound plugin on, the `tailscale` CLI, and the user's phone on that tailnet with the ntfy app.
-  - `button_device` is that phone's `ID` in `tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`.
+- For the button only: the tailnet-inbound plugin on, and the user's phone on that tailnet with the ntfy app.
+  - `button_device` is that phone's `ID` in `~/.local/tailnet-inbound/bin/tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`.
 
 ## When the test iPhone is locked
 
 - Read it first: `xcrun devicectl device info lockState --device ${user_config.device_udid}` → `passcodeRequired`.
-- **The user is at the session** → give them this line to run:
+- **The user is at the session** → give them this line to run. The `!` has to be the first character: after a space, the line reaches Claude as a message and nothing runs.
 
   `! iphone-unlock unlock`
 
-- **The user is away** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:
+- **The user is away, or asks for the button** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:
 
-  `${user_config.topic_command} | caffeinate -i iphone-unlock button --device '${user_config.button_device}'`
+  `( ${user_config.topic_command} ) | caffeinate -i iphone-unlock button --device '${user_config.button_device}'`
 
   - `--minutes <1-720>` sets how long the button lives (30 by default).
   - It prints nothing secret. Run it as written: the topic goes through the pipe, not into the transcript.

@@ -33,9 +33,13 @@ enum Secret {
         let first = try ask("시험 iPhone의 비밀번호(숫자 4자리 또는 6자리): "), second = try ask("한 번 더: ")
         guard first == second else { throw Stop("두 입력이 다릅니다. 저장하지 않았습니다.") }
         guard digits(first) != nil else { throw Stop("숫자 4자리나 6자리만 저장할 수 있습니다. 저장하지 않았습니다.") }
-        while SecItemDelete(service as CFDictionary) == errSecSuccess {}
-        let status = SecItemAdd(service.merging([kSecAttrAccount: udid, kSecValueData: Data(first)]) { $1 } as CFDictionary, nil)
-        guard status == errSecSuccess else { throw Stop("키체인에 저장하지 못했습니다(코드 \(status)). 예전에 저장한 것은 지워졌을 수 있습니다.") }
+        var status = errSecSuccess
+        while status == errSecSuccess { status = SecItemDelete(service as CFDictionary) }
+        guard status == errSecItemNotFound else {       // an item stored under another signature
+            throw Stop("예전에 저장한 항목을 지우지 못해 저장하지 않았습니다(코드 \(status)). security delete-generic-password -s iphone-unlock 을 실행한 뒤 다시 하세요.")
+        }
+        status = SecItemAdd(service.merging([kSecAttrAccount: udid, kSecValueData: Data(first)]) { $1 } as CFDictionary, nil)
+        guard status == errSecSuccess else { throw Stop("키체인에 저장하지 못했습니다(코드 \(status)). 예전에 저장한 것은 지워졌습니다.") }
     }
 
     private static func digits(_ bytes: [UInt8]) -> [UInt8]? {

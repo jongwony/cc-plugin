@@ -54,7 +54,7 @@ struct Listener {
             defer { close(client) }
             var on: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-            let pressed = gate.accepts(Self.head(client)) { peer(UInt16(bigEndian: address.sin_port)) }
+            let pressed = gate.accepts(Self.head(client)) { peer(UInt16(bigEndian: address.sin_port)) } && end.timeIntervalSinceNow > 0
             let answer = Array("HTTP/1.1 \(pressed ? "200 OK" : "404 Not Found")\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
             _ = write(client, answer, answer.count)
             if pressed { return true }
@@ -86,14 +86,20 @@ struct Listener {
 
 /// This Mac on the personal tailnet, through the tailnet-inbound plugin's tailscaled.
 struct Tailnet {
-    let address: String, device: String
+    static let cli = NSHomeDirectory() + "/.local/tailnet-inbound/bin/tailscale"
+    let address: String
 
-    init() throws {
-        let node = (try? Self.ask(["status", "--json", "--peers=false"]))?["Self"] as? [String: Any]
-        guard let device = node?["ID"] as? String, let address = (node?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
+    /// Stops unless `device`, the one that will press, is another device on this tailnet.
+    init(presser device: String) throws {
+        guard FileManager.default.isExecutableFile(atPath: Self.cli) else { throw Stop("tailnet-inbound가 설치되어 있지 않습니다(\(Self.cli) 없음).") }
+        let status = try? Self.ask(["status", "--json"])
+        guard let address = ((status?["Self"] as? [String: Any])?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
             throw Stop("개인 tailnet에 연결되어 있지 않습니다. tailnet-inbound를 켜세요.")
         }
-        (self.address, self.device) = (address, device)
+        guard (status?["Peer"] as? [String: [String: Any]] ?? [:]).values.contains(where: { $0["ID"] as? String == device }) else {
+            throw Stop("--device가 개인 tailnet에 있는 다른 기기의 StableID가 아닙니다. 푸시를 보내지 않았습니다.")
+        }
+        self.address = address
     }
 
     /// The StableID of the device behind a connection that reached this Mac from 127.0.0.1:`port`; nil for a local one.
@@ -103,7 +109,7 @@ struct Tailnet {
 
     private static func ask(_ arguments: [String]) throws -> [String: Any]? {
         let socket = NSHomeDirectory() + "/Library/Application Support/tailnet-inbound/tailscaled.sock"
-        return try JSONSerialization.jsonObject(with: run(["/usr/bin/env", "tailscale", "--socket", socket] + arguments)) as? [String: Any]
+        return try JSONSerialization.jsonObject(with: run([cli, "--socket", socket] + arguments)) as? [String: Any]
     }
 }
 

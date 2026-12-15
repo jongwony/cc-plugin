@@ -19,9 +19,12 @@ func takeTurn() throws {
     guard fd >= 0, flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Stop("다른 iphone-unlock 실행이 진행 중입니다.") }
 }
 
-func unlockOnce() async throws -> String {
+/// `expected`: the phone a button was sent for; another one may have been stored since.
+func unlockOnce(expected: String? = nil) async throws -> String {
     try takeTurn()
-    let udid = try Secret.udid(), phone = try await USBPhone.connect(udid)
+    let udid = try Secret.udid()
+    guard expected == nil || expected == udid else { throw Stop("버튼을 보낸 뒤 저장된 iPhone이 바뀌어 아무것도 하지 않았습니다.") }
+    let phone = try await USBPhone.connect(udid)
     for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
     return try unlock(phone, attempts(udid)) { try Secret.passcode(udid) }
 }
@@ -33,8 +36,7 @@ func button(device: String, minutes: Double) async throws -> Int32 {
     guard try USBPhone.lockState(udid)["passcodeRequired"] as? Bool == true else { throw Stop("iPhone이 이미 풀려 있어 푸시를 보내지 않았습니다.") }
     try attempts(udid).requireRoom()
     Screen.warmUp()
-    let here = try Tailnet()
-    guard device != here.device else { throw Stop("--device가 이 Mac입니다. 버튼을 누를 iPhone의 StableID를 주세요.") }
+    let here = try Tailnet(presser: device)
 
     var gate = Gate(nonce: Gate.newNonce(), device: device)
     let listener = try Listener(), push = Push(topic: topic), end = Date(timeIntervalSinceNow: minutes * 60)
@@ -50,7 +52,7 @@ func button(device: String, minutes: Double) async throws -> Int32 {
         return 3
     }
     let outcome: (text: String, ok: Bool)
-    do { outcome = (try await unlockOnce(), true) } catch { outcome = (describe(error), false) }
+    do { outcome = (try await unlockOnce(expected: udid), true) } catch { outcome = (describe(error), false) }
     try? await push.send(outcome.ok ? "시험 iPhone 풀림" : "시험 iPhone 못 풂", outcome.text, priority: outcome.ok ? 2 : 4)
     print("버튼이 눌렸습니다. \(outcome.text)")
     return outcome.ok ? 0 : 1

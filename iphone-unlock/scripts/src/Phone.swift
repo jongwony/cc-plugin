@@ -1,0 +1,81 @@
+// The real iPhone. Reads go through Xcode's devicectl; Home and digit keys through the private CoreDevice framework.
+import CoreDevice
+import Foundation
+import ImageIO
+
+struct USBPhone: Phone {
+    let udid: String
+    private let button: any HIDButton
+    private let keyboard: any HIDKeyboard
+    private let assertion: DeviceUsageAssertion     // held while in use: keeps the phone's developer services up
+
+    static func connect(_ udid: String) async throws -> USBPhone {
+        let details = try devicectl(["device", "info", "details", "--device", udid])
+        guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
+        guard (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired" else {     // over Wi-Fi it could be in anyone's hands
+            throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.")
+        }
+        Screen.warmUp()
+        let manager = DeviceManager.shared
+        await manager.awaitFullInitialization()
+        for _ in 1...40 {
+            if let device = manager.devices[id],
+               let assertion = try? await device.acquireDeviceUsageAssertion(
+                   withReason: "iphone-unlock", options: UsageAssertionOptions(requiredPreparedness: .developerDiskImageServicesEnabled)),
+               let button = try? await device.getImplementation(for: .hid.button),
+               let keyboard = try? await device.getImplementation(for: .hid.keyboard) {
+                return USBPhone(udid: udid, button: button, keyboard: keyboard, assertion: assertion)
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        throw Stop("iPhone의 버튼·키 입력 기능을 열지 못했습니다. USB 연결과 개발자 모드를 확인하세요.")
+    }
+
+    func locked() throws -> Bool {
+        guard let locked = try Self.lockState(udid)["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다.") }
+        return locked
+    }
+
+    func lit() throws -> Bool { try Self.devicectl(["device", "info", "displays", "--device", udid])["backlightState"] as? String == "activeOn" }
+
+    func pressHome() throws {
+        defer { button.sendBarrier() }
+        do {
+            try button.sendCustomButton(usagePage: 0x0C, usageCode: 0x40, state: .down)
+            pause(0.06)
+            try button.sendCustomButton(usagePage: 0x0C, usageCode: 0x40, state: .up)
+        } catch {
+            try? button.sendCustomButton(usagePage: 0x0C, usageCode: 0x40, state: .up)
+            throw Stop("홈 버튼을 보내지 못했습니다.")
+        }
+    }
+
+    func key(_ usage: UInt16, down: Bool) throws {
+        defer { keyboard.sendBarrier() }
+        try keyboard.send(key: HIDKeyboardUsageCode(rawValue: usage), state: down ? .down : .up)
+    }
+
+    /// The screenshot lives in a private folder only until it is in memory.
+    func screen() throws -> Screen {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("iphone-unlock-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("screen.png")
+        _ = try run(["/usr/bin/xcrun", "devicectl", "device", "capture", "screenshot", "--device", udid, "--destination", file.path, "--quiet"])
+        guard let data = try? Data(contentsOf: file), let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Stop("iPhone 화면을 찍지 못했습니다.") }
+        return try Screen.read(image)
+    }
+
+    func pause(_ seconds: Double) { usleep(UInt32(seconds * 1_000_000)) }
+
+    static func lockState(_ udid: String) throws -> [String: Any] { try devicectl(["device", "info", "lockState", "--device", udid]) }
+
+    private static func devicectl(_ arguments: [String]) throws -> [String: Any] {
+        let output = try run(["/usr/bin/xcrun", "devicectl"] + arguments + ["--quiet", "--json-output", "-"])
+        guard let result = (try? JSONSerialization.jsonObject(with: output) as? [String: Any])?["result"] as? [String: Any] else {
+            throw Stop("iPhone에서 답을 받지 못했습니다. USB 연결을 확인하세요.")
+        }
+        return result
+    }
+}

@@ -82,7 +82,7 @@ prompting the current gpt-6 model — its best practices and migration notes —
 guide itself: https://developers.openai.com/api/docs/guides/latest-model
 
 - When the user asks for a new run in a terminal they can see, or a `codex exec` run stops
-  on a request only the TUI can show, read `references/tui-handoff.md`.
+  on a Computer Use app approval, read `references/tui-handoff.md`.
 - Before delegating browser or native computer-use work, read
   `references/computer-use.md` and pass it to the child prompt. Select the entry
   point from that child's actual tools and returned runtime documentation.

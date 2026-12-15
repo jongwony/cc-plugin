@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prompt } from '../types'
-import { firstLine, isPerson, jumpFor, keeps, span, within } from './jump.ts'
+import { firstLine, isPerson, jumpFor, keeps, LIST_CAP, span, within } from './jump.ts'
 
 const cursor = atom({ plugin: 'prompt-jump', key: 'cursor' } as const, null as number | null)
 const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
@@ -21,6 +21,8 @@ type Band = {
   isFullscreen: boolean
   isAgentView: boolean
   wasScrolledBack: boolean | undefined
+  // The session bound when a swap began, for a swap whose `next` rejected after it stood.
+  loadFrom: string | undefined
 }
 
 async function setCursor($: EngineInterface, band: Band, at: number | null): Promise<void> {
@@ -61,6 +63,7 @@ export const register: Register = on => {
     isFullscreen: false,
     isAgentView: false,
     wasScrolledBack: undefined,
+    loadFrom: undefined,
   }
 
   on('session.append', { door: ['prompt', 'queue', 'delivery'] }, ($, e, next) => {
@@ -76,11 +79,19 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // A swap empties the list. `next` can reject after the swap stood (a note a hook beneath
+  // denies), so the catch path asks the session which conversation is bound now.
   on('session.load', async ($, e, next) => {
+    band.loadFrom = await $.session.id()
     const r = await next(e)
     if (r.id !== undefined) await reset($, band)
     return r
-  }).catch(($, e, next) => next(e))
+  }).catch(async ($, e, next) => {
+    if (next.called && band.loadFrom !== undefined && (await $.session.id()) !== band.loadFrom) {
+      await reset($, band).catch(() => undefined)
+    }
+    return next(e)
+  })
 
   // Live again once the person's own prompt has entered; a refused one leaves the cursor.
   on('prompt.submit', async ($, e, next) => {
@@ -91,9 +102,10 @@ export const register: Register = on => {
 
   for (const key of ['[', ']', '{', '}']) {
     // Only a key held with Meta raises the hook, so a bracket typed alone waits on nothing.
-    on('ui.key', { component: 'Prompt', key, meta: true }, async ($, e, next) => {
+    // The band holds the keys once the person clicks ▾ or a row: hear them there too.
+    on('ui.key', { component: ['Prompt', 'AbovePrompt'], key, meta: true }, async ($, e, next) => {
       const s = jumpFor(e, band.isFullscreen, band.mirror, band.prompts.length)
-      if (!s || s.kind === 'none') return next(e)
+      if (!s) return next(e)
       if (s.kind === 'bottom') {
         const r = await next({ ...e, action: 'scroll:bottom' })
         await setCursor($, band, null)
@@ -143,7 +155,8 @@ export const register: Register = on => {
       )
     }
 
-    const { start, end } = span(n, at)
+    // The header takes one row; the rest of the band's rows hold the list, so the cursor row shows.
+    const { start, end } = span(n, at, Math.max(1, Math.min(LIST_CAP, e.props.maxRows - 1)))
     return (
       <Box flexDirection="column">
         <Box flexDirection="row">

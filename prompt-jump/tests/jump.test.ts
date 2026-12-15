@@ -51,6 +51,12 @@ test('span: newest eight, or a window that holds the cursor', () => {
   expect(span(20, 2)).toEqual({ start: 0, end: 8 })
 })
 
+test('span: a short band shows fewer rows, the cursor row among them', () => {
+  expect(span(12, null, 4)).toEqual({ start: 8, end: 12 })
+  expect(span(12, 3, 4)).toEqual({ start: 1, end: 5 })
+  expect(span(12, 11, 1)).toEqual({ start: 11, end: 12 })
+})
+
 test('jumpFor: off the fullscreen layout, or not a jump key, the key goes on', () => {
   const up = { key: '[', meta: true, shift: true } as const
   expect(jumpFor(up, false, null, 3)).toBe(null)

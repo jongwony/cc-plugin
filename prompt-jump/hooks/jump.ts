@@ -34,7 +34,9 @@ export const within = (at: number | null | undefined, count: number): number | n
 
 // What a key at the prompt does: null lets it go on (not a jump key, or the band is off
 // the fullscreen layout, where Claude Code does not scroll the transcript).
-export const jumpFor = (e: KeyLike, isFullscreen: boolean, cursor: number | null | undefined, count: number): Step | null => {
+export type Jump = Exclude<Step, { kind: 'none' }>
+
+export const jumpFor = (e: KeyLike, isFullscreen: boolean, cursor: number | null | undefined, count: number): Jump | null => {
   const dir = direction(e)
   if (!dir || !isFullscreen) return null
   const s = step(within(cursor, count), count, dir)

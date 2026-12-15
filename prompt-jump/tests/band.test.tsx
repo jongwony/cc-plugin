@@ -245,3 +245,26 @@ test('band: a refused submission keeps the cursor', async ($, on) => {
   expect(held.value).toBe(0)
   await ui.unmount()
 })
+
+test('band: expanded in a short band, the list fits under its header', async ($, on) => {
+  engineDraws(on)
+  for (let i = 1; i <= 12; i++) await draw($, `u-${i}`, `p${i}`)
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows: 5 } } as never)
+  await $.ui.press({ plugin: PLUGIN, key: 'expand' })
+  expect(await ui.find({ type: 'Text', text: /prompts 9–12 of 12/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^12\. p12/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^8\. p8/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('band: a swap that fails before it stood leaves the list as it was', async ($, on) => {
+  engineDraws(on)
+  on('session.load', () => {
+    throw new Error('refused beneath')
+  })
+  await draw($, 'u-1', 'one')
+  const ui = await $.ui.mount(BAND)
+  await $.session.load({} as never).catch(() => undefined)
+  expect(await head(ui)).toContain('1/1')
+  await ui.unmount()
+})

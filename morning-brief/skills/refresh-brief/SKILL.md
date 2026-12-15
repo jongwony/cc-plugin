@@ -4,6 +4,7 @@ description: Refreshes today's morning brief at a checkpoint the user picks — 
 model: opus
 effort: medium
 skills:
+  - aitesis:inquire
   - explain:explain
 ---
 
@@ -91,10 +92,10 @@ axiom arrival : Context → Item → Arrival
 axiom standing : Context → Item → Standing
 
 /-- **Your judgment**: candidates not yet in the brief that could be the user's open act, a promise
-    item, or an update, gathered as `references/gathering.md` states — open asks read with no date
-    bound; in `rest` mode, only those `references/selection.md` §Rest day places in the personal
-    area. The latest earlier checkpoint's read-start time, or the morning brief's as-of time where
-    none exists, only dates what is new. -/
+    item, or an update, gathered as `references/gathering.md` states; in `rest` mode, only those
+    `references/selection.md` §Rest day places in the personal area. The latest earlier
+    checkpoint's read-start time, or the morning brief's as-of time where none exists, only dates
+    what is new. -/
 axiom arrivals : Context → List Item
 
 /-- **Your judgment**: a candidate passed the three conditions of `references/selection.md`
@@ -163,9 +164,8 @@ end MorningBriefRefreshBrief
 
 ## Reading
 
-- Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, open asks with no date bound, through `/inquire` where it is installed. Accuracy outranks cost: no read is shortened and no check is skipped to save time.
+- Re-read every item at its source to the latest activity, through the connected tools directly, and the day's occasions as Today reads them (`references/selection.md` §Shape). Gathering the arrivals follows `references/gathering.md` whole, through `/inquire`. Accuracy outranks cost: no read is shortened to save time.
 - An arrival that could be the user's open act, and an existing item whose record moved, get the full fresh-context check of `references/selection.md` §To-do; an existing item that now passes becomes a to-do of its area while staying in its morning section: its entry in this checkpoint carries, with its standing, that it is now a to-do, and the summary bar and the checkpoint block count it among the to-dos; and one that no longer holds takes `done` where its act was done, `noLongerOwed` where it was reassigned, cancelled or withdrawn, and `doneWithRemainder` where it moved and still holds. Only an arrival whose three conditions held is shown as a to-do; any other arrival is placed in the section its verdict gives it in its area's part, and a dropped arrival appears only in the checkpoint block with its reason. A promise item, recognized by reading its source as `references/selection.md` §Promise items does, takes no `references/selection.md` §To-do check at a refresh: an existing one keeps its morning placement and its standing is read from its record, and an arrival goes to push forward.
-- A standing is the record's, as `references/selection.md` §Verified states. Who acted and when come from the record that owns the act.
 - In `rest` mode, occasions, items and arrivals outside the personal area are set aside before any check, count, drawing, checkpoint line or reply — work arrivals never appear among the dropped ones — apart from `references/selection.md` §Rest day's notice, without contents, that a record went unclassified. The morning's Ahead rows, its preview of the next working day included, stay as the morning wrote them, take no standing of any kind — restating or mentioning — and keep their place in Ahead's count; the calendar lane holds only today's re-read personal occasions. With `<personal area>` `none`, the checkpoint places no personal entry, keeps the morning's preview rows, and repeats the closing's note that no area is marked personal.
 - With `<weather location>` empty, the page's record holds no weather reading. Where it is set, the weather is read again as `references/gathering.md` §Weather states, its storage, reuse and fallback included; at the merge, the page's record takes the reading that section leaves standing, and holds none where none stands, so the card goes; a failed read is named in the checkpoint.
 

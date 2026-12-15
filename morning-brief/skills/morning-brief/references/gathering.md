@@ -1,8 +1,10 @@
 # Gathering
 
-Read at steps 0, 1, 2 and 7 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill. Establishing what is the case is `/inquire`'s.
+Read at steps 0, 1, 2 and 7 of the procedure, by the `morning-brief:refresh-brief` skill, and for §Day kind by the `morning-brief:daily` skill.
 
 ## What the brief needs established
+
+`/inquire` collects what this section names; it runs in the main conversation, and its reads may be delegated.
 
 - **What the user is responsible for**; what that work depends on — the people, upstream projects and services whose change would change it; and what whoever sets its direction, who may be the user alone, is pushing on now. The user's projects are ranked from these only after every connected source has been read: the busiest source is not the most important one.
 - **What is still open to the user.** Each tool is asked for it directly wherever it can answer, with no date bound; a search the tool supports for the user's own messages, or for messages to them with no reply, counts. A tool that cannot be asked is read back until every exchange where the user was asked or committed to something, and has not since replied, is covered, whatever its date. Where that cannot be completed, the closing names the date reached. The previous brief supplies candidates and never bounds the read.

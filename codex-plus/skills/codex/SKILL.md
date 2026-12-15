@@ -81,6 +81,8 @@ That file keeps only what changes for an unattended `codex exec` run. For the re
 prompting the current gpt-6 model — its best practices and migration notes — read OpenAI's
 guide itself: https://developers.openai.com/api/docs/guides/latest-model
 
+- When the user asks to see or join a run in a terminal, or a `codex exec` run stops on a
+  request only the TUI can show, read `references/tui-handoff.md`.
 - Before delegating browser or native computer-use work, read
   `references/computer-use.md` and pass it to the child prompt. Select the entry
   point from that child's actual tools and returned runtime documentation.

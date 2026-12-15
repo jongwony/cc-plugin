@@ -23,6 +23,7 @@ function weatherCard(reading, labels) {
   const temp = num(reading.temp), hi = num(reading.hi), lo = num(reading.lo), code = num(reading.code);
   const clock = /^(\d{1,2}):(\d{2})$/.exec(reading.time || '');
   const now = clock ? Math.min(24, Number(clock[1]) + Number(clock[2]) / 60) : null;
+  const dot = now !== null && temp !== null;
 
   const cloud = 'M8.5 22.5h14a5 5 0 0 0 .6-9.96A7.5 7.5 0 0 0 8.9 13.1 4.75 4.75 0 0 0 8.5 22.5z';
   const rays = (x, y, r) => [0, 45, 90, 135, 180, 225, 270, 315].map(a => {
@@ -66,7 +67,7 @@ function weatherCard(reading, labels) {
     };
     warm = `<div class="wxc-plot wxc-temp">${level(hi, 'wxc-hi', L.high)}${level(lo, 'wxc-lo', L.low)}` +
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg>` +
-      (now !== null && temp !== null ? `<i class="wxc-now" style="left:${at(now)}%;top:${y(temp).toFixed(2)}%"></i>` : '') + '</div>';
+      (dot ? `<i class="wxc-now" style="left:${at(now)}%;top:${y(temp).toFixed(2)}%"></i>` : '') + '</div>';
   }
 
   /* Precipitation: the scale is always 0 to 100%. */
@@ -85,7 +86,7 @@ function weatherCard(reading, labels) {
   const first = peak ? runs[0][0] : -1;
   const caps = first < 0 ? '' : `<b class="wxc-cap${first > 21 ? ' wxc-capend' : first < 1 ? ' wxc-capstart' : ''}" style="left:${at(first + 0.5)}%;bottom:${Math.min(100, peak)}%">${pct(peak)}</b>`;
   const dry = read.length === 24 && peak === 0;
-  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${peak ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
+  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${peak || read.length < 24 ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
   if (read.length) gutter = Math.max(gutter, wide(L.precipitation) * 1.15);
   const rain = !read.length ? '' : dry
     ? `<div class="wxc-plot wxc-rain wxc-dry" aria-hidden="true"><i class="wxc-level" style="top:100%"></i><span class="wxc-axis wxc-name" style="top:50%">${esc(L.precipitation)}</span><b class="wxc-cap wxc-capstart" style="left:${at(0.5)}%;bottom:0">0%</b></div>`
@@ -131,13 +132,14 @@ function weatherCard(reading, labels) {
 @media(hover:hover){.wxc-tips div:hover{background:linear-gradient(var(--wxc-mark),var(--wxc-mark)) left/1px 100% no-repeat}.wxc-tips div:hover span{display:block}}
 .wxc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:12px;color:var(--wxc-dim);margin-top:2px}.wxc-foot a{color:inherit;padding:2px 0}.wxc details{flex:1 1 auto}.wxc details[open]{flex-basis:100%}.wxc summary{cursor:pointer;width:fit-content;padding:2px 0}
 .wxc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-variant-numeric:tabular-nums}.wxc li{display:flex;gap:8px;margin:0}.wxc li b{font-weight:600}
+@container(max-width:260px){.wxc-ticks span:nth-child(even){display:none}}
 @container(min-width:560px){.wxc-card.wxc-full{grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:20px}}
 </style>`;
 
   const high = [[L.high, hi], [L.low, lo]].filter(([, v]) => !warm || v === null).map(([k, v]) => `${esc(k)} ${deg(v)}`).join(' · ');
   const source = '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>';
   const bits = [
-    reading.time ? `<span>${warm && now !== null && temp !== null ? '<i class="wxc-key"></i>' : ''}${esc(L.forecast).replace('{time}', () => esc(reading.time))}</span>` : '',
+    reading.time ? `<span>${warm && dot ? '<i class="wxc-key"></i>' : ''}${esc(L.forecast).replace('{time}', () => esc(reading.time))}</span>` : '',
     high, !listed ? `${esc(L.hourly)} ${esc(L.missing)}` : rain ? '' : `${esc(L.precipitation)} ${esc(L.missing)}`,
     listed ? '' : source
   ].filter(Boolean).join(' · ');

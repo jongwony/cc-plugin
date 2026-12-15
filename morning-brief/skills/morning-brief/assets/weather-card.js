@@ -17,9 +17,9 @@ function weatherCard(reading, labels) {
   const at = t => (t / 24 * 100).toFixed(3);
   const wide = s => Array.from(String(s)).reduce((w, c) => w + (c.codePointAt(0) >= 0x1100 ? 12 : c === ' ' ? 3.5 : /[A-Z0-9%°]/.test(c) ? 7.5 : 6.8), 0);
 
-  /* The axis runs from 00:00 to 24:00. temps[h] is the temperature at h:00; pop[h] is the probability
+  /* The axis runs from 00:00 to 24:00. temps[h] is the temperature at h:00; precip[h] is the probability
      for the hour from h:00 to h+1:00 (gathering.md §Weather), drawn across that hour. */
-  const pop = series(reading.pop), temps = series(reading.temps);
+  const pop = series(reading.precip), temps = series(reading.temps);
   const temp = num(reading.temp), hi = num(reading.hi), lo = num(reading.lo), code = num(reading.code);
   const clock = /^(\d{1,2}):(\d{2})$/.exec(reading.time || '');
   const now = clock ? Math.min(24, Number(clock[1]) + Number(clock[2]) / 60) : null;
@@ -86,7 +86,7 @@ function weatherCard(reading, labels) {
     : pop[h] > 0 ? `<i class="wxc-col" style="left:${at(h + 0.5)}%;height:${Math.min(100, pop[h])}%"></i>` : '').join('');
   const caps = peak ? labelled.map(h => `<b class="wxc-cap${h > 21 ? ' wxc-capend' : h < 1 ? ' wxc-capstart' : ''}" style="left:${at(h + 0.5)}%;bottom:${Math.min(100, peak)}%">${pct(peak)}</b>`).join('') : '';
   const dry = read.length === 24 && peak === 0;
-  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${peak ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}</span>`;
+  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${peak ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
   if (read.length) gutter = Math.max(gutter, wide(L.precipitation) * 1.15);
   const rain = !read.length ? '' : dry
     ? `<div class="wxc-plot wxc-rain wxc-dry" aria-hidden="true"><i class="wxc-level" style="top:100%"></i><span class="wxc-axis wxc-name" style="top:50%">${esc(L.precipitation)}</span><b class="wxc-cap wxc-capstart" style="left:${at(0.5)}%;bottom:0">0%</b></div>`
@@ -97,7 +97,8 @@ function weatherCard(reading, labels) {
   const tips = hours.map(h => `<div style="left:${at(h)}%"${h > 11 ? ' class="wxc-flip"' : ''}><span><b>${two(h)}</b> ${deg(temps[h])} · ${span(h)} ${pct(pop[h])}</span></div>`).join('');
   const ticks = Array.from({ length: 8 }, (_, i) => `<span style="left:${at(i * 3)}%">${two(i * 3)}</span>`).join('');
   const cells = pop.map((v, h) => `<li><b>${two(h)}</b><span>${deg(temps[h])}</span><span>${span(h)} ${pct(v)}</span></li>`).join('');
-  const gap = any && (pop.some(v => v === null) || known.length < 24);
+  const listed = known.length > 0 || read.length > 0;
+  const gap = listed && (pop.some(v => v === null) || known.length < 24);
   const gut = Math.ceil(Math.max(74, gutter)) + 8;
 
   const style = `<style>
@@ -127,7 +128,7 @@ function weatherCard(reading, labels) {
 .wxc-cap{position:absolute;transform:translateX(-50%);font-size:12px;line-height:14px;font-weight:600;padding-bottom:1px}.wxc-capend{transform:translateX(-80%)}.wxc-capstart{transform:translateX(-25%)}
 .wxc-ticks{position:relative;height:16px;margin-top:3px;font-size:12px;line-height:16px;color:var(--wxc-dim)}.wxc-ticks span{position:absolute;transform:translateX(-50%)}
 .wxc-tips{position:absolute;inset:0 0 0 var(--wxc-gut)}.wxc-tips div{position:absolute;top:0;bottom:19px;width:calc(100%/24)}
-.wxc-tips span{display:none;position:absolute;top:0;left:6px;padding:3px 8px;border-radius:4px;background:Canvas;color:CanvasText;box-shadow:0 0 0 1px var(--wxc-hair);font-size:12px;white-space:nowrap;pointer-events:none;z-index:1}.wxc-tips .wxc-flip span{left:auto;right:calc(100% + 6px)}
+.wxc-tips span{display:none;position:absolute;top:0;left:6px;padding:3px 8px;border-radius:4px;background:Canvas;color:CanvasText;box-shadow:0 0 0 1px var(--wxc-hair);font-size:12px;width:max-content;max-width:45cqi;pointer-events:none;z-index:1}.wxc-tips .wxc-flip span{left:auto;right:calc(100% + 6px)}
 @media(hover:hover){.wxc-tips div:hover{background:linear-gradient(var(--wxc-mark),var(--wxc-mark)) left/1px 100% no-repeat}.wxc-tips div:hover span{display:block}}
 .wxc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:12px;color:var(--wxc-dim);margin-top:2px}.wxc-foot a{color:inherit;padding:2px 0}.wxc details{flex:1 1 auto}.wxc details[open]{flex-basis:100%}.wxc summary{cursor:pointer;width:fit-content;padding:2px 0}
 .wxc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-variant-numeric:tabular-nums}.wxc li{display:flex;gap:8px;margin:0}.wxc li b{font-weight:600}
@@ -139,11 +140,11 @@ function weatherCard(reading, labels) {
   const bits = [
     reading.time ? `<span>${warm && now !== null && temp !== null ? '<i class="wxc-key"></i>' : ''}${esc(L.forecast).replace('{time}', () => esc(reading.time))}</span>` : '',
     high, rain ? '' : `${esc(L.precipitation)} ${esc(L.missing)}`,
-    any ? '' : source
+    listed ? '' : source
   ].filter(Boolean).join(' · ');
   const place = reading.place ? `${esc(reading.place)}<br>` : '';
+  const foot = listed ? `<div class="wxc-foot"><details><summary>${esc(L.hourly)}${gap ? ` · – ${esc(L.missing)}` : ''}</summary><ul>${cells}</ul></details>${source}</div>` : '';
   return `<div class="wxc">${style}<div class="wxc-card${any ? ' wxc-full' : ''}"><div class="wxc-head">${icon(code)}` +
     `<div><div class="wxc-big"><strong>${deg(temp)}</strong>${esc(reading.cond || '')}</div><div class="wxc-meta">${place}${bits}</div></div></div>` +
-    (any ? `<div><div class="wxc-fig" style="--wxc-gut:${gut}px">${warm}${rain}${spoken}<div class="wxc-ticks" aria-hidden="true">${ticks}</div><div class="wxc-tips" aria-hidden="true">${tips}</div></div>` +
-      `<div class="wxc-foot"><details><summary>${esc(L.hourly)}${gap ? ` · – ${esc(L.missing)}` : ''}</summary><ul>${cells}</ul></details>${source}</div></div>` : '') + '</div></div>';
+    (any ? `<div><div class="wxc-fig" style="--wxc-gut:${gut}px">${warm}${rain}${spoken}<div class="wxc-ticks" aria-hidden="true">${ticks}</div><div class="wxc-tips" aria-hidden="true">${tips}</div></div>${foot}</div>` : foot) + '</div></div>';
 }

@@ -111,7 +111,7 @@ function weatherCard(reading, labels) {
 .wxc-icon .wxc-warm{fill:var(--wxc-warm)}.wxc-icon .wxc-warmline{stroke:var(--wxc-warm);stroke-width:2;stroke-linecap:round;fill:none}
 .wxc-icon .wxc-cloud{fill:color-mix(in srgb,currentColor 48%,Canvas)}.wxc-icon .wxc-dot{fill:currentColor}
 .wxc-icon .wxc-stroke{stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
-.wxc-big{font-size:17px;font-weight:500;line-height:1.15;overflow-wrap:break-word;word-break:keep-all}.wxc-big strong{font-size:30px;font-weight:600;margin-right:4px;white-space:nowrap}
+.wxc-big{font-size:17px;font-weight:500;line-height:1.15;overflow-wrap:break-word}.wxc-big strong{font-size:30px;font-weight:600;margin-right:4px;white-space:nowrap}
 .wxc-meta{font-size:13px;color:var(--wxc-dim);overflow-wrap:break-word;word-break:keep-all}.wxc-meta a{color:inherit}
 .wxc-key{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wxc-warm);margin-right:5px}
 .wxc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -133,7 +133,7 @@ function weatherCard(reading, labels) {
 .wxc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:12px;color:var(--wxc-dim);margin-top:2px}.wxc-foot a{color:inherit;padding:2px 0}.wxc details{flex:1 1 auto}.wxc details[open]{flex-basis:100%}.wxc summary{cursor:pointer;width:fit-content;padding:2px 0}
 .wxc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-variant-numeric:tabular-nums}.wxc li{display:flex;gap:8px;margin:0}.wxc li b{font-weight:600}
 @container(max-width:260px){.wxc-ticks span:nth-child(even){display:none}}
-@container(min-width:560px){.wxc-card.wxc-full{grid-template-columns:minmax(min-content,200px) minmax(0,1fr);gap:20px}}
+@container(min-width:560px){.wxc-card.wxc-full{grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:20px}}
 </style>`;
 
   const high = [[L.high, hi], [L.low, lo]].filter(([, v]) => !warm || v === null).map(([k, v]) => `${esc(k)} ${deg(v)}`).join(' · ');

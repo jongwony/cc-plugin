@@ -166,6 +166,11 @@
       "name": "tailnet-inbound",
       "source": "./tailnet-inbound",
       "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate"
+    },
+    {
+      "name": "iphone-unlock",
+      "source": "./iphone-unlock",
+      "description": "Unlock a test iPhone attached by USB without touching it: types the passcode kept in the macOS Keychain, started only by the user's own `!` line or a button on a push to their phone"
     }
   ]
 }

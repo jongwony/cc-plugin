@@ -25,10 +25,10 @@ const BAND = {
 } as const
 
 // A transcript row as the engine draws it; drawing it is how the band learns of a prompt.
-const draw = async ($: T$, requestId: string, text: string, kind = 'composer') => {
+const draw = async ($: T$, requestId: string, text: string, kind = 'composer', surface = 'terminal') => {
   const ui = await $.ui.mount({
     plugin: 'core',
-    surface: 'terminal',
+    surface,
     component: 'UserMessage',
     requestId,
     props: { text, origin: { kind }, isExpanded: false },
@@ -189,12 +189,12 @@ test('band: draws nothing of its own in an agent’s view, and an agent’s rows
   engineDraws(on)
   await draw($, 'u-1', 'one')
   await $.session.append({
-    message: { type: 'user', role: 'user', content: 'to the agent' },
+    message: { type: 'user', role: 'user', content: [{ type: 'text', text: 'to the agent' }] },
     door: 'prompt',
-    origin: { kind: 'person' },
+    origin: { kind: 'composer' },
     uuid: 'a-1',
     agentId: 'agent-1',
-  } as never)
+  })
   await draw($, 'a-1', 'to the agent')
 
   const agent = await $.ui.mount({ ...BAND, props: { ...BAND.props, view: { agentId: 'agent-1' } } })
@@ -211,5 +211,37 @@ test('band: outside the fullscreen layout it draws nothing', async ($, on) => {
   await draw($, 'u-1', 'one')
   const ui = await $.ui.mount({ ...BAND, viewport: { columns: 80, rows: 24, isFullscreen: false } })
   expect(await head(ui)).toBeUndefined()
+  await ui.unmount()
+})
+
+test('band: a reload at the foot reads live, whatever cursor the atom kept', async ($, on) => {
+  engineDraws(on)
+  cursorHeld(on, 0)
+  await draw($, 'u-1', 'one')
+  await draw($, 'u-2', 'two')
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, view: { isScrolledBack: false } } })
+  expect(await head(ui)).toContain('2/2')
+  expect((await ui.find({ type: 'Text', text: /⇡/ }))?.props.dimColor).toBe(true)
+  await ui.unmount()
+})
+
+test('band: rows another surface draws are not counted', async ($, on) => {
+  engineDraws(on)
+  await draw($, 'u-1', 'one')
+  await draw($, 'u-0', 'older, drawn on a phone', 'bridge', 'mobile')
+  const ui = await $.ui.mount(BAND)
+  expect(await head(ui)).toContain('1/1')
+  await ui.unmount()
+})
+
+test('band: a refused submission keeps the cursor', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', () => ({ drop: 'refused' }) as never)
+  const held = cursorHeld(on, 0)
+  await draw($, 'u-1', 'one')
+  await draw($, 'u-2', 'two')
+  const ui = await $.ui.mount(BAND)
+  await $.prompt.submit({ text: 'three', origin: { kind: 'composer' } } as never).catch(() => undefined)
+  expect(held.value).toBe(0)
   await ui.unmount()
 })

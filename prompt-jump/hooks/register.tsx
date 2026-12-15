@@ -68,7 +68,8 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+  // The terminal's own rows only: a remote surface draws the same rows in its own order.
+  on('ui.render', { component: 'UserMessage', surface: 'terminal' }, async ($, e, next) => {
     if (keeps(e.requestId, e.props.origin.kind) && !band.isAgentView && !band.agentRows.has(e.requestId)) {
       record($, band, e.requestId, firstLine(e.props.text))
     }
@@ -81,13 +82,16 @@ export const register: Register = on => {
     return r
   }).catch(($, e, next) => next(e))
 
+  // Live again once the person's own prompt has entered; a refused one leaves the cursor.
   on('prompt.submit', async ($, e, next) => {
-    if (isPerson(e.origin?.kind)) await setCursor($, band, null).catch(() => undefined)
-    return next(e)
+    const r = await next(e)
+    if (isPerson(e.origin?.kind) && r.drop === undefined) await setCursor($, band, null).catch(() => undefined)
+    return r
   })
 
   for (const key of ['[', ']', '{', '}']) {
-    on('ui.key', { component: 'Prompt', key }, async ($, e, next) => {
+    // Only a key held with Meta raises the hook, so a bracket typed alone waits on nothing.
+    on('ui.key', { component: 'Prompt', key, meta: true }, async ($, e, next) => {
       const s = jumpFor(e, band.isFullscreen, band.mirror, band.prompts.length)
       if (!s || s.kind === 'none') return next(e)
       if (s.kind === 'bottom') {
@@ -104,9 +108,10 @@ export const register: Register = on => {
     // Read before any early return, so the band is drawn again when the cursor moves.
     const stored = await read($, cursor)
     const isOpen = await read($, expanded)
-    if (band.mirror === undefined) band.mirror = stored
-
     const view = e.props.view
+    // A view at its foot is live, whatever the atom kept from before a reload.
+    if (band.mirror === undefined) band.mirror = e.surface === 'terminal' && view.isScrolledBack === false ? null : stored
+
     if (e.surface === 'terminal') {
       band.isFullscreen = e.viewport?.isFullscreen === true
       band.isAgentView = view.agentId !== undefined

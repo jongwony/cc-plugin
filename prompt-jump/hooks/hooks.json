@@ -1,0 +1,6 @@
+{
+  "description": "prompt-jump hooks module. Builds without function hooks ignore the modules key.",
+  "modules": [
+    "./register.tsx"
+  ]
+}

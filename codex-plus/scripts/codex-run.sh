@@ -200,11 +200,15 @@ if [[ -n "$DAEMON" ]]; then
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
   CHILD=""
+  stop_turn() {
+    [[ -n "${THREAD:-}" ]] && python3 "$HELPER" --codex "$CODEX_BIN" --interrupt "$THREAD"
+  }
   interrupt() {
     if [[ -n "$CHILD" ]]; then
       kill -INT "$CHILD" 2>/dev/null
       wait "$CHILD"
     fi
+    stop_turn
     exit "$1"
   }
   trap 'interrupt 143' TERM
@@ -214,7 +218,10 @@ if [[ -n "$DAEMON" ]]; then
   "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
   CHILD=$!
   wait "$CHILD"
-  exit $?
+  STATUS=$?
+  CHILD=""
+  [[ $STATUS -ne 0 ]] && stop_turn
+  exit $STATUS
 fi
 
 # Build codex argv. Resume iff a session id was given.

@@ -12,11 +12,14 @@
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
   terminal leaves the run going.
 - **SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the run**; SIGKILL does not.
-- **A session first opened after its run has ended takes the codex config's sandbox**, so
-  what the user types there is not held to the run's `-s`.
+- **The session keeps the settings the wrapper gave it as soon as it is set up**, even when
+  no turn runs. After a read-only run, once the daemon unloads the session (about a minute
+  after its last run), a bare `codex resume <SESSION_ID>` fails with
+  `Could not load saved permission profile codex_plus_read_only`; `codex-run.sh -S`, with or
+  without `--daemon`, still resumes it.
 - **A resume exits 1 when the session has a turn running**, or when the daemon reports
-  that the session kept its own sandbox, approval or model, as a session another client
-  such as a terminal has open does.
+  that the session kept its own sandbox, approval, model, directory or effort, as a session
+  another client such as a terminal has open does.
 
 ### Where `--daemon` options differ from a run without it
 
@@ -39,7 +42,7 @@
 
 `codex exec` cannot show this request. Open the same session in codex's interactive TUI
 for that one step; every other step stays in `codex exec`. This section is for a session
-that never ran with `--daemon`: computer-use work runs without `--daemon`.
+that never ran with `--daemon`.
 
 - **Signal**: a computer-use call such as `cua.getApp("<App>")` returns
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
@@ -58,8 +61,8 @@ that never ran with `--daemon`: computer-use work runs without `--daemon`.
 - **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
-  after the TUI quits, and the next resume fails with
-  `thread <SESSION_ID> already has an active writer`.
+  after the TUI quits, until it unloads the idle session about a minute later; a resume in
+  that time fails with `thread <SESSION_ID> already has an active writer`.
 - **Once the gated call has succeeded in the TUI turn, continue headless with the work
   after it**: resume the session with
   `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using

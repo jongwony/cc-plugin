@@ -5,6 +5,7 @@ codex-run.sh --daemon runs this with its resolved options, then hands the turn t
 `codex exec --remote`. This sets the session's model, effort, sandbox, directory,
 tier and sub-agent setting, names it, and prints the daemon's socket path and the
 session id on stdout. The banner and diagnostics go to stderr; exit 1 on a failure.
+With --interrupt, it interrupts the session's running turn, if any, and exits 0.
 """
 
 import argparse
@@ -91,6 +92,7 @@ class AppServer:
         self.send("initialized", want_reply=False)
 
     def close(self):
+        self.stream.close()
         self.sock.close()
 
     def _frame(self, opcode, payload):
@@ -176,6 +178,10 @@ def check(args, thread, applied):
         kept.append(f"approval {applied.get('approvalPolicy')}")
     if applied.get("model") != args.model:
         kept.append(f"model {applied.get('model')}")
+    if applied.get("cwd") != args.cwd:
+        kept.append(f"directory {applied.get('cwd')}")
+    if applied.get("reasoningEffort") != args.effort:
+        kept.append(f"reasoning effort {applied.get('reasoningEffort')}")
     if kept:
         raise Failure(
             f"session {thread} kept its own settings ({', '.join(kept)}): another client, "
@@ -208,12 +214,12 @@ def prepare(args, path):
         thread = started["thread"]["id"]
         server.call("thread/name/set", {"threadId": thread, "name": f"codex-plus {os.path.basename(args.cwd)}"})
         server.close()
-    log(f"session id: {thread}")
 
     server = AppServer(path)
     applied = server.call("thread/resume", {**settings(args), "threadId": thread})
     server.close()
     check(args, thread, applied)
+    log(f"session id: {thread}")
     sandbox = applied["sandbox"]
     network = " (network access enabled)" if sandbox.get("networkAccess") else ""
     log(f"model: {applied.get('model')}")
@@ -222,17 +228,42 @@ def prepare(args, path):
     return thread
 
 
+def interrupt(path, thread):
+    server = AppServer(path)
+    try:
+        status = (server.call("thread/read", {"threadId": thread}).get("thread") or {}).get("status")
+        if (status or {}).get("type") != "active":
+            return
+        turns = server.call("thread/turns/list", {"threadId": thread, "limit": 5}).get("data") or []
+        for turn in turns:
+            if turn.get("status") == "inProgress":
+                server.call("turn/interrupt", {"threadId": thread, "turnId": turn["id"]})
+                log(f"interrupted the turn left running in session {thread}")
+                return
+    finally:
+        server.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--codex", required=True)
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--effort", required=True)
-    parser.add_argument("--sandbox", required=True, choices=sorted(POLICY_TYPES))
-    parser.add_argument("--cwd", required=True)
+    parser.add_argument("--interrupt", metavar="SESSION")
+    parser.add_argument("--model")
+    parser.add_argument("--effort")
+    parser.add_argument("--sandbox", choices=sorted(POLICY_TYPES))
+    parser.add_argument("--cwd")
     parser.add_argument("--tier")
     parser.add_argument("--session")
     parser.add_argument("--no-subagents", action="store_true")
     args = parser.parse_args()
+    if args.interrupt:
+        try:
+            interrupt(daemon_socket(args.codex), args.interrupt)
+        except (Failure, OSError, ValueError, KeyError, TypeError) as error:
+            log(f"warning: could not check session {args.interrupt} for a running turn: {error}")
+        return 0
+    if not (args.model and args.effort and args.sandbox and args.cwd):
+        parser.error("--model, --effort, --sandbox and --cwd are required")
     try:
         path = daemon_socket(args.codex)
         thread = prepare(args, path)

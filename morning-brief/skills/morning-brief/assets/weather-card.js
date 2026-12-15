@@ -15,7 +15,7 @@ function weatherCard(reading, labels) {
   const two = h => String(h).padStart(2, '0');
   const span = h => `${two(h)}–${two(h + 1)}`;
   const at = t => (t / 24 * 100).toFixed(3);
-  const wide = s => Array.from(String(s)).reduce((w, c) => w + (c.codePointAt(0) >= 0x1100 ? 12 : c === ' ' ? 3.5 : /[A-Z0-9%°]/.test(c) ? 7.5 : 6.8), 0);
+  const wide = s => Array.from(String(s)).reduce((w, c) => w + (c.codePointAt(0) >= 0x1100 ? 12 : c === ' ' ? 3.5 : /[A-Z0-9%°]/.test(c) ? 7.5 : c.codePointAt(0) < 0x80 ? 6.8 : 9), 0);
 
   /* The axis runs from 00:00 to 24:00. temps[h] is the temperature at h:00; precip[h] is the probability
      for the hour from h:00 to h+1:00 (gathering.md §Weather), drawn across that hour. */

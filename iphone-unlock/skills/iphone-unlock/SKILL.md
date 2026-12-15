@@ -1,0 +1,47 @@
+---
+name: iphone-unlock
+description: >
+  Get the locked USB-attached test iPhone unlocked without anyone touching it: the
+  user starts the entry with one `!` line, or with a button on a push to their phone.
+  Use when work on the test iPhone is stopped by its lock screen, or the user asks to
+  unlock it or to be sent the unlock button ("시험 iPhone 잠금 풀어", "잠금 풀기 버튼 보내줘").
+---
+
+# iphone-unlock
+
+## Who runs what
+
+- The user starts every passcode entry. Claude, a subagent included, never runs `unlock` or `store` and never sends the request the button sends, also when asked to; it hands over the line or the button below.
+- Claude runs `check` and starts `button`. The entry that follows a press is the user's act.
+
+## Prerequisites
+
+- macOS with Xcode, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
+- The iPhone paired, on USB, Developer Mode on, StandBy off (Settings → StandBy), a passcode of 4 or 6 digits, its language Korean or English.
+- The tool: `"${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"` builds it into `~/.local/bin`. Run it again after a plugin update that changed `scripts/`.
+- The passcode, stored once by the user in a terminal window of their own (a `!` line has no terminal to type into): `iphone-unlock store ${user_config.device_udid}`.
+- For the button only: the tailnet-inbound plugin on, the `tailscale` CLI, and the user's phone on that tailnet with the ntfy app.
+  - `button_device` is that phone's `ID` in `tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`.
+
+## When the test iPhone is locked
+
+- Read it first: `xcrun devicectl device info lockState --device ${user_config.device_udid}` → `passcodeRequired`.
+- **The user is at the session** → give them this line to run:
+
+  `! iphone-unlock unlock`
+
+- **The user is away** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:
+
+  `${user_config.topic_command} | caffeinate -i iphone-unlock button --device '${user_config.button_device}'`
+
+  - `--minutes <1-720>` sets how long the button lives (30 by default).
+  - It prints nothing secret. Run it as written: the topic goes through the pipe, not into the transcript.
+  - Ending the background Bash closes the button; the push stays on the phone and does nothing.
+- **To see whether an unlock would get as far as the passcode screen** → `iphone-unlock check ${user_config.device_udid}`. It presses Home and types nothing. With Face ID still available, repeated runs use up its tries, and the iPhone then asks for the passcode.
+
+## Outcomes
+
+- Exit 0: the iPhone is unlocked (`check`: an empty passcode screen is up, or the iPhone was unlocked already). The last line says which.
+- Exit 1: stopped; the line printed says why and whether digits were typed. Relay it. After "아직 잠겨 있습니다", the stored passcode may be wrong: ask the user before offering another entry.
+- Exit 2: wrong arguments. Exit 3: the button expired unpressed.
+- After 3 failed entries in a row the tool refuses until it sees the iPhone unlocked (`check` after the user unlocks it by hand) or the user runs `store` again. Leave the count file as it is.

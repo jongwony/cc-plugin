@@ -1,0 +1,65 @@
+// swift-interface-format-version: 1.0
+// swift-module-flags: -target arm64-apple-macos14.0 -enable-library-evolution -swift-version 5 -module-name CoreDevice
+// The part of Apple's private CoreDevice framework (installed with Xcode) this tool calls. See NOTICE.
+import Foundation
+import Swift
+
+open class DeviceManager {
+  public static var shared: CoreDevice.DeviceManager { get }
+  open var devices: [Foundation.UUID : CoreDevice.RemoteDevice] { get }
+  open func awaitFullInitialization() async
+}
+
+open class RemoteDevice {
+  final public func acquireDeviceUsageAssertion(withReason: Swift.String, options: CoreDevice.UsageAssertionOptions) async throws -> CoreDevice.DeviceUsageAssertion
+  open func getImplementation<A>(for: CoreDevice.CapabilityStaticMember<A>) async throws -> A.ProtocolType where A : CoreDevice.DeviceCapability
+}
+
+open class DeviceUsageAssertion {}
+public struct UsageAssertionOptions {
+  public init(requiredPreparedness: CoreDevice.DevicePreparedness)
+}
+public struct DevicePreparedness {
+  public static var developerDiskImageServicesEnabled: CoreDevice.DevicePreparedness { get }
+}
+
+public protocol DeviceCapabilityProtocol {}
+public protocol DeviceCapability {
+  associatedtype ProtocolType
+  associatedtype ImplType
+}
+public struct CapabilityStaticMember<A> {}
+public struct HIDDeviceCapability {}
+extension CoreDevice.CapabilityStaticMember where A : CoreDevice.DeviceCapability {
+  public static var hid: CoreDevice.CapabilityStaticMember<CoreDevice.HIDDeviceCapability>.Type { get }
+}
+extension CoreDevice.CapabilityStaticMember where A == CoreDevice.HIDDeviceCapability {
+  public static var button: CoreDevice.CapabilityStaticMember<CoreDevice.ButtonHIDCapability> { get }
+  public static var keyboard: CoreDevice.CapabilityStaticMember<CoreDevice.KeyboardHIDCapability> { get }
+}
+
+public enum HIDButtonState {
+  case down
+  case up
+}
+
+public struct ButtonHIDCapability : CoreDevice.DeviceCapability {
+  public typealias ProtocolType = any CoreDevice.HIDButton
+  public typealias ImplType = Any
+}
+public protocol HIDButton : CoreDevice.DeviceCapabilityProtocol {
+  func sendCustomButton(usagePage: Swift.Int, usageCode: Swift.Int, state: CoreDevice.HIDButtonState) throws
+  func sendBarrier()
+}
+
+public struct KeyboardHIDCapability : CoreDevice.DeviceCapability {
+  public typealias ProtocolType = any CoreDevice.HIDKeyboard
+  public typealias ImplType = Any
+}
+public struct HIDKeyboardUsageCode {
+  public init(rawValue: Swift.UInt16)
+}
+public protocol HIDKeyboard : CoreDevice.DeviceCapabilityProtocol {
+  func send(key: CoreDevice.HIDKeyboardUsageCode, state: CoreDevice.HIDButtonState) throws
+  func sendBarrier()
+}

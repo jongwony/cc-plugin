@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Prepare a codex session on codex's shared app-server daemon for one run.
+"""Prepare a new codex session on codex's shared app-server daemon for one run.
 
 codex-run.sh --daemon runs this with its resolved options, then hands the turn to
-`codex exec --remote`. This sets the session's model, effort, sandbox, directory,
-tier and sub-agent setting, names it, and prints the daemon's socket path and the
-session id on stdout. The banner and diagnostics go to stderr; exit 1 on a failure.
-With --interrupt, it interrupts the session's running turn, if any, and exits 0.
+`codex exec --remote`. This starts the session, sets its model, effort, sandbox,
+directory, tier and sub-agent setting, names it, and prints the daemon's socket
+path and the session id on stdout. The banner and diagnostics go to stderr; exit 1
+on a failure. With --interrupt, it interrupts the session's running turn, if any,
+and exits 0.
 """
 
 import argparse
@@ -184,36 +185,24 @@ def check(args, thread, applied):
         kept.append(f"reasoning effort {applied.get('reasoningEffort')}")
     if kept:
         raise Failure(
-            f"session {thread} kept its own settings ({', '.join(kept)}): another client, "
-            "such as a terminal, may have it open"
+            f"session {thread} did not take the settings asked for ({', '.join(kept)})"
         )
 
 
 def prepare(args, path):
-    if args.session:
-        thread = args.session
-        server = AppServer(path)
-        status = (server.call("thread/read", {"threadId": thread}).get("thread") or {}).get("status")
-        server.close()
-        if (status or {}).get("type") == "active":
-            raise Failure(
-                f"session {thread} has a turn running: wait for it to end or interrupt it, "
-                "then resume"
-            )
-    else:
-        server = AppServer(path)
-        started = server.call(
-            "thread/start",
-            {
-                "cwd": args.cwd,
-                "model": args.model,
-                "sandbox": "read-only",
-                "config": {"model_reasoning_effort": args.effort},
-            },
-        )
-        thread = started["thread"]["id"]
-        server.call("thread/name/set", {"threadId": thread, "name": f"codex-plus {os.path.basename(args.cwd)}"})
-        server.close()
+    server = AppServer(path)
+    started = server.call(
+        "thread/start",
+        {
+            "cwd": args.cwd,
+            "model": args.model,
+            "sandbox": "read-only",
+            "config": {"model_reasoning_effort": args.effort},
+        },
+    )
+    thread = started["thread"]["id"]
+    server.call("thread/name/set", {"threadId": thread, "name": f"codex-plus {os.path.basename(args.cwd)}"})
+    server.close()
 
     server = AppServer(path)
     applied = server.call("thread/resume", {**settings(args), "threadId": thread})
@@ -253,7 +242,6 @@ def main():
     parser.add_argument("--sandbox", choices=sorted(POLICY_TYPES))
     parser.add_argument("--cwd")
     parser.add_argument("--tier")
-    parser.add_argument("--session")
     parser.add_argument("--no-subagents", action="store_true")
     args = parser.parse_args()
     if args.interrupt:

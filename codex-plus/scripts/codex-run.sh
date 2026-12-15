@@ -92,12 +92,12 @@ Options:
                          on resume where the session started with it. The
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
-      --daemon           Set the session up on codex's shared app-server daemon
-                         and run it there through `codex exec --remote`, so it
-                         can be opened in a terminal while it runs. Where it
-                         differs from a run without it: the codex skill's
-                         references/tui-handoff.md. Needs python3 and a running
-                         codex daemon
+      --daemon           Set a new session up on codex's shared app-server
+                         daemon and run it there through `codex exec --remote`,
+                         so it can be opened in a terminal while it runs. Not
+                         with -S. Where it differs from a run without it: the
+                         codex skill's references/tui-handoff.md. Needs python3
+                         and a running codex daemon
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -143,6 +143,11 @@ while [[ $# -gt 0 ]]; do
     *) [[ -z "${PROMPT_FILE:-}" ]] || { echo "Error: only one prompt file is accepted, got \"$PROMPT_FILE\" and \"$1\"" >&2; usage 1; }; PROMPT_FILE="$1"; shift ;;
   esac
 done
+
+if [[ -n "$DAEMON" && -n "$SESSION_ID" ]]; then
+  echo "Error: --daemon starts a new session and does not take -S: start a new --daemon run, or resume the session without --daemon once the daemon has let it go (about a minute after its last run)" >&2
+  exit 1
+fi
 
 # Validate prompt file
 if [[ -z "${PROMPT_FILE:-}" ]]; then
@@ -191,7 +196,6 @@ if [[ -n "$DAEMON" ]]; then
   RUN_DIR="${RUN_DIR%$'\n'x}"
   DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
   [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
-  [[ -n "$SESSION_ID" ]] && DAEMON_ARGS+=(--session="$SESSION_ID")
   [[ -n "$NO_SUBAGENTS" ]] && DAEMON_ARGS+=(--no-subagents)
   # The helper prints the daemon's socket path, then the session id.
   SETUP="$(python3 "$HELPER" "${DAEMON_ARGS[@]}")" || exit 1

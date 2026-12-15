@@ -2,10 +2,13 @@
 
 ## A run the user asks to see or join
 
-- **Start or resume it as SKILL.md says, with `--daemon`.** The wrapper sets the session
-  up on codex's shared daemon and hands the turn to `codex exec --remote`, which waits for
-  it as for any other run. A run started without `--daemon` cannot be opened until it
-  ends. Computer-use work runs without `--daemon` (the next section).
+- **Start it as SKILL.md says, with `--daemon`.** The wrapper sets a new session up on
+  codex's shared daemon and hands the turn to `codex exec --remote`, which waits for it as
+  for any other run. A run started without `--daemon` cannot be opened until it ends.
+  Computer-use work runs without `--daemon` (the next section).
+- **`--daemon` with `-S` exits 1.** To continue a `--daemon` session's work, start a new
+  `--daemon` run, or resume the session without `--daemon` once the daemon has let it go,
+  about a minute after its last run.
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
@@ -15,23 +18,16 @@
 - **The session keeps the settings the wrapper gave it as soon as it is set up**, even when
   no turn runs. After a read-only run, once the daemon unloads the session (about a minute
   after its last run), a bare `codex resume <SESSION_ID>` fails with
-  `Could not load saved permission profile codex_plus_read_only`; `codex-run.sh -S`, with or
-  without `--daemon`, still resumes it.
-- **A resume exits 1 when the session has a turn running**, or when the daemon reports
-  that the session kept its own sandbox, approval, model, directory or effort, as a session
-  another client such as a terminal has open does.
+  `Could not load saved permission profile codex_plus_read_only`; `codex-run.sh -S` without
+  `--daemon` still resumes it.
+- **The wrapper exits 1 when the daemon reports a sandbox, approval, model, directory or
+  effort other than the ones it asked for.**
 
 ### Where `--daemon` options differ from a run without it
 
-- **A resume keeps the session's approval policy, sub-agent setting and service tier
-  where its flag is left off**: after a `-s read-only --no-subagents` run, a
-  `-s workspace-write` resume ran with approval `never` and without sub-agents, and a
-  `-t fast` carried to a resume without `-t`. Model, effort, sandbox and directory
-  follow SKILL.md step 6.
-- **`--no-subagents` is not applied on a session another client, such as a terminal,
-  has open.**
-- **A request that needs a person's approval is refused**: `codex exec` does not wait for
-  an answer, so a session whose approvals go to the user rejects the escalation.
+- **With no terminal attached, a request that needs a person's approval is refused**:
+  `codex exec --remote` does not wait for an answer.
+- **The session runs codex's multi-agent v1**, where a run without `--daemon` gets v2.
 - **The run's commands get the daemon's environment**, not what is exported to the
   wrapper.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon

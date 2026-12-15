@@ -1,19 +1,23 @@
 # Interactive TUI — a codex run in a terminal the user can see
 
 Two situations open codex's interactive TUI in a terminal the user can see: the user asks
-to see or join a run, and a `codex exec` run stops on a request that waits on an answer,
+for a new run there, and a `codex exec` run stops on a request that waits on an answer,
 which `codex exec` cannot show. Every other step stays in `codex exec`.
 
 ## A new run the user asks to see
 
 - **Launch from the work directory, with the prompt as the first turn**:
-  `codex --no-daemon -C <DIR> -m <MODEL> -s <SANDBOX> -a <APPROVAL> -c model_reasoning_effort=<EFFORT> '<prompt>'`.
-  Model, effort and sandbox are chosen as SKILL.md, Running a Task, steps 1–2 say. The TUI
-  takes the effort only through `-c model_reasoning_effort`, and `-a` takes only
+  `codex --no-daemon -C <DIR> -m <MODEL> -s <SANDBOX> -a <APPROVAL> -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> "$(cat <prompt file>)"`.
+  Model, effort, tier, sandbox and the prompt file come from SKILL.md, Running a Task,
+  steps 1–3; leave `-c service_tier` out where step 1 gives no tier. `-a` takes only
   `on-request` or `never`.
+- **The network access step 2 describes is the wrapper's.** Here `-s workspace-write` has
+  it only with `-c sandbox_workspace_write.network_access=true` added, and `-s read-only`
+  has none.
 - **Keep the terminal open after codex exits.** codex ends at startup on a flag it
   rejects, and a terminal that closes with it takes the error along.
-- **The TUI's status line shows the session id**; record it as SKILL.md step 5 says.
+- **When the TUI quits, codex prints `codex resume <SESSION_ID>`**; record the id as
+  SKILL.md step 5 says.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 
@@ -27,8 +31,8 @@ which `codex exec` cannot show. Every other step stays in `codex exec`.
   there and in a new `codex exec` session.
 - **The user approves the request in that terminal**, and the gated call runs in the
   TUI turn.
-- **Once the gated call has succeeded in the TUI turn, continue headless with the work
-  after it**: resume the session with
+- **Once the gated call has succeeded in the TUI turn and the TUI has been quit (Either
+  way, below), continue headless with the work after it**: resume the session with
   `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
   `auto_review` keeps it through this hand-off, so the resumed run's escalation
   requests still go to it.

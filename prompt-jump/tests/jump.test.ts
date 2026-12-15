@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { direction, firstLine, isPerson, jumpFor, keeps, span, step, within } from '../hooks/jump.ts'
+import { direction, firstLine, isPerson, jumpFor, KEYS, keeps, span, step, within } from '../hooks/jump.ts'
 
 test('direction: opt+{ and opt+} as Rex sends them, and as meta+{ / }', () => {
   expect(direction({ key: '[', meta: true, shift: true })).toBe('up')
@@ -70,7 +70,21 @@ test('jumpFor: in fullscreen it steps from the cursor; a stale cursor reads as l
   const down = { key: ']', meta: true, shift: true } as const
   expect(jumpFor(up, true, undefined, 3)).toEqual({ kind: 'row', cursor: 2 })
   expect(jumpFor(up, true, 7, 3)).toEqual({ kind: 'row', cursor: 2 })
-  expect(jumpFor(down, true, 2, 3)).toEqual({ kind: 'bottom' })
+  expect(jumpFor({ ...down, component: 'Prompt' }, true, 2, 3)).toEqual({ kind: 'bottom' })
+})
+
+test('jumpFor: from the focused band, opt+} stops at the newest prompt and the key goes on', () => {
+  const down = { key: ']', meta: true, shift: true } as const
+  // `scroll:bottom` is an action `ui.key` takes at the prompt alone.
+  expect(jumpFor({ ...down, component: 'AbovePrompt' }, true, 2, 3)).toBe(null)
+  expect(jumpFor({ ...down, component: 'AbovePrompt' }, true, 0, 3)).toEqual({ kind: 'row', cursor: 1 })
+  expect(jumpFor({ key: '[', meta: true, shift: true, component: 'AbovePrompt' }, true, 2, 3)).toEqual({ kind: 'row', cursor: 1 })
+})
+
+test('KEYS: every spelling direction() reads is registered', () => {
+  for (const key of ['[', ']']) expect(KEYS).toContain(key)
+  for (const key of ['{', '}']) expect(KEYS).toContain(key)
+  expect(KEYS.every(key => direction({ key, meta: true, shift: true }) !== null)).toBe(true)
 })
 
 test('isPerson and within', () => {

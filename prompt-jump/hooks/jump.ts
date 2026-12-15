@@ -2,9 +2,12 @@
 
 export type Direction = 'up' | 'down'
 
-export type KeyLike = { key: string; meta?: true; shift?: true; ctrl?: true }
+export type KeyLike = { key: string; meta?: true; shift?: true; ctrl?: true; component?: string }
 
 // opt+{ and opt+}: Rex sends them as meta+shift+[ / ]; other terminals as meta+{ / }.
+// The hooks register on these keys alone, so `direction` and the registration read one list.
+export const KEYS = ['[', ']', '{', '}'] as const
+
 export const direction = (e: KeyLike): Direction | null => {
   if (!e.meta || e.ctrl) return null
   if ((e.key === '[' && e.shift) || e.key === '{') return 'up'
@@ -32,15 +35,19 @@ export const step = (cursor: number | null, count: number, dir: Direction): Step
 export const within = (at: number | null | undefined, count: number): number | null =>
   at !== null && at !== undefined && at >= 0 && at < count ? at : null
 
-// What a key at the prompt does: null lets it go on (not a jump key, or the band is off
-// the fullscreen layout, where Claude Code does not scroll the transcript).
+// What a key does: null lets it go on (not a jump key, or the band is off the fullscreen
+// layout, where Claude Code does not scroll the transcript). The bottom step rewrites the
+// key's action to `scroll:bottom`, which `ui.key` allows at the prompt alone: from the
+// focused band, opt+} stops at the newest prompt and the key goes on.
 export type Jump = Exclude<Step, { kind: 'none' }>
 
 export const jumpFor = (e: KeyLike, isFullscreen: boolean, cursor: number | null | undefined, count: number): Jump | null => {
   const dir = direction(e)
   if (!dir || !isFullscreen) return null
   const s = step(within(cursor, count), count, dir)
-  return s.kind === 'none' ? null : s
+  if (s.kind === 'none') return null
+  if (s.kind === 'bottom' && e.component !== 'Prompt') return null
+  return s
 }
 
 const PERSON = new Set(['composer', 'bridge', 'sdk'])

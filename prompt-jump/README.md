@@ -13,7 +13,8 @@ opening the ctrl+o transcript view.
 - **▾** expands the band into a list of your recent prompts (up to eight; the
   cursor row highlighted). Click a row to jump to it; **▴** collapses it.
 - **opt+{** jumps to the previous prompt; **opt+}** to the next one. Past the
-  newest prompt, opt+} returns the transcript to the bottom.
+  newest prompt, opt+} returns the transcript to the bottom; from the focused
+  band (after a click on ▾ or a row) it stops at the newest prompt.
 - Submitting a new prompt returns the band to live. So does a new
   conversation (`/clear`, `/resume`, `/branch`, `/rewind`), which also starts
   the list again.

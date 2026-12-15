@@ -36,6 +36,16 @@ const draw = async ($: T$, requestId: string, text: string, kind = 'composer', s
   await ui.unmount()
 }
 
+// A transcript row that stays drawn, so a redraw the band asks for reaches it again.
+const keep = ($: T$, requestId: string, text: string, kind = 'composer') =>
+  $.ui.mount({
+    plugin: 'core',
+    surface: 'terminal',
+    component: 'UserMessage',
+    requestId,
+    props: { text, origin: { kind }, isExpanded: false },
+  } as never)
+
 const engineDraws = (on: TOn) =>
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -257,14 +267,26 @@ test('band: expanded in a short band, the list fits under its header', async ($,
   await ui.unmount()
 })
 
-test('band: a swap that fails before it stood leaves the list as it was', async ($, on) => {
+test('band: a swap that fails empties the list, and the rows still drawn fill it again', async ($, on) => {
   engineDraws(on)
   on('session.load', () => {
     throw new Error('refused beneath')
   })
-  await draw($, 'u-1', 'one')
+  const row = await keep($, 'u-1', 'one')
   const ui = await $.ui.mount(BAND)
   await $.session.load({} as never).catch(() => undefined)
+  expect(await head(ui)).toContain('1/1')
+  await ui.unmount()
+  await row.unmount()
+})
+
+test('band: a row drawn again with other text shows the new text', async ($, on) => {
+  engineDraws(on)
+  await draw($, 'u-1', 'first wording')
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /first wording/ })).toBeDefined()
+  await draw($, 'u-1', 'rewritten')
+  expect(await ui.find({ type: 'Text', text: /rewritten/ })).toBeDefined()
   expect(await head(ui)).toContain('1/1')
   await ui.unmount()
 })

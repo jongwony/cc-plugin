@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Prompt } from '../types'
-import { firstLine, isPerson, jumpFor, keeps, LIST_CAP, span, within } from './jump.ts'
+import { firstLine, isPerson, jumpFor, keeps, KEYS, LIST_CAP, span, within } from './jump.ts'
 
 const cursor = atom({ plugin: 'prompt-jump', key: 'cursor' } as const, null as number | null)
 const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
@@ -21,8 +21,6 @@ type Band = {
   isFullscreen: boolean
   isAgentView: boolean
   wasScrolledBack: boolean | undefined
-  // The session bound when a swap began, for a swap whose `next` rejected after it stood.
-  loadFrom: string | undefined
 }
 
 async function setCursor($: EngineInterface, band: Band, at: number | null): Promise<void> {
@@ -30,11 +28,17 @@ async function setCursor($: EngineInterface, band: Band, at: number | null): Pro
   await update($, cursor, () => at)
 }
 
-// Drawing is pure (the host refuses a state write from a render hook), so a new row asks
-// for the band to be drawn again instead.
+// Drawing is pure (the host refuses a state write from a render hook), so a new row, or a
+// row drawn again with other text (a rewrite after its first drawing), asks for the band
+// to be drawn again instead.
 function record($: EngineInterface, band: Band, id: string, text: string): void {
-  if (band.prompts.some(p => p.id === id)) return
-  band.prompts.push({ id, text })
+  const known = band.prompts.find(p => p.id === id)
+  if (known) {
+    if (known.text === text) return
+    known.text = text
+  } else {
+    band.prompts.push({ id, text })
+  }
   $.ui.invalidate('ui.render')
 }
 
@@ -63,7 +67,6 @@ export const register: Register = on => {
     isFullscreen: false,
     isAgentView: false,
     wasScrolledBack: undefined,
-    loadFrom: undefined,
   }
 
   on('session.append', { door: ['prompt', 'queue', 'delivery'] }, ($, e, next) => {
@@ -80,17 +83,19 @@ export const register: Register = on => {
   })
 
   // A swap empties the list. `next` can reject after the swap stood (a note a hook beneath
-  // denies), so the catch path asks the session which conversation is bound now.
+  // denies), and a rewind keeps the session's id, so the catch path cannot tell a swap that
+  // stood from one that did not: it empties the list either way, and the rows still drawn
+  // fill it again on the redraw the reset asks for.
   on('session.load', async ($, e, next) => {
-    band.loadFrom = await $.session.id()
     const r = await next(e)
     if (r.id !== undefined) await reset($, band)
     return r
   }).catch(async ($, e, next) => {
-    if (next.called && band.loadFrom !== undefined && (await $.session.id()) !== band.loadFrom) {
+    try {
+      return await next(e)
+    } finally {
       await reset($, band).catch(() => undefined)
     }
-    return next(e)
   })
 
   // Live again once the person's own prompt has entered; a refused one leaves the cursor.
@@ -100,7 +105,7 @@ export const register: Register = on => {
     return r
   })
 
-  for (const key of ['[', ']', '{', '}']) {
+  for (const key of KEYS) {
     // Only a key held with Meta raises the hook, so a bracket typed alone waits on nothing.
     // The band holds the keys once the person clicks ▾ or a row: hear them there too.
     on('ui.key', { component: ['Prompt', 'AbovePrompt'], key, meta: true }, async ($, e, next) => {

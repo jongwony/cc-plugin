@@ -111,7 +111,7 @@ function weatherCard(reading, labels) {
 .wxc-icon .wxc-warm{fill:var(--wxc-warm)}.wxc-icon .wxc-warmline{stroke:var(--wxc-warm);stroke-width:2;stroke-linecap:round;fill:none}
 .wxc-icon .wxc-cloud{fill:color-mix(in srgb,currentColor 48%,Canvas)}.wxc-icon .wxc-dot{fill:currentColor}
 .wxc-icon .wxc-stroke{stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
-.wxc-big{font-size:17px;font-weight:500;line-height:1.15;overflow-wrap:break-word}.wxc-big strong{font-size:30px;font-weight:600;margin-right:4px;white-space:nowrap}
+.wxc-big{font-size:17px;font-weight:500;line-height:1.15}.wxc-big strong{font-size:30px;font-weight:600;margin-right:4px;white-space:nowrap}
 .wxc-meta{font-size:13px;color:var(--wxc-dim);overflow-wrap:break-word;word-break:keep-all}.wxc-meta a{color:inherit}
 .wxc-key{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wxc-warm);margin-right:5px}
 .wxc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

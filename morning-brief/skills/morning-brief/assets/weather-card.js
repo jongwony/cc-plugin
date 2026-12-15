@@ -138,7 +138,7 @@ function weatherCard(reading, labels) {
   const source = '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>';
   const bits = [
     reading.time ? `<span>${warm && now !== null && temp !== null ? '<i class="wxc-key"></i>' : ''}${esc(L.forecast).replace('{time}', () => esc(reading.time))}</span>` : '',
-    high, rain ? '' : `${esc(L.precipitation)} ${esc(L.missing)}`,
+    high, !listed ? `${esc(L.hourly)} ${esc(L.missing)}` : rain ? '' : `${esc(L.precipitation)} ${esc(L.missing)}`,
     listed ? '' : source
   ].filter(Boolean).join(' · ');
   const place = reading.place ? `${esc(reading.place)}<br>` : '';

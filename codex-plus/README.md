@@ -6,7 +6,7 @@ Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, each model's effort ladder and its service tiers. The ladder is codex's listing of a model's efforts; codex reports an effort the model rejects when the run starts.
 
-## New in 3.6.2: open a run while it is going
+## New in 3.6.3: open a run while it is going
 
 `codex-run.sh --daemon` sets the session up on codex's shared daemon and runs the task there through `codex exec --remote`. You can then open the run in any terminal with `codex resume <SESSION_ID>`, or pick it from the list in `codex agents`. When you close that terminal, the run continues. Ask Claude for a run that you can join.
 

@@ -206,21 +206,20 @@ if [[ -n "$DAEMON" ]]; then
   interrupt() {
     if [[ -n "$CHILD" ]]; then
       kill -INT "$CHILD" 2>/dev/null
-      wait "$CHILD"
+      wait "$CHILD" || true
     fi
-    stop_turn
+    stop_turn || true
     exit "$1"
   }
   trap 'interrupt 143' TERM
   trap 'interrupt 129' HUP
   trap 'interrupt 130' INT
-  set +e
   "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
   CHILD=$!
-  wait "$CHILD"
-  STATUS=$?
+  STATUS=0
+  wait "$CHILD" || STATUS=$?
   CHILD=""
-  [[ $STATUS -ne 0 ]] && stop_turn
+  [[ $STATUS -eq 0 ]] || stop_turn || true
   exit $STATUS
 fi
 

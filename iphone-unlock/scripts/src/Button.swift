@@ -48,7 +48,8 @@ struct Listener {
     }
 
     /// Waits for the press and stops listening. False: the time ran out.
-    func waitForPress(_ gate: inout Gate, until end: Date, peer: (UInt16) -> String?) -> Bool {
+    /// `peer` is asked about the connection's own source, "127.0.0.1:<port>"; a connection from any other address is refused.
+    func waitForPress(_ gate: inout Gate, until end: Date, peer: (String) -> String?) -> Bool {
         defer { close(socket) }
         while Self.readable(socket, until: end) {
             var address = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -59,7 +60,8 @@ struct Listener {
             defer { close(client) }
             var on: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-            let pressed = gate.accepts(Self.head(client)) { peer(UInt16(bigEndian: address.sin_port)) } && end.timeIntervalSinceNow > 0
+            let from = address.sin_addr.s_addr == inet_addr("127.0.0.1") ? "127.0.0.1:\(UInt16(bigEndian: address.sin_port))" : nil
+            let pressed = gate.accepts(Self.head(client)) { from.flatMap(peer) } && end.timeIntervalSinceNow > 0
             let answer = Array("HTTP/1.1 \(pressed ? "200 OK" : "404 Not Found")\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
             _ = write(client, answer, answer.count)
             if pressed { return true }
@@ -107,9 +109,9 @@ struct Tailnet {
         self.address = address
     }
 
-    /// The StableID of the device behind a connection that reached this Mac from 127.0.0.1:`port`; nil for a local one.
-    static func device(atPort port: UInt16) -> String? {
-        ((try? ask(["whois", "--json", "--proto", "tcp", "127.0.0.1:\(port)"]))?["Node"] as? [String: Any])?["StableID"] as? String
+    /// The StableID of the device behind a connection that reached this Mac from `source`; nil for a local one.
+    static func device(from source: String) -> String? {
+        ((try? ask(["whois", "--json", "--proto", "tcp", source]))?["Node"] as? [String: Any])?["StableID"] as? String
     }
 
     private static func ask(_ arguments: [String]) throws -> [String: Any]? {

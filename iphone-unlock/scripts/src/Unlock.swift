@@ -76,13 +76,13 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     do {
         for digit in digits {
             guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
-            if typed == 0, try !phone.lit() { throw Dark() }
+            if typed == 0, try !phone.lit() || !phone.screen().isEmptyPasscodeScreen() { throw NotPasscodeScreen() }
             try tap(phone, digit)
             typed += 1
             phone.pause(0.15)
         }
-    } catch is Dark {
-        throw Stop("숫자를 넣기 직전에 화면이 꺼져 아무 숫자도 넣지 않았습니다. \(failures)")
+    } catch is NotPasscodeScreen {
+        throw Stop("숫자를 넣기 직전에 빈 비밀번호 화면이 아니어서 아무 숫자도 넣지 않았습니다. \(failures)")
     } catch let error as KeyUp {
         throw Stop("숫자 \(digits.count)개 중 \(typed)개를 넣었고, 한 개는 눌린 뒤 떼지 못해 들어갔는지 모릅니다. \(error.message) \(failures)")
     } catch {
@@ -98,8 +98,8 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     throw Stop("숫자를 모두 넣었지만 \(answered ? "아직 잠겨 있습니다." : "풀렸는지 읽지 못했습니다.") \(failures)")
 }
 
-/// The screen went dark before the first digit.
-struct Dark: Error {}
+/// Right before the first digit the screen was dark or no longer the empty passcode screen.
+struct NotPasscodeScreen: Error {}
 
 /// A key went down and its release failed: the digit may have gone in.
 struct KeyUp: Error { let message = "키 입력을 보내지 못했습니다." }

@@ -65,6 +65,8 @@ claude plugin install iphone-unlock@cc-plugin
      | claude plugin configure iphone-unlock@cc-plugin --values-stdin
    ```
 
+   `button_device`는 버튼을 누를 iPhone의 StableID입니다. `~/.local/tailnet-inbound/bin/tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`의 `Peer`에서 그 iPhone의 `ID`입니다. 그 iPhone의 ntfy 앱은 `topic_command`가 출력하는 토픽을 구독하고 있어야 푸시가 옵니다.
+
    버튼을 쓰려면 `tailnet-inbound`가 쓰는 개인 tailnet의 ACL에서 버튼을 누를 iPhone이 이 Mac의 TCP 8791 포트에 닿게 허용합니다. `tailnet-inbound`는 필요한 포트만 열도록 ACL을 좁히라고 권합니다.
 
 3. 도구를 빌드합니다. Claude에게 시켜도 되고, 직접 할 때는 설치된 플러그인의 스크립트를 부릅니다. `~/.local/bin/iphone-unlock`에 놓입니다.
@@ -75,7 +77,7 @@ claude plugin install iphone-unlock@cc-plugin
 
    아래 명령을 이름만으로 부르려면 `~/.local/bin`이 PATH에 있어야 합니다. 플러그인을 올린 뒤에는 다시 빌드합니다.
 
-4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다.
+4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다. 도구는 마지막에 저장한 iPhone 하나만 다룹니다. 시험 iPhone을 바꾸면 `store`를 다시 합니다.
 
    ```bash
    iphone-unlock store <UDID>
@@ -102,6 +104,7 @@ claude plugin install iphone-unlock@cc-plugin
 - Mac은 `127.0.0.1`의 8791 포트에서만 듣고, 한 번에 버튼 하나만 엽니다. 밖에서는 개인 tailnet의 기기만 `tailnet-inbound`를 거쳐 닿습니다.
 - 주소를 알아도 설정해 둔 iPhone이 아니면 거절합니다. 어느 기기인지는 Tailscale에 물어 확인합니다. 이 Mac에서 보낸 요청도 거절합니다.
 - 푸시는 ntfy.sh를 거치므로 ntfy.sh는 주소를 볼 수 있습니다. 위 확인 때문에 주소만으로는 쓸 수 없습니다.
+- **확인하지 않은 것:** 주 iPhone이 잠겨 있을 때 ntfy 앱이 알림의 버튼을 잠금 해제 없이 실행하는지는 재지 않았습니다. 실행한다면, 잠긴 주 iPhone을 손에 든 사람도 버튼을 누를 수 있습니다.
 
 ## 멈추는 경우
 
@@ -110,11 +113,11 @@ claude plugin install iphone-unlock@cc-plugin
 | 상황 | 하는 일 |
 |---|---|
 | 이미 풀려 있음 | 아무것도 누르지 않습니다. |
-| USB로 연결되어 있지 않음 | 아무것도 누르지 않습니다. Wi-Fi로만 닿는 iPhone은 누구 손에 있는지 알 수 없습니다. |
+| USB로 연결되어 있지 않음 | 아무것도 누르지 않습니다. Wi-Fi로만 닿는 iPhone은 누구 손에 있는지 알 수 없습니다. iPhone에 붙는 데 시간이 걸리므로, 붙은 뒤에 한 번 더 확인합니다. |
 | 화면이 가로(StandBy) | 멈춥니다. |
 | 비밀번호 칸에 이미 숫자가 있음 | 멈춥니다. 화면이 꺼진 뒤 다시 해 봅니다. |
 | 여러 번 틀려 iPhone이 입력을 막아 둠 | 숫자판이 나오지 않으므로 홈을 몇 번 눌러 본 뒤 멈춥니다. |
-| 첫 숫자를 넣기 직전에 화면이 꺼짐 | 숫자를 넣지 않고 멈춥니다. 실패 한 번으로 셉니다. |
+| 첫 숫자를 넣기 직전에 화면이 꺼졌거나 빈 비밀번호 화면이 아님(전화가 온 경우 등) | 숫자를 넣지 않고 멈춥니다. 실패 한 번으로 셉니다. |
 | 입력 중에 iPhone이 풀림 | 숫자마다 넣기 직전에 잠김을 확인하고, 풀렸으면 남은 숫자를 넣지 않습니다. 확인과 숫자 사이의 1초 안팎에 풀리면 숫자 하나가 풀린 화면에 들어갈 수 있습니다. |
 | 이어서 3번 실패 | iPhone을 직접 풀고 `check`를 할 때까지 입력하지 않습니다. iOS가 입력을 막기 시작하기 전에 멈추려는 것입니다. `store`로 비밀번호를 다시 저장해도 횟수는 남습니다. 다시 저장한 비밀번호도 틀리면 iOS의 실패가 더 쌓이기 때문입니다. 도구는 자기가 넣은 횟수만 압니다. |
 | 숫자 키를 누른 뒤 떼지 못함 | 멈추고, 그 숫자가 들어갔는지 모른다고 말합니다. |

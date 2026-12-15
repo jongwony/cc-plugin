@@ -5,8 +5,10 @@ import Security
 enum Secret {
     private static let service: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "iphone-unlock"]
 
-    /// The UDID the stored passcode belongs to. Reads no secret.
+    /// The UDID the stored passcode belongs to. Reads no secret; a read that would need a prompt fails.
     static func udid() throws -> String {
+        SecKeychainSetUserInteractionAllowed(false)
+        defer { SecKeychainSetUserInteractionAllowed(true) }
         var found: CFTypeRef?
         let status = SecItemCopyMatching(service.merging([kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll]) { $1 } as CFDictionary, &found)
         let accounts = (found as? [[CFString: Any]] ?? []).compactMap { $0[kSecAttrAccount] as? String }
@@ -23,7 +25,7 @@ enum Secret {
         var found: CFTypeRef?
         let status = SecItemCopyMatching(service.merging([kSecAttrAccount: udid, kSecReturnData: true]) { $1 } as CFDictionary, &found)
         guard status == errSecSuccess, let passcode = (found as? Data).flatMap({ digits(Array($0)) }) else {
-            throw Stop("키체인에서 비밀번호를 읽지 못했습니다(코드 \(status)). 도구의 서명이 바뀌었으면 store로 다시 저장하세요.")
+            throw Stop("키체인에서 비밀번호를 읽지 못했습니다(코드 \(status)). 도구의 서명이 바뀌었으면 터미널에서 security delete-generic-password -s iphone-unlock 으로 예전 항목을 지운 뒤 store로 다시 저장하세요.")
         }
         return passcode
     }

@@ -10,8 +10,7 @@ iphone-unlock button --device <StableID> [--minutes N]  푸시 버튼을 보내�
 """
 
 let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/iphone-unlock")
-/// The stored phone's failed entries in a row; the tool keeps one phone.
-let attempts = Attempts(file: state.appendingPathComponent("failures"))
+func attempts(_ udid: String) -> Attempts { Attempts(file: state.appendingPathComponent(udid.filter { $0.isLetter || $0.isNumber || $0 == "-" } + ".failures")) }
 
 /// One run at a time, whichever way it was started. The lock goes with the process.
 func takeTurn() throws {
@@ -26,7 +25,7 @@ func unlockOnce(expected: String? = nil) async throws -> String {
     let udid = try Secret.udid()
     guard expected == nil || expected == udid else { throw Stop("버튼을 보낸 뒤 저장된 iPhone이 바뀌어 아무것도 하지 않았습니다.") }
     let phone = try await USBPhone.connect(udid)
-    return try unlock(phone, attempts) { try Secret.passcode(udid) }
+    return try unlock(phone, attempts(udid)) { try Secret.passcode(udid) }
 }
 
 func button(device: String, minutes: Double) async throws -> Int32 {
@@ -35,7 +34,7 @@ func button(device: String, minutes: Double) async throws -> Int32 {
     let udid = try Secret.udid()
     guard let locked = try USBPhone.lockState(udid)["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다. 푸시를 보내지 않았습니다.") }
     guard locked else { throw Stop("iPhone이 이미 풀려 있어 푸시를 보내지 않았습니다.") }
-    try attempts.requireRoom()
+    try attempts(udid).requireRoom()
     Screen.warmUp()
     let here = try Tailnet(presser: device)
 
@@ -70,10 +69,11 @@ do {
         print("키체인에 저장했습니다.")
     case ("check", 1):
         try takeTurn()
-        if try reachPasscodeScreen(await USBPhone.connect(Secret.udid())) {
+        let udid = try Secret.udid()
+        if try reachPasscodeScreen(await USBPhone.connect(udid)) {
             print("비밀번호 화면이 떴고 칸이 비어 있습니다. 숫자는 넣지 않았습니다.")
         } else {
-            attempts.clear()
+            attempts(udid).clear()
             print("iPhone이 풀려 있습니다.")
         }
     case ("unlock", 1):

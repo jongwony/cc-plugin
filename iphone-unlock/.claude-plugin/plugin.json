@@ -1,12 +1,12 @@
 {
   "name": "iphone-unlock",
   "description": "Unlock a test iPhone attached by USB without touching it: a small tool types the passcode kept in the macOS Keychain, started only by the user's own `!` line or by a button on a push to their phone",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "userConfig": {
     "device_udid": {
       "type": "string",
       "title": "Test iPhone UDID",
-      "description": "UDID of the iPhone to unlock, as `xcrun devicectl list devices` prints it",
+      "description": "Hardware UDID of the iPhone to unlock, from the UDID column of `xcrun devicectl list devices`",
       "required": true
     },
     "button_device": {

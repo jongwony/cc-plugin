@@ -62,6 +62,10 @@ expect("StandBy stops it", stopped { _ = try standBy.isEmptyPasscodeScreen() }?.
 
 // The sequence
 do {
+    let details: [String: Any] = ["identifier": "AAAA", "hardwareProperties": ["udid": "0000-TEST"]]
+    expect("the stored value must be the hardware UDID", isHardware(details, "0000-TEST") && !isHardware(details, "AAAA") && !isHardware([:], "0000-TEST"))
+}
+do {
     let phone = FakePhone(), attempts = fresh()
     var countAtFirstDigit = -1
     phone.unlocksAfter = 6

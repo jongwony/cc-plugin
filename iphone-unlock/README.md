@@ -77,7 +77,7 @@ claude plugin install iphone-unlock@cc-plugin
 
    아래 명령을 이름만으로 부르려면 `~/.local/bin`이 PATH에 있어야 합니다. 플러그인을 올린 뒤에는 다시 빌드합니다.
 
-4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다. 도구는 마지막에 저장한 iPhone 하나만 다룹니다. 시험 iPhone을 바꾸면 `store`를 다시 합니다.
+4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다. `<UDID>`는 `xcrun devicectl list devices`의 UDID 열에 나오는 하드웨어 UDID입니다. 도구는 마지막에 저장한 iPhone 하나만 다루고, 연결된 iPhone의 하드웨어 UDID가 저장된 값과 다르면 아무것도 누르지 않습니다. 시험 iPhone을 바꾸면 `store`를 다시 합니다.
 
    ```bash
    iphone-unlock store <UDID>

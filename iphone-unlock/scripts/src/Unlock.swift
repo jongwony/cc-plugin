@@ -44,6 +44,11 @@ struct Attempts {
     func clear() { try? FileManager.default.removeItem(at: file) }
 }
 
+/// `details` (devicectl's device info) is the phone whose hardware UDID is `udid`, not one a name or another identifier reaches.
+func isHardware(_ details: [String: Any], _ udid: String) -> Bool {
+    (details["hardwareProperties"] as? [String: Any])?["udid"] as? String == udid
+}
+
 /// Brings up an empty passcode screen. Returns false when the phone turned out to be unlocked.
 func reachPasscodeScreen(_ phone: Phone) throws -> Bool {
     guard try phone.locked() else { return false }

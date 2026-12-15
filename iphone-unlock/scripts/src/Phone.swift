@@ -13,6 +13,9 @@ struct USBPhone: Phone {
         let details = try devicectl(["device", "info", "details", "--device", udid])
         guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
         guard wired(details) else { throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.") }
+        guard isHardware(details, udid) else {
+            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. store에 xcrun devicectl list devices의 UDID를 넣어 다시 저장하세요. 아무것도 누르지 않았습니다.")
+        }
         Screen.warmUp()
         let manager = DeviceManager.shared
         await manager.awaitFullInitialization()

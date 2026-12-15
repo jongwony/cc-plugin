@@ -44,20 +44,22 @@ def log(line):
 
 
 def daemon_socket(codex):
-    def version():
-        result = subprocess.run(
-            [codex, "app-server", "daemon", "version"], capture_output=True, text=True
+    result = subprocess.run(
+        [codex, "app-server", "daemon", "version"], capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise Failure(
+            "codex's daemon is not running: start it in your own terminal with "
+            "`codex app-server daemon start`"
         )
-        return json.loads(result.stdout)["socketPath"] if result.returncode == 0 else None
-
-    path = version()
-    if path is None:
-        start = subprocess.run(
-            [codex, "app-server", "daemon", "start"], capture_output=True, text=True
-        )
-        path = version()
-        if path is None:
-            raise Failure(f"codex's daemon did not start: {(start.stderr or start.stdout).strip()}")
+    try:
+        info = json.loads(result.stdout)
+        path = info["socketPath"]
+    except (ValueError, KeyError, TypeError) as error:
+        raise Failure(f"codex app-server daemon version: unreadable output ({error})")
+    daemon, cli = info.get("appServerVersion"), info.get("cliVersion")
+    if daemon != cli:
+        log(f"warning: codex's daemon runs {daemon}, the CLI is {cli}")
     return path
 
 
@@ -159,6 +161,7 @@ class Run:
         self.thread = None
         self.turn = None
         self.stopped_by = None
+        self.interrupt_request = None
 
     def stop(self, signum, _frame):
         if self.stopped_by is not None or self.thread is None:
@@ -170,7 +173,9 @@ class Run:
             self.interrupt()
 
     def interrupt(self):
-        self.server.send("turn/interrupt", {"threadId": self.thread, "turnId": self.turn})
+        self.interrupt_request = self.server.send(
+            "turn/interrupt", {"threadId": self.thread, "turnId": self.turn}
+        )
 
     def start(self, args, prompt):
         config = {"model_reasoning_effort": args.effort}
@@ -188,6 +193,11 @@ class Run:
             opened = self.server.call(
                 "thread/resume", {**settings, "threadId": args.session, "excludeTurns": True}
             )
+            if (opened["thread"].get("status") or {}).get("type") == "active":
+                raise Failure(
+                    f"session {args.session} has a turn running: wait for it to end or "
+                    "interrupt it, then resume"
+                )
         else:
             opened = self.server.call("thread/start", settings)
         self.thread = opened["thread"]["id"]
@@ -221,22 +231,34 @@ class Run:
         answer = None
         for message in self.server.events():
             method, params = message.get("method"), message.get("params") or {}
-            if method is None or params.get("threadId") not in (None, self.thread):
+            if method is None:
+                if message.get("id") == self.interrupt_request and "error" in message:
+                    log(f"warning: turn/interrupt: {message['error'].get('message')}")
                 continue
             if "id" in message:
                 log(
                     f"waiting for an answer ({method}): open the session with "
                     f"`codex resume {self.thread}` or `codex agents`"
                 )
-            elif method == "warning":
+                continue
+            if params.get("threadId") not in (None, self.thread):
+                continue
+            if method == "warning":
                 log(f"warning: {params['message']}")
             elif method == "configWarning":
                 log(f"warning: {params['summary']}")
             elif method == "error":
                 log(f"error: {params['error']['message']}")
+            elif method == "model/rerouted":
+                log(f"warning: model rerouted from {params['fromModel']} to {params['toModel']}")
             elif method == "item/completed" and params.get("turnId") == self.turn:
-                if params["item"]["type"] == "agentMessage":
-                    answer = params["item"]["text"]
+                item = params["item"]
+                if (
+                    item["type"] == "agentMessage"
+                    and item.get("phase") in (None, "final_answer")
+                    and item["text"]
+                ):
+                    answer = item["text"]
             elif method == "turn/completed" and params["turn"]["id"] == self.turn:
                 turn = params["turn"]
                 if turn["status"] != "completed":
@@ -262,10 +284,13 @@ def main():
         prompt = file.read()
 
     run = None
+    output = None
     try:
+        if args.output:
+            output = open(args.output, "w", encoding="utf-8")
         run = Run(AppServer(daemon_socket(args.codex)))
-        signal.signal(signal.SIGTERM, run.stop)
-        signal.signal(signal.SIGINT, run.stop)
+        for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(signum, run.stop)
         run.server.call(
             "initialize",
             {"clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"}},
@@ -280,9 +305,12 @@ def main():
         if run and run.stopped_by is not None:
             return 128 + run.stopped_by
         return 1
-    if args.output:
-        with open(args.output, "w", encoding="utf-8") as file:
-            file.write(answer)
+    if run.stopped_by is not None:
+        log(f"Error: stopped by signal {run.stopped_by} after the turn completed")
+        return 128 + run.stopped_by
+    if output:
+        with output:
+            output.write(answer)
     print(answer)
     return 0
 

@@ -5,19 +5,38 @@
 - **Start or resume it as SKILL.md says, with `--daemon`.** It runs on codex's shared
   daemon, and the wrapper waits for it as for any other run. A run started without
   `--daemon` cannot be opened until it ends.
+- **The daemon must already be running**; otherwise the wrapper exits 1 and names
+  `codex app-server daemon start`, which the user runs in their own terminal.
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
-  terminal leaves the run going; terminating the wrapper interrupts it.
+  terminal leaves the run going. SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the
+  run; SIGKILL does not.
 - **A `.err` line starting with `waiting for an answer`** means the run has stopped on a
   request that only the user can answer, in the opened session. `codex agents` shows such a
   run as `Needs input`.
 - **A session first opened after its run has ended takes the codex config's sandbox**, so
   what the user types there is not held to the run's `-s`.
+- **A resume of a session that has a turn running exits 1**; resume once that turn ends.
+
+### Where `--daemon` options differ from a run without it
+
+- **A resume keeps the session's approval policy, sub-agent setting and service tier
+  where its flag is left off**: after a `-s read-only --no-subagents` run, a
+  `-s workspace-write` resume ran with approval `never` and without sub-agents, and a
+  `-t fast` carried to a resume without `-t`. Model, effort, sandbox and directory
+  follow SKILL.md step 6.
+- **`--no-subagents` is not applied on a session another client, such as a terminal,
+  has open.**
+- **`-s workspace-write` takes none of the codex config's `[sandbox_workspace_write]`
+  keys**: no `writable_roots`, and network access is on.
+- **The run's commands get the daemon's environment**, not what is exported to the
+  wrapper.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 
 `codex exec` cannot show this request. Open the same session in codex's interactive TUI
-for that one step; every other step stays in `codex exec`.
+for that one step; every other step stays in `codex exec`. This section is for a session
+that never ran with `--daemon`: computer-use work runs without `--daemon`.
 
 - **Signal**: a computer-use call such as `cua.getApp("<App>")` returns
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.

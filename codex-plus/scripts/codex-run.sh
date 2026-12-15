@@ -93,9 +93,11 @@ Options:
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
       --daemon           Run on codex's shared app-server daemon, so the session
-                         can be opened in a terminal while it runs. The other
-                         options, the output and the exit status work as they do
-                         without it. Needs python3
+                         can be opened in a terminal while it runs. The output
+                         and the exit status work as they do without it; where
+                         the options differ: the codex skill's
+                         references/tui-handoff.md. Needs python3 and a running
+                         codex daemon
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -182,12 +184,11 @@ CODEX_BIN="$(command -v codex)" || {
 }
 [[ "$CODEX_BIN" == /* ]] || CODEX_BIN="$PWD/$CODEX_BIN"
 
-# `codex exec --remote` takes no sandbox, directory or tier ("configure other
-# agent settings on the server"), so the helper sets them on the session through
-# the daemon's own protocol.
 if [[ -n "$DAEMON" ]]; then
   HELPER="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/codex-daemon-run.py"
-  RUN_DIR="$(cd -P -- "${CWD:-.}" && pwd -P)"
+  # The trailing x keeps a newline that ends the directory's name.
+  RUN_DIR="$(cd -P -- "${CWD:-.}" && pwd -P && echo x)" || exit 1
+  RUN_DIR="${RUN_DIR%$'\n'x}"
   DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
   [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
   [[ -n "$SESSION_ID" ]] && DAEMON_ARGS+=(--session="$SESSION_ID")

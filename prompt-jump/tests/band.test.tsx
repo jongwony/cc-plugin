@@ -21,6 +21,7 @@ const BAND = {
     scroll: { offset: 0, bodyRows: 9 },
     view: {},
   },
+  viewport: { columns: 80, rows: 24, isFullscreen: true },
 } as const
 
 // A transcript row as the engine draws it; drawing it is how the band learns of a prompt.
@@ -103,7 +104,7 @@ test('band: a stored cursor shows its prompt; prompt.submit returns it to live',
   const ui = await $.ui.mount(BAND)
   expect(await head(ui)).toContain('1/2')
 
-  await $.prompt.submit({ text: 'three' } as never)
+  await $.prompt.submit({ text: 'three', origin: { kind: 'composer' } } as never)
   expect(held.value).toBe(null)
   await ui.unmount()
   // The stubbed state.set redraws nobody, so the band is drawn afresh to read it.
@@ -133,5 +134,82 @@ test('band: a scroll that fails keeps the cursor where it was', async ($, on) =>
   // Nothing beneath answers the scroll here, so it fails; the cursor must not move.
   await $.ui.press({ plugin: PLUGIN, key: 'p:u-1' }).catch(() => undefined)
   expect(held.value).toBe(null)
+  await ui.unmount()
+})
+
+test('band: a row drawn after the band draws it again with the new prompt', async ($, on) => {
+  engineDraws(on)
+  await draw($, 'u-1', 'one')
+  const ui = await $.ui.mount(BAND)
+  expect(await head(ui)).toContain('1/1')
+  await draw($, 'u-2', 'two')
+  expect(await head(ui)).toContain('2/2')
+  await ui.unmount()
+})
+
+test('band: a swap the engine refuses leaves the list as it was', async ($, on) => {
+  engineDraws(on)
+  on('session.load', () => ({ skip: 'no' }))
+  await draw($, 'u-1', 'one')
+  const ui = await $.ui.mount(BAND)
+  await $.session.load({} as never)
+  expect(await head(ui)).toContain('1/1')
+  await ui.unmount()
+})
+
+test('band: a submission that is not the person’s own keeps the cursor', async ($, on) => {
+  engineDraws(on)
+  on('prompt.submit', (_, e) => ({ text: e.text }) as never)
+  const held = cursorHeld(on, 0)
+  await draw($, 'u-1', 'one')
+  await draw($, 'u-2', 'two')
+  const ui = await $.ui.mount(BAND)
+  for (const kind of ['task-notification', 'peer', 'scheduled-trigger', 'plugin'])
+    await $.prompt.submit({ text: 'x', origin: { kind } } as never)
+  expect(held.value).toBe(0)
+  await $.prompt.submit({ text: 'mine', origin: { kind: 'bridge' } } as never)
+  expect(held.value).toBe(null)
+  await ui.unmount()
+})
+
+test('band: back at the foot after a jump, the band returns to live', async ($, on) => {
+  engineDraws(on)
+  cursorHeld(on, 0)
+  await draw($, 'u-1', 'one')
+  await draw($, 'u-2', 'two')
+  const ui = await $.ui.mount({ ...BAND, props: { ...BAND.props, view: { isScrolledBack: true } } })
+  expect(await head(ui)).toContain('1/2')
+  await ui.redraw({ ...BAND.props, view: { isScrolledBack: false } })
+  expect(await head(ui)).toContain('2/2')
+  expect((await ui.find({ type: 'Text', text: /⇡/ }))?.props.dimColor).toBe(true)
+  await ui.unmount()
+})
+
+test('band: draws nothing of its own in an agent’s view, and an agent’s rows are not counted', async ($, on) => {
+  engineDraws(on)
+  await draw($, 'u-1', 'one')
+  await $.session.append({
+    message: { type: 'user', role: 'user', content: 'to the agent' },
+    door: 'prompt',
+    origin: { kind: 'person' },
+    uuid: 'a-1',
+    agentId: 'agent-1',
+  } as never)
+  await draw($, 'a-1', 'to the agent')
+
+  const agent = await $.ui.mount({ ...BAND, props: { ...BAND.props, view: { agentId: 'agent-1' } } })
+  expect(await head(agent)).toBeUndefined()
+  await agent.unmount()
+
+  const main = await $.ui.mount(BAND)
+  expect(await head(main)).toContain('1/1')
+  await main.unmount()
+})
+
+test('band: outside the fullscreen layout it draws nothing', async ($, on) => {
+  engineDraws(on)
+  await draw($, 'u-1', 'one')
+  const ui = await $.ui.mount({ ...BAND, viewport: { columns: 80, rows: 24, isFullscreen: false } })
+  expect(await head(ui)).toBeUndefined()
   await ui.unmount()
 })

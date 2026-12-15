@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { direction, firstLine, keeps, span, step } from '../hooks/jump.ts'
+import { direction, firstLine, isPerson, jumpFor, keeps, span, step, within } from '../hooks/jump.ts'
 
 test('direction: opt+{ and opt+} as Rex sends them, and as meta+{ / }', () => {
   expect(direction({ key: '[', meta: true, shift: true })).toBe('up')
@@ -49,4 +49,29 @@ test('span: newest eight, or a window that holds the cursor', () => {
   expect(span(20, null)).toEqual({ start: 12, end: 20 })
   expect(span(20, 15)).toEqual({ start: 12, end: 20 })
   expect(span(20, 2)).toEqual({ start: 0, end: 8 })
+})
+
+test('jumpFor: off the fullscreen layout, or not a jump key, the key goes on', () => {
+  const up = { key: '[', meta: true, shift: true } as const
+  expect(jumpFor(up, false, null, 3)).toBe(null)
+  expect(jumpFor({ key: 'a', meta: true }, true, null, 3)).toBe(null)
+  expect(jumpFor({ key: ']', meta: true, shift: true }, true, null, 3)).toBe(null)
+  expect(jumpFor(up, true, null, 0)).toBe(null)
+})
+
+test('jumpFor: in fullscreen it steps from the cursor; a stale cursor reads as live', () => {
+  const up = { key: '[', meta: true, shift: true } as const
+  const down = { key: ']', meta: true, shift: true } as const
+  expect(jumpFor(up, true, undefined, 3)).toEqual({ kind: 'row', cursor: 2 })
+  expect(jumpFor(up, true, 7, 3)).toEqual({ kind: 'row', cursor: 2 })
+  expect(jumpFor(down, true, 2, 3)).toEqual({ kind: 'bottom' })
+})
+
+test('isPerson and within', () => {
+  expect(isPerson('composer')).toBe(true)
+  expect(isPerson('task-notification')).toBe(false)
+  expect(isPerson(undefined)).toBe(false)
+  expect(within(2, 3)).toBe(2)
+  expect(within(3, 3)).toBe(null)
+  expect(within(undefined, 3)).toBe(null)
 })

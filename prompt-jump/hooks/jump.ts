@@ -28,10 +28,27 @@ export const step = (cursor: number | null, count: number, dir: Direction): Step
   return { kind: 'row', cursor: cursor + 1 }
 }
 
+// A stored cursor that no longer indexes the list (a reload or a swap emptied it) reads as live.
+export const within = (at: number | null | undefined, count: number): number | null =>
+  at !== null && at !== undefined && at >= 0 && at < count ? at : null
+
+// What a key at the prompt does: null lets it go on (not a jump key, or the band is off
+// the fullscreen layout, where Claude Code does not scroll the transcript).
+export const jumpFor = (e: KeyLike, isFullscreen: boolean, cursor: number | null | undefined, count: number): Step | null => {
+  const dir = direction(e)
+  if (!dir || !isFullscreen) return null
+  const s = step(within(cursor, count), count, dir)
+  return s.kind === 'none' ? null : s
+}
+
 const PERSON = new Set(['composer', 'bridge', 'sdk'])
 
+// The person's own origins: the prompts the band counts, and the submissions that return it to live.
+export const isPerson = (originKind: string | undefined): boolean =>
+  originKind !== undefined && PERSON.has(originKind)
+
 export const keeps = (requestId: string, originKind: string): boolean =>
-  requestId !== 'placeholder' && requestId !== '' && PERSON.has(originKind)
+  requestId !== 'placeholder' && requestId !== '' && isPerson(originKind)
 
 export const firstLine = (text: string, max = 120): string => {
   const line = (text.split('\n').find(l => l.trim() !== '') ?? '').trim()

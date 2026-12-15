@@ -13,7 +13,7 @@ function weatherCard(reading, labels) {
   const deg = v => v === null ? '–' : v.toFixed(1) + '°';
   const pct = v => v === null ? '–' : Math.round(v) + '%';
   const two = h => String(h).padStart(2, '0');
-  const span = h => `${two(h)}–${two(h + 1)}`;
+  const span = (a, b = a) => `${two(a)}–${two(b + 1)}`;
   const at = t => (t / 24 * 100).toFixed(3);
   const wide = s => Array.from(String(s)).reduce((w, c) => w + (c.codePointAt(0) >= 0x1100 ? 12 : c === ' ' ? 3.5 : /[A-Z0-9%°]/.test(c) ? 7.5 : c.codePointAt(0) < 0x80 ? 6.8 : 9), 0);
 
@@ -86,7 +86,7 @@ function weatherCard(reading, labels) {
   const first = peak ? runs[0][0] : -1;
   const caps = first < 0 ? '' : `<b class="wxc-cap${first > 21 ? ' wxc-capend' : first < 1 ? ' wxc-capstart' : ''}" style="left:${at(first + 0.5)}%;bottom:${Math.min(100, peak)}%">${pct(peak)}</b>`;
   const dry = read.length === 24 && peak === 0;
-  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${!dry ? ' ' + runs.map(([a, b]) => `${two(a)}–${two(b + 1)}`).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
+  const spoken = peak === null ? '' : `<span class="wxc-sr">${esc(L.precipitation)} ${pct(peak)}${!dry ? ' ' + runs.map(([a, b]) => span(a, b)).join(', ') : ''}${read.length < 24 ? ' · – ' + esc(L.missing) : ''}</span>`;
   if (read.length) gutter = Math.max(gutter, wide(L.precipitation) * 1.15);
   const rain = !read.length ? '' : dry
     ? `<div class="wxc-plot wxc-rain wxc-dry" aria-hidden="true"><i class="wxc-level" style="top:100%"></i><span class="wxc-axis wxc-name" style="top:50%">${esc(L.precipitation)}</span><b class="wxc-cap wxc-capstart" style="left:${at(0.5)}%;bottom:0">0%</b></div>`

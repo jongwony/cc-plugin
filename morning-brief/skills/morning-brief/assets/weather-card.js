@@ -113,14 +113,14 @@ function weatherCard(reading, labels) {
 .wxc-big{font-size:17px;font-weight:500;line-height:1.15;overflow-wrap:break-word;word-break:keep-all}.wxc-big strong{font-size:30px;font-weight:600;margin-right:8px;white-space:nowrap}
 .wxc-meta{font-size:13px;color:var(--wxc-dim);overflow-wrap:break-word;word-break:keep-all}.wxc-meta a{color:inherit}
 .wxc-key{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wxc-warm);margin-right:5px}
-.wxc-side{container-type:inline-size}.wxc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.wxc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .wxc-fig{position:relative;padding-left:var(--wxc-gut);font-variant-numeric:tabular-nums}
 .wxc-plot{position:relative}.wxc-temp{height:54px;margin:10px 0 4px}.wxc-rain{height:36px;margin-top:17px}.wxc-dry{height:16px}
 .wxc-temp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .wxc-temp path{fill:none;stroke:var(--wxc-warm);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .wxc-now{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--wxc-warm)}
 .wxc-level{position:absolute;left:0;right:0;border-top:1px solid var(--wxc-hair)}
-.wxc-axis{position:absolute;right:100%;margin-right:8px;width:max-content;max-width:calc(var(--wxc-gut) - 8px);text-align:right;font-size:12px;line-height:14px;overflow-wrap:break-word;word-break:keep-all;color:var(--wxc-dim)}.wxc-axis b{font-weight:600;white-space:nowrap}
+.wxc-axis{position:absolute;right:100%;margin-right:8px;font-size:12px;line-height:14px;white-space:nowrap;color:var(--wxc-dim)}.wxc-axis b{font-weight:600}
 .wxc-hi{transform:translateY(calc(2px - 100%))}.wxc-lo{transform:translateY(-2px)}.wxc-top,.wxc-name,.wxc-bottom{transform:translateY(-50%)}
 .wxc-col{position:absolute;bottom:0;width:min(24px,calc(100%/24 - 2px));transform:translateX(-50%);border-radius:min(4px,30%) min(4px,30%) 0 0;background:var(--wxc-mark)}
 .wxc-none{position:absolute;top:0;bottom:0;width:calc(100%/24);transform:translateX(-50%);background:repeating-linear-gradient(135deg,var(--wxc-mark) 0 1px,transparent 1px 5px)}
@@ -144,6 +144,6 @@ function weatherCard(reading, labels) {
   const place = reading.place ? `${esc(reading.place)}<br>` : '';
   return `<div class="wxc">${style}<div class="wxc-card${any ? ' wxc-full' : ''}"><div class="wxc-head">${icon(code)}` +
     `<div><div class="wxc-big"><strong>${deg(temp)}</strong>${esc(reading.cond || '')}</div><div class="wxc-meta">${place}${bits}</div></div></div>` +
-    (any ? `<div class="wxc-side"><div class="wxc-fig" style="--wxc-gut:min(${gut}px,40cqi)">${warm}${rain}${spoken}<div class="wxc-ticks" aria-hidden="true">${ticks}</div><div class="wxc-tips" aria-hidden="true">${tips}</div></div>` +
+    (any ? `<div><div class="wxc-fig" style="--wxc-gut:${gut}px">${warm}${rain}${spoken}<div class="wxc-ticks" aria-hidden="true">${ticks}</div><div class="wxc-tips" aria-hidden="true">${tips}</div></div>` +
       `<div class="wxc-foot"><details><summary>${esc(L.hourly)}${gap ? ` · – ${esc(L.missing)}` : ''}</summary><ul>${cells}</ul></details>${source}</div></div>` : '') + '</div></div>';
 }

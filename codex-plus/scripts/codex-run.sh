@@ -92,10 +92,10 @@ Options:
                          on resume where the session started with it. The
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
-      --daemon           Run on codex's shared app-server daemon, so the session
-                         can be opened in a terminal while it runs. The output
-                         and the exit status work as they do without it; where
-                         the options differ: the codex skill's
+      --daemon           Set the session up on codex's shared app-server daemon
+                         and run it there through `codex exec --remote`, so it
+                         can be opened in a terminal while it runs. Where it
+                         differs from a run without it: the codex skill's
                          references/tui-handoff.md. Needs python3 and a running
                          codex daemon
   -h, --help             Show this help
@@ -192,9 +192,14 @@ if [[ -n "$DAEMON" ]]; then
   DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
   [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
   [[ -n "$SESSION_ID" ]] && DAEMON_ARGS+=(--session="$SESSION_ID")
-  [[ -n "$OUTPUT_FILE" ]] && DAEMON_ARGS+=(--output "$OUTPUT_FILE")
   [[ -n "$NO_SUBAGENTS" ]] && DAEMON_ARGS+=(--no-subagents)
-  exec python3 "$HELPER" "${DAEMON_ARGS[@]}" -- "$PROMPT_FILE"
+  # The helper prints the daemon's socket path, then the session id.
+  SETUP="$(python3 "$HELPER" "${DAEMON_ARGS[@]}")" || exit 1
+  SOCKET="${SETUP%$'\n'*}"
+  THREAD="${SETUP##*$'\n'}"
+  EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
+  [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
+  exec "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE"
 fi
 
 # Build codex argv. Resume iff a session id was given.

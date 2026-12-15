@@ -2,21 +2,22 @@
 
 ## A run the user asks to see or join
 
-- **Start or resume it as SKILL.md says, with `--daemon`.** It runs on codex's shared
-  daemon, and the wrapper waits for it as for any other run. A run started without
-  `--daemon` cannot be opened until it ends.
+- **Start or resume it as SKILL.md says, with `--daemon`.** The wrapper sets the session
+  up on codex's shared daemon and hands the turn to `codex exec --remote`, which waits for
+  it as for any other run. A run started without `--daemon` cannot be opened until it
+  ends. Computer-use work runs without `--daemon` (the next section).
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
-  terminal leaves the run going. SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the
-  run; SIGKILL does not.
-- **A `.err` line starting with `waiting for an answer`** means the run asks the user
-  something that only they can answer, in the opened session; it may not complete until they
-  answer. `codex agents` shows such a run as `Needs input`.
+  terminal leaves the run going.
+- **Terminating the wrapper does not stop the turn**: SIGTERM ends it with exit 143 while
+  the turn goes on in the daemon; stop the turn from the opened session.
 - **A session first opened after its run has ended takes the codex config's sandbox**, so
   what the user types there is not held to the run's `-s`.
-- **A resume of a session that has a turn running exits 1**; resume once that turn ends.
+- **A resume exits 1 when the session has a turn running**, or when the daemon reports
+  that the session kept its own sandbox, approval or model, as a session another client
+  such as a terminal has open does.
 
 ### Where `--daemon` options differ from a run without it
 
@@ -27,12 +28,13 @@
   follow SKILL.md step 6.
 - **`--no-subagents` is not applied on a session another client, such as a terminal,
   has open.**
-- **`-s workspace-write` takes none of the codex config's `[sandbox_workspace_write]`
-  keys**: no `writable_roots`, and network access is on.
+- **A request that needs a person's approval is refused**: `codex exec` does not wait for
+  an answer, so a session whose approvals go to the user rejects the escalation.
 - **The run's commands get the daemon's environment**, not what is exported to the
   wrapper.
-- **The banner's `model:`, `reasoning effort:` and `sandbox:` lines repeat what the wrapper
-  asked for**; its `warning:` lines are codex's own.
+- **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
+  reported when the session was set up**; codex prints no `warning:` line for a service
+  tier it drops.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 

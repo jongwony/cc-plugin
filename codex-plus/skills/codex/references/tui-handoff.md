@@ -7,16 +7,14 @@ which `codex exec` cannot show. Every other step stays in `codex exec`.
 ## A new run the user asks to see
 
 - **Launch from the work directory, with the prompt as the first turn**:
-  `codex --no-daemon -C <DIR> -m <MODEL> -s <SANDBOX> -a <APPROVAL> -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> "$(cat <prompt file>)"`.
+  `codex --no-daemon -C <DIR> -m <MODEL> -s <SANDBOX> -a on-request -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> -c sandbox_workspace_write.network_access=true -- "$(cat <prompt file>)"`.
   Model, effort, tier, sandbox and the prompt file come from SKILL.md, Running a Task,
-  steps 1–3; leave `-c service_tier` out where step 1 gives no tier. `-a` takes only
-  `on-request` or `never`.
-- **The network access step 2 describes is the wrapper's.** Here `-s workspace-write` has
-  it only with `-c sandbox_workspace_write.network_access=true` added, and `-s read-only`
-  has none.
+  steps 1–3; leave `-c service_tier` out where step 1 gives no tier. Unlike the wrapper's,
+  a `-s read-only` run launched this way has no network.
 - **Keep the terminal open after codex exits.** codex ends at startup on a flag it
   rejects, and a terminal that closes with it takes the error along.
-- **When the TUI quits, codex prints `codex resume <SESSION_ID>`**; record the id as
+- **The session id is the `id` of the run's line in `$CODEX_HOME/session_index.jsonl`**,
+  there while the TUI is open; codex also prints it when the TUI quits. Record it as
   SKILL.md step 5 says.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
@@ -43,7 +41,8 @@ which `codex exec` cannot show. Every other step stays in `codex exec`.
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
-- **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
+- **A headless resume waits until the TUI has been quit with `/quit`**; a new run is the
+  user's to quit. With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
   after the TUI quits, and the next resume fails with

@@ -4,6 +4,8 @@ description: Prepares the user's morning brief — the to-dos they owe today, ne
 argument-hint: "[--rest | --working] [--no-save]"
 model: opus
 effort: medium
+skills:
+  - explain:explain
 ---
 
 # Morning brief

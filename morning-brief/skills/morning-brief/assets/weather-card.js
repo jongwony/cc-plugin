@@ -94,7 +94,7 @@ function weatherCard(reading, labels) {
     `<span class="wxc-axis wxc-top" style="top:0">100%</span><span class="wxc-axis wxc-name" style="top:50%">${esc(L.precipitation)}</span><span class="wxc-axis wxc-bottom" style="top:100%">0%</span>${columns}${caps}</div>`;
 
   const any = warm || rain;
-  const tips = hours.map(h => `<div style="left:${at(h)}%"${h > 11 ? ' class="wxc-flip"' : ''}><span style="max-width:calc(${(h > 11 ? h : 24 - h) * 100}% - 6px)"><b>${two(h)}</b> ${deg(temps[h])} · ${span(h)} ${pct(pop[h])}</span></div>`).join('');
+  const tips = hours.map(h => `<div style="left:${at(h)}%"${h > 11 ? ' class="wxc-flip"' : ''}><span style="max-width:calc(${(h > 11 ? h : 24 - h) * 100}% - 6px)"><b>${two(h)}</b> <i>${deg(temps[h])}</i> · <i>${span(h)}</i> <i>${pct(pop[h])}</i></span></div>`).join('');
   const ticks = Array.from({ length: 8 }, (_, i) => `<span style="left:${at(i * 3)}%">${two(i * 3)}</span>`).join('');
   const cells = pop.map((v, h) => `<li><b>${two(h)}</b><span>${deg(temps[h])}</span><span>${span(h)} ${pct(v)}</span></li>`).join('');
   const listed = known.length > 0 || read.length > 0;
@@ -128,7 +128,7 @@ function weatherCard(reading, labels) {
 .wxc-cap{position:absolute;transform:translateX(-50%);font-size:12px;line-height:14px;font-weight:600;padding-bottom:1px}.wxc-capend{transform:translateX(-80%)}.wxc-capstart{transform:translateX(-25%)}
 .wxc-ticks{position:relative;height:16px;margin-top:3px;font-size:12px;line-height:16px;color:var(--wxc-dim)}.wxc-ticks span{position:absolute;transform:translateX(-50%)}
 .wxc-tips{position:absolute;inset:0 0 0 var(--wxc-gut)}.wxc-tips div{position:absolute;top:0;bottom:19px;width:calc(100%/24)}
-.wxc-tips span{display:none;position:absolute;top:0;left:6px;padding:3px 8px;border-radius:4px;background:Canvas;color:CanvasText;box-shadow:0 0 0 1px var(--wxc-hair);font-size:12px;width:max-content;pointer-events:none;z-index:1}.wxc-tips .wxc-flip span{left:auto;right:calc(100% + 6px)}
+.wxc-tips span{display:none;position:absolute;top:0;left:6px;padding:3px 8px;border-radius:4px;background:Canvas;color:CanvasText;box-shadow:0 0 0 1px var(--wxc-hair);font-size:12px;width:max-content;pointer-events:none;z-index:1}.wxc-tips i{font-style:normal;white-space:nowrap}.wxc-tips .wxc-flip span{left:auto;right:calc(100% + 6px)}
 @media(hover:hover){.wxc-tips div:hover{background:linear-gradient(var(--wxc-mark),var(--wxc-mark)) left/1px 100% no-repeat}.wxc-tips div:hover span{display:block}}
 .wxc-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;font-size:12px;color:var(--wxc-dim);margin-top:2px}.wxc-foot a{color:inherit;padding:2px 0}.wxc details{flex:1 1 auto}.wxc details[open]{flex-basis:100%}.wxc summary{cursor:pointer;width:fit-content;padding:2px 0}
 .wxc ul{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-variant-numeric:tabular-nums}.wxc li{display:flex;gap:8px;margin:0}.wxc li b{font-weight:600}

@@ -199,7 +199,22 @@ if [[ -n "$DAEMON" ]]; then
   THREAD="${SETUP##*$'\n'}"
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
-  exec "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE"
+  CHILD=""
+  interrupt() {
+    if [[ -n "$CHILD" ]]; then
+      kill -INT "$CHILD" 2>/dev/null
+      wait "$CHILD"
+    fi
+    exit "$1"
+  }
+  trap 'interrupt 143' TERM
+  trap 'interrupt 129' HUP
+  trap 'interrupt 130' INT
+  set +e
+  "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
+  CHILD=$!
+  wait "$CHILD"
+  exit $?
 fi
 
 # Build codex argv. Resume iff a session id was given.

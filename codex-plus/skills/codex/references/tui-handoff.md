@@ -11,8 +11,7 @@
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
   terminal leaves the run going.
-- **Terminating the wrapper does not stop the turn**: SIGTERM ends it with exit 143 while
-  the turn goes on in the daemon; stop the turn from the opened session.
+- **SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the run**; SIGKILL does not.
 - **A session first opened after its run has ended takes the codex config's sandbox**, so
   what the user types there is not held to the run's `-s`.
 - **A resume exits 1 when the session has a turn running**, or when the daemon reports

@@ -5,7 +5,7 @@
 ## 결론
 
 - **Claude가 Skydive를 부르는 지원된 방법은 없습니다.** 여기서 "지원된 방법"은 외부 프로그램이 쓰도록 만든 것이라고 OpenAI 공식 문서가 밝힌 인터페이스만 뜻합니다. API, CLI, MCP 서버, URL 스킴, AppleScript, 서비스, 단축어 동작 가운데 그런 것이 하나도 없습니다.
-- 앱 번들의 `Info.plist` 선언이나 Codex 스키마의 항목은 macOS나 도구에 무언가 등록되어 있다는 근거일 뿐, OpenAI가 외부 호출을 지원한다는 근거가 아닙니다. 그런 것이 나오면 확인되지 않은 단서로 기록합니다. 이번 조사에서 나온 단서는 헬퍼가 여는 Mach 서비스와 `Info.plist`의 `SkydiveSupports*` 값 네 개입니다. 둘 다 외부 프로그램이 쓰도록 만든 것이라고 밝힌 문서가 없습니다.
+- 앱 번들의 `Info.plist` 선언이나 Codex 스키마의 항목은 macOS나 도구에 무언가 등록되어 있다는 근거일 뿐, OpenAI가 외부 호출을 지원한다는 근거가 아닙니다. 그런 것이 나오면 확인되지 않은 단서로 기록합니다. 이번 조사에서 나온 단서는 헬퍼의 LaunchAgent가 선언한 Mach 서비스와 `Info.plist`의 `SkydiveSupports*` 값 네 개입니다. 둘 다 외부 프로그램이 쓰도록 만든 것이라고 밝힌 문서가 없습니다.
 - 문서에 있는 시작 방법은 사람이 쓰는 세 가지, 곧 ChatGPT 앱의 버튼, Dock 아이콘, 키보드 단축키뿐입니다.
 - 그래서 이 플러그인의 스킬은 **연동이 아니라 사람에게 넘기는 절차입니다.** Claude는 요청문을 쓰고 결과를 확인하며, Skydive를 켜고 요청을 넣고 조종하고 멈추는 일은 사람이 합니다.
 - 두 번째 조사에서 `~/.codex/skydive/Skydive.app` 번들의 파일을 모두 분류하고, ChatGPT 앱에 들어 있는 Codex의 app-server 프로토콜 스키마를 새로 확인했습니다. 12월 16일에는 공식 문서 전체 검색과 앱·CLI 확인을 다시 했습니다. 결론은 바뀌지 않았습니다.
@@ -45,7 +45,7 @@
 | Codex CLI | 설치된 0.177.4와 0.178.0, ChatGPT 앱 안의 0.178.0-alpha.5 모두 최상위와 `app`, `app-server`, `mcp`, `exec`, `remote-control`, `plugin`, `features`, `debug`의 `--help`에 `sky`, `dive`, `hyperdrive`가 없음. 0.177.4의 `mcp-server`에도 없고, 0.178.0과 0.178.0-alpha.5에는 `mcp-server` 명령 자체가 없음. `features list`에는 `computer_use`만 있음 | 로컬 실행 |
 | ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬 | `/Applications/ChatGPT.app/Contents/Resources`에 있는 `plugins/openai-bundled`의 플러그인 12개와 `skills` 폴더, 텍스트 파일 전부(363개 중 바이너리 제외)에서 `skydive`, `sky.dive`, `hyperdrive`가 0번 | `grep -rIil` |
 | Codex Computer Use 플러그인 | `computer-use` 플러그인의 스킬이 `@oai/sky` 패키지로 `click`, `type_text`, `get_app_state` 같은 앱 조작 함수를 제공함. Skydive를 켜거나 요청을 넘기는 함수는 없음. 플러그인 버전 `1.0.1002518`의 끝자리가 Skydive 빌드 번호 `1002518`과 같음 | 그 플러그인의 `plugin.json`, `SKILL.md` |
-| Codex app-server 프로토콜 | `codex app-server generate-json-schema --experimental`로 세 버전의 스키마를 만들어 검색. 0.178.0과 0.178.0-alpha.5는 499개, 0.177.4는 495개 파일에서 `skydive`·`sky.dive`가 0번. 0.178.0과 0.178.0-alpha.5에서는 `hyperdrive`도 0번. `ComputerUse*` 정의만 있음 | 로컬 실행 |
+| Codex app-server 프로토콜 | `codex app-server generate-json-schema --experimental --out <폴더>`로 세 버전의 스키마를 만들어 검색. 0.178.0과 0.178.0-alpha.5는 499개, 0.177.4는 495개 파일에서 `skydive`·`sky.dive`가 0번. 0.178.0과 0.178.0-alpha.5에서는 `hyperdrive`도 0번. `ComputerUse*` 정의만 있음 | 로컬 실행 |
 | 앱의 URL 스킴, 서비스, 문서 형식 | Skydive 본체와 헬퍼에 `CFBundleURLTypes`, `NSServices`, `CFBundleDocumentTypes` 없음. ChatGPT 앱의 URL 스킴은 `codex` 하나 | 각 `Info.plist` |
 | AppleScript | `NSAppleScriptEnabled`, `OSAScriptingDefinition`, `.sdef` 없음. ChatGPT 앱은 `NSAppleScriptEnabled`가 `false` | 같은 파일, 번들 목록 |
 | 단축어(App Intents), SiriKit | Skydive에 `Metadata.appintents`, `NSUserActivityTypes`, `INIntentsSupported`가 없음. 본체가 `Intents.framework`에 연결되지만 선언한 동작은 없음. ChatGPT 앱은 `INSendMessageIntent`와 `NSUserActivityTypeBrowsingWeb`만 선언 | 번들 목록, `Info.plist`, `otool -L` |
@@ -88,7 +88,7 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 - 번들 ID는 `com.openai.sky.dive`, 최소 macOS는 26.0, 실행 파일은 arm64 전용입니다 (`Info.plist`, `codesign -dvv`).
 - OpenAI OpCo, LLC(팀 `2DC432GLL2`)가 서명했고 공증을 받았습니다. 서명 검사를 통과했습니다 (`codesign --verify --deep --strict`, `spctl -a -vv`).
 - 권한 선언은 Apple Events 자동화, 오디오 입력, 앱 그룹 `2DC432GLL2.com.openai.sky.Skydive`입니다. 본체에는 App Sandbox 선언이 없고 헬퍼에는 있습니다 (`codesign -d --entitlements`).
-- 헬퍼 `com.openai.sky.dive.agent`는 로그인 때 실행되도록 선언된 LaunchAgent이며 같은 이름의 Mach 서비스를 엽니다 (`Library/LaunchAgents/SkydiveHelper.plist`).
+- 헬퍼 `com.openai.sky.dive.agent`는 로그인 때 실행되고 같은 이름의 Mach 서비스를 열도록 LaunchAgent에 선언되어 있습니다 (`Library/LaunchAgents/SkydiveHelper.plist`). 서비스가 실제로 열려 있는지는 확인하지 않았습니다.
 - `SkydiveSupportsBackgroundLaunch`, `SkydiveSupportsHostReturn`, `SkydiveSupportsSettingsHelper`, `SkydiveSupportsWorkspaceLaunch` 값이 모두 참입니다 (`Info.plist`).
 - `LiveKitWebRTC.framework`가 들어 있고, 본체는 ScreenCaptureKit, ScriptingBridge, Intents, ServiceManagement 등에 연결됩니다 (`otool -L`). ScriptingBridge는 일반적으로 다른 앱에 Apple Events를 보낼 때 쓰는 라이브러리이므로, Skydive가 받는 쪽이라는 근거는 아닙니다.
 - 첫 조사 때 Skydive는 이미 실행 중이었습니다. 이 조사에서 켜거나 조작하지 않았습니다.

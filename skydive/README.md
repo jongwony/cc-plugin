@@ -8,7 +8,7 @@ ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 일을 맡길 때, �
 
 ```mermaid
 flowchart LR
-  A[Claude: 요청문 작성,<br/>시작 상태 기록] --> B[사람: Skydive를 켜고<br/>요청을 입력]
+  A[Claude: 요청문 작성,<br/>원본 복사·시작 상태 기록] --> B[사람: Skydive를 켜고<br/>요청을 입력]
   B --> C[Skydive: 화면에서 작업]
   C -->|사람이 지켜보며 수정·중지| C
   C --> D[사람: 끝났다고 알림]

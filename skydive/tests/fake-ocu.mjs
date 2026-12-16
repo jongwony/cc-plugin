@@ -21,7 +21,7 @@ const apps = {
         if (w.otherTask && !--w.otherTask) w.running = true;
       });
       const w = load();
-      const found = windowId !== 313 || w.off ? [] : {
+      const found = windowId !== 313 || w.off || w.launching ? [] : {
         AXTextArea: [match(1, role, "Instructions", w.draft || undefined)],
         AXButton: [match(2, role, "Stop Skydive", undefined, w.running && !w.narrow ? 24 : 8), match(3, role, "Speak to Skydive")],
         AXStaticText: [...(w.draft ? [] : ["Control computer"]), ...(w.message ? [w.message] : [])].map(v => match(4, role, undefined, v)),
@@ -46,8 +46,13 @@ const apps = {
 const execFileSync = (path, args) => {
   const w = load();
   if (path === "/usr/bin/open" && args.includes("com.openai.codex")) { change(x => { x.chatOff = false; x.chatOpened = args[0]; }); return ""; }
-  if (path === "/usr/bin/open") { change(x => { x.front = "com.openai.sky.dive"; x.off = false; }); return ""; }
+  if (path === "/usr/bin/open") {
+    // A launch leaves the window behind, without its field; reopening brings both.
+    change(x => { x.opens = (x.opens ?? 0) + 1; if (x.off && x.cold) x.launching = true; else { x.launching = false; x.front = "com.openai.sky.dive"; } x.off = false; });
+    return "";
+  }
   const script = args.at(-1);
+  if (w.launching && w.slow) { change(x => { x.slow--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
   if (script.includes("NSRunningApplication")) {
     const count = w.off ? 0 : 1;
     if (script.includes("true &&") && !w.refuses) change(x => { Object.assign(x, { off: true, running: false, draft: "", message: "" }); });

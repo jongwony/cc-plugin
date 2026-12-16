@@ -218,9 +218,10 @@ test("the program sent to ocu runs a whole task against a stand-in for Skydive",
   world({ running: true, narrow: true, nodes: 9000, others: [["Skydive 사용법 메뉴", 24, 240]] });
   const cut = call(["state"]).state;
   assert.deepEqual([cut.stop_button, cut.running, call(["stop"]).status, now().clicks], [false, null, "stop_unconfirmed", undefined]);
-  // A guest that has just started: neither Skydive nor ChatGPT is open.
-  world({ off: true, chatOff: true });
-  assert.deepEqual([call(["open"]).status, now().chatOpened], ["open", "-g"]);
+  // A guest that has just started: neither Skydive nor ChatGPT is open. Skydive launches behind, takes
+  // no text until it is reopened, and the Mac is too busy at first to answer osascript.
+  world({ off: true, chatOff: true, cold: true, slow: 2 });
+  assert.deepEqual([call(["open"]).status, now().chatOpened, now().opens], ["open", "-g", 2]);
   assert.equal(call(["fill", ...put], ASK).status, "ready");
   fs.rmSync(dir, { recursive: true });
 });

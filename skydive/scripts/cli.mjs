@@ -16,7 +16,8 @@ const USAGE = `usage: skydive state
 --over <draft_id>        the draft in the bar that the text replaces
 --return <command>       presses Return once on the Mac Skydive runs on; without it submit waits
                          90 s for the user to press it
---ocu <command>          runs ocu JavaScript from stdin on that Mac (default: ocu js on this one)`;
+--ocu <command>          runs ocu JavaScript from stdin on that Mac (default: ocu js on this one);
+                         a run takes up to 120 s, or 135 s for submit without --return`;
 
 const out = obj => {
   fs.writeSync(1, JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -122,15 +123,19 @@ if (command === "state") out({ exit: 0, status: "read", state: readState() });
 
 if (command === "open") {
   // Reopening, as the Dock icon does, puts the cursor in the field. Activating the app alone leaves
-  // a field that takes no text. Where Skydive was quit, this launches it, which takes longer.
+  // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
+  // comes after some 11 s, behind, with no field, until it is reopened once more.
   // ChatGPT holds the button that stops a task, and is closed on a guest that has just started.
   const state = parse(need(`
-    if (!await sidebar()) execFileSync("/usr/bin/open", ["-g", "-b", "com.openai.codex"], { timeout: 15000 });
-    execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 });
-    const end = Date.now() + 20000; let r;
-    const up = s => s.bar && s.frontmost && s.stop_button;
-    do { await sleep(1500); r = await read(); } while (!up(parse(r)) && Date.now() < end);
-    emit(r);`)[0]);
+    const launch = (...args) => { try { execFileSync("/usr/bin/open", args, { timeout: 15000 }); } catch {} return Date.now(); };
+    if (!await sidebar()) launch("-g", "-b", "com.openai.codex");
+    const end = Date.now() + 40000; let sent = launch("-b", BUNDLE), r, s;
+    for (;;) {
+      await sleep(1500); r = await read(); s = parse(r);
+      if ((s.bar && s.frontmost && s.stop_button) || Date.now() >= end) break;
+      if (!(s.bar && s.frontmost) && Date.now() - sent >= 6000) sent = launch("-b", BUNDLE);
+    }
+    emit(r);`, 90)[0]);
   const reason = !state.bar ? "bar_not_open" : !state.frontmost ? "not_frontmost" : !state.stop_button ? "stop_button_not_seen" : null;
   out(reason ? { exit: 6, status: "not_ready", reason, state } : { exit: 0, status: "open", state });
 }
@@ -194,7 +199,7 @@ if (command === "watch") {
       quiet = s.running === false ? quiet + 1 : 0;
       if (quiet >= 3 || (s.message && steady >= 8000)) break;
       await sleep(700);
-    }`, seconds + 45);
+    }`, seconds + 30);
   const states = reads.map(parse), state = states.at(-1);
   const quiet = states.length >= 3 && states.slice(-3).every(s => s.running === false);
   const status = quiet ? "idle"

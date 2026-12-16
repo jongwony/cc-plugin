@@ -11,6 +11,7 @@ const USAGE = `usage: skydive state
        skydive submit --text-file <path|-> [--reply-to <message_id>] [--return <command>]
        skydive watch  [--seconds <1-90>]
        skydive stop
+       skydive quit
 --reply-to <message_id>  the standing message the text answers; without it the text is a new task
 --over <draft_id>        the draft in the bar that the text replaces
 --return <command>       presses Return once on the Mac Skydive runs on; without it submit waits
@@ -25,7 +26,7 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file", "reply-to", "over"], submit: ["text-file", "reply-to", "return"], watch: ["seconds"], stop: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "reply-to", "over"], submit: ["text-file", "reply-to", "return"], watch: ["seconds"], stop: [], quit: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
@@ -121,10 +122,10 @@ if (command === "state") out({ exit: 0, status: "read", state: readState() });
 
 if (command === "open") {
   // Reopening, as the Dock icon does, puts the cursor in the field. Activating the app alone leaves
-  // a field that takes no text.
+  // a field that takes no text. Where Skydive was quit, this launches it, which takes longer.
   const state = parse(need(`
     execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 });
-    const end = Date.now() + 8000; let r;
+    const end = Date.now() + 20000; let r;
     do { await sleep(1500); r = await read(); } while (!(parse(r).bar && parse(r).frontmost) && Date.now() < end);
     emit(r);`)[0]);
   const reason = !state.bar ? "bar_not_open" : !state.frontmost ? "not_frontmost" : null;
@@ -213,4 +214,18 @@ if (command === "stop") {
   const states = reads.map(parse), state = states.length > 1 ? states.at(-1) : { ...(states[0] ?? unread()), running: states[0]?.running || null, reason };
   if (state.running !== false) out({ exit: 8, status: "stop_unconfirmed", state });
   out({ exit: 0, status: states.every(s => s.running === false) ? "already_idle" : "stopped", state });
+}
+
+if (command === "quit") {
+  // The ordinary quit, which the app may refuse or ask about; it is never forced.
+  const { reads, reason } = remote(`
+    const apps = act => Number(jxa(\`ObjC.import("AppKit");
+      const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
+      for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
+      String(all.count)\`));
+    const ran = apps(true), end = Date.now() + 10000; let left = ran;
+    while (left !== 0 && Date.now() < end) { await sleep(1000); left = apps(false); }
+    emit({ ran, left });`);
+  if (reads[0]?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: reads.length ? "Skydive still runs" : reason });
+  out({ exit: 0, status: reads[0].ran ? "quit" : "already_quit" });
 }

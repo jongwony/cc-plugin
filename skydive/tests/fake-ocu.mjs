@@ -21,7 +21,7 @@ const apps = {
         if (w.otherTask && !--w.otherTask) w.running = true;
       });
       const w = load();
-      const found = windowId !== 313 ? [] : {
+      const found = windowId !== 313 || w.off ? [] : {
         AXTextArea: [match(1, role, "Instructions", w.draft || undefined)],
         AXButton: [match(2, role, "Stop Skydive", undefined, w.running ? 24 : 8), match(3, role, "Speak to Skydive")],
         AXStaticText: [...(w.draft ? [] : ["Control computer"]), ...(w.message ? [w.message] : [])].map(v => match(4, role, undefined, v)),
@@ -37,15 +37,21 @@ const apps = {
       const w = load();
       if (w.nodes > maxNodes) return { matches: [], truncated: true };
       const others = (w.others ?? []).map(([title, width, y], i) => match(20 + i, "AXButton", title, undefined, width, y));
-      return { matches: [...others, match(9, "AXButton", w.running ? "Skydive 중지" : "Skydive 숨기기", undefined, 36, 664)], truncated: false };
+      return { matches: [...others, match(9, "AXButton", w.off ? "Skydive 열기" : w.running ? "Skydive 중지" : "Skydive 숨기기", undefined, 36, 664)], truncated: false };
     },
     async click(index) { change(w => { w.clicks = [...(w.clicks ?? []), index]; if (index === 9) Object.assign(w, { running: false, message: "" }); }); },
   },
 };
 const execFileSync = (path, args) => {
   const w = load();
-  if (path === "/usr/bin/open") { change(x => { x.front = "com.openai.sky.dive"; }); return ""; }
-  return args.at(-1).includes("CGWindowList") ? "[400,313]" : w.front;
+  if (path === "/usr/bin/open") { change(x => { x.front = "com.openai.sky.dive"; x.off = false; }); return ""; }
+  const script = args.at(-1);
+  if (script.includes("NSRunningApplication")) {
+    const count = w.off ? 0 : 1;
+    if (script.includes("true &&") && !w.refuses) change(x => { Object.assign(x, { off: true, running: false, draft: "", message: "" }); });
+    return String(count);
+  }
+  return script.includes("CGWindowList") ? (w.off ? "[]" : "[400,313]") : w.front;
 };
 const program = fs.readFileSync(0, "utf8").replace('await import("node:child_process")', "childProcess");
 if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");

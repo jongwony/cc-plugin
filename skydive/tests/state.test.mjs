@@ -146,6 +146,13 @@ test("stop says a task stopped only where it read an idle bar", () => {
     assert.equal(stopping(states), "stop_unconfirmed", JSON.stringify(states.map(s => s.sidebar)));
 });
 
+test("quit says Skydive is off only where it read that none is left", () => {
+  const quitting = calls => { const r = run(calls, ["quit"]); return [r.status, r.code]; };
+  assert.deepEqual(quitting([{ ran: 1, left: 0 }]), ["quit", 0]);
+  assert.deepEqual(quitting([{ ran: 0, left: 0 }]), ["already_quit", 0]);
+  for (const calls of [[{ ran: 1, left: 1 }], [{ ran: null, left: null }], []]) assert.deepEqual(quitting(calls), ["quit_unconfirmed", 8]);
+});
+
 test("the program sent to ocu runs a whole task against a stand-in for Skydive", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skydive-world-"));
   const file = path.join(dir, "world.json"), fake = `"${process.execPath}" "${path.join(here, "fake-ocu.mjs")}" "${file}"`;
@@ -185,6 +192,15 @@ test("the program sent to ocu runs a whole task against a stand-in for Skydive",
   // A project's row and a row's own small button name Skydive too, above the one that stops it.
   world({ running: true, others: [["Skydive 프로젝트", 220, 200], ["Skydive 사용법 메뉴", 24, 240]] });
   assert.deepEqual([call(["stop"]).status, now().clicks], ["stopped", [9]]);
+  // Skydive is turned off after a task, and on again for the next one.
+  world({ running: true });
+  assert.equal(call(["quit"]).status, "quit");
+  assert.equal(call(["quit"]).status, "already_quit");
+  assert.deepEqual([call(["state"]).state.bar, call(["fill", ...put], ASK).reason], [false, "bar_not_open"]);
+  assert.equal(call(["open"]).status, "open");
+  assert.equal(call(["fill", ...put], ASK).status, "ready");
+  world({ running: true, refuses: true });
+  assert.deepEqual([call(["quit"]).status, now().running], ["quit_unconfirmed", true]);
   // The sidebar button lies behind a long chat, past ocu's default budget and then past any.
   world({ front: "com.openai.sky.dive", nodes: 3000 });
   assert.equal(call(["state"]).state.stop_button, true);

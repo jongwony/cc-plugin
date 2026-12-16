@@ -1,6 +1,8 @@
 # skydive
 
-ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 Claude가 일을 맡기는 플러그인입니다. Claude가 요청을 넣고, Skydive의 질문을 읽고, 필요하면 멈추고, 결과를 확인합니다. 사람은 중간에 글이나 말로 방향을 잡습니다.
+ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 Claude가 일을 맡기는 플러그인입니다. Skydive는 Mac 한 대의 화면을 통째로 넘겨받아 일합니다. Claude는 에이전트를 부르듯 일을 맡기고 시작과 끝을 관리합니다. 시작할 때 Skydive를 켜고, 시작 전과 끝난 뒤의 화면을 비교해 결과를 확인하고, 끝나면 끕니다. 사람은 중간에 글이나 말로 방향을 잡습니다.
+
+일은 주로 게스트 맥(가상 머신)에서 합니다. 화면을 통째로 넘겨도 쓰던 Mac은 그대로 쓸 수 있기 때문입니다. 이 Mac에만 있는 앱이나 파일, 로그인이 필요할 때만 이 Mac에서 합니다.
 
 **OpenAI가 지원하는 방법은 아닙니다.** 2026년 12월 16일에 확인한 공식 문서에는 다른 프로그램이 Skydive를 부르는 방법이 없습니다. 이 플러그인은 화면 조작 도구 ocu로 Skydive 창을 직접 다루므로, 앱이 바뀌면 동작하지 않을 수 있습니다. 근거와 시험 기록은 [분석 보고서](docs/analysis.md)에 있습니다.
 
@@ -8,15 +10,20 @@ ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 Claude가 일을 맡
 
 ```mermaid
 flowchart TD
-  A[요청문을 쓰고 원본 사본을 둠] --> B[open, fill: 막대를 열고 요청을 채움]
+  A[요청문을 씀] --> O[게스트를 켜고 open:<br/>Skydive를 켜고 시작 화면을 캡처]
+  O --> B[fill: 요청을 채움]
   B --> C{Skydive가 맨 앞이고<br/>요청이 그대로 들어갔고<br/>다른 작업이나 안내가 없나?}
   C -->|아니오| X[Return을 누르지 않고 이유를 알림]
   C -->|예| D[submit: 게스트에서는 Return 한 번,<br/>이 Mac에서는 사람의 Return을 기다림]
   D --> E[watch: 지켜봄]
   E -->|질문| F[요청으로 답이 정해지면 답하고,<br/>아니면 사람에게 물음]
   F --> B
-  E -->|멈춰야 할 때,<br/>상태를 읽지 못할 때| S[stop, 확인되지 않으면<br/>사람에게 Stop을 부탁]
-  E -->|끝남| G[문서를 읽어 결과 확인]
+  E -->|멈춰야 할 때,<br/>상태를 읽지 못할 때| S[stop: 멈춤]
+  E -->|끝남| G[끝 화면을 캡처해<br/>시작 화면, 요청과 비교하고 보고]
+  S --> G
+  G --> Q[quit: Skydive를 끔]
+  Q -->|더 맡길 일이 있음| A
+  Q -->|없음| V[게스트를 종료]
 ```
 
 ## 필요한 것
@@ -45,12 +52,13 @@ claude plugin install skydive@cc-plugin
 | 명령 | 하는 일 |
 | -- | -- |
 | `skydive state` | 막대의 상태를 읽음. 작업 중인지 알 수 없으면 `running`이 `null` |
-| `skydive open` | Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠 |
+| `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠 |
 | `skydive fill --text-file <path\|-> [--over <draft_id>]` | 요청을 채움. 다른 초안, 진행 중인 작업, 떠 있는 메시지가 있으면 건드리지 않음. `--over`로 지목한 초안만 바꿔 씀 |
 | `skydive submit --text-file <path\|-> --return <명령>` | 같은 조건을 다시 확인하고 Return을 한 번 보냄. 다시 누르지 않음 |
 | `skydive submit --text-file <path\|->` | 아무 키도 누르지 않고, 사람이 Return을 누를 때까지 90초 동안 기다림 |
 | `skydive watch [--seconds <n>]` | 끝나거나 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄 |
-| `skydive stop` | ChatGPT 사이드바의 버튼으로 멈춤. 멈춘 것을 읽지 못하면 `stop_unconfirmed` |
+| `skydive stop` | ChatGPT 사이드바의 버튼으로 멈춤. 멈춘 것을 읽지 못하면 `stop_unconfirmed`. 그때는 `quit`으로 끄고, 그것도 안 되면 게스트를 종료함. 이 Mac에서는 사람에게 막대의 Stop을 부탁 |
+| `skydive quit` | Skydive를 끔. 강제로 끄지는 않음. 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 
 모두 JSON 한 줄을 출력합니다. Skydive의 질문에 답할 때는 `fill`과 `submit`에 `--reply-to <message_id>`로 어느 메시지에 답하는지 적습니다. Return 명령을 부르기 직전에 메시지가 바뀌었으면 보내지 않습니다. 그 확인과 Return 사이의 몇 초 안에 새로 뜬 메시지는 걸러내지 못합니다.
 

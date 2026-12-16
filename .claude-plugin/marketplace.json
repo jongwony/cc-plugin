@@ -175,7 +175,7 @@
     {
       "name": "skydive",
       "source": "./skydive",
-      "description": "Hand a bounded GUI task to ChatGPT's Skydive, on this Mac or in a guest VM: Claude types the request into its bar, submits it (on this Mac the user presses Return), reads its questions, stops it and checks the result. OpenAI documents no interface for this; it drives Skydive's window through ocu"
+      "description": "Hand a GUI task to ChatGPT's Skydive as an agent is called, in a guest VM or on this Mac: Claude turns it on, submits the request (on this Mac the user presses Return), follows it, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
     }
   ]
 }

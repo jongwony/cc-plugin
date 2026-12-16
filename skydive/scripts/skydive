@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fill, submit, watch or stop a task in Skydive's bar. Prints one JSON object.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+command -v node >/dev/null 2>&1 || { echo '{"exit":9,"ok":false,"status":"unavailable","reason":"node not found; install Node.js 18+"}'; exit 9; }
+exec node "$root/cli.mjs" "$@"

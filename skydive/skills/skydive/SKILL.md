@@ -1,51 +1,68 @@
 ---
 name: skydive
 description: >
-  Prepare a task for Skydive, the ChatGPT desktop app's Mac control feature, for
-  the user to run by hand, then check the result. Claude cannot start, send to
-  or read Skydive. Use when the user names Skydive ("Skydive로", "스카이다이브"):
-  to hand it a task, set it up, steer or stop it, or ask why it paused or is
-  missing.
+  Hand a bounded GUI task to Skydive, the ChatGPT desktop app's Mac control
+  feature, on this Mac or in a guest VM: type the request into its bar, submit
+  it, read its questions, stop it and check the result. Use when the user names
+  Skydive ("Skydive로", "스카이다이브"): to give it a task, set it up, steer or
+  stop it, or ask why it paused or is missing.
 ---
 
 # skydive
 
-## What Claude can and cannot do
+## Ground
 
-- OpenAI's official documentation establishes no way for another program to use Skydive (checked 2026-12-16, app 26.1213.1002518; evidence in `${CLAUDE_PLUGIN_ROOT}/docs/analysis.md`). The user starts it and gives it the request; Claude works before and after.
-- Say so in the first reply that hands a task over, and report a task as done by Skydive only on the user's word or on a result Claude read.
-- When the user asks Claude to run Skydive itself, answer that no supported way existed on the date of the last check above, and offer to check again. These are not supported ways, and Claude does not take them: pressing its shortcut or driving its window through ocu or any other computer-use tool, launching `Skydive.app` with `open` (no way to pass it a request is documented), calling its helper's Mach service, and unpacking or loading the ChatGPT app's internals (`app.asar`, `sky.node`). Codex's `computer_use` is a different product; offer it only under its own name.
-- When the user accepts the offer to recheck or asks whether an interface has appeared since, check again and report each result: search the whole of every official text the report's §출처 lists, and of every page the docs index there links, and read each passage that names Skydive; then repeat the rows of its §호출 경로 확인 and compare. A search that finds nothing counts as "none" only where the copy is whole and the same search on it finds something known to be there; otherwise report that source as unverified. Where anything differs, propose updating this skill and the report in the cc-plugin repository. An interface counts as supported only when official OpenAI documentation establishes its intended use by an external program. A declaration, a schema entry or anything in the app's internals is an unverified lead, not support: report it with where it was found, and do not call it. Even a supported interface needs the user's decision before it is built on, and this skill stays a handoff until then.
+- OpenAI documents no way for another program to use Skydive (checked 2026-12-16; evidence in `${CLAUDE_PLUGIN_ROOT}/docs/analysis.md`). This skill drives Skydive's window through ocu, so an app update can break it. Asked whether that is supported, say no, with the date, and offer §Rechecking.
+- Claude gives requests and answers as text. The user steers by typing or speaking to Skydive while it works.
+- Prerequisites on the Mac Skydive runs on: Skydive set up once from ChatGPT's sidebar, its permissions granted by the user; `ocu` with Accessibility; ChatGPT's window open with the sidebar showing. Node.js 18+ where the script runs.
 
-## Handing a task over
+## Choosing the place
 
-1. **Fit.** Skydive suits a task in an app's window that the user wants to watch, steer or be shown. Where a file edit, a CLI, an API or a tool of this session reaches the same result, say so and offer to do it directly.
-2. **Draft the request** and hold it for step 5: a code block the user can type or read aloud, in the user's language. It names first what stays unchanged and where to stop, since Skydive can start before the user finishes speaking; then the app, the document or window, and the end state. Ask for guidance ("show me where …") or for the change ("change …"), whichever the user wants. Where the task sends, buys, publishes or deletes, end the request before that step and leave the step to the user.
-3. **Keep secrets out.** The request holds no password, token or one-time code. Skydive streams the whole desktop as live video, so name what to close first: password managers, private messages, customer data, unrelated work.
-4. **Settle the way back first**, for every run. Claude reads only what is saved, so have the user save their open work now, and again before step 7. Once it is saved, keep the starting state: a copy wherever one can be made, otherwise a record to check the result against. Then say what could bring the original back if the result is wrong, or that nothing can, and go on to step 5 only on the user's word.
-5. **Hand over the request with the start and stop steps**: the first time, open Skydive from the ChatGPT app's sidebar, where setup asks for the permissions and for a shortcut nothing else uses; after that, from the sidebar, its Dock icon or the shortcut (Control + Space by default). Then type the request, or select the microphone and speak; Command + D switches between voice and typing. Say how to end the task, stop the listening and close Skydive (§Steering and stopping), and what it can cost (§Usage and credits).
-6. **Stay off the screen while it runs**: make no ocu, Accessibility or Chrome act. Ask the user to say when it ended and what they changed from the request on the way, and wait for that.
-7. **Check the result** against the starting state and the end state, as the user changed it on the way, by reading the file or the app's data; a run stopped partway may have left part of the change. Where the user has not said whether the end state changed, say which one was checked. Where Claude cannot read it, name what the user should look at, and report the result as unverified.
+- **Fit.** Where a file edit, a CLI, an API or a tool of this session reaches the same result, use that and say so. Skydive is for work that lives in an app's window.
+- **A guest VM** leaves the user's screen, pointer and focus alone. Take it unless the task needs an app, a file or a login only this Mac has.
+- **This Mac**: Skydive takes the pointer and the front while it works. Say so, and start once the user is ready for that. Until the task ends, make no other ocu, Accessibility or Chrome act.
+- On either, Skydive streams the whole desktop as live video. Close what the task does not need first: password managers, private messages, customer data.
 
-## Steering and stopping
+## Running a task
 
-- Change course by saying or typing the correction while it works. After switching to another app, select Skydive's text box again before typing.
-- Moving the mouse or typing in another app takes over, but some actions may continue, and Skydive may take the pointer back once the mouse rests. To end the task, select **Stop**.
-- Esc twice within one second also stops it. With the cursor in Skydive's text field use **Stop**, since Esc there can clear the draft.
-- **Stop** leaves Skydive open, and **X** only minimizes it. To end the listening, expand the text field and select the microphone icon (one official page says the waveform). To close Skydive, right-click its Dock icon and select **Quit**.
-- Skydive asks for review and pauses a few seconds before some actions, such as sending a message or permanently deleting files. The pause is short, so the user watches for it.
+Each command is `"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>` and prints one JSON object. For a guest add `--ocu <command>`, which runs ocu JavaScript from stdin in that guest. The skill that manages the VM supplies it, and the `--return` command.
+
+1. **Write the request** as one line of at most 1000 characters: what stays unchanged and where to stop, the app and document, and an end state that can be checked. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes; that step stays the user's.
+2. **Keep a way back.** Copy what the task will change, its unsaved work included. Where no copy can be made, have the request leave the result unsaved, and start only on the user's word after saying that nothing else could bring the original back.
+3. **`open`**, then **`fill --text-file -`** with the request on stdin.
+   - `draft_present`: the bar holds another text. Leave it and ask the user.
+   - `not_ready`: run `open` and `fill` once more, then report its `reason`.
+4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. With no Return command for that Mac, ask the user to press Return in the bar.
+   - `return_failed`, `submit_unconfirmed`: the key may have reached another app. Press nothing more; run `state` and look at what was in front.
+5. **`watch`** returns when the task ends (`idle`), when a message has stood for 8 s (`message_standing`), or after `--seconds` (`running`: call it again).
+   - A standing message is a question, or only what Skydive is doing. Answer what the request already settles through steps 3 and 4, and take any other question to the user.
+   - A request for approval, and a prompt to continue past the allowance, are the user's to answer. Submit nothing while one stands: Return would accept it.
+6. **`stop`** ends the task. On `stop_unconfirmed` tell the user at once to select **Stop** in the bar or press Esc twice.
+7. **Check the result** in the document against the end state, as the user changed it on the way. `idle` says only that Skydive stopped, perhaps partway. ocu cuts a value at 1000 characters, so read a longer document another way. Save only after this check, and report what Claude could not read as unverified.
+
+## What the user needs to steer
+
+- Say or type the correction while it works; after switching apps, select Skydive's text box first.
+- Moving the mouse takes over, but some actions may continue, and Skydive may take the pointer back once the mouse rests. **Stop** in the bar, or Esc twice within one second, ends the task. With the cursor in the text field use **Stop**, since Esc there can clear the draft.
+- **X** only minimizes Skydive; **Quit** on its Dock icon closes it. To end the listening, expand the text field and select the microphone icon.
 
 ## Usage and credits
 
-- Skydive draws on the allowance shared with ChatGPT Work and Codex, even while it only listens in silence. Past the allowance a task can go on with credits the account may use: 50 a minute at Default model speed, 500 at Fastest, which only Pro 500 has. A Business workspace with Automatic reload on can keep buying more. Tell the user this whenever a task is about to start or continue, and whenever one paused or ended on usage.
-- **It paused and asks to continue** → it first saw 50% or more of the 5-hour or weekly allowance used. **Continue** or Return resumes, and Skydive does not ask about that allowance again until it resets, even when the task begins to spend credits; listening starts again only from the microphone or Command + D.
+- Skydive draws on the allowance shared with ChatGPT Work and Codex, even while it only listens in silence. Past the allowance a task can go on with credits the account may use: 50 a minute at Default model speed, 500 at Fastest, which only Pro 500 has. A Business workspace with Automatic reload on can keep buying more. Tell the user this before a session's first task, and whenever one paused or ended on usage.
+- **It paused and asks to continue** → it first saw 50% or more of the 5-hour or weekly allowance used. Once continued, Skydive does not ask about that allowance again until it resets, even when the task begins to spend credits; listening starts again only from the microphone or Command + D.
 - **Out of usage** → the allowance is used up and no credits are available, so the session ended; it needs a reset or credits.
 
 ## When something is wrong
 
 - **No Skydive button** → check the account (Pro outside the EEA, the UK and Switzerland, or a ChatGPT Business Premium seat; not Plus or a Business Standard seat) and macOS 26 or later, then Check for Updates in the ChatGPT app's menu, and quit and reopen the app even when it is up to date. The button sits next to the profile at the bottom of the sidebar.
+- **The button does nothing** → select it once more; a first launch timed out once.
 - **It cannot see or click** → the user turns on Skydive in System Settings > Privacy & Security, under Screen Recording and under Accessibility (named Device Control and Data Access on some versions); where Skydive is not listed, drag its icon from the setup window into the list. Microphone for voice only. Claude does not change these.
 - **Too fast to follow** → lower the action speed (one official page calls it Mouse speed) in the ChatGPT app's Settings > Integrations > Skydive. Standing preferences go to Custom instructions on the same page.
+
+## Rechecking for an interface
+
+- Fetch every official text the report's §출처 lists from its own address now, not a stored copy, and every page the docs index there links. Read each passage that names Skydive, then repeat the rows of the report's §호출 경로 확인. A search that finds nothing counts as "none" only where the copy is whole and the same search finds something known to be there.
+- An interface is supported only when official OpenAI documentation establishes its use by another program. Anything found only in the bundle, a schema or the app's internals is an unverified lead: report it and do not call it. Where something changed, propose updating this skill and the report.
 
 ## Privacy
 

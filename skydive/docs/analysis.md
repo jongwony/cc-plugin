@@ -44,7 +44,7 @@
 | `codex://` 링크 | 목록에 Skydive가 없음. `prompt=`는 새 채팅의 입력창만 채우고 보내지 않음 | [7] |
 | Codex CLI | 설치된 0.177.4와 0.178.0, ChatGPT 앱 안의 0.178.0-alpha.5 모두 최상위와 `app`, `app-server`, `mcp`, `exec`, `remote-control`, `plugin`, `features`, `debug`의 `--help`에 `sky`, `dive`, `hyperdrive`가 없음. 0.177.4의 `mcp-server`에도 없고, 0.178.0과 0.178.0-alpha.5에는 `mcp-server` 명령 자체가 없음. `features list`에는 `computer_use`만 있음 | 로컬 실행 |
 | ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬 | `/Applications/ChatGPT.app/Contents/Resources`에 있는 `plugins/openai-bundled`의 플러그인 12개와 `skills` 폴더, 텍스트 파일 전부(363개 중 바이너리 제외)에서 `skydive`, `sky.dive`, `hyperdrive`가 0번 | `grep -rIil` |
-| Codex Computer Use 플러그인 | `computer-use` 플러그인의 스킬이 `@oai/sky` 패키지로 `click`, `type_text`, `get_app_state` 같은 앱 조작 함수를 제공함. Skydive를 켜거나 요청을 넘기는 함수는 없음. 플러그인 버전 `1.0.1002518`의 끝자리가 Skydive 빌드 번호 `1002518`과 같음 | 그 플러그인의 `plugin.json`, `SKILL.md` |
+| Codex Computer Use 플러그인 | `computer-use` 플러그인의 스킬이 `@oai/sky` 패키지로 `click`, `type_text`, `get_app_state` 같은 앱 조작 함수를 제공함. Skydive 전용 함수나 Skydive에 요청을 넘기는 함수는 없음. 다만 `get_app_state`는 이름을 준 앱이 꺼져 있으면 백그라운드에서 켠다고 적혀 있어 Skydive도 켤 수 있을 것으로 보임(추론, 시험하지 않음). 어느 앱에나 쓰는 조작 기능이지, 문서가 밝힌 Skydive 호출 방법은 아님. 플러그인 버전 `1.0.1002518`의 끝자리가 Skydive 빌드 번호 `1002518`과 같음 | 그 플러그인의 `plugin.json`, `SKILL.md` |
 | Codex app-server 프로토콜 | `codex app-server generate-json-schema --experimental --out <폴더>`로 세 버전의 스키마를 만들어 검색. 0.178.0과 0.178.0-alpha.5는 499개, 0.177.4는 495개 파일에서 `skydive`·`sky.dive`가 0번. 0.178.0과 0.178.0-alpha.5에서는 `hyperdrive`도 0번. `ComputerUse*` 정의만 있음 | 로컬 실행 |
 | 앱의 URL 스킴, 서비스, 문서 형식 | Skydive 본체와 헬퍼에 `CFBundleURLTypes`, `NSServices`, `CFBundleDocumentTypes` 없음. ChatGPT 앱의 URL 스킴은 `codex` 하나 | 각 `Info.plist` |
 | AppleScript | `NSAppleScriptEnabled`, `OSAScriptingDefinition`, `.sdef` 없음. ChatGPT 앱은 `NSAppleScriptEnabled`가 `false` | 같은 파일, 번들 목록 |
@@ -55,7 +55,7 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 
 ### 쓰지 않은 우회로
 
-- **ocu로 단축키를 누르고 입력창에 쓰기**: 문서화된 호출 방법이 아닙니다. 시험하려면 데스크톱 전체를 OpenAI로 보내는 실제 세션을 열어야 하고 공유 사용량도 씁니다. 자동 입력을 Skydive가 사람의 개입으로 볼지도 확인되지 않았습니다. 만들거나 시험하지 않았습니다.
+- **ocu나 Codex Computer Use 같은 화면 조작 도구로 Skydive를 켜거나 단축키를 누르고 입력창에 쓰기**: 문서화된 호출 방법이 아닙니다. 시험하려면 데스크톱 전체를 OpenAI로 보내는 실제 세션을 열어야 하고 공유 사용량도 씁니다. 자동 입력을 Skydive가 사람의 개입으로 볼지도 확인되지 않았습니다. 만들거나 시험하지 않았습니다.
 - **헬퍼의 Mach 서비스 호출**: 문서에 없는 내부 통로라서 접근하지 않았습니다.
 - **ChatGPT 앱 내부 코드 읽기**: ChatGPT 앱이 Skydive를 켜는 코드는 `app.asar`(압축된 JavaScript)와 `native/sky.node`(컴파일된 arm64 모듈)에 있을 것으로 보입니다. 거기서 통로를 찾아도 문서에 없는 내부 통로이므로 풀거나 불러오지 않았습니다.
 - **`open`으로 앱을 직접 실행**: 앱을 켤 뿐이고, 요청을 넘기는 인자나 결과를 돌려받는 통로는 문서에 없습니다. 앱이 실행 인자를 어떻게 처리하는지는 관찰하지 않았습니다. 실행하면 사용량을 쓰는 세션이 열릴 수도 있습니다. 시험하지 않았습니다.

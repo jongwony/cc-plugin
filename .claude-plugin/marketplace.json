@@ -171,6 +171,11 @@
       "name": "iphone-unlock",
       "source": "./iphone-unlock",
       "description": "Unlock a test iPhone attached by USB without touching it: types the passcode kept in the macOS Keychain, started only by the user's own `!` line or a button on a push to their phone"
+    },
+    {
+      "name": "prompt-jump",
+      "source": "./prompt-jump",
+      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts."
     }
   ]
 }

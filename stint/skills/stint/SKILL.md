@@ -101,6 +101,9 @@ Independent work needs something to start it. Route to exactly one.
   the bridge registered, and present-and-`null` on a session that never got one, so test the
   value and not the key. The `<pid>` is the `pid` field `claude agents --json` carries for that
   jobId. Relaunch without the flag if a spawn dies on it.
+- **A Stint whose brief states a watch window or a signal it watches adds
+  `--settings '{"autoCompactEnabled":true}'` to the spawn line**, so it compacts at the
+  model's auto-compact window even where the user's settings turn auto-compact off.
 - **Where the work implements a Linear issue, `<surface>` leads with that issue's
   identifier**, so the `worktree-<surface>` branch carries the one identifier
   `rules/promise-unit.md` lets a branch carry (`CLAUDE.md` §Conventions, Branch naming).

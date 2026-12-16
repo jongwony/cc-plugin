@@ -29,7 +29,7 @@ claude plugin marketplace update cc-plugin
 claude plugin install skydive@cc-plugin
 ```
 
-`add`는 이미 등록된 마켓플레이스를 새로 받지 않습니다. 예전에 등록해 두었다면 `update`를 해야 목록에 skydive가 나옵니다.
+`add`는 이미 등록된 마켓플레이스를 새로 받지 않습니다. 예전에 등록해 두었다면 `update`를 해야 목록에 skydive가 나옵니다. 이미 열려 있는 Claude Code 세션에서는 설치한 뒤 `/reload-plugins`를 실행하거나 세션을 새로 엽니다.
 
 기본 설치 스크립트(`scripts/install.sh`)는 이 플러그인을 설치하지 않습니다.
 

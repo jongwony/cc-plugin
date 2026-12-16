@@ -38,9 +38,9 @@
 
 | 확인한 경로 | 관찰 | 근거 |
 | -- | -- | -- |
-| 공식 문서 | Skydive가 나오는 쪽은 기능 설명, 기능 목록, 새 소식, 요금, 통합 매뉴얼뿐. 문서 전문 파일에는 기능 설명과 새 소식에만 나옴. 호출 방법은 없음 | [5][10] |
+| 공식 문서 | Skydive가 나오는 쪽은 기능 설명, 기능 목록, 새 소식, 요금, 통합 매뉴얼뿐. 문서 전문 파일에는 기능 설명과 새 소식에만 나옴. 색인과 전문 파일에 없는 변경 기록에는 12월 14일 출시 항목이 있음. 어디에도 호출 방법은 없음 | [5][10][11] |
 | Skydive 기능 쪽과 도움말 | 시작은 버튼과 단축키, 중지는 Stop과 Esc 두 번뿐이고 프로그램용 경로는 없음 | [1][2] |
-| OpenAI API 문서 전문 | "Skydive"가 한 번도 나오지 않음 | [6] |
+| OpenAI API 문서 전문 | "Skydive"가 한 번도 나오지 않음. 같은 파일에서 "responses"는 4,678줄에 나옴 | [6] |
 | `codex://` 링크 | 목록에 Skydive가 없음. `prompt=`는 새 채팅의 입력창만 채우고 보내지 않음 | [7] |
 | Codex CLI | 설치된 0.177.4와 0.178.0, ChatGPT 앱 안의 0.178.0-alpha.5 모두 최상위와 `app`, `app-server`, `mcp`, `exec`, `remote-control`, `plugin`, `features`, `debug`의 `--help`에 `sky`, `dive`, `hyperdrive`가 없음. 0.177.4의 `mcp-server`에도 없고, 0.178.0과 0.178.0-alpha.5에는 `mcp-server` 명령 자체가 없음. `features list`에는 `computer_use`만 있음 | 로컬 실행 |
 | ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬 | `/Applications/ChatGPT.app/Contents/Resources`에 있는 `plugins/openai-bundled`의 플러그인 12개와 `skills` 폴더, 텍스트 파일 전부(363개 중 바이너리 제외)에서 `skydive`, `sky.dive`, `hyperdrive`가 0번 | `grep -rIil` |
@@ -127,14 +127,14 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 
 ## 확인 범위와 한계
 
-- 공식 문서 색인의 217쪽 가운데 214쪽을 받아 검색했습니다. 12월 15일과 16일에 했고, 매번 `docs.md`, `resources.md`, `videos.md`는 받지 못했습니다. 16일에는 문서 전문 파일 [10]도 검색했습니다.
+- 공식 문서 색인의 217쪽 가운데 214쪽을 받아 검색했습니다. 12월 15일과 16일에 했고, 매번 `docs.md`, `resources.md`, `videos.md`는 받지 못했습니다. 16일에는 문서 전문 파일 [10]과 변경 기록 [11]도 검색했습니다.
 - 12월 15일과 16일 사이에 [1]과 [2]가 바뀌었습니다. "순차 배포 중"이라는 문구가 빠지고, macOS 26 이상이라는 조건과 버튼이 안 보일 때의 확인 순서가 들어갔습니다. 호출 방법은 추가되지 않았습니다.
 - 두 번째 조사에서 다시 실행한 것(12월 16일에도 실행해 결과가 같았음): `codesign --verify --deep --strict`(통과), `spctl -a -vv`(accepted, Notarized Developer ID), `codesign -d --entitlements`, `otool -L`, 번들 목록과 `Info.plist` 읽기, 두 Codex CLI의 하위 명령 도움말, app-server 스키마 생성, ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬의 텍스트 검색.
 - 바이너리는 역어셈블하거나 문자열을 추출하지 않았습니다. `otool -L`로 연결된 라이브러리 이름만 읽었습니다. ChatGPT 앱의 `app.asar`는 풀지 않았고 `sky.node`는 불러오지 않았습니다.
 - 열지 않은 것: `~/.codex/skydive/receipt`, 프로비저닝 프로파일, 이미지·영상·음원, 컴파일된 에셋, `~/.codex`의 나머지, 앱 그룹 컨테이너, 로그인 정보, 대화 기록, 앱 설정값, 로그, 환경 변수, macOS 권한 데이터베이스.
 - Skydive를 실행해 보지 않았습니다. 화면 이름과 동작은 공식 문서를 옮긴 것이고, 이 계정에서 쓸 수 있는지도 확인하지 않았습니다.
 - 잠긴 Mac에서는 동작하지 않고 다른 기기에서 원격으로 조작할 수 없다는 내용은 언론 보도로만 확인했습니다 [9].
-- 출시 이틀 안의 조사입니다. 인터페이스가 추가되면 [1]과 [7]을 먼저 다시 확인해야 합니다.
+- 출시 이틀 안의 조사입니다. 인터페이스가 추가되면 [1], [7], [11]을 먼저 다시 확인해야 합니다.
 
 ## 출처
 
@@ -142,9 +142,10 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 2. OpenAI Help Center, Using Skydive on your Mac: https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac
 3. OpenAI, Meet Skydive (2026-12-14): https://openai.com/index/meet-skydive
 4. GPT-6.1 Terra 시스템 카드의 Skydive 절: https://deploymentsafety.openai.com/gpt-6-1-terra/skydive
-5. ChatGPT Learn 문서 색인: https://learn.chatgpt.com/llms.txt
-6. OpenAI API 문서 전문: https://learn.chatgpt.com/api/docs/llms-full.txt
+5. ChatGPT Learn 문서 색인: https://learn.chatgpt.com/docs/llms.txt
+6. OpenAI API 문서 전문: https://developers.openai.com/api/docs/llms-full.txt
 7. ChatGPT 데스크톱 앱 명령과 딥 링크: https://learn.chatgpt.com/docs/reference/commands.md
 8. ChatGPT Learn, Computer Use: https://learn.chatgpt.com/docs/computer-use.md
 9. MacStories, OpenAI's Skydive Redefines Computer Use, Again (2차 자료): https://www.macstories.net/stories/openais-skydive-redefines-computer-use-again
 10. ChatGPT Learn 문서 전문: https://learn.chatgpt.com/docs/llms-full.txt
+11. ChatGPT Learn, 변경 기록: https://learn.chatgpt.com/docs/changelog

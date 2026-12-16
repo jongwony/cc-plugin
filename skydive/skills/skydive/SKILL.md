@@ -27,21 +27,20 @@ description: >
 
 Each command is `"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, run with a Bash timeout of 300000 ms, and prints one JSON object. The skill that manages a guest VM supplies two commands for it: `--ocu <command>`, on every call, runs ocu JavaScript from stdin in the guest; `--return <command>` presses Return once through the VM's window, from outside, since Skydive took no key that software made inside the guest.
 
-- `not_ready` and `unavailable` mean that nothing was sent. Go by the `reason`, run `open` and the command once more, then report it.
-- Only `idle`, `stopped` and `already_idle` say that no task runs. After any other answer, or none, one may still be running: run `state`, and where its `running` is `null`, do as step 6 says for `stop_unconfirmed`.
+From `open`, `fill` and `submit`, `not_ready` and `unavailable` mean that nothing was sent: go by the `reason`, run `open` and the command once more, then report it. Once a text was submitted, a task counts as running until `idle`, `stopped` or `already_idle` says otherwise; where `watch` or `state` cannot read it (`unreadable`, `unavailable`, `running` `null`), call it once more, then go to step 6.
 
-1. **Write the request** as one line of at most 1000 characters: what stays unchanged and where to stop, the app and document, and an end state that can be checked. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes; that step stays the user's.
+1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, and an end state that can be checked. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes; that step stays the user's.
 2. **Keep a way back.** Copy what the task will change, its unsaved work included. Where no copy can be made, have the request leave the result unsaved, and start only on the user's word after saying that nothing else could bring the original back.
 3. **`open`**, then **`fill --text-file -`** with the request on stdin.
-   - `draft_present`: the bar holds another text. Leave it and ask the user.
+   - `draft_present`: the bar holds another text. Replace it with `--over <draft_id>` only where `draft` is one Claude put there; otherwise leave it and ask the user.
    - `not_ready` for `task_running` or `message_standing`: the bar is at another task or a prompt. Leave it too, and ask.
-4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. On this Mac leave `submit` out: Skydive is expected to take no software key here either, which was not tried. Ask the user to press Return in the bar, and go on with `watch` once they have.
-   - `return_failed`, `submit_unconfirmed`: the key may have reached another app. Press nothing more; look at the app the state names as `front`.
-5. **`watch`** returns when the task ends (`idle`), when a message has stood for 8 s (`message_standing`), or after `--seconds` (`running`: call it again). `not_submitted`: the request is still in the bar, so Return did not reach it.
+4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. On this Mac Skydive is expected to take no software key either, which was not tried: ask the user to press Return in the bar, then run `submit` without `--return`, which waits 90 s for it.
+   - `return_failed`, `submit_unconfirmed`: press nothing more. Where `draft` still holds the request, Skydive did not take it (on this Mac, ask and wait again); otherwise the key may have reached another app: look at the one `front` names.
+5. **`watch`** returns when the task ends (`idle`), when a message has stood for 8 s (`message_standing`), or after `--seconds` (`running`: call it again).
    - A standing message is a question, or only what Skydive is doing. Answer what the request already settles through steps 3 and 4, with `--reply-to <message_id>` of that message on `fill` and `submit`, and take any other question to the user.
-   - A request for approval, and a prompt to continue past the allowance, are the user's to answer. Never reply to one: Return would accept it. Skydive holds a review request for only a few seconds, so one may show only in `messages`; tell the user of it.
-6. **`stop`** ends the task. On `stop_unconfirmed` tell the user at once to select **Stop** in the bar.
-7. **Check the result** in the document against the end state. What the user told Skydive directly does not reach Claude: where the result departs from the request, ask whether they changed it. `idle` says only that Skydive stopped, perhaps partway. An ocu query cuts a value at 1000 characters; read a longer document with `get_app_state` and `text_limit` `"max"`. Save only after this check, and report what Claude could not read as unverified.
+   - A request for approval, and a prompt to continue past the allowance, are the user's to answer. Never reply to one: Return accepts the allowance prompt, and may accept an approval. Skydive holds a review request for only a few seconds, so one may show only in `messages`; tell the user of it.
+6. **`stop`** ends the task. On `stop_unconfirmed`, or no answer, tell the user at once to select **Stop** in the bar.
+7. **Check the result** in the document against the end state. What the user told Skydive directly does not reach Claude: name the end state the result was checked against, and where it departs from that, ask whether they changed it. `idle` says only that Skydive stopped, perhaps partway. An ocu query cuts a value at 1000 characters; read a longer document with `get_app_state` and `text_limit` `"max"`. Save only after this check, and report what Claude could not read as unverified.
 
 ## What the user needs to steer
 

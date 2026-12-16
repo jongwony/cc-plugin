@@ -7,15 +7,19 @@ const [file, act] = process.argv.slice(2);
 const load = () => JSON.parse(fs.readFileSync(file, "utf8"));
 const change = f => { const w = load(); f(w); fs.writeFileSync(file, JSON.stringify(w)); };
 
-if (act === "return") {
-  change(w => { w.pressed = (w.pressed ?? 0) + 1; if (!w.deaf) Object.assign(w, { draft: "", front: "com.apple.TextEdit", message: w.next ?? "", running: true }); });
-  process.exit(0);
-}
+const press = w => Object.assign(w, { pressed: (w.pressed ?? 0) + 1, draft: "", front: "com.apple.TextEdit", message: w.next ?? "", running: true });
+if (act === "return") { change(press); process.exit(0); }
 
-const match = (index, role, title, value, w = 24) => ({ index, role, title, value, bounds: { x: 0, y: 0, w, h: 20 } });
+const match = (index, role, title, value, w = 24, y = 0) => ({ index, role, title, value, bounds: { x: 0, y, w, h: 20 } });
 const apps = {
   "com.openai.sky.dive": {
     async query({ role, windowId }) {
+      // What happens on the Mac by itself, after so many looks at the field: the user's Return, or
+      // another task.
+      if (role === "AXTextArea" && windowId === 313) change(w => {
+        if (w.userReturn && !--w.userReturn) press(w);
+        if (w.otherTask && !--w.otherTask) w.running = true;
+      });
       const w = load();
       const found = windowId !== 313 ? [] : {
         AXTextArea: [match(1, role, "Instructions", w.draft || undefined)],
@@ -32,9 +36,10 @@ const apps = {
     async query({ maxNodes = 500 }) {
       const w = load();
       if (w.nodes > maxNodes) return { matches: [], truncated: true };
-      return { matches: w.closed ? [] : [match(9, "AXButton", w.running ? "Skydive 중지" : "Skydive 숨기기", undefined, 36)], truncated: false };
+      const others = (w.others ?? []).map(([title, width, y], i) => match(20 + i, "AXButton", title, undefined, width, y));
+      return { matches: [...others, match(9, "AXButton", w.running ? "Skydive 중지" : "Skydive 숨기기", undefined, 36, 664)], truncated: false };
     },
-    async click() { change(w => { w.clicks = (w.clicks ?? 0) + 1; if (!w.stuck) Object.assign(w, { running: false, message: "" }); }); },
+    async click(index) { change(w => { w.clicks = [...(w.clicks ?? []), index]; if (index === 9) Object.assign(w, { running: false, message: "" }); }); },
   },
 };
 const execFileSync = (path, args) => {

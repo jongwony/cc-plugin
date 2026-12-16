@@ -1,7 +1,7 @@
 {
   "name": "skydive",
-  "description": "Hand a bounded GUI task to ChatGPT's Skydive, on this Mac or in a guest VM: Claude types the request into its bar, submits it, reads its questions, stops it and checks the result. OpenAI documents no interface for this; it drives Skydive's window through ocu",
-  "version": "0.2.3",
+  "description": "Hand a bounded GUI task to ChatGPT's Skydive, on this Mac or in a guest VM: Claude types the request into its bar, submits it (on this Mac the user presses Return), reads its questions, stops it and checks the result. OpenAI documents no interface for this; it drives Skydive's window through ocu",
+  "version": "0.2.4",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

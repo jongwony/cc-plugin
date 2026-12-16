@@ -1,18 +1,20 @@
 // Entry point behind scripts/skydive. Prints one JSON object; its "exit" is the exit code.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import { SHARED, blocked, parse, refusal, took } from "./state.mjs";
+import { SHARED, blocked, kept, parse, refusal, took } from "./state.mjs";
 
 const MARK = "@@SKYDIVE ";
-const MAX_CHARS = 1000; // an ocu query cuts a field's value there, so a longer draft cannot be checked
+const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
 const USAGE = `usage: skydive state
        skydive open
-       skydive fill   --text-file <path|-> [--reply-to <message_id>]
-       skydive submit --text-file <path|-> [--reply-to <message_id>] --return <command>
+       skydive fill   --text-file <path|-> [--reply-to <message_id>] [--over <draft_id>]
+       skydive submit --text-file <path|-> [--reply-to <message_id>] [--return <command>]
        skydive watch  [--seconds <1-90>]
        skydive stop
 --reply-to <message_id>  the standing message the text answers; without it the text is a new task
---return <command>       presses Return once on the Mac Skydive runs on
+--over <draft_id>        the draft in the bar that the text replaces
+--return <command>       presses Return once on the Mac Skydive runs on; without it submit waits
+                         90 s for the user to press it
 --ocu <command>          runs ocu JavaScript from stdin on that Mac (default: ocu js on this one)`;
 
 const out = obj => {
@@ -23,7 +25,7 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file", "reply-to"], submit: ["text-file", "reply-to", "return"], watch: ["seconds"], stop: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "reply-to", "over"], submit: ["text-file", "reply-to", "return"], watch: ["seconds"], stop: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
@@ -40,11 +42,10 @@ if (ALLOWED[command].includes("text-file")) {
   try { text = fs.readFileSync(opt["text-file"] === "-" ? 0 : opt["text-file"], "utf8").replace(/\n+$/, ""); }
   catch (e) { usage(e.message); }
   if (!text.trim()) usage("the text is empty");
-  if (text.length > MAX_CHARS) usage(`the text is over ${MAX_CHARS} characters`);
+  if (text.length >= CUT) usage(`the text must be under ${CUT} characters`);
   // Line breaks were never tried in Skydive's field, where Return submits.
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }
-if (command === "submit" && !opt.return) usage("submit needs --return; without one, the user presses Return");
 const seconds = Number(opt.seconds ?? 60);
 if (!(seconds >= 1 && seconds <= 90)) usage("--seconds takes 1 to 90");
 
@@ -57,7 +58,7 @@ const sky = await cua.getApp(BUNDLE, { initialState: false });
 const chat = await cua.getApp("com.openai.codex", { initialState: false }).catch(() => null);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
-const text = ${JSON.stringify(text ?? null)}, replyTo = ${JSON.stringify(replyTo)};
+const text = ${JSON.stringify(text ?? null)}, replyTo = ${JSON.stringify(replyTo)}, over = ${JSON.stringify(opt.over ?? null)};
 // Under ocu's default budget a long chat can end a query before it reaches the sidebar button; a
 // cut query that found nothing has read nothing.
 const ask = async (app, q) => {
@@ -65,8 +66,13 @@ const ask = async (app, q) => {
   if (r.truncated && !r.matches.length) throw new Error("ocu cut the query short");
   return r.matches.map(({ index, role, title, value, bounds }) => ({ index, role, title, value, bounds }));
 };
+// The button beside the profile at the bottom of the sidebar: an icon 36 points wide, where the row of
+// a chat or a project that names Skydive is far wider.
 const sidebar = async () => {
-  try { return (await ask(chat, { role: "AXButton", text: "Skydive" })).find(b => b.title); } catch { return undefined; }
+  try {
+    const icons = (await ask(chat, { role: "AXButton", text: "Skydive" })).filter(b => b.title && b.bounds?.w <= 48);
+    return icons.sort((a, b) => b.bounds.y - a.bounds.y)[0];
+  } catch { return undefined; }
 };
 const frontmost = () => {
   try { return jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)'); } catch { return undefined; }
@@ -130,7 +136,7 @@ if (command === "fill") {
   // report an error on a value that landed, so only the read after it counts.
   const [before, after] = need(`
     const r = await read(), s = parse(r); emit(r);
-    if (!refusal(s, replyTo) && (!s.draft || s.draft === text)) {
+    if (!refusal(s, replyTo) && !kept(s, text, over)) {
       const [area] = await ask(sky, { role: "AXTextArea", windowId: bar });
       const typed = (area?.value ?? "") === s.draft;
       if (typed) { try { await sky.setValue(area.index, text); } catch {} await sleep(700); }
@@ -139,24 +145,36 @@ if (command === "fill") {
   const first = parse(before), state = after ? parse(after) : first;
   const reason = refusal(first, replyTo);
   if (reason) out({ exit: 6, status: "not_ready", reason, state });
-  if ((first.draft && first.draft !== text) || after?.typed === false) out({ exit: 5, status: "draft_present", state });
+  if (kept(first, text, opt.over) || after?.typed === false) out({ exit: 5, status: "draft_present", state });
   const block = blocked(state, text, replyTo);
   out(block ? { exit: 6, status: "not_ready", reason: block, state } : { exit: 0, status: "ready", state });
 }
 
 if (command === "submit") {
-  const before = readState();
-  const reason = blocked(before, text, replyTo);
-  if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
-  const key = spawnSync("/bin/sh", ["-c", opt.return], { encoding: "utf8", timeout: 60000 });
-  const ran = before.running === true;
+  let key, ran = false;
+  if (opt.return) {
+    const before = readState();
+    const reason = blocked(before, text, replyTo);
+    if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
+    ran = before.running === true;
+    key = spawnSync("/bin/sh", ["-c", opt.return], { encoding: "utf8", timeout: 60000 });
+  }
+  // While the user's Return is awaited, a task or message that came over the text still in the bar ends
+  // the wait, since a Return then would go to it. One such read can be the text just leaving.
+  const wait = opt.return ? 12 : 90;
   const after = remote(`
-    const end = Date.now() + 12000; let r;
-    do { r = await read(); if (took(parse(r), text, ${ran})) break; await sleep(500); } while (Date.now() < end);
-    emit(r);`);
+    const end = Date.now() + ${wait * 1000}; let r, s, ran = ${ran}, strays = 0;
+    do {
+      if (r) await sleep(500);
+      r = await read(); s = parse(r);
+      if (took(s, replyTo, ran)) break;
+      ran ||= s.running === true;
+      strays = s.draft && refusal(s, replyTo) ? strays + 1 : 0;
+    } while (Date.now() < end && (${Boolean(opt.return)} || strays < 2));
+    emit({ ...r, ran });`, wait + 45);
   const state = after.reads.length ? parse(after.reads[0]) : unread(after.reason);
-  if (took(state, text, ran)) out({ exit: 0, status: "submitted", state });
-  if (key.status !== 0) out({ exit: 7, status: "return_failed", reason: (key.stderr || key.error?.message || `exit ${key.status}`).trim().slice(-400), state });
+  if (took(state, replyTo, after.reads[0]?.ran)) out({ exit: 0, status: "submitted", state });
+  if (key && key.status !== 0) out({ exit: 7, status: "return_failed", reason: (key.stderr || key.error?.message || `exit ${key.status}`).trim().slice(-400), state });
   out({ exit: 8, status: "submit_unconfirmed", state });
 }
 
@@ -176,7 +194,7 @@ if (command === "watch") {
   const states = reads.map(parse), state = states.at(-1);
   const quiet = states.length >= 3 && states.slice(-3).every(s => s.running === false && !s.message);
   const status = state.message && reads.at(-1).steady >= 8000 ? "message_standing"
-    : quiet ? (state.draft ? "not_submitted" : "idle")
+    : quiet ? "idle"
     : state.running === null ? "unreadable" : "running";
   out({ exit: status === "unreadable" ? 9 : 0, status, messages: [...new Set(states.map(s => s.message).filter(Boolean))], state });
 }

@@ -11,7 +11,7 @@ flowchart TD
   A[요청문을 쓰고 원본 사본을 둠] --> B[open, fill: 막대를 열고 요청을 채움]
   B --> C{Skydive가 맨 앞이고<br/>요청이 그대로 들어갔고<br/>다른 작업이나 안내가 없나?}
   C -->|아니오| X[Return을 누르지 않고 이유를 알림]
-  C -->|예| D[submit: Return 한 번]
+  C -->|예| D[submit: 게스트에서는 Return 한 번,<br/>이 Mac에서는 사람의 Return을 기다림]
   D --> E[watch: 지켜봄]
   E -->|질문| F[요청으로 답이 정해지면 답하고,<br/>아니면 사람에게 물음]
   F --> B
@@ -46,12 +46,13 @@ claude plugin install skydive@cc-plugin
 | -- | -- |
 | `skydive state` | 막대의 상태를 읽음. 작업 중인지 알 수 없으면 `running`이 `null` |
 | `skydive open` | Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠 |
-| `skydive fill --text-file <path\|->` | 요청을 채움. 다른 초안, 진행 중인 작업, 떠 있는 메시지가 있으면 건드리지 않음 |
+| `skydive fill --text-file <path\|-> [--over <draft_id>]` | 요청을 채움. 다른 초안, 진행 중인 작업, 떠 있는 메시지가 있으면 건드리지 않음. `--over`로 지목한 초안만 바꿔 씀 |
 | `skydive submit --text-file <path\|-> --return <명령>` | 같은 조건을 다시 확인하고 Return을 한 번 보냄. 다시 누르지 않음 |
-| `skydive watch [--seconds <n>]` | 끝나거나 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄. 요청이 아직 막대에 있으면 `not_submitted` |
+| `skydive submit --text-file <path\|->` | 아무 키도 누르지 않고, 사람이 Return을 누를 때까지 90초 동안 기다림 |
+| `skydive watch [--seconds <n>]` | 끝나거나 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄 |
 | `skydive stop` | ChatGPT 사이드바의 버튼으로 멈춤. 멈춘 것을 읽지 못하면 `stop_unconfirmed` |
 
-모두 JSON 한 줄을 출력합니다. Skydive의 질문에 답할 때는 `fill`과 `submit`에 `--reply-to <message_id>`로 어느 메시지에 답하는지 적습니다. 그 사이 메시지가 바뀌었으면 보내지 않습니다.
+모두 JSON 한 줄을 출력합니다. Skydive의 질문에 답할 때는 `fill`과 `submit`에 `--reply-to <message_id>`로 어느 메시지에 답하는지 적습니다. Return 명령을 부르기 직전에 메시지가 바뀌었으면 보내지 않습니다. 그 확인과 Return 사이의 몇 초 안에 새로 뜬 메시지는 걸러내지 못합니다.
 
 다른 Mac(가상 머신)의 Skydive를 다룰 때는 두 명령을 바깥에서 받습니다. `--ocu`는 그 Mac에서 ocu 코드를 실행하는 명령이고, `--return`은 바깥에서 가상 머신 창으로 Return을 한 번 보내는 명령입니다. 게스트 시험에서 Skydive는 같은 Mac의 소프트웨어가 만든 키를 받지 않았습니다. 지금 쓰는 Mac에서도 그럴 것으로 보고, 여기서는 사람이 막대에서 Return을 누릅니다. 이 Mac에서 직접 시험하지는 않았습니다. 가상 머신에 접속하는 방법은 플러그인에 들어 있지 않습니다.
 

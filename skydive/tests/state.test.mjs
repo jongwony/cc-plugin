@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { blocked, messageId, parse } from "../scripts/state.mjs";
+import { blocked, idOf, parse } from "../scripts/state.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cli = path.join(here, "../scripts/skydive");
@@ -40,7 +40,9 @@ test("a new task goes to an idle bar only, and an answer only to the message it 
   assert.equal(blocked(parse(answering), ASK), "task_running");
   assert.equal(blocked(parse({ ...ready, texts: [{ value: "Continue?" }] }), ASK), "message_standing");
   const id = parse(answering).message_id;
-  assert.equal(id, messageId(QUESTION));
+  assert.equal(id, idOf(QUESTION));
+  // Two questions that shared a name of 32 bits.
+  assert.notEqual(idOf("Use Bf?"), idOf("Use EA?"));
   assert.equal(blocked(parse(answering), ASK, id), null);
   assert.equal(blocked(parse({ ...answering, texts: [{ value: "Continue?" }] }), ASK, id), "message_changed");
   assert.equal(blocked(parse({ ...answering, texts: [] }), ASK, id), "message_changed");
@@ -49,7 +51,7 @@ test("a new task goes to an idle bar only, and an answer only to the message it 
 test("a running task is told by either button, and its message is read", () => {
   assert.equal(parse(idle).running, false);
   // What was not read is not an idle bar.
-  for (const s of [closed, blind, { window: null }, { ...idle, sidebar: undefined }]) assert.equal(parse(s).running, null);
+  for (const s of [closed, blind, { window: null }, { ...idle, areas: [] }, { ...idle, sidebar: undefined }]) assert.equal(parse(s).running, null);
   for (const s of [asking, { ...asking, sidebar: undefined }, { ...asking, buttons: [stop(8)] }, { ...closed, sidebar: "Skydive 중지" }])
     assert.equal(parse(s).running, true);
   assert.equal(parse(asking).message, QUESTION);
@@ -70,7 +72,7 @@ function run(calls, args, returns = "true") {
 }
 
 const submit = (calls, returns, ...more) => run(calls, ["submit", "--text-file", "TEXT", ...more], returns);
-const fill = calls => run(calls, ["fill", "--text-file", "TEXT"]);
+const fill = (calls, ...more) => run(calls, ["fill", "--text-file", "TEXT", ...more]);
 const watch = states => run([states], ["watch"]);
 
 test("submit presses Return once, and never from the state that lost it", () => {
@@ -85,10 +87,13 @@ test("submit presses Return once, and never from the state that lost it", () => 
 test("submit does not press Return into a task or a message it was not told of", () => {
   const busy = submit([answering]);
   assert.deepEqual([busy.reason, busy.pressed], ["task_running", 0]);
-  const prompt = submit([{ ...answering, texts: [{ value: "Continue?" }] }], "true", "--reply-to", messageId(QUESTION));
+  const prompt = submit([{ ...answering, texts: [{ value: "Continue?" }] }], "true", "--reply-to", idOf(QUESTION));
   assert.deepEqual([prompt.reason, prompt.pressed, prompt.state.message], ["message_changed", 0, "Continue?"]);
-  const reply = submit([answering, idle], "true", "--reply-to", messageId(QUESTION));
-  assert.deepEqual([reply.status, reply.pressed], ["submitted", 1]);
+  const working = { ...asking, texts: [placeholder, { value: "Type apple in TextEdit" }] };
+  for (const after of [working, { ...idle, ran: true }]) {
+    const reply = submit([answering, after], "true", "--reply-to", idOf(QUESTION));
+    assert.deepEqual([reply.status, reply.pressed], ["submitted", 1]);
+  }
 });
 
 test("a field that only changed, and a read that failed, are not a submission", () => {
@@ -98,6 +103,9 @@ test("a field that only changed, and a read that failed, are not a submission", 
   const dead = submit([ready]);
   assert.deepEqual([dead.status, dead.pressed, dead.state.running], ["submit_unconfirmed", 1, null]);
   assert.equal(submit([ready], "exit 1").status, "return_failed");
+  // An answer that was edited, or whose question still stands, did not go in.
+  for (const after of [{ ...answering, areas: [{ value: "Do not" }] }, { ...answering, areas: [] }, asking])
+    assert.equal(submit([answering, after], "exit 1", "--reply-to", idOf(QUESTION)).status, "return_failed");
 });
 
 test("fill keeps a draft that is not its own and reports a bar it cannot submit from", () => {
@@ -106,6 +114,10 @@ test("fill keeps a draft that is not its own and reports a bar it cannot submit 
   assert.equal(fill([[idle, missed]]).status, "not_ready");
   assert.equal(fill([asking]).reason, "task_running");
   assert.equal(fill([[idle, ready]]).status, "ready");
+  // Claude's own earlier text goes by its name, and only by that.
+  const stale = { ...ready, areas: [{ value: "apple" }] };
+  assert.equal(fill([[stale, ready]], "--over", idOf("apple")).status, "ready");
+  assert.equal(fill([stale], "--over", idOf("banana")).status, "draft_present");
 });
 
 test("watch tells a standing message, a running task and an idle bar apart", () => {
@@ -116,8 +128,10 @@ test("watch tells a standing message, a running task and an idle bar apart", () 
   assert.equal(watch([asking, idle]).status, "running");
 });
 
-test("watch does not call a request that was not sent, or a bar it cannot read, the end of a task", () => {
-  assert.equal(watch([ready, ready, ready]).status, "not_submitted");
+test("watch leaves a draft in the state of an ended task, and does not call a bar it cannot read an end", () => {
+  const steer = { ...ready, areas: [{ value: "a correction, half typed" }] };
+  const ended = watch([asking, steer, steer, steer]);
+  assert.deepEqual([ended.status, ended.state.draft], ["idle", "a correction, half typed"]);
   for (const s of [blind, { window: null }, { ...idle, sidebar: undefined }]) {
     const lost = watch([s, s, s]);
     assert.deepEqual([lost.status, lost.ok], ["unreadable", false]);
@@ -136,32 +150,41 @@ test("the program sent to ocu runs a whole task against a stand-in for Skydive",
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skydive-world-"));
   const file = path.join(dir, "world.json"), fake = `"${process.execPath}" "${path.join(here, "fake-ocu.mjs")}" "${file}"`;
   const world = w => fs.writeFileSync(file, JSON.stringify({ front: "com.apple.TextEdit", draft: "", message: "", running: false, ...w }));
-  const now = () => JSON.parse(fs.readFileSync(file, "utf8"));
-  const call = (args, input) => {
-    const p = spawnSync(cli, [...args, "--ocu", fake, ...(args[0] === "submit" ? ["--return", `${fake} return`] : [])], { input, encoding: "utf8" });
-    return JSON.parse(p.stdout);
-  };
+  const call = (args, input) => JSON.parse(spawnSync(cli, [...args, "--ocu", fake], { input, encoding: "utf8" }).stdout);
+  const key = ["--return", `${fake} return`];
   const put = ["--text-file", "-"];
   world({ next: QUESTION });
   assert.equal(call(["open"]).status, "open");
   assert.equal(call(["fill", ...put], ASK).status, "ready");
-  assert.equal(call(["submit", ...put], ASK).status, "submitted");
+  assert.equal(call(["submit", ...put, ...key], ASK).status, "submitted");
   const asked = call(["watch", "--seconds", "20"]);
   assert.equal(asked.status, "message_standing");
   const reply = [...put, "--reply-to", asked.state.message_id];
   assert.equal(call(["open"]).status, "open");
   assert.equal(call(["fill", ...put], "apple").reason, "task_running");
   assert.equal(call(["fill", ...reply], "apple").status, "ready");
-  assert.equal(call(["submit", ...reply], "apple").status, "submitted");
+  const now = () => JSON.parse(fs.readFileSync(file, "utf8"));
+  world({ ...now(), next: "Type apple in TextEdit" });
+  assert.equal(call(["submit", ...reply, ...key], "apple").status, "submitted");
   assert.equal(call(["stop"]).status, "stopped");
   assert.equal(call(["stop"]).status, "already_idle");
   assert.equal(call(["watch", "--seconds", "5"]).status, "idle");
-  assert.deepEqual([now().pressed, now().clicks], [2, 1]);
+  assert.deepEqual([now().pressed, now().clicks], [2, [9]]);
 
   // The user types after the bar was read.
   world({ front: "com.openai.sky.dive", typing: "no, the other file" });
   assert.equal(call(["fill", ...put], ASK).status, "draft_present");
   assert.equal(now().draft, "no, the other file");
+  // On a Mac whose user presses Return, submit waits for it, and a task that came first is not ours.
+  world({ front: "com.apple.Terminal", draft: ASK, userReturn: 3 });
+  const waited = call(["submit", ...put], ASK);
+  assert.deepEqual([waited.status, now().pressed], ["submitted", 1]);
+  world({ draft: ASK, otherTask: 2 });
+  const other = call(["submit", ...put], ASK);
+  assert.deepEqual([other.status, other.state.draft, now().pressed], ["submit_unconfirmed", ASK, undefined]);
+  // A project's row and a row's own small button name Skydive too, above the one that stops it.
+  world({ running: true, others: [["Skydive 프로젝트", 220, 200], ["Skydive 사용법 메뉴", 24, 240]] });
+  assert.deepEqual([call(["stop"]).status, now().clicks], ["stopped", [9]]);
   // The sidebar button lies behind a long chat, past ocu's default budget and then past any.
   world({ front: "com.openai.sky.dive", nodes: 3000 });
   assert.equal(call(["state"]).state.stop_button, true);
@@ -171,9 +194,11 @@ test("the program sent to ocu runs a whole task against a stand-in for Skydive",
 });
 
 test("bad arguments exit 2 before ocu is reached", () => {
-  const long = path.join(os.tmpdir(), `skydive-long-${process.pid}`);
-  fs.writeFileSync(long, "a".repeat(1001));
-  for (const args of [[], ["nope"], ["toString"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", cli], ["fill", "--text-file", cli, "--reply-to", ""], ["watch", "--seconds", "500"], ["state", "--return", "x"]])
-    assert.equal(spawnSync(cli, args).status, 2, args.join(" "));
-  fs.rmSync(long);
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "skydive-bin-")), long = path.join(bin, "long");
+  fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  fs.writeFileSync(long, "a".repeat(1000));
+  for (const args of [[], ["nope"], ["toString"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", cli], ["submit", "--text-file", cli, "--over", "x"], ["fill", "--text-file", cli, "--reply-to", ""], ["watch", "--seconds", "500"], ["state", "--return", "x"]])
+    // Should one of them get through, it meets a stub and not the ocu of this Mac.
+    assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
+  fs.rmSync(bin, { recursive: true });
 });

@@ -6,7 +6,7 @@ On the Mac Skydive runs on:
 
 - Skydive set up once from ChatGPT's sidebar, its permissions granted by the user.
 - `ocu`: `npm i -g open-computer-use`, then `ocu doctor` for the Accessibility and Screen Recording the user grants it.
-- ChatGPT's window open with the sidebar showing. `stop` clicks the Skydive button there, so without it no request goes in (`stop_button_not_seen`).
+- ChatGPT signed in, its sidebar showing. `stop` clicks the Skydive button there, so without it no request goes in (`stop_button_not_seen`). `open` opens ChatGPT in the background where the button does not show; a hidden sidebar is shown by hand.
 
 Node.js 18+ (`brew install node`) where the script runs.
 

@@ -60,11 +60,11 @@ const chat = await cua.getApp("com.openai.codex", { initialState: false }).catch
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 const text = ${JSON.stringify(text ?? null)}, replyTo = ${JSON.stringify(replyTo)}, over = ${JSON.stringify(opt.over ?? null)};
-// Under ocu's default budget a long chat can end a query before it reaches the sidebar button; a
-// cut query that found nothing has read nothing.
+// Under ocu's default budget a long chat can end a query before it reaches the sidebar button. A cut
+// query counts as not read, also where it found something: that may be another button.
 const ask = async (app, q) => {
   const r = await app.query({ ...q, maxNodes: 5000, limit: 100 });
-  if (r.truncated && !r.matches.length) throw new Error("ocu cut the query short");
+  if (r.truncated) throw new Error("ocu cut the query short");
   return r.matches.map(({ index, role, title, value, bounds }) => ({ index, role, title, value, bounds }));
 };
 // The button beside the profile at the bottom of the sidebar: an icon 36 points wide, where the row of
@@ -123,12 +123,15 @@ if (command === "state") out({ exit: 0, status: "read", state: readState() });
 if (command === "open") {
   // Reopening, as the Dock icon does, puts the cursor in the field. Activating the app alone leaves
   // a field that takes no text. Where Skydive was quit, this launches it, which takes longer.
+  // ChatGPT holds the button that stops a task, and is closed on a guest that has just started.
   const state = parse(need(`
+    if (!await sidebar()) execFileSync("/usr/bin/open", ["-g", "-b", "com.openai.codex"], { timeout: 15000 });
     execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 });
     const end = Date.now() + 20000; let r;
-    do { await sleep(1500); r = await read(); } while (!(parse(r).bar && parse(r).frontmost) && Date.now() < end);
+    const up = s => s.bar && s.frontmost && s.stop_button;
+    do { await sleep(1500); r = await read(); } while (!up(parse(r)) && Date.now() < end);
     emit(r);`)[0]);
-  const reason = !state.bar ? "bar_not_open" : !state.frontmost ? "not_frontmost" : null;
+  const reason = !state.bar ? "bar_not_open" : !state.frontmost ? "not_frontmost" : !state.stop_button ? "stop_button_not_seen" : null;
   out(reason ? { exit: 6, status: "not_ready", reason, state } : { exit: 0, status: "open", state });
 }
 
@@ -180,22 +183,22 @@ if (command === "submit") {
 }
 
 if (command === "watch") {
-  // Ends when a message has stood unchanged for 8 s, or after three reads in a row with no task and
-  // no message.
+  // Ends after three reads in a row with no task, whatever text the bar still shows, or when a message
+  // has stood unchanged for 8 s.
   const reads = need(`
     const end = Date.now() + ${seconds * 1000}; let last, since, quiet = 0;
     while (Date.now() < end) {
       const r = await read(), s = parse(r), k = JSON.stringify([s.running, s.message]);
       if (k !== last) { last = k; since = Date.now(); }
       const steady = Date.now() - since; emit({ ...r, steady });
-      quiet = s.running === false && !s.message ? quiet + 1 : 0;
+      quiet = s.running === false ? quiet + 1 : 0;
       if (quiet >= 3 || (s.message && steady >= 8000)) break;
       await sleep(700);
     }`, seconds + 45);
   const states = reads.map(parse), state = states.at(-1);
-  const quiet = states.length >= 3 && states.slice(-3).every(s => s.running === false && !s.message);
-  const status = state.message && reads.at(-1).steady >= 8000 ? "message_standing"
-    : quiet ? "idle"
+  const quiet = states.length >= 3 && states.slice(-3).every(s => s.running === false);
+  const status = quiet ? "idle"
+    : state.message && reads.at(-1).steady >= 8000 ? "message_standing"
     : state.running === null ? "unreadable" : "running";
   out({ exit: status === "unreadable" ? 9 : 0, status, messages: [...new Set(states.map(s => s.message).filter(Boolean))], state });
 }

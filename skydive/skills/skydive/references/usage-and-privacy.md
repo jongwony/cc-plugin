@@ -14,4 +14,4 @@
 
 ## Privacy
 
-- OpenAI says it keeps no video or audio from the Skydive app and trains on no data from it; a chat that Skydive opens in ChatGPT or Codex follows the regular ChatGPT training settings. When a safety check flags something, it may keep a transcript, a text summary of the screen and a record of actions. Skydive's settings offer a reset of its memory, and the official pages do not say what that memory keeps. State all of this when the user asks, or when the task puts work or customer data on screen.
+- OpenAI says it keeps no video or audio from the Skydive app and trains on no data from it; a chat that Skydive opens in ChatGPT or Codex follows the regular ChatGPT training settings. When a safety check flags something, it may keep a transcript, a text summary of the screen and a record of actions. Skydive's settings offer a reset of its memory, and the official pages do not say what that memory keeps.

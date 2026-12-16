@@ -126,6 +126,10 @@ test("watch tells a standing message, a running task and an idle bar apart", () 
   const ended = watch([{ ...asking, steady: 2000 }, idle, idle, idle]);
   assert.deepEqual([ended.status, ended.messages], ["idle", [QUESTION]]);
   assert.equal(watch([asking, idle]).status, "running");
+  // A task that closes with a text has ended all the same.
+  const done = { ...idle, texts: [placeholder, { value: "Done: saved the note" }], steady: 9000 };
+  const closing = watch([asking, done, done, done]);
+  assert.deepEqual([closing.status, closing.state.message], ["idle", "Done: saved the note"]);
 });
 
 test("watch leaves a draft in the state of an ended task, and does not call a bar it cannot read an end", () => {
@@ -136,6 +140,12 @@ test("watch leaves a draft in the state of an ended task, and does not call a ba
     const lost = watch([s, s, s]);
     assert.deepEqual([lost.status, lost.ok], ["unreadable", false]);
   }
+});
+
+test("open is not done while the button that stops a task is not seen", () => {
+  const opening = state => { const r = run([state], ["open"]); return r.reason ?? r.status; };
+  assert.deepEqual([idle, { ...idle, sidebar: undefined }, { ...idle, front: "com.apple.TextEdit" }, blind].map(s => opening({ front: "com.openai.sky.dive", ...s })),
+    ["open", "stop_button_not_seen", "not_frontmost", "bar_not_open"]);
 });
 
 test("stop says a task stopped only where it read an idle bar", () => {
@@ -204,8 +214,14 @@ test("the program sent to ocu runs a whole task against a stand-in for Skydive",
   // The sidebar button lies behind a long chat, past ocu's default budget and then past any.
   world({ front: "com.openai.sky.dive", nodes: 3000 });
   assert.equal(call(["state"]).state.stop_button, true);
-  world({ running: true, nodes: 9000 });
-  assert.equal(call(["stop"]).status, "stop_unconfirmed");
+  // A cut query has not read the button that stops a task, though it found another small one.
+  world({ running: true, narrow: true, nodes: 9000, others: [["Skydive 사용법 메뉴", 24, 240]] });
+  const cut = call(["state"]).state;
+  assert.deepEqual([cut.stop_button, cut.running, call(["stop"]).status, now().clicks], [false, null, "stop_unconfirmed", undefined]);
+  // A guest that has just started: neither Skydive nor ChatGPT is open.
+  world({ off: true, chatOff: true });
+  assert.deepEqual([call(["open"]).status, now().chatOpened], ["open", "-g"]);
+  assert.equal(call(["fill", ...put], ASK).status, "ready");
   fs.rmSync(dir, { recursive: true });
 });
 

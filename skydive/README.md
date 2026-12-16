@@ -2,7 +2,7 @@
 
 ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 Claude가 일을 맡기는 플러그인입니다. Skydive는 Mac 한 대의 화면을 통째로 넘겨받아 일합니다. Claude는 에이전트를 부르듯 일을 맡기고 시작과 끝을 관리합니다. 시작할 때 Skydive를 켜고, 시작 전과 끝난 뒤의 화면을 비교해 결과를 확인하고, 끝나면 끕니다. 사람은 중간에 글이나 말로 방향을 잡습니다.
 
-일은 주로 게스트 맥(가상 머신)에서 합니다. 화면을 통째로 넘겨도 쓰던 Mac은 그대로 쓸 수 있기 때문입니다. 이 Mac에만 있는 앱이나 파일, 로그인이 필요할 때만 이 Mac에서 합니다.
+일은 주로 게스트 맥(가상 머신)에서 합니다. 화면을 통째로 넘겨도 쓰던 Mac은 그대로 쓸 수 있기 때문입니다. 이 Mac에만 있는 앱이나 파일, 로그인이 필요하거나 사람이 이 Mac을 고르면 이 Mac에서 합니다.
 
 **OpenAI가 지원하는 방법은 아닙니다.** 2026년 12월 16일에 확인한 공식 문서에는 다른 프로그램이 Skydive를 부르는 방법이 없습니다. 이 플러그인은 화면 조작 도구 ocu로 Skydive 창을 직접 다루므로, 앱이 바뀌면 동작하지 않을 수 있습니다. 근거와 시험 기록은 [분석 보고서](docs/analysis.md)에 있습니다.
 
@@ -33,7 +33,7 @@ flowchart TD
 - Skydive의 macOS 권한: 화면 기록과 손쉬운 사용. 음성으로 쓸 때만 마이크
 - [open-computer-use](https://www.npmjs.com/package/open-computer-use)(`ocu`): `npm i -g open-computer-use`로 설치하고 `ocu doctor`로 손쉬운 사용과 화면 기록 권한을 허용
 - Node.js 18 이상: `brew install node`
-- ChatGPT 창과 그 사이드바가 열려 있을 것. 사이드바의 Skydive 버튼으로 멈추므로, 이 버튼이 보이지 않으면 요청을 넣지 않습니다
+- ChatGPT에 로그인되어 있고 사이드바가 펼쳐져 있을 것. 사이드바의 Skydive 버튼으로 멈추므로, 이 버튼이 보이지 않으면 요청을 넣지 않습니다
 
 ## 설치
 
@@ -52,11 +52,11 @@ claude plugin install skydive@cc-plugin
 | 명령 | 하는 일 |
 | -- | -- |
 | `skydive state` | 막대의 상태를 읽음. 작업 중인지 알 수 없으면 `running`이 `null` |
-| `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠 |
+| `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. ChatGPT의 Skydive 버튼이 보이지 않으면 ChatGPT도 뒤에서 엶 |
 | `skydive fill --text-file <path\|-> [--over <draft_id>]` | 요청을 채움. 다른 초안, 진행 중인 작업, 떠 있는 메시지가 있으면 건드리지 않음. `--over`로 지목한 초안만 바꿔 씀 |
 | `skydive submit --text-file <path\|-> --return <명령>` | 같은 조건을 다시 확인하고 Return을 한 번 보냄. 다시 누르지 않음 |
 | `skydive submit --text-file <path\|->` | 아무 키도 누르지 않고, 사람이 Return을 누를 때까지 90초 동안 기다림 |
-| `skydive watch [--seconds <n>]` | 끝나거나 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄 |
+| `skydive watch [--seconds <n>]` | 작업이 끝나거나, 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄. 끝나면서 남긴 글은 `message`에 담음 |
 | `skydive stop` | ChatGPT 사이드바의 버튼으로 멈춤. 멈춘 것을 읽지 못하면 `stop_unconfirmed`. 그때는 `quit`으로 끄고, 그것도 안 되면 게스트를 종료함. 이 Mac에서는 사람에게 막대의 Stop을 부탁 |
 | `skydive quit` | Skydive를 끔. 강제로 끄지는 않음. 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 

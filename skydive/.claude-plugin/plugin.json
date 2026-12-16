@@ -1,7 +1,7 @@
 {
   "name": "skydive",
   "description": "Hand a GUI task to ChatGPT's Skydive on the Mac: Claude writes the request and checks the result, and the user starts, steers and stops Skydive — it has no documented interface Claude could call",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

@@ -24,8 +24,12 @@ flowchart LR
 ## 설치
 
 ```bash
+claude plugin marketplace add jongwony/cc-plugin
+claude plugin marketplace update cc-plugin
 claude plugin install skydive@cc-plugin
 ```
+
+`add`는 이미 등록된 마켓플레이스를 새로 받지 않습니다. 예전에 등록해 두었다면 `update`를 해야 목록에 skydive가 나옵니다.
 
 기본 설치 스크립트(`scripts/install.sh`)는 이 플러그인을 설치하지 않습니다.
 

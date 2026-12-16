@@ -88,7 +88,7 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 - 번들 ID는 `com.openai.sky.dive`, 최소 macOS는 26.0, 실행 파일은 arm64 전용입니다 (`Info.plist`, `codesign -dvv`).
 - OpenAI OpCo, LLC(팀 `2DC432GLL2`)가 서명했고 공증을 받았습니다. 서명 검사를 통과했습니다 (`codesign --verify --deep --strict`, `spctl -a -vv`).
 - 권한 선언은 Apple Events 자동화, 오디오 입력, 앱 그룹 `2DC432GLL2.com.openai.sky.Skydive`입니다. 본체에는 App Sandbox 선언이 없고 헬퍼에는 있습니다 (`codesign -d --entitlements`).
-- 헬퍼 `com.openai.sky.dive.agent`는 로그인 때 실행되고 같은 이름의 Mach 서비스를 열도록 LaunchAgent에 선언되어 있습니다 (`Library/LaunchAgents/SkydiveHelper.plist`). 서비스가 실제로 열려 있는지는 확인하지 않았습니다.
+- 헬퍼의 LaunchAgent `com.openai.sky.dive.agent`에는 launchd가 작업을 불러오면 바로 실행한다는 설정(`RunAtLoad`)과 같은 이름의 Mach 서비스가 선언되어 있습니다 (`Library/LaunchAgents/SkydiveHelper.plist`). 로그인 때 실제로 불러오는지, 서비스가 열려 있는지는 확인하지 않았습니다.
 - `SkydiveSupportsBackgroundLaunch`, `SkydiveSupportsHostReturn`, `SkydiveSupportsSettingsHelper`, `SkydiveSupportsWorkspaceLaunch` 값이 모두 참입니다 (`Info.plist`).
 - `LiveKitWebRTC.framework`가 들어 있고, 본체는 ScreenCaptureKit, ScriptingBridge, Intents, ServiceManagement 등에 연결됩니다 (`otool -L`). ScriptingBridge는 일반적으로 다른 앱에 Apple Events를 보낼 때 쓰는 라이브러리이므로, Skydive가 받는 쪽이라는 근거는 아닙니다.
 - 첫 조사 때 Skydive는 이미 실행 중이었습니다. 이 조사에서 켜거나 조작하지 않았습니다.

@@ -71,12 +71,12 @@ Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 
 | 종류 | 파일 | 인터페이스 관련 내용 |
 | -- | -- | -- |
 | 컴파일된 실행 파일 | `MacOS/Skydive`, `SharedSupport/SkydiveHelper.app/Contents/MacOS/SkydiveHelper`, `Frameworks/LiveKitWebRTC.framework` (모두 arm64 Mach-O) | 읽지 않음. 역어셈블하지 않음 |
-| 컴파일된 리소스 | `Assets.car` 3개, `SubmittedInk.metallib` | 읽지 않음 |
-| 소스 | `Shaders/DockMotionBlur.metal`(34줄, 전부 읽음), `Shaders/BlossomSurface.metal`(275줄, 구조체와 `blossomVertex`·`blossomFragment` 진입점만 읽음) | Metal 셰이더. 주석과 변수 이름으로 보아 Dock 그림의 모션 블러와 음성에 반응하는 표시를 그림(추론). 화면 그리기 함수뿐이라 호출 경로와는 무관하다고 판단함 |
-| 설정 텍스트 | `Info.plist` 4개, `Library/LaunchAgents/SkydiveHelper.plist` | 위 표와 아래 관찰에 반영 |
-| 기타 텍스트 | `VoiceSounds/PROVENANCE.md`(음성 신호음의 출처와 변환 방법), `LICENSES/Inkwash.txt`(MIT 라이선스), `SkydiveMark.svg`(로고) | 없음 |
-| 데이터 | `DockArtwork-*.plist` 4개, 이미지, 영상, 음원 | `DockArtwork-26-1.plist` 하나만 열었고, 값이 xz로 압축한 데이터였음. 나머지 셋은 열지 않음 |
-| 열지 않음 | `embedded.provisionprofile`, `LiveKitWebRTC.framework/Resources`의 `Info.plist`와 `PrivacyInfo.xcprivacy` | 해당 없음 |
+| 컴파일된 리소스 | `Assets.car` 3개(`Resources/`, `Resources/Skydive_Skydive.bundle/Contents/Resources/`, `Resources/Package_SkyPermissions.bundle/Contents/Resources/`), `Resources/SubmittedInk.metallib` | 읽지 않음 |
+| 소스 | `Resources/Skydive_Skydive.bundle/Contents/Resources/Shaders/DockMotionBlur.metal`(34줄, 전부 읽음), `Resources/Skydive_Skydive.bundle/Contents/Resources/Shaders/BlossomSurface.metal`(275줄, 구조체와 `blossomVertex`·`blossomFragment` 진입점만 읽음) | Metal 셰이더. 주석과 변수 이름으로 보아 Dock 그림의 모션 블러와 음성에 반응하는 표시를 그림(추론). 화면 그리기 함수뿐이라 호출 경로와는 무관하다고 판단함 |
+| 설정 텍스트 | `Info.plist` 4개(본체의 `Info.plist`, `SharedSupport/SkydiveHelper.app/Contents/Info.plist`, `Resources/Skydive_Skydive.bundle/Contents/Info.plist`, `Resources/Package_SkyPermissions.bundle/Contents/Info.plist`), `Library/LaunchAgents/SkydiveHelper.plist` | 위 표와 아래 관찰에 반영 |
+| 기타 텍스트 | `Resources/Skydive_Skydive.bundle/Contents/Resources/VoiceSounds/PROVENANCE.md`(음성 신호음의 출처와 변환 방법), `Resources/LICENSES/Inkwash.txt`(MIT 라이선스), `Resources/Skydive_Skydive.bundle/Contents/Resources/SkydiveMark.svg`(로고) | 없음 |
+| 데이터 | `Resources/DockArtwork-*.plist` 4개, 이미지, 영상, 음원 | `DockArtwork-26-1.plist` 하나만 열었고, 값이 xz로 압축한 데이터였음. 나머지 셋은 열지 않음 |
+| 열지 않음 | `embedded.provisionprofile`, `Frameworks/LiveKitWebRTC.framework/Versions/A/Resources`의 `Info.plist`와 `PrivacyInfo.xcprivacy` | 해당 없음 |
 
 **같은 앱의 다른 사본**
 

@@ -1,0 +1,49 @@
+// Stands in for ocu and for Skydive's bar, so that the program cli.mjs sends is itself run.
+// `node fake-ocu.mjs <world.json>` takes that program on stdin; with `return` after the file it
+// presses Return. It starts no process and reaches no app.
+import fs from "node:fs";
+
+const [file, act] = process.argv.slice(2);
+const load = () => JSON.parse(fs.readFileSync(file, "utf8"));
+const change = f => { const w = load(); f(w); fs.writeFileSync(file, JSON.stringify(w)); };
+
+if (act === "return") {
+  change(w => { w.pressed = (w.pressed ?? 0) + 1; if (!w.deaf) Object.assign(w, { draft: "", front: "com.apple.TextEdit", message: w.next ?? "", running: true }); });
+  process.exit(0);
+}
+
+const match = (index, role, title, value, w = 24) => ({ index, role, title, value, bounds: { x: 0, y: 0, w, h: 20 } });
+const apps = {
+  "com.openai.sky.dive": {
+    async query({ role, windowId }) {
+      const w = load();
+      const found = windowId !== 313 ? [] : {
+        AXTextArea: [match(1, role, "Instructions", w.draft || undefined)],
+        AXButton: [match(2, role, "Stop Skydive", undefined, w.running ? 24 : 8), match(3, role, "Speak to Skydive")],
+        AXStaticText: [...(w.draft ? [] : ["Control computer"]), ...(w.message ? [w.message] : [])].map(v => match(4, role, undefined, v)),
+      }[role];
+      // The user types between the look and the write.
+      if (role === "AXStaticText" && w.typing) change(x => { x.draft = x.typing; delete x.typing; });
+      return { matches: found, truncated: false };
+    },
+    async setValue(_, value) { change(w => { w.draft = value; }); },
+  },
+  "com.openai.codex": {
+    async query({ maxNodes = 500 }) {
+      const w = load();
+      if (w.nodes > maxNodes) return { matches: [], truncated: true };
+      return { matches: w.closed ? [] : [match(9, "AXButton", w.running ? "Skydive 중지" : "Skydive 숨기기", undefined, 36)], truncated: false };
+    },
+    async click() { change(w => { w.clicks = (w.clicks ?? 0) + 1; if (!w.stuck) Object.assign(w, { running: false, message: "" }); }); },
+  },
+};
+const execFileSync = (path, args) => {
+  const w = load();
+  if (path === "/usr/bin/open") { change(x => { x.front = "com.openai.sky.dive"; }); return ""; }
+  return args.at(-1).includes("CGWindowList") ? "[400,313]" : w.front;
+};
+const program = fs.readFileSync(0, "utf8").replace('await import("node:child_process")', "childProcess");
+if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");
+const AsyncFunction = (async () => {}).constructor;
+await new AsyncFunction("cua", "nodeRepl", "childProcess", "process", `{${program}\n}`)(
+  { getApp: async id => apps[id] }, { write: s => fs.writeSync(1, s) }, { execFileSync }, undefined);

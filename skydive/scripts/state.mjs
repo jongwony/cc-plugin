@@ -1,37 +1,73 @@
-// Reads Skydive's bar out of what ocu returns. Pure: no I/O.
+// Reads Skydive's bar out of what ocu returns. Pure: no I/O. cli.mjs sends SHARED into ocu by
+// source, so what a command decides there and here is one definition.
 export const BUNDLE = "com.openai.sky.dive";
 // The title ChatGPT's sidebar button takes while a task runs. The Korean one was seen; the
 // English one is a guess, so the bar's own button counts too.
 export const STOPPABLE = "중지|stop";
-const PLACEHOLDER = "Control computer";
+export const PLACEHOLDER = "Control computer";
+
+// Names a message, so that a reply can say which one it answers.
+export function messageId(message) {
+  let h = 5381;
+  for (const c of message) h = (Math.imul(h, 33) ^ c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
 
 // `raw` is { window, areas, buttons, texts, front, sidebar, error } as `read` in cli.mjs returns
-// it; `window` is null while no bar is on screen.
+// it; `window` is null while no bar is on screen, `sidebar` is absent while the button was not read.
 export function parse(raw) {
-  const running = new RegExp(STOPPABLE, "i").test(raw.sidebar ?? "");
-  if (raw.error || !raw.window) return { bar: false, running, reason: raw.error ?? "no bar on screen" };
+  const stoppable = new RegExp(STOPPABLE, "i").test(raw.sidebar ?? "");
+  const seen = { stop_button: Boolean(raw.sidebar), front: raw.front ?? null };
+  // `running` is null where no reading says either way: only both places read and neither naming a
+  // task makes it false.
+  if (raw.error || !raw.window) return { bar: false, running: stoppable || null, ...seen, reason: raw.error ?? "no bar on screen" };
   const texts = raw.texts.map(t => t.value ?? t.title).filter(Boolean);
   const draft = raw.areas[0]?.value ?? "";
-  // The bar lists its Stop at all times: 8 points wide until a task runs, 24 from then on.
-  const stop = raw.buttons.find(b => b.title === "Stop Skydive");
+  const message = texts.filter(t => t !== PLACEHOLDER).join("\n");
+  // The bar lists its Stop at all times: 8 points wide until a task runs, 24 from then on. It is
+  // still 8 in a task's first seconds, so a narrow one alone does not say idle.
+  const wide = (raw.buttons.find(b => b.title === "Stop Skydive")?.bounds?.w ?? 0) >= 16;
   return {
     bar: true,
-    running: running || (stop?.bounds?.w ?? 0) >= 16,
+    running: stoppable || wide || (raw.sidebar && raw.areas.length ? false : null),
+    ...seen,
     // Keys go to the frontmost app; the ring around the bar shows either way.
     frontmost: raw.front === BUNDLE,
     draft,
     // The placeholder stays listed while the bar has not taken the text in, even where the
     // field's value already reads as the text.
     accepted: Boolean(draft) && !texts.includes(PLACEHOLDER),
-    message: texts.filter(t => t !== PLACEHOLDER).join("\n"),
+    message,
+    message_id: message ? messageId(message) : null,
   };
 }
 
-// Why Return must not be pressed now, or null.
-export function blocked(state, text) {
+// Why no text may go to Skydive now, or null. `replyTo` is the message_id the text answers; without
+// one the text is a new task, which goes only to a bar with no task and no message.
+export function refusal(state, replyTo) {
   if (!state.bar) return "bar_not_open";
+  if (!state.stop_button) return "stop_button_not_seen";
+  if (replyTo) return state.message_id === replyTo ? null : "message_changed";
+  if (state.running) return "task_running";
+  return state.message ? "message_standing" : null;
+}
+
+// Whether Skydive took the text: it left the field, and a task runs or ran when it was sent.
+export function took(state, text, ran) {
+  return state.bar && state.running !== null && !state.draft.includes(text) && (state.running || ran);
+}
+
+// Why Return must not be pressed now, or null.
+export function blocked(state, text, replyTo) {
+  const reason = refusal(state, replyTo);
+  if (reason) return reason;
   if (state.draft !== text) return "draft_differs";
   if (!state.accepted) return "draft_not_accepted";
   if (!state.frontmost) return "not_frontmost";
   return null;
 }
+
+export const SHARED = [
+  ...Object.entries({ BUNDLE, STOPPABLE, PLACEHOLDER }).map(([name, value]) => `const ${name} = ${JSON.stringify(value)};`),
+  ...[messageId, parse, refusal, took].map(String),
+].join("\n");

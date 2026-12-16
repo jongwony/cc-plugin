@@ -50,7 +50,7 @@ claude plugin install skydive@cc-plugin
 | `skydive watch [--seconds <n>]` | 끝나거나 같은 메시지가 8초 동안 남아 있을 때까지 지켜봄 |
 | `skydive stop` | ChatGPT 사이드바의 버튼으로 멈춤 |
 
-모두 JSON 한 줄을 출력합니다. 다른 Mac(가상 머신)의 Skydive를 다룰 때는 두 명령을 바깥에서 받습니다. `--ocu`는 그 Mac에서 ocu 코드를 실행하는 명령이고, `--return`은 그 Mac에서 Return을 한 번 누르는 명령입니다. 가상 머신에 접속하는 방법은 플러그인에 들어 있지 않습니다.
+모두 JSON 한 줄을 출력합니다. 다른 Mac(가상 머신)의 Skydive를 다룰 때는 두 명령을 바깥에서 받습니다. `--ocu`는 그 Mac에서 ocu 코드를 실행하는 명령이고, `--return`은 그 Mac에서 Return을 한 번 누르는 명령입니다. Skydive는 같은 Mac에서 소프트웨어가 만든 키를 받지 않으므로, 지금 쓰는 Mac에서는 사람이 막대에서 Return을 눌러야 합니다. 가상 머신에 접속하는 방법은 플러그인에 들어 있지 않습니다.
 
 ## 시험
 

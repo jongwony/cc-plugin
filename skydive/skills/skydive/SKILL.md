@@ -32,7 +32,7 @@ Each command is `"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>` and prints o
 3. **`open`**, then **`fill --text-file -`** with the request on stdin.
    - `draft_present`: the bar holds another text. Leave it and ask the user.
    - `not_ready`: run `open` and `fill` once more, then report its `reason`.
-4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. With no Return command for that Mac, ask the user to press Return in the bar.
+4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. Skydive takes no key that software makes on its own Mac, so for this Mac there is no Return command: ask the user to press Return in the bar, then go on with `watch`.
    - `return_failed`, `submit_unconfirmed`: the key may have reached another app. Press nothing more; run `state` and look at what was in front.
 5. **`watch`** returns when the task ends (`idle`), when a message has stood for 8 s (`message_standing`), or after `--seconds` (`running`: call it again).
    - A standing message is a question, or only what Skydive is doing. Answer what the request already settles through steps 3 and 4, and take any other question to the user.

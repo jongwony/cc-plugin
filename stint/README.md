@@ -40,9 +40,9 @@ Independent work needs something to start it. Exactly one of these:
   its own rounds     ──▶  a Stint that drives itself to its completion condition
 ```
 
-The ordering matters. Where an event source exists, use it; reach for the clock only when
-nothing emits an event for the thing being watched. A recurrence is **one** routine with a
-schedule — not a series of single-moment routines standing in for an interval, which is how
+The ordering matters. Where an event source exists and a routine can carry the work, use it;
+reach for the clock only when nothing emits an event for the thing being watched. A recurrence is
+**one** routine with a schedule — not a series of single-moment routines standing in for an interval, which is how
 a hand-rolled poller accumulates. A watch takes its own rounds when only this machine has what it
 reads or the way to deliver its report, such as a message to another session here.
 
@@ -53,10 +53,10 @@ brief has to say.
 
 - **Regular** does a piece of work. Most Stints are this one, including a Stint that opens a pull
   request and sees it through to its merge.
-- **Monitor** watches something and reports on it, and changes nothing. It is the only type started
-  with auto-compaction on, whatever your own setting is, because a watch reads far more than it
-  needs to remember. It keeps its place in a scratch file and picks the watch up from there after a
-  compaction.
+- **Monitor** watches something and reports on it, and changes nothing. It is always started with
+  auto-compaction on, because a watch reads far more than it needs to remember; the other two types
+  follow your own setting. It keeps its place in a scratch file and picks the watch up from there
+  after a compaction.
 - **Orchestrator** divides work among other sessions and passes messages between them. It does none
   of that work itself, stays on the repository's main branch, and ends only when you say so.
 

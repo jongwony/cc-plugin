@@ -96,12 +96,15 @@ so their spawn line leaves out `--worktree`.
     included;
   - the scratch file that holds its read position and open findings, read again after a
     compaction;
+  - how its recipient tells a quiet watch from a stopped one, told to that recipient when the
+    watch starts;
   - who may change or stop the watch.
 - **Orchestrator: it divides work among sessions and relays between them.** Its brief states:
   - that it does none of the divided work itself;
   - where it starts in a repository, that it stays in the main checkout on the main branch;
   - what is already assigned and to whom, and where it keeps that ledger as it divides the rest;
-  - whether it may start sessions itself;
+  - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
+    so, and again after a plugin reload or a restart;
   - that what it relays carries no approval of the user's;
   - that it ends on the user's word in its session, and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.

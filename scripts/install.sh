@@ -21,7 +21,8 @@ echo "Adding marketplace..."
 claude plugin marketplace add "https://github.com/$REPO" < /dev/null 2>/dev/null || true
 # `add` leaves an existing clone at the commit it first fetched; `update`
 # brings it to the source's current head.
-claude plugin marketplace update "$MARKETPLACE" < /dev/null || true
+claude plugin marketplace update "$MARKETPLACE" < /dev/null \
+  || { echo "Error: could not update the '$MARKETPLACE' marketplace, so nothing was installed. Re-run once the cause above is fixed." >&2; exit 1; }
 
 echo "Reading plugin list..."
 # Read from the clone Claude Code reports, the one `plugin install` resolves from.
@@ -37,9 +38,6 @@ list() {
 }
 plugins=$(list default)
 opted_out=$(list opt-in)
-# A manifest without one tag is a clone `update` could not refresh, and would
-# install all of them.
-[[ -n "$opted_out" ]] || { echo "Error: the marketplace manifest marks no plugin opt-in; the local marketplace copy is out of date. Run 'claude plugin marketplace update $MARKETPLACE' and re-run." >&2; exit 1; }
 
 installed=0
 skipped=0

@@ -171,6 +171,11 @@
       "name": "iphone-unlock",
       "source": "./iphone-unlock",
       "description": "Unlock a test iPhone attached by USB without touching it: types the passcode kept in the macOS Keychain, started only by the user's own `!` line or a button on a push to their phone"
+    },
+    {
+      "name": "skydive",
+      "source": "./skydive",
+      "description": "Hand a GUI task to ChatGPT's Skydive as an agent is called, in a guest VM or on this Mac: Claude turns it on, submits the request (on this Mac the user presses Return), follows it, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
     }
   ]
 }

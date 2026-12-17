@@ -1,0 +1,177 @@
+# Skydive 분석: Claude에서 부를 수 있는가
+
+조사일: 2026-12-15 두 번, 2026-12-16 재확인, 2026-12-16~17 게스트 시험 (KST) · 대상: Skydive 26.1213.1002518, ChatGPT 데스크톱 26.1212.21740과 그 안의 codex-cli 0.178.0-alpha.5, 따로 설치된 codex-cli 0.177.4(재확인 때는 0.178.0), macOS 27.0.1
+
+## 결론
+
+- **Claude가 Skydive를 부르는 지원된 방법은 없습니다.** 여기서 "지원된 방법"은 외부 프로그램이 쓰도록 만든 것이라고 OpenAI 공식 문서가 밝힌 인터페이스만 뜻합니다. API, CLI, MCP 서버, URL 스킴, AppleScript, 서비스, 단축어 동작 가운데 그런 것이 하나도 없습니다.
+- 앱 번들의 `Info.plist` 선언이나 Codex 스키마의 항목은 macOS나 도구에 무언가 등록되어 있다는 근거일 뿐, OpenAI가 외부 호출을 지원한다는 근거가 아닙니다. 그런 것이 나오면 확인되지 않은 단서로 기록합니다. 이번 조사에서 나온 단서는 헬퍼의 LaunchAgent가 선언한 Mach 서비스와 `Info.plist`의 `SkydiveSupports*` 값 네 개입니다. 둘 다 외부 프로그램이 쓰도록 만든 것이라고 밝힌 문서가 없습니다.
+- 문서에 있는 시작 방법은 사람이 쓰는 세 가지, 곧 ChatGPT 앱의 버튼, Dock 아이콘, 키보드 단축키뿐입니다.
+- **지원되지 않는 방법으로는 일을 맡길 수 있습니다.** 화면 조작 도구 ocu로 Skydive 창에 요청을 넣고, 질문을 읽어 답하고, 멈추고, 끄는 것을 게스트 맥에서 확인했습니다(아래 "게스트 시험"). 플러그인의 스킬은 이 방법을 쓰며, OpenAI가 지원하는 연동이 아니라고 밝힙니다.
+- 두 번째 조사에서 `~/.codex/skydive/Skydive.app` 번들의 파일을 모두 분류하고, ChatGPT 앱에 들어 있는 Codex의 app-server 프로토콜 스키마를 새로 확인했습니다. 12월 16일에는 공식 문서 전체 검색과 앱·CLI 확인을 다시 했습니다. 결론은 바뀌지 않았습니다.
+
+이 결론은 아래 "확인 범위"에 적은 자료에 한합니다. 문서에 없는 내부 인터페이스가 없다는 뜻은 아닙니다.
+
+## Skydive가 하는 일
+
+말이나 글로 요청하면 Mac 화면을 실시간 영상으로 보면서 클릭하고, 입력하고, 스크롤합니다. 화면 위에 글과 그림을 얹어 어디를 누를지 알려 줄 수도 있습니다 [1][2]. 모델은 GPT-6.1 Terra입니다 [4].
+
+| 항목 | 내용 | 출처 |
+| -- | -- | -- |
+| 쓸 수 있는 계정 | EEA·영국·스위스 밖의 Pro, 모든 지원 지역의 Business Premium. Plus와 Business Standard는 제외. macOS 26 이상 | [1][2] |
+| 시작 | ChatGPT 사이드바, Dock 아이콘, 단축키(기본 Control + Space) | [2][3] |
+| 입력 전환 | Command + D로 음성과 입력을 전환 | [2] |
+| 중지 | Stop, 또는 1초 안에 Esc 두 번 | [1][2] |
+| 사용량 | ChatGPT Work·Codex와 공유. 말이 없어도 듣는 동안 소모. 포함된 사용량을 다 써도 크레딧이 있으면 작업이 이어지며 크레딧을 씀(모델 속도 Default에서 1분에 50, Pro 500에만 있는 Fastest에서 1분에 500). Business 워크스페이스에서 자동 충전이 켜져 있으면 크레딧이 추가로 결제될 수 있음. 크레딧도 없으면 세션이 끝남 | [2] |
+| 자동 일시 정지 | 5시간 또는 주간 사용량이 50% 이상인 것을 처음 확인했을 때 | [2] |
+| 확인 절차 | 메시지 전송, 파일 영구 삭제 같은 일부 동작 전에 검토를 요청하고 몇 초 멈춤 | [3] |
+| 주간 사용 시간 추정 | Pro 100과 Business Premium 5시간, Pro 200 10시간, Pro 500 25시간(Fastest는 2.7시간) | [3] |
+
+## 호출 경로 확인
+
+표에서 확인한 위치는 다음과 같습니다.
+
+- Skydive 본체: `~/.codex/skydive/Skydive.app/Contents/Info.plist`
+- 헬퍼: 본체 번들의 `Contents/SharedSupport/SkydiveHelper.app/Contents/Info.plist`와 `Contents/Library/LaunchAgents/SkydiveHelper.plist`
+- ChatGPT 앱: `/Applications/ChatGPT.app/Contents/Info.plist`
+- ChatGPT 앱 안의 Codex CLI: `/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`
+
+| 확인한 경로 | 관찰 | 근거 |
+| -- | -- | -- |
+| 공식 문서 | Skydive가 나오는 쪽은 기능 설명, 기능 목록, 새 소식, 요금, 통합 매뉴얼뿐. 문서 전문 파일에는 기능 설명과 새 소식에만 나옴. 색인과 전문 파일에 없는 변경 기록에는 12월 14일 출시 항목이 있음. 어디에도 호출 방법은 없음 | [5][10][11] |
+| Skydive 기능 쪽과 도움말 | 시작은 버튼과 단축키, 중지는 Stop과 Esc 두 번뿐이고 프로그램용 경로는 없음 | [1][2] |
+| OpenAI API 문서 전문 | "Skydive"가 한 번도 나오지 않음. 같은 파일에서 "responses"는 4,678줄에 나옴 | [6] |
+| `codex://` 링크 | 목록에 Skydive가 없음. `prompt=`는 새 채팅의 입력창만 채우고 보내지 않음 | [7] |
+| Codex CLI | 설치된 0.177.4와 0.178.0, ChatGPT 앱 안의 0.178.0-alpha.5 모두 최상위와 `app`, `app-server`, `mcp`, `exec`, `remote-control`, `plugin`, `features`, `debug`의 `--help`에 `sky`, `dive`, `hyperdrive`가 없음. 0.177.4의 `mcp-server`에도 없고, 0.178.0과 0.178.0-alpha.5에는 `mcp-server` 명령 자체가 없음. `features list`에는 `computer_use`만 있음 | 로컬 실행 |
+| ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬 | `/Applications/ChatGPT.app/Contents/Resources`에 있는 `plugins/openai-bundled`의 플러그인 12개와 `skills` 폴더, 텍스트 파일 전부(363개 중 바이너리 제외)에서 `skydive`, `sky.dive`, `hyperdrive`가 0번 | `grep -rIil` |
+| Codex Computer Use 플러그인 | `computer-use` 플러그인의 스킬이 `@oai/sky` 패키지로 `click`, `type_text`, `get_app_state` 같은 앱 조작 함수를 제공함. Skydive 전용 함수나 Skydive에 요청을 넘기는 함수는 없음. 다만 `get_app_state`는 이름을 준 앱이 꺼져 있으면 백그라운드에서 켠다고 적혀 있어 Skydive도 켤 수 있을 것으로 보임(추론, 시험하지 않음). 어느 앱에나 쓰는 조작 기능이지, 문서가 밝힌 Skydive 호출 방법은 아님. 플러그인 버전 `1.0.1002518`의 끝자리가 Skydive 빌드 번호 `1002518`과 같음 | 그 플러그인의 `plugin.json`, `SKILL.md` |
+| Codex app-server 프로토콜 | `codex app-server generate-json-schema --experimental --out <폴더>`로 세 버전의 스키마를 만들어 검색. 0.178.0과 0.178.0-alpha.5는 499개, 0.177.4는 495개 파일에서 `skydive`·`sky.dive`가 0번. 0.178.0과 0.178.0-alpha.5에서는 `hyperdrive`도 0번. `ComputerUse*` 정의만 있음 | 로컬 실행 |
+| 앱의 URL 스킴, 서비스, 문서 형식 | Skydive 본체와 헬퍼에 `CFBundleURLTypes`, `NSServices`, `CFBundleDocumentTypes` 없음. ChatGPT 앱의 URL 스킴은 `codex` 하나 | 각 `Info.plist` |
+| AppleScript | `NSAppleScriptEnabled`, `OSAScriptingDefinition`, `.sdef` 없음. ChatGPT 앱은 `NSAppleScriptEnabled`가 `false` | 같은 파일, 번들 목록 |
+| 단축어(App Intents), SiriKit | Skydive에 `Metadata.appintents`, `NSUserActivityTypes`, `INIntentsSupported`가 없음. 본체가 `Intents.framework`에 연결되지만 선언한 동작은 없음. ChatGPT 앱은 `INSendMessageIntent`와 `NSUserActivityTypeBrowsingWeb`만 선언 | 번들 목록, `Info.plist`, `otool -L` |
+| 확인되지 않은 단서 | 헬퍼의 LaunchAgent가 Mach 서비스 `com.openai.sky.dive.agent`를 선언. 본체의 `SkydiveSupports*` 값 네 개가 참(이름은 아래 "관찰"). 외부 프로그램용이라고 밝힌 문서는 없음 | `SkydiveHelper.plist`, 본체의 `Info.plist` |
+
+Codex의 `computer_use` 기능은 있지만, 공식 문서가 Skydive와 따로 설명하는 다른 기능입니다 [3][8]. 이것을 부르는 것은 Skydive를 부르는 것이 아닙니다. 빌드 번호가 같아 같은 코드에서 나온 것으로 보이지만(추론), 프로그램이 부를 수 있는 쪽은 Computer Use뿐입니다.
+
+### 쓰지 않은 우회로
+
+- **헬퍼의 Mach 서비스 호출**: 문서에 없는 내부 통로라서 접근하지 않았습니다.
+- **ChatGPT 앱 내부 코드 읽기**: ChatGPT 앱이 Skydive를 켜는 코드는 `app.asar`(압축된 JavaScript)와 `native/sky.node`(컴파일된 arm64 모듈)에 있을 것으로 보입니다. 거기서 통로를 찾아도 문서에 없는 내부 통로이므로 풀거나 불러오지 않았습니다.
+- **`open`에 요청을 실어 보내기**: `open`은 막대를 열 뿐이고(플러그인도 여는 데만 씀), 요청을 넘기는 인자나 결과를 돌려받는 통로는 문서에 없습니다. 앱이 실행 인자를 어떻게 처리하는지는 관찰하지 않았습니다.
+
+## 게스트 시험
+
+2026년 12월 16일과 17일에 게스트 맥(macOS 27.2, Skydive 26.1214.1002552)에서 저장도 전송도 하지 않는 TextEdit 작업으로 시험했습니다.
+
+**관찰**
+
+| 항목 | 결과 |
+| -- | -- |
+| 글 넣기 | 게스트 안의 ocu `setValue`로 됨. 값이 들어가고도 오류를 돌려줄 때가 있어, 다시 읽은 값으로 판단해야 함 |
+| 실행 | VM 창으로 보낸 Return은 실행됨. 게스트 안에서 소프트웨어로 만든 키(ocu의 `auto`와 `sky_key`, 가상 머신 도구의 키 입력)는 막대가 글을 받는 상태에서도 들어가지 않음. 줄바꿈을 값으로 넣으면 줄만 늘고, 입력창에 확인 동작이나 전송 버튼은 없음 |
+| 빗나간 Return | TextEdit이 맨 앞에 있을 때 보낸 Return이 TextEdit에 들어가 빈 줄을 만듦. 막대의 파란 테두리는 그때도 보였음 |
+| 받을 준비 | 막대에 `Control computer` 자리표시 글이 남아 있으면 값이 읽혀도 실행되지 않음. Dock 아이콘이나 `open -b`로 열면 사라지고, 앱만 앞으로 가져오면 남음 |
+| 질문 | 막대 아래의 글로 읽힘(예: `Which word should I type: red or blue?`). 화면에는 같은 글이 막대 아래와 문서 위에 함께 보임. 같은 방법으로 답하면 이어서 작업함 |
+| 진행 중 표시 | 막대의 Stop 버튼 폭이 8에서 24로 커지고, ChatGPT 사이드바 버튼의 이름이 `Skydive 중지`로 바뀜. 작업이 끝나면 둘 다 돌아옴. 시작하고 몇 초 동안은 Stop 버튼 폭이 아직 8이어서, 폭만으로는 쉬고 있다고 볼 수 없음 |
+| 창 고르기 | 작업 중에는 ocu가 막대 대신 화면 전체를 덮는 빈 창을 고름. 막대의 창 번호를 지정하면 읽힘 |
+| 멈추기 | 사이드바 아래쪽의 `Skydive 중지` 버튼(가로세로 36의 아이콘)으로 됨. 600까지 쓰는 작업이 358에서 멈추고 더 쓰지 않음 |
+| 끄기 | 600까지 쓰는 작업이 도는 중에 앱을 보통 방법으로 종료하자 575에서 멈추고, 그 뒤 10초 동안 더 쓰지 않음. 확인 창은 뜨지 않음(한 번 시험) |
+| 끈 뒤 다시 켜기 | 첫 `open`은 두 번 모두 실패. 앱이 켜지고 11초쯤에 막대 창이 나타나지만, 맨 앞에 오지 않고 입력창도 없음. 한 번 더 열면 두 번 모두 됨 |
+| 작업이 끝났을 때 | 그냥 끝낸 작업에서는 화면에 아무 글도 보이지 않음. 글을 보여 달라고 한 작업에서도 보지 못함(끝날 때 캡처가 6초 비어 있음). "끝나면 화면에서 더 할 일이 있는지 물어보라"고 한 작업에서는 질문이 문서 위에 크게 남음. 이때 막대에는 작업도 글도 없다고 읽혀서, 이 질문은 스크린샷으로만 알 수 있음(한 번씩 시험) |
+| 이어서 맡기기 | 작업이 끝난 뒤 "아까 그 문서에"라고 새 요청을 넣자 같은 문서에 이어서 씀(한 번 시험) |
+| 사용량 안내 | `Weekly usage · 11%`가 몇 초 동안 막대의 글로 읽힘. 한 번은 이 글 때문에 `fill`이 멈췄고, 질문과 함께 뜨면 두 줄로 읽힘 |
+| 긴 문서 | ocu의 `query`가 값을 1,000자에서 자름. 끝까지 쓴 문서가 중간에 멈춘 것처럼 보였음 |
+
+플러그인의 명령만으로 요청과 답을 여섯 번 보냈고 모두 들어갔습니다. 앞의 두 번(17일 2시 5분과 8분)은 막대를 창 번호로 찾기 전의 코드였고, 그 코드는 떠 있는 질문을 읽지 못했습니다. 뒤의 네 번(2시 10분~13분)은 창 번호로 찾는 0.2.0의 코드로 보냈습니다.
+
+17일 3시 17분~36분에는 0.3.1의 코드로 요청과 답을 아홉 번 더 보냈고 모두 들어갔습니다. 그중 짧은 작업 세 번은 `submit`이 확인하기 전에 끝나서, 들어갔는데도 `submit_unconfirmed`로 나왔습니다. 질문에 `--reply-to`로 답하기와 새 `stop`은 한 번씩 시험했고 모두 됐습니다. 한 번은 ocu가 답하지 않아 Return을 보내기 전에 끝났고, 다시 실행하자 됐습니다. 끈 뒤 한 번에 다시 켜도록 고친 `open`은 그 뒤에 바꾼 것이라 대역으로만 시험했습니다.
+
+**추론**: Skydive는 같은 맥에서 소프트웨어가 만든 키를 받지 않는 것으로 보입니다. 일부러 거르는 것인지는 알 수 없습니다. 그렇다면 호스트 맥의 Skydive에도 글은 넣을 수 있지만 실행은 사람이 Return을 눌러야 합니다. 가상 키보드 드라이버처럼 이 동작을 속이는 방법은 시도하지 않았습니다.
+
+**시험하지 않은 것**: 게스트를 새로 켠 직후의 ChatGPT와 Skydive, 이 맥의 Skydive, 저장하거나 보내는 작업, 여러 앱을 오가는 작업, 승인 요청이나 한도를 넘겨 계속할지 묻는 안내가 떠 있을 때의 동작, 영어 화면의 사이드바 버튼 이름.
+
+## 번들에서 본 것
+
+경로는 `~/.codex/skydive/Skydive.app/Contents/` 기준입니다.
+
+**파일 분류**
+
+번들에는 Skydive 앱의 소스 코드가 없습니다. `codesign --verify --deep --strict`를 통과했으므로 서명이 봉인한 파일(`_CodeSignature/CodeResources`)은 바뀌지 않았습니다. 12월 16일에 이 목록과 실제 파일을 비교했고, 목록에 없는 파일은 본체 실행 파일, `Info.plist`, 서명 파일, 따로 서명된 LiveKit 프레임워크의 내용뿐이었습니다. 분류는 다음과 같습니다.
+
+| 종류 | 파일 | 인터페이스 관련 내용 |
+| -- | -- | -- |
+| 컴파일된 실행 파일 | `MacOS/Skydive`, `SharedSupport/SkydiveHelper.app/Contents/MacOS/SkydiveHelper`, `Frameworks/LiveKitWebRTC.framework` (모두 arm64 Mach-O) | 읽지 않음. 역어셈블하지 않음 |
+| 컴파일된 리소스 | `Assets.car` 3개(`Resources/`, `Resources/Skydive_Skydive.bundle/Contents/Resources/`, `Resources/Package_SkyPermissions.bundle/Contents/Resources/`), `Resources/SubmittedInk.metallib` | 읽지 않음 |
+| 소스 | `Resources/Skydive_Skydive.bundle/Contents/Resources/Shaders/DockMotionBlur.metal`(34줄, 전부 읽음), `Resources/Skydive_Skydive.bundle/Contents/Resources/Shaders/BlossomSurface.metal`(275줄, 구조체와 `blossomVertex`·`blossomFragment` 진입점만 읽음) | Metal 셰이더. 주석과 변수 이름으로 보아 Dock 그림의 모션 블러와 음성에 반응하는 표시를 그림(추론). 화면 그리기 함수뿐이라 호출 경로와는 무관하다고 판단함 |
+| 설정 텍스트 | `Info.plist` 4개(본체의 `Info.plist`, `SharedSupport/SkydiveHelper.app/Contents/Info.plist`, `Resources/Skydive_Skydive.bundle/Contents/Info.plist`, `Resources/Package_SkyPermissions.bundle/Contents/Info.plist`), `Library/LaunchAgents/SkydiveHelper.plist` | 위 표와 아래 관찰에 반영 |
+| 기타 텍스트 | `Resources/Skydive_Skydive.bundle/Contents/Resources/VoiceSounds/PROVENANCE.md`(음성 신호음의 출처와 변환 방법), `Resources/LICENSES/Inkwash.txt`(MIT 라이선스), `Resources/Skydive_Skydive.bundle/Contents/Resources/SkydiveMark.svg`(로고) | 없음 |
+| 데이터 | `Resources/DockArtwork-*.plist` 4개, 이미지, 영상, 음원 | `DockArtwork-26-1.plist` 하나만 열었고, 값이 xz로 압축한 데이터였음. 나머지 셋은 열지 않음 |
+| 열지 않음 | `embedded.provisionprofile`, `Frameworks/LiveKitWebRTC.framework/Versions/A/Resources`의 `Info.plist`와 `PrivacyInfo.xcprivacy` | 해당 없음 |
+
+**같은 앱의 다른 사본**
+
+- ChatGPT 앱 안의 `Contents/Resources/Skydive.app`과 `Contents/Resources/Hyperdrive.app`은 `~/.codex/skydive/Skydive.app`과 `Info.plist`, 실행 파일이 같습니다 (`diff`, `cmp`). 세 사본 모두 번들 ID가 `com.openai.sky.dive`입니다.
+- 추론: ChatGPT 앱이 자기 안의 사본을 `~/.codex/skydive`에 설치하고 켭니다. ChatGPT 앱에는 `native/sky.node`라는 컴파일된 모듈도 있습니다. 이 경로는 앱 내부 구현이며 외부 프로그램용으로 문서화되어 있지 않습니다.
+
+**관찰**
+
+- 번들 ID는 `com.openai.sky.dive`, 최소 macOS는 26.0, 실행 파일은 arm64 전용입니다 (`Info.plist`, `codesign -dvv`).
+- OpenAI OpCo, LLC(팀 `2DC432GLL2`)가 서명했고 공증을 받았습니다. 서명 검사를 통과했습니다 (`codesign --verify --deep --strict`, `spctl -a -vv`).
+- 권한 선언은 Apple Events 자동화, 오디오 입력, 앱 그룹 `2DC432GLL2.com.openai.sky.Skydive`입니다. 본체에는 App Sandbox 선언이 없고 헬퍼에는 있습니다 (`codesign -d --entitlements`).
+- 헬퍼의 LaunchAgent `com.openai.sky.dive.agent`에는 launchd가 작업을 불러오면 바로 실행한다는 설정(`RunAtLoad`)과 같은 이름의 Mach 서비스가 선언되어 있습니다 (`Library/LaunchAgents/SkydiveHelper.plist`). 로그인 때 실제로 불러오는지, 서비스가 열려 있는지는 확인하지 않았습니다.
+- `SkydiveSupportsBackgroundLaunch`, `SkydiveSupportsHostReturn`, `SkydiveSupportsSettingsHelper`, `SkydiveSupportsWorkspaceLaunch` 값이 모두 참입니다 (`Info.plist`).
+- `LiveKitWebRTC.framework`가 들어 있고, 본체는 ScreenCaptureKit, ScriptingBridge, Intents, ServiceManagement 등에 연결됩니다 (`otool -L`). ScriptingBridge는 일반적으로 다른 앱에 Apple Events를 보낼 때 쓰는 라이브러리이므로, Skydive가 받는 쪽이라는 근거는 아닙니다.
+- 첫 조사 때 Skydive는 이미 실행 중이었습니다. 이 조사에서 켜거나 조작하지 않았습니다.
+
+**추론**
+
+- 화면과 음성은 WebRTC로 전송하는 것으로 보입니다. 프레임워크 이름과 "실시간 영상을 보낸다"는 공식 설명 [3]에서 짐작한 것이고, 통신은 관찰하지 않았습니다.
+- `SkydiveSupports*` 값은 ChatGPT 앱이 Skydive를 켜고 설정을 주고받을 때 쓰는 표시로 보입니다. 이름에서 짐작한 것이고, 외부 프로그램용이라는 근거는 없습니다.
+
+## 개인정보와 안전
+
+- Skydive는 데스크톱 전체를 실시간 영상으로 보냅니다 [3]. 작업과 무관한 창도 화면에 보이면 함께 전송됩니다.
+- OpenAI는 영상과 음성을 보관하지 않고, Skydive 앱의 데이터로 학습하지 않는다고 밝힙니다 [2]. 다만 Skydive가 ChatGPT나 Codex에서 대화를 열면 그 대화에는 평소 ChatGPT의 학습 설정이 적용됩니다 [2]. 안전 검사에 걸리면 대화 기록, 화면의 텍스트 요약, 동작 기록을 보관할 수 있습니다 [3].
+- 기능 쪽의 설정 화면 설명에 "Skydive의 기억 초기화" 항목이 나옵니다 [1]. Skydive가 세션을 넘어 무엇을 기억하는지는 문서에서 찾지 못했습니다.
+- 동작 전에 실시간 안전 검사가 개입할 수 있습니다. 이 검사 자체를 평가한 결과, 정렬 어긋남(misalignment) 항목을 잡아낸 비율은 1차 검사 82.1%, 2차 검사 99.6%였습니다. 두 단계를 따로 평가한 값이므로 전체 탐지율로 읽을 수 없습니다 [4].
+- 모델의 행동을 본 별도 평가에서, Skydive 환경의 승인 없는 외부 연락은 Codex 환경보다 조금 나빠졌습니다 [4]. 스킬이 전송 단계를 사람에게 남기는 이유입니다.
+
+## 공식 문서끼리 다른 점
+
+| 주제 | 차이 |
+| -- | -- |
+| 속도 설정 이름 | [1][3]은 Mouse speed, [2]는 Action speed |
+| Esc 두 번 | [1]은 "Skydive를 멈춘다", [2]는 "작업을 멈춘다", [3]은 "멈추고 종료한다". [2]만 입력창에서 Esc가 초안을 지울 수 있다고 경고 |
+| Stop | [1]은 "지금 하는 동작을 취소한다", [2]는 "Skydive를 닫지 않고 작업을 끝낸다", [3]은 "멈추고 종료한다". 스킬은 [2]를 따름 |
+| 켜진 상태에서 단축키를 다시 누르면 | [2]는 최소화, [3]은 멈추고 종료. 스킬은 이 방법을 안내하지 않음 |
+| 듣기를 끝내는 방법 | [1]은 파형, [2]는 입력창을 펼친 뒤 마이크 아이콘. 스킬은 [2]를 따름 |
+| macOS 권한을 받는 앱 | [1]은 ChatGPT, [2]는 Skydive. 앱이 따로 서명된 별도 번들이므로 스킬은 [2]를 따름 |
+
+## 저장소의 외부 기능 도입 기준
+
+`CLAUDE.md`의 세 기준은 외부 도구의 기능을 들여올 때 적용합니다. 이 플러그인은 Skydive의 기능을 저장소로 옮겨 오지 않고, 설치된 Skydive를 그 창에서 조작합니다. `kakao`와 `muse`가 각 앱을 다루는 것과 같습니다. 그래서 Skydive가 없으면 동작하지 않고, Skydive의 상태는 따로 저장하지 않고 그때그때 Skydive 창과 ChatGPT 사이드바의 버튼에서 읽습니다.
+
+## 확인 범위와 한계
+
+- 공식 문서 색인의 217쪽 가운데 214쪽을 받아 검색했습니다. 12월 15일과 16일에 했고, 매번 `docs.md`, `resources.md`, `videos.md`는 받지 못했습니다. 16일에는 문서 전문 파일 [10]과 변경 기록 [11]도 검색했습니다.
+- 12월 15일과 16일 사이에 [1]과 [2]가 바뀌었습니다. "순차 배포 중"이라는 문구가 빠지고, macOS 26 이상이라는 조건과 버튼이 안 보일 때의 확인 순서가 들어갔습니다. 호출 방법은 추가되지 않았습니다.
+- 두 번째 조사에서 다시 실행한 것(12월 16일에도 실행해 결과가 같았음): `codesign --verify --deep --strict`(통과), `spctl -a -vv`(accepted, Notarized Developer ID), `codesign -d --entitlements`, `otool -L`, 번들 목록과 `Info.plist` 읽기, 두 Codex CLI의 하위 명령 도움말, app-server 스키마 생성, ChatGPT 앱에 들어 있는 Codex 플러그인과 스킬의 텍스트 검색.
+- 바이너리는 역어셈블하거나 문자열을 추출하지 않았습니다. `otool -L`로 연결된 라이브러리 이름만 읽었습니다. ChatGPT 앱의 `app.asar`는 풀지 않았고 `sky.node`는 불러오지 않았습니다.
+- 열지 않은 것: `~/.codex/skydive/receipt`, 프로비저닝 프로파일, 이미지·영상·음원, 컴파일된 에셋, `~/.codex`의 나머지, 앱 그룹 컨테이너, 로그인 정보, 대화 기록, 앱 설정값, 로그, 환경 변수, macOS 권한 데이터베이스.
+- Skydive는 게스트 맥에서만 실행했습니다. "게스트 시험"에 없는 화면 이름과 동작은 공식 문서를 옮긴 것입니다.
+- 잠긴 Mac에서는 동작하지 않고 다른 기기에서 원격으로 조작할 수 없다는 내용은 언론 보도로만 확인했습니다 [9].
+- 출시 이틀 안의 조사입니다. 인터페이스가 추가되면 [1], [7], [11]을 먼저 다시 확인해야 합니다.
+
+## 출처
+
+1. ChatGPT Learn, Skydive: https://learn.chatgpt.com/docs/features/skydive.md
+2. OpenAI Help Center, Using Skydive on your Mac: https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac
+3. OpenAI, Meet Skydive (2026-12-14): https://openai.com/index/meet-skydive
+4. GPT-6.1 Terra 시스템 카드의 Skydive 절: https://deploymentsafety.openai.com/gpt-6-1-terra/skydive
+5. ChatGPT Learn 문서 색인: https://learn.chatgpt.com/docs/llms.txt
+6. OpenAI API 문서 전문: https://developers.openai.com/api/docs/llms-full.txt
+7. ChatGPT 데스크톱 앱 명령과 딥 링크: https://learn.chatgpt.com/docs/reference/commands.md
+8. ChatGPT Learn, Computer Use: https://learn.chatgpt.com/docs/computer-use.md
+9. MacStories, OpenAI's Skydive Redefines Computer Use, Again (2차 자료): https://www.macstories.net/stories/openais-skydive-redefines-computer-use-again
+10. ChatGPT Learn 문서 전문: https://learn.chatgpt.com/docs/llms-full.txt
+11. ChatGPT Learn, 변경 기록: https://learn.chatgpt.com/docs/changelog

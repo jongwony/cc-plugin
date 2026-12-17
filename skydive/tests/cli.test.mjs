@@ -124,6 +124,6 @@ test("bad arguments exit 2 before ocu is reached", () => {
   fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(path.join(dir, "short"), ASK);
-  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["fill", "--text-file", path.join(dir, "short"), "--over", path.join(dir, "none")], ["state", "--ocu", ""]])
+  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["fill", "--text-file", path.join(dir, "short"), "--over", path.join(dir, "none")], ["fill", "--text-file", path.join(dir, "short"), "--over", long], ["state", "--ocu", ""]])
     assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
 });

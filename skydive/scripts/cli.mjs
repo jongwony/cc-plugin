@@ -35,8 +35,10 @@ for (let i = 0; i < rest.length; i += 2) {
 }
 
 const read = name => {
-  try { return fs.readFileSync(opt[name] === "-" ? 0 : opt[name], "utf8").replace(/\n+$/, ""); }
+  let s;
+  try { s = fs.readFileSync(opt[name] === "-" ? 0 : opt[name], "utf8").replace(/\n+$/, ""); }
   catch (e) { usage(e.message); }
+  return s.length < CUT ? s : usage(`the text must be under ${CUT} characters`);
 };
 const over = opt.over ? read("over") : null;
 let text = null;
@@ -44,7 +46,6 @@ if (ALLOWED[command].includes("text-file")) {
   if (!opt["text-file"]) usage("--text-file is required");
   text = read("text-file");
   if (!text.trim()) usage("the text is empty");
-  if (text.length >= CUT) usage(`the text must be under ${CUT} characters`);
   // Line breaks were never tried in Skydive's field, where Return submits.
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }

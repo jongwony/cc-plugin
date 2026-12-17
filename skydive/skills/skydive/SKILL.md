@@ -19,7 +19,7 @@ description: >
 
 - A guest VM only: Skydive is handed its whole screen, pointer and front, and the user keeps their own. Make no other ocu, Accessibility or Chrome act in the guest during a task. Where no skill here manages a guest, or the task needs what only the user's Mac has, say so.
 - Skydive streams the guest's whole desktop as live video: close what the task does not need first. Work or customer data goes on that screen only where the user named that task for Skydive; §Privacy of that file says what OpenAI keeps.
-- Where another tool reaches the same result, say so, and use it unless the user asked for Skydive.
+- Where a file, a command, an API or an app's own tool reaches the same result, say so, and use that unless the user asked for Skydive.
 
 ## Commands
 
@@ -31,12 +31,12 @@ Where a command answers `not_ready`, `unavailable` or `quit_unconfirmed`, or suc
 
 ## Running a task
 
-1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left, in words no earlier request used: that question is how the end shows, and it stays on screen into the next task. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
+1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left, in words no earlier request used: that question is how the end shows. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
 2. **Turn Skydive on**: bring the guest up, take a screenshot, run `open` and capture the start: the screenshot and, where Claude can read it, the content the task will change. Where Skydive shows at a task or a prompt that is not Claude's, before `open` or after it, go no further: leave it on and ask the user.
 3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. Where Claude put it there, `--over <file>`, the file holding that text, replaces it; otherwise leave it and ask the user.
 4. **Look, then Return**: take a screenshot right before every Return, and go on only where the bar is in it and no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and, with an answer, only while its question stands. `submit --text-file - --return <command>` then presses Return once, and only with Skydive in front holding exactly that text.
    - `pressed` says only that the command ran; `return_failed`, that it reported an error. A new screenshot shows where the Return went, with `draft` and the app `front` names where they were read. Do not fill the text again: where the bar still holds it, run `open` and repeat this step once. `draft_differs` then can mean that the first Return went in late, which a screenshot shows.
-5. **Follow by screenshots**, the first within seconds, further apart on a long task. A label under the bar, a larger one over the document, or the Stop square in the bar shows what Skydive is doing or asking.
+5. **Follow by screenshots**, the first within seconds, further apart on a long task. A label under the bar, a larger one over the document, or the Stop square in the bar shows what Skydive is doing or asking. A question can stay on screen from an earlier request, and says nothing about this one.
    - This request's own closing question → step 7. Without it, a screen that stays as it is with no Stop square shows an end only well after the start: a task can run for seconds before anything shows.
    - Still no screenshot with the bar in it → step 6.
    - A question the request settles: `open`, then steps 3 and 4 with the answer; Skydive keeps the context. Any other goes to the user.

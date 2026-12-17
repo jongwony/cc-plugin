@@ -19,12 +19,12 @@ if (act === "return") { change(press); process.exit(0); }
 const match = (index, value) => ({ index, value, bounds: { x: 0, y: 0, w: 24, h: 20 } });
 const sky = {
   async query({ role, windowId }) {
-    // The user acts by themselves after so many looks at the field.
+    // The user changes the field by themselves after so many looks at it.
     if (role === "AXTextArea" && windowId === 313) change(w => {
-      if (w.userReturn && !--w.userReturn) { w.front = SKYDIVE; press(w); }
       if (w.userTypes && !--w.userTypes.after) { w.draft = w.userTypes.text; delete w.userTypes; }
     });
     const w = load();
+    if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
     if (windowId !== 313 || w.launching) return { matches: [] };
     if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };

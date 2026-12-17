@@ -14,8 +14,8 @@ flowchart TD
   O --> B[fill: 요청을 채움]
   B --> C{캡처에 승인 요청이나<br/>사용량 안내가 없고,<br/>Skydive가 맨 앞이고<br/>요청이 그대로 들어갔나?}
   C -->|아니오| X[Return을 누르지 않고 이유를 알림]
-  C -->|예| D[submit: 게스트에서는 Return 한 번,<br/>이 Mac에서는 사람의 Return을 기다림]
-  D --> E[캡처로 지켜봄]
+  C -->|예| D[게스트에서는 submit이 Return을 한 번 보내고,<br/>이 Mac에서는 사람이 Return을 누름]
+  D --> E[요청이 들어갔는지부터<br/>캡처로 지켜봄]
   E -->|질문| F[요청으로 답이 정해지면 답하고,<br/>아니면 사람에게 물음]
   F --> B
   E -->|끝났다는 질문| G[끝 화면을 시작 화면,<br/>요청과 비교해 알림]
@@ -33,6 +33,7 @@ flowchart TD
 - [open-computer-use](https://www.npmjs.com/package/open-computer-use)(`ocu`): `npm i -g open-computer-use`로 설치하고 `ocu doctor`로 손쉬운 사용과 화면 기록 권한을 허용
 - Node.js 18 이상: `brew install node`
 - ChatGPT에 로그인되어 있을 것
+- 지금 쓰는 Mac에서 맡길 때는 Claude를 실행하는 앱의 화면 기록 권한. 캡처에 필요함
 
 ## 설치
 
@@ -53,13 +54,12 @@ claude plugin install skydive@cc-plugin
 | `skydive state` | 막대가 떠 있는지, 입력창의 글, 맨 앞에 있는 앱을 읽음 |
 | `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 막대가 글을 받을 때까지 최대 40초 동안 다시 엶 |
 | `skydive fill --text-file <path\|->` | 요청을 채움. 다른 글이 있으면 건드리지 않음 |
-| `skydive submit --text-file <path\|-> --return <명령>` | Skydive가 맨 앞이고 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. 입력창이 비면 `sent` |
-| `skydive submit --text-file <path\|->` | 아무 키도 누르지 않고, 사람이 Return을 누를 때까지 90초 동안 기다림 |
+| `skydive submit --text-file <path\|-> --return <명령>` | Skydive가 맨 앞이고 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. `pressed`는 Return을 보냈다는 뜻일 뿐이고, 그 뒤 입력창의 글을 함께 알려 줌 |
 | `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 
-모두 JSON 한 줄을 출력합니다. 작업이 도는지, 무엇을 묻는지, 끝났는지는 명령이 알려 주지 않습니다. Claude가 화면 캡처로 봅니다.
+모두 JSON 한 줄을 출력합니다. Skydive가 요청을 받았는지, 작업이 도는지, 무엇을 묻는지, 끝났는지는 명령이 알려 주지 않습니다. Claude가 화면 캡처로 봅니다.
 
-다른 Mac(가상 머신)의 Skydive를 다룰 때는 두 명령을 바깥에서 받습니다. `--ocu`는 그 Mac에서 ocu 코드를 실행하는 명령으로 한 번에 120초까지 돌 수 있어야 하고, `--return`은 바깥에서 가상 머신 창으로 Return을 한 번 보내는 명령입니다. 게스트 시험에서 Skydive는 같은 Mac의 소프트웨어가 만든 키를 받지 않았습니다. 지금 쓰는 Mac에서도 그럴 것으로 보고, 여기서는 사람이 막대에서 Return을 누릅니다. 이 Mac에서 직접 시험하지는 않았습니다. 가상 머신에 접속하는 방법은 플러그인에 들어 있지 않습니다.
+다른 Mac(가상 머신)의 Skydive를 다룰 때는 두 명령을 바깥에서 받습니다. `--ocu`는 그 Mac에서 ocu 코드를 실행하는 명령으로 한 번에 120초까지 돌 수 있어야 하고, `--return`은 바깥에서 가상 머신 창으로 Return을 한 번 보내는 명령입니다. 게스트 시험에서 Skydive는 같은 Mac의 소프트웨어가 만든 키를 받지 않았습니다. 지금 쓰는 Mac에서도 그럴 것으로 보고, 여기서는 `submit`을 쓰지 않고 사람이 막대에서 Return을 누릅니다. 이 Mac에서 직접 시험하지는 않았습니다. 가상 머신에 접속하는 방법은 플러그인에 들어 있지 않습니다.
 
 ## 시험
 

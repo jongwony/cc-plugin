@@ -1,6 +1,6 @@
 // Entry point behind scripts/skydive. Prints one JSON object; its "exit" is the exit code.
-// It reports only what the bar's field and the frontmost app read as. Whether a task runs, asks
-// something or has ended is not told here: a screenshot shows it.
+// It reports only what it did and what the bar's field and the frontmost app read as. Whether Skydive
+// took a text, and whether a task runs, asks something or has ended, a screenshot shows.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 
@@ -9,10 +9,9 @@ const CUT = 1000; // an ocu query cuts a field's value there, so one that long c
 const USAGE = `usage: skydive state
        skydive open
        skydive fill   --text-file <path|->
-       skydive submit --text-file <path|-> [--return <command>]
+       skydive submit --text-file <path|-> --return <command>
        skydive quit
---return <command>  presses Return once on the Mac Skydive runs on; without it submit waits 90 s
-                    for the user to press it
+--return <command>  presses Return once on the Mac Skydive runs on
 --ocu <command>     runs ocu JavaScript from stdin on that Mac (default: ocu js on this one); a run
                     takes up to 120 s`;
 
@@ -45,6 +44,8 @@ if (ALLOWED[command].includes("text-file")) {
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }
 
+if (command === "submit" && !opt.return) usage("--return is required");
+
 // Runs on the Mac Skydive runs on, inside ocu.
 const REMOTE = `
 const { execFileSync } = await import("node:child_process");
@@ -59,23 +60,30 @@ const find = async () => {
   const ids = JSON.parse(jxa(\`ObjC.import("CoreGraphics");
     JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)))
       .filter(w => w.kCGWindowOwnerName === "Skydive").map(w => w.kCGWindowNumber))\`));
-  for (const windowId of ids) {
+  let failed = null;
+  for (const windowId of ids) try {
     const [field] = (await sky.query({ role: "AXTextArea", windowId })).matches;
     if (field) return { windowId, field };
-  }
+  } catch (e) { failed = e; } // the overlay can close between the list and its query
+  if (failed) throw failed;
   return null;
 };
+const frontmost = () => jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)');
 const look = async () => {
   try {
     const bar = await find();
-    if (!bar) return { bar: false, reason: "no bar with a text field on screen" };
+    if (!bar) throw new Error("no bar with a text field on screen");
     const texts = (await sky.query({ role: "AXStaticText", windowId: bar.windowId })).matches.map(t => t.value ?? t.title).filter(Boolean);
-    const front = jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)');
+    const front = frontmost();
     const draft = bar.field.value ?? "";
     // Keys go to the frontmost app; the ring around the bar shows either way. The placeholder stays
     // listed while the bar has not taken the text in, even where the field's value reads as the text.
     return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !texts.includes(PLACEHOLDER) };
-  } catch (e) { return { bar: false, reason: e.message }; }
+  } catch (e) {
+    let front = null;
+    try { front = frontmost(); } catch {}
+    return { bar: false, front, reason: e.message };
+  }
 };
 `;
 
@@ -83,7 +91,7 @@ const look = async () => {
 function remote(body, budget = 45) {
   const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? `ocu js --timeout ${budget * 1000} -`], { input: REMOTE + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
-  if (line) return { value: JSON.parse(line.slice(MARK.length)) };
+  if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
   return { reason: (run.error?.message || run.stderr || run.stdout || "ocu returned nothing").trim().slice(-400) };
 }
 // For a command that has touched nothing yet, or whose only answer is the reading.
@@ -93,7 +101,7 @@ const need = (body, budget) => {
 };
 
 // Why Return must not be pressed now, or null.
-const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : null;
+const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : !s.frontmost ? "not_frontmost" : null;
 
 if (command === "state") out({ exit: 0, status: "read", state: need("emit(await look());") });
 
@@ -124,25 +132,23 @@ if (command === "fill") {
     }
     emit({ ...s, kept: kept || (Boolean(s.draft) && s.draft !== text) });`);
   if (kept) out({ exit: 5, status: "draft_present", state });
-  const reason = blocked(state) ?? (state.frontmost ? null : "not_frontmost");
+  const reason = blocked(state);
   out(reason ? { exit: 6, status: "not_ready", reason, state } : { exit: 0, status: "ready", state });
 }
 
 if (command === "submit") {
   const before = need("emit(await look());");
-  const reason = blocked(before) ?? (opt.return && !before.frontmost ? "not_frontmost" : null);
+  const reason = blocked(before);
   if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
-  const key = opt.return && spawnSync("/bin/sh", ["-c", opt.return], { encoding: "utf8", timeout: 60000 });
-  const wait = opt.return ? 12 : 90;
+  const key = spawnSync("/bin/sh", ["-c", opt.return], { encoding: "utf8", timeout: 60000 });
+  // The field empties shortly after a Return that went in. What it reads as is passed on, not judged.
   const { value, reason: unread } = remote(`
-    const end = Date.now() + ${wait * 1000}; let s;
+    const end = Date.now() + 5000; let s;
     for (;;) { s = await look(); if ((s.bar && s.draft !== text) || Date.now() >= end) break; await sleep(500); }
-    emit(s);`, wait + 30);
+    emit(s);`);
   const state = value ?? { bar: false, reason: unread };
-  // A field that held exactly this text and is empty now has given it to Skydive.
-  if (state.bar && !state.draft) out({ exit: 0, status: "sent", state });
-  const failed = key && key.status !== 0;
-  out({ exit: failed ? 7 : 8, status: failed ? "return_failed" : "not_confirmed", ...(failed && { reason: (key.stderr || key.error?.message || `exit ${key.status}`).trim().slice(-400) }), state });
+  if (key.status === 0) out({ exit: 0, status: "pressed", state });
+  out({ exit: 7, status: "return_failed", reason: (key.stderr || key.error?.message || `exit ${key.status}`).trim().slice(-400), state });
 }
 
 if (command === "quit") {

@@ -26,21 +26,23 @@ const call = (args, input, ocu = fake) => {
   return r;
 };
 const fill = text => call(["fill", "--text-file", "-"], text);
-const submit = (text, ret = `${fake} return`) => call(["submit", "--text-file", "-", ...(ret ? ["--return", ret] : [])], text);
+const submit = (text, ret = `${fake} return`, ocu) => call(["submit", "--text-file", "-", "--return", ret], text, ocu);
 
 test("a request and then an answer go in, and Skydive is turned off and on again", () => {
   world();
   assert.equal(call(["open"]).status, "open");
   assert.equal(fill(ASK).status, "ready");
-  assert.equal(submit(ASK).status, "sent");
+  const sent = submit(ASK);
+  assert.deepEqual([sent.status, sent.state.draft], ["pressed", ""]);
   assert.deepEqual([now().took, now().front], [ASK, TEXTEDIT]);
   call(["open"]);
   fill("No, that is all.");
-  assert.equal(submit("No, that is all.").status, "sent");
+  assert.equal(submit("No, that is all.").status, "pressed");
   assert.deepEqual([now().took, now().pressed, now().stray], ["No, that is all.", 2, undefined]);
   assert.equal(call(["quit"]).status, "quit");
   assert.equal(call(["quit"]).status, "already_quit");
-  assert.equal(call(["state"]).state.bar, false);
+  const off = call(["state"]).state;
+  assert.deepEqual([off.bar, off.front], [false, TEXTEDIT]);
   assert.equal(fill(ASK).reason, "bar_not_open");
 });
 
@@ -58,21 +60,30 @@ test("Return is not pressed unless Skydive is in front with exactly that text ta
   }
 });
 
-test("only an empty field after Return counts as sent, and Return is never pressed twice", () => {
+test("submit presses once and says what it did, and what the bar then holds is only passed on", () => {
   world({ front: SKYDIVE, draft: ASK });
-  assert.deepEqual([submit(ASK, "true").status, now().draft], ["not_confirmed", ASK]);
-  const failed = submit(ASK, "echo the window is hidden >&2; exit 3");
-  assert.deepEqual([failed.status, failed.reason], ["return_failed", "the window is hidden"]);
-  world({ front: SKYDIVE, draft: ASK });
-  assert.deepEqual([submit(ASK, `${fake} return; exit 4`).status, now().pressed], ["sent", 1]);
+  let r = submit(ASK, "true");
+  assert.deepEqual([r.status, r.state.draft], ["pressed", ASK]);
+  r = submit(ASK, "echo the window is hidden >&2; exit 3");
+  assert.deepEqual([r.status, r.reason], ["return_failed", "the window is hidden"]);
+  r = submit(ASK, `${fake} return; exit 4`);
+  assert.deepEqual([r.status, r.state.draft, now().pressed], ["return_failed", "", 1]);
+  // The user clears the field, so nothing went in although it is empty.
+  world({ front: SKYDIVE, draft: ASK, userTypes: { after: 2, text: "" } });
+  r = submit(ASK, "true");
+  assert.deepEqual([r.status, r.state.draft, now().took], ["pressed", "", undefined]);
 });
 
-test("without a Return command, submit presses nothing and waits for the user's", () => {
-  world({ front: "com.apple.Terminal", draft: ASK, userReturn: 4 });
-  assert.deepEqual([submit(ASK, null).status, now().took], ["sent", ASK]);
-  world({ draft: ASK, userTypes: { after: 3, text: "something else" } });
-  const r = submit(ASK, null);
-  assert.deepEqual([r.status, r.state.draft], ["not_confirmed", "something else"]);
+test("an answer cut off after Return still gives one, and no second Return", () => {
+  world({ front: SKYDIVE, draft: ASK });
+  const cut = path.join(dir, "cut"); // ocu answers in full once, then the connection breaks in a line
+  const r = submit(ASK, undefined, `if [ -e "${cut}" ]; then cat >/dev/null; echo '@@SKYDIVE {'; else touch "${cut}"; ${fake}; fi`);
+  assert.deepEqual([r.status, r.state.bar, now().pressed], ["pressed", false, 1]);
+});
+
+test("a Skydive window that cannot be read does not hide the bar", () => {
+  world({ front: SKYDIVE, draft: ASK, overlayGone: true });
+  assert.equal(call(["state"]).state.draft, ASK);
 });
 
 test("fill keeps a text that is not the one it was given, also one typed meanwhile", () => {
@@ -104,6 +115,7 @@ test("bad arguments exit 2 before ocu is reached", () => {
   // Should one of them get through, it meets a stub and not the ocu of this Mac.
   fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   fs.writeFileSync(long, "a".repeat(1000));
-  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", cli], ["fill", "--text-file", long, "--return", "x"], ["state", "--ocu", ""]])
+  fs.writeFileSync(path.join(dir, "short"), ASK);
+  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["state", "--ocu", ""]])
     assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
 });

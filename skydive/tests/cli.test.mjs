@@ -51,6 +51,7 @@ test("Return is not pressed unless Skydive is in front with exactly that text ta
     [{ front: SKYDIVE, draft: ASK + " " }, "draft_differs"],
     [{ front: SKYDIVE }, "draft_differs"],
     [{ front: SKYDIVE, draft: ASK, refusesText: true }, "draft_not_accepted"],
+    [{ front: SKYDIVE, draft: ASK, cutQuery: true }, "draft_not_accepted"],
     [{ draft: ASK }, "not_frontmost"], // the state in which Return went into TextEdit
     [{ off: true }, "bar_not_open"],
   ]) {
@@ -86,13 +87,18 @@ test("a Skydive window that cannot be read does not hide the bar", () => {
   assert.equal(call(["state"]).state.draft, ASK);
 });
 
-test("fill keeps a text that is not the one it was given, also one typed meanwhile", () => {
+test("fill keeps a text that is neither the one it was given nor the one it may replace", () => {
   for (const w of [{ front: SKYDIVE, draft: "a draft of the user's" }, { front: SKYDIVE, userTypes: { after: 2, text: "a draft of the user's" } }]) {
     world(w);
     assert.deepEqual([fill(ASK).status, now().draft], ["draft_present", "a draft of the user's"]);
   }
   world({ front: SKYDIVE, draft: ASK });
   assert.equal(fill(ASK).status, "ready");
+  const over = () => [call(["fill", "--text-file", "-", "--over", "Red, then 'stop'."], ASK).status, now().draft];
+  world({ front: SKYDIVE, draft: "Red, then 'stop'." });
+  assert.deepEqual(over(), ["ready", ASK]);
+  world({ front: SKYDIVE, draft: "Red, then 'stop'. And mine." });
+  assert.deepEqual(over(), ["draft_present", "Red, then 'stop'. And mine."]);
   world({ front: SKYDIVE, refusesText: true });
   assert.equal(fill(ASK).reason, "draft_not_accepted");
 });

@@ -28,6 +28,7 @@ const sky = {
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
     if (windowId !== 313 || w.launching) return { matches: [] };
     if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };
+    if (w.cutQuery) return { matches: [], truncated: true };
     return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%"].map(v => match(4, v)) };
   },
   // ocu can report an error on a value that landed.

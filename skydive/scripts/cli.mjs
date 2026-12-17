@@ -8,9 +8,10 @@ const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
 const USAGE = `usage: skydive state
        skydive open
-       skydive fill   --text-file <path|->
+       skydive fill   --text-file <path|-> [--over <text>]
        skydive submit --text-file <path|-> --return <command>
        skydive quit
+--over <text>       the text in the bar that the new one replaces
 --return <command>  presses Return once on the Mac Skydive runs on
 --ocu <command>     runs ocu JavaScript from stdin on that Mac (default: ocu js on this one); a run
                     takes up to 120 s`;
@@ -23,7 +24,7 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file"], submit: ["text-file", "return"], quit: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file", "return"], quit: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
@@ -49,7 +50,7 @@ if (command === "submit" && !opt.return) usage("--return is required");
 // Runs on the Mac Skydive runs on, inside ocu.
 const REMOTE = `
 const { execFileSync } = await import("node:child_process");
-const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)};
+const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(opt.over ?? null)};
 const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
 const sky = await cua.getApp(BUNDLE, { initialState: false });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -73,12 +74,13 @@ const look = async () => {
   try {
     const bar = await find();
     if (!bar) throw new Error("no bar with a text field on screen");
-    const texts = (await sky.query({ role: "AXStaticText", windowId: bar.windowId })).matches.map(t => t.value ?? t.title).filter(Boolean);
+    const { matches, truncated } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
+    const waiting = truncated || matches.some(t => (t.value ?? t.title) === PLACEHOLDER); // a cut query shows no absence
     const front = frontmost();
     const draft = bar.field.value ?? "";
     // Keys go to the frontmost app; the ring around the bar shows either way. The placeholder stays
     // listed while the bar has not taken the text in, even where the field's value reads as the text.
-    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !texts.includes(PLACEHOLDER) };
+    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting };
   } catch (e) {
     let front = null;
     try { front = frontmost(); } catch {}
@@ -124,13 +126,14 @@ if (command === "open") {
 if (command === "fill") {
   // ocu can report an error on a value that landed, so only the read after it counts.
   const { kept, ...state } = need(`
-    let s = await look(); const kept = Boolean(s.draft) && s.draft !== text;
+    const other = s => Boolean(s.draft) && s.draft !== text && s.draft !== over;
+    let s = await look(); const kept = other(s);
     if (s.bar && !kept) {
       const bar = await find();
       if ((bar?.field.value ?? "") === s.draft) { try { await sky.setValue(bar.field.index, text); } catch {} await sleep(700); }
       s = await look();
     }
-    emit({ ...s, kept: kept || (Boolean(s.draft) && s.draft !== text) });`);
+    emit({ ...s, kept: kept || other(s) });`);
   if (kept) out({ exit: 5, status: "draft_present", state });
   const reason = blocked(state);
   out(reason ? { exit: 6, status: "not_ready", reason, state } : { exit: 0, status: "ready", state });

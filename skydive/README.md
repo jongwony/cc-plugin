@@ -53,8 +53,8 @@ claude plugin install skydive@cc-plugin
 | -- | -- |
 | `skydive state` | 막대가 떠 있는지, 입력창의 글, 맨 앞에 있는 앱을 읽음 |
 | `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 막대가 글을 받을 때까지 최대 40초 동안 다시 엶 |
-| `skydive fill --text-file <path\|->` | 요청을 채움. 다른 글이 있으면 건드리지 않음 |
-| `skydive submit --text-file <path\|-> --return <명령>` | Skydive가 맨 앞이고 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. `pressed`는 Return을 보냈다는 뜻일 뿐이고, 그 뒤 입력창의 글을 함께 알려 줌 |
+| `skydive fill --text-file <path\|->` | 요청을 채움. 다른 글이 있으면 건드리지 않음. Claude가 넣었던 글은 `--over <그 글>`로 바꿀 수 있음 |
+| `skydive submit --text-file <path\|-> --return <명령>` | Skydive가 맨 앞이고 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. `pressed`는 `--return` 명령이 오류 없이 끝났다는 뜻일 뿐이고, 그 뒤 입력창의 글을 함께 알려 줌 |
 | `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 
 모두 JSON 한 줄을 출력합니다. Skydive가 요청을 받았는지, 작업이 도는지, 무엇을 묻는지, 끝났는지는 명령이 알려 주지 않습니다. Claude가 화면 캡처로 봅니다.

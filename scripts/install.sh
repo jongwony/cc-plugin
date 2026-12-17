@@ -25,16 +25,17 @@ claude plugin marketplace update "$MARKETPLACE" < /dev/null \
   || { echo "Error: could not update the '$MARKETPLACE' marketplace, so nothing was installed. Re-run once the cause above is fixed." >&2; exit 1; }
 
 echo "Reading plugin list..."
-# Read from the clone Claude Code reports, the one `plugin install` resolves from.
+# Read once, from the clone Claude Code reports, the one `plugin install`
+# resolves from: the list and the opt-in tags must come from one copy.
 root=$(claude plugin marketplace list --json < /dev/null \
   | python3 -c "import json,sys; print(next((m.get('installLocation', '') for m in json.load(sys.stdin) if m.get('name') == sys.argv[1]), ''))" "$MARKETPLACE") || root=""
-manifest="$root/.claude-plugin/marketplace.json"
-[[ -n "$root" && -f "$manifest" ]] || { echo "Error: no marketplace manifest found for '$MARKETPLACE'. Check 'claude plugin marketplace list' and re-run." >&2; exit 1; }
+[[ -n "$root" ]] && manifest=$(cat "$root/.claude-plugin/marketplace.json") \
+  || { echo "Error: no marketplace manifest found for '$MARKETPLACE'. Check 'claude plugin marketplace list' and re-run." >&2; exit 1; }
 # An opt-in plugin drives a macOS-only facility or needs a particular app or
 # terminal. Install one deliberately:
 #   claude plugin install <name>@cc-plugin
 list() {
-  python3 -c "import json,sys; [print(p['name']) for p in json.load(open(sys.argv[1], encoding='utf-8'))['plugins'] if ('opt-in' in p.get('tags', [])) == (sys.argv[2] == 'opt-in')]" "$manifest" "$1"
+  python3 -c "import json,sys; [print(p['name']) for p in json.loads(sys.argv[1])['plugins'] if ('opt-in' in p.get('tags', [])) == (sys.argv[2] == 'opt-in')]" "$manifest" "$1"
 }
 plugins=$(list default)
 opted_out=$(list opt-in)

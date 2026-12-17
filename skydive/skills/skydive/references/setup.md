@@ -2,13 +2,13 @@
 
 ## Prerequisites
 
-On the Mac Skydive runs on:
+In the guest:
 
 - Skydive set up once from ChatGPT's sidebar, its permissions granted by the user.
 - `ocu`: `npm i -g open-computer-use`, then `ocu doctor` for the Accessibility and Screen Recording the user grants it.
 - ChatGPT signed in. Whether Skydive works with ChatGPT closed was not tried.
 
-Node.js 18+ (`brew install node`) where the script runs. On this Mac, Screen Recording for the app Claude runs in, which the screenshots need.
+Node.js 18+ (`brew install node`) where the script runs.
 
 ## When something is wrong
 

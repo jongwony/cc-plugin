@@ -117,13 +117,20 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   assert.equal(call(["state"], "", "echo no bridge >&2; exit 1").reason, "no bridge");
 });
 
-test("bad arguments exit 2 before ocu is reached", () => {
-  const bin = path.join(dir, "bin"), long = path.join(dir, "long");
-  fs.mkdirSync(bin);
-  // Should one of them get through, it meets a stub and not the ocu of this Mac.
-  fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", () => {
+  const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
   fs.writeFileSync(long, "a".repeat(1000));
-  fs.writeFileSync(path.join(dir, "short"), ASK);
-  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["fill", "--text-file", path.join(dir, "short"), "--over", path.join(dir, "none")], ["fill", "--text-file", path.join(dir, "short"), "--over", long], ["state", "--ocu", ""]])
-    assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
+  fs.writeFileSync(short, ASK);
+  for (const [args, reason] of [
+    [[], /unknown command/], [["toString"], /unknown command/], [["stop"], /unknown command/],
+    [["fill"], /--text-file is required/], [["fill", "--text-file", long], /under 1000/],
+    [["fill", "--text-file", short, "--over", long], /under 1000/], [["fill", "--text-file", short, "--over", path.join(dir, "none")], /ENOENT/],
+    [["fill", "--text-file", short, "--return", "x"], /unexpected --return/], [["submit", "--text-file", short], /--return is required/],
+  ]) {
+    const r = call(args, "", `touch "${reached}"`);
+    assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
+  }
+  for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short, "--return", "true"]])
+    assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8" }).stdout).reason, "--ocu is required");
+  assert.equal(fs.existsSync(reached), false);
 });

@@ -6,15 +6,15 @@ import fs from "node:fs";
 
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
-const USAGE = `usage: skydive state
-       skydive open
-       skydive fill   --text-file <path|-> [--over <path>]
-       skydive submit --text-file <path|-> --return <command>
-       skydive quit
+const USAGE = `usage: skydive state  --ocu <command>
+       skydive open   --ocu <command>
+       skydive fill   --ocu <command> --text-file <path|-> [--over <path>]
+       skydive submit --ocu <command> --text-file <path|-> --return <command>
+       skydive quit   --ocu <command>
+--ocu <command>     runs ocu JavaScript from stdin in the guest Skydive runs in; a run takes up to
+                    120 s
 --over <path>       holds the text in the bar that the new one replaces
---return <command>  presses Return once on the Mac Skydive runs on
---ocu <command>     runs ocu JavaScript from stdin on that Mac (default: ocu js on this one); a run
-                    takes up to 120 s`;
+--return <command>  presses Return once in that guest, from outside it`;
 
 const out = obj => {
   fs.writeSync(1, JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -51,8 +51,9 @@ if (ALLOWED[command].includes("text-file")) {
 }
 
 if (command === "submit" && !opt.return) usage("--return is required");
+if (!opt.ocu) usage("--ocu is required");
 
-// Runs on the Mac Skydive runs on, inside ocu.
+// Runs in the guest, inside ocu.
 const REMOTE = `
 const { execFileSync } = await import("node:child_process");
 const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
@@ -96,7 +97,7 @@ const look = async () => {
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
 function remote(body, budget = 45) {
-  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? `ocu js --timeout ${budget * 1000} -`], { input: REMOTE + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
+  const run = spawnSync("/bin/sh", ["-c", opt.ocu], { input: REMOTE + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
   if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
   return { reason: (run.error?.message || run.stderr || run.stdout || "ocu returned nothing").trim().slice(-400) };

@@ -303,8 +303,8 @@ daemon from an unknown thread.
 
 **The reverse direction goes through the `--bg` spawn and `--resume`.** The
 `claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, and a stopped session takes a message through
-`claude --resume <sessionId> --bg -- "<msg>"`. Those are the slow layer. A running
+with a `--bg` spawn, and a stopped session takes a message through the command
+in SKILL.md §Resuming. Those are the slow layer. A running
 session's inbound path is the fast one: a resume of it starts a copy (the
 classifier above), and every peer-origin message is forced to
 `skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —

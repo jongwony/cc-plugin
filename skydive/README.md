@@ -10,9 +10,9 @@ ChatGPT 데스크톱 앱의 Mac 조작 기능인 Skydive에 Claude가 일을 맡
 
 ```mermaid
 flowchart TD
-  A[요청문을 씀.<br/>끝나면 화면에서 물어보게 함] --> O[게스트를 켜고 open:<br/>Skydive를 켜고 시작 화면을 캡처]
+  A[요청문을 씀.<br/>끝나면 화면에서 물어보게 함] --> O[게스트를 켜고, 다른 작업이 없으면 open:<br/>Skydive를 켜고 시작 화면을 캡처]
   O --> B[fill: 요청을 채움]
-  B --> C{캡처에 승인 요청이나<br/>사용량 안내가 없고,<br/>Skydive가 맨 앞이고<br/>요청이 그대로 들어갔나?}
+  B --> C{캡처에 승인 요청이나 한도를 넘겨<br/>계속할지 묻는 안내가 없고,<br/>Skydive가 맨 앞이고<br/>요청이 그대로 들어갔나?}
   C -->|아니오| X[Return을 누르지 않고 이유를 알림]
   C -->|예| D[게스트에서는 submit이 Return을 한 번 보내고,<br/>이 Mac에서는 사람이 Return을 누름]
   D --> E[요청이 들어갔는지부터<br/>캡처로 지켜봄]
@@ -53,7 +53,7 @@ claude plugin install skydive@cc-plugin
 | -- | -- |
 | `skydive state` | 막대가 떠 있는지, 입력창의 글, 맨 앞에 있는 앱을 읽음 |
 | `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 막대가 글을 받을 때까지 최대 40초 동안 다시 엶 |
-| `skydive fill --text-file <path\|->` | 요청을 채움. 다른 글이 있으면 건드리지 않음. Claude가 넣었던 글은 `--over <그 글>`로 바꿀 수 있음 |
+| `skydive fill --text-file <path\|-> [--over <path>]` | 요청을 채움. 다른 글이 있으면 건드리지 않음. `--over` 파일의 글과 똑같으면 바꿈(Claude가 넣었던 글을 고칠 때) |
 | `skydive submit --text-file <path\|-> --return <명령>` | Skydive가 맨 앞이고 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. `pressed`는 `--return` 명령이 오류 없이 끝났다는 뜻일 뿐이고, 그 뒤 입력창의 글을 함께 알려 줌 |
 | `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 

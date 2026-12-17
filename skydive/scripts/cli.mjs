@@ -8,10 +8,10 @@ const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
 const USAGE = `usage: skydive state
        skydive open
-       skydive fill   --text-file <path|-> [--over <text>]
+       skydive fill   --text-file <path|-> [--over <path>]
        skydive submit --text-file <path|-> --return <command>
        skydive quit
---over <text>       the text in the bar that the new one replaces
+--over <path>       holds the text in the bar that the new one replaces
 --return <command>  presses Return once on the Mac Skydive runs on
 --ocu <command>     runs ocu JavaScript from stdin on that Mac (default: ocu js on this one); a run
                     takes up to 120 s`;
@@ -34,11 +34,15 @@ for (let i = 0; i < rest.length; i += 2) {
   opt[name] = rest[i + 1];
 }
 
+const read = name => {
+  try { return fs.readFileSync(opt[name] === "-" ? 0 : opt[name], "utf8").replace(/\n+$/, ""); }
+  catch (e) { usage(e.message); }
+};
+const over = opt.over ? read("over") : null;
 let text = null;
 if (ALLOWED[command].includes("text-file")) {
   if (!opt["text-file"]) usage("--text-file is required");
-  try { text = fs.readFileSync(opt["text-file"] === "-" ? 0 : opt["text-file"], "utf8").replace(/\n+$/, ""); }
-  catch (e) { usage(e.message); }
+  text = read("text-file");
   if (!text.trim()) usage("the text is empty");
   if (text.length >= CUT) usage(`the text must be under ${CUT} characters`);
   // Line breaks were never tried in Skydive's field, where Return submits.
@@ -50,7 +54,7 @@ if (command === "submit" && !opt.return) usage("--return is required");
 // Runs on the Mac Skydive runs on, inside ocu.
 const REMOTE = `
 const { execFileSync } = await import("node:child_process");
-const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(opt.over ?? null)};
+const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
 const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
 const sky = await cua.getApp(BUNDLE, { initialState: false });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

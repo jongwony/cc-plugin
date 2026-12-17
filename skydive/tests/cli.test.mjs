@@ -94,7 +94,9 @@ test("fill keeps a text that is neither the one it was given nor the one it may 
   }
   world({ front: SKYDIVE, draft: ASK });
   assert.equal(fill(ASK).status, "ready");
-  const over = () => [call(["fill", "--text-file", "-", "--over", "Red, then 'stop'."], ASK).status, now().draft];
+  const old = path.join(dir, "old");
+  fs.writeFileSync(old, "Red, then 'stop'.\n");
+  const over = () => [call(["fill", "--text-file", "-", "--over", old], ASK).status, now().draft];
   world({ front: SKYDIVE, draft: "Red, then 'stop'." });
   assert.deepEqual(over(), ["ready", ASK]);
   world({ front: SKYDIVE, draft: "Red, then 'stop'. And mine." });
@@ -122,6 +124,6 @@ test("bad arguments exit 2 before ocu is reached", () => {
   fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(path.join(dir, "short"), ASK);
-  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["state", "--ocu", ""]])
+  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", path.join(dir, "short")], ["fill", "--text-file", long, "--return", "x"], ["fill", "--text-file", path.join(dir, "short"), "--over", path.join(dir, "none")], ["state", "--ocu", ""]])
     assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
 });

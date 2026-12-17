@@ -22,7 +22,7 @@
     {
       "name": "stint",
       "source": "./stint",
-      "description": "A bounded delegation that needs a session of its own, or one you ask for: spawn a Stint, or stand up an event/clock/self-round monitor"
+      "description": "A bounded delegation that needs a session of its own, or one you ask for: spawn a regular, monitor or orchestrator Stint, or stand up a routine that wakes on an event or a clock"
     },
     {
       "name": "pdf-split",

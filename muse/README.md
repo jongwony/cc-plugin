@@ -47,7 +47,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms arrival as described above. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text starting with `/` (Muse ran `/status` from a longer text and dropped the rest; leading spaces and line breaks are ignored in this check), text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms arrival as described above. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text starting with `/` (Muse ran `/status` from a longer text and dropped the rest; leading spaces and line breaks are ignored in this check), text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to change. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`, except one ended by a signal, whose phase-based result carries no front fields. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.
@@ -60,7 +60,8 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 - The target chat's composer is always cleared before typing, so text already in it is discarded (choi: "이미 글이 있다면 지우고 보내겠습니다."); on every run, already open or just switched, it first waits for the composer's state to hold steady for about 1.5 s, since a saved draft can render late, and then checks that the heading and page still name the target (else exit 4). The JSON's `clear_attempted`, `cleared` and `draft_seen` say whether the clear ran, whether the composer then read empty, and whether a draft was seen before it; a run that ends without its own result (time limit, interruption) carries them too. A composer that does not settle is refused with nothing typed, and an answer that starts while it settles, or while the clear runs, is waited out within `--wait`. A `check` also waits for the settle before it returns and releases the lock. Text that does not clear is refused with nothing typed.
 - One command at a time across the Mac: a kernel lock (`lockf`) on `~/.local/state/muse/muse.lock`, the same path for every caller, serializes runs and is released when its process ends.
 - The typed text cannot be read back before Return, so a keystroke that took effect twice or not at all is not caught.
-- Not covered: a previous run killed while typing whose in-flight keystrokes still arrive after its lock is released; a saved draft that Muse restores after the settle wait; a page reload after Return that shows older history matching the first line (it can read as `sent`); a message the server rejects after Muse already rendered its bubble locally and cleared the composer (it can read as `sent`); and, not measured, a text beginning with `/` or `@` that may open a suggestion popup in Muse's composer which Return would act on.
+- Not covered: a previous run killed while typing whose in-flight keystrokes still arrive after its lock is released; a saved draft that Muse restores after the settle wait; a page reload after Return that shows older history matching the first line (it can read as `sent`); and a message the server rejects after Muse already rendered its bubble locally and cleared the composer (it can read as `sent`).
+- Typing `@` or `@mu` opened no suggestion in Muse's composer (measured 2026-12-15).
 - Trailing newlines are dropped as framing, from `--text` and `--text-file` alike.
 - A caller that interrupts the run (SIGINT, SIGTERM, SIGHUP) gets the run's process group killed and a JSON report decided by the phase. A caller killed outright cannot be handled: the driver checks that its caller is still alive before every click and key, and presses no further key once it is gone.
 - It expects Muse's main window to be its only window: keys go to the app's key window, which a second window could be.
@@ -72,5 +73,5 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Checks
 
 ```bash
-muse/scripts/check.sh   # offline: syntax and the argument errors that exit before Muse is reached
+muse/scripts/check.sh   # offline: syntax, the argument errors, and accepted texts that stop at a stubbed ocu
 ```

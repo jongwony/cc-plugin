@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Offline checks: syntax of both modules and the CLI paths that exit before
-# Muse or ocu is reached. Nothing here talks to Muse: ocu is stubbed.
+# Offline checks: syntax of both modules, the usage errors, and accepted texts,
+# which stop at the stubbed ocu. Nothing here talks to Muse.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,6 +41,12 @@ expect2 "$muse" send --text hi --text-file /dev/null
 expect2 "$muse" send --text "$(printf 'a\tb')"
 expect2 "$muse" send --text '/status hello'
 expect2 "$muse" send --text "$(printf '\n /clear')"
+big="$stub/big.txt"; head -c 70000 /dev/zero | tr '\0' a > "$big"
+expect2 "$muse" send --text-file "$big"
+"$muse" --help | head -1
+echo "ok"
+
+echo "== accepted texts stop at the stubbed ocu (9)"
 expect9() {
   set +e
   "$@" >/dev/null; rc=$?
@@ -49,7 +55,4 @@ expect9() {
 }
 expect9 "$muse" send --text 'see /tmp/a or https://example.com/b'
 expect9 "$muse" send --text "$(printf 'first line\n/status')"
-big="$stub/big.txt"; head -c 70000 /dev/zero | tr '\0' a > "$big"
-expect2 "$muse" send --text-file "$big"
-"$muse" --help | head -1
 echo "ok"

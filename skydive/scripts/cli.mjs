@@ -163,13 +163,18 @@ if (command === "submit") {
 if (command === "quit") {
   // The ordinary quit, which the app may refuse or ask about; it is never forced.
   const { value, reason } = remote(`
-    const apps = act => Number(jxa(\`ObjC.import("AppKit");
+    // A busy Mac can leave a call unanswered, so the app is asked again until one call has reached it.
+    const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
       const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
       for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
-      String(all.count)\`));
-    const ran = apps(true), end = Date.now() + 10000; let left = ran;
-    while (left !== 0 && Date.now() < end) { await sleep(1000); left = apps(false); }
+      String(all.count)\`)); } catch { return null; } };
+    const end = Date.now() + 20000; let ran = null, left = null;
+    for (;;) {
+      left = apps(ran === null) ?? left; ran ??= left;
+      if (left === 0 || Date.now() >= end) break;
+      await sleep(1000);
+    }
     emit({ ran, left });`);
-  if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: value ? "Skydive still runs" : reason });
+  if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive still runs" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

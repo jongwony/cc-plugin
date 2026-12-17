@@ -112,7 +112,9 @@ test("open brings up a Skydive that was off, on a Mac too busy to answer at firs
 
 test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
   world({ refusesQuit: true });
-  assert.equal(call(["quit"]).status, "quit_unconfirmed");
+  assert.equal(call(["quit"]).reason, "Skydive still runs");
+  world({ busy: 2 });
+  assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
   assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
 });

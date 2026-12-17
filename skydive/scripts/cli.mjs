@@ -179,6 +179,6 @@ if (command === "quit") {
       await sleep(1000);
     }
     emit({ ran, left });`);
-  if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive still runs" });
+  if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

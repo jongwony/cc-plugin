@@ -117,7 +117,7 @@ test("open leaves a Skydive that starts slowly alone until its window is there",
 
 test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
   world({ refusesQuit: true });
-  assert.equal(call(["quit"]).reason, "Skydive still runs");
+  assert.equal(call(["quit"]).reason, "Skydive ran when last seen");
   world({ busy: 2 });
   assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");

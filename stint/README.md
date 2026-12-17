@@ -101,7 +101,7 @@ creator is not an addressable peer, and a check on the launch stands in its plac
 rather than a tool.
 
 From Codex, a Claude session is reached through the CLI — a `--bg` spawn for new work,
-`claude --resume <sessionId> -- "<msg>"` for a session that has stopped — so Codex has no
+`claude --resume <sessionId> --bg -- "<msg>"` for a session that has stopped — so Codex has no
 reason to open a session's messaging socket; that socket belongs to the `SendMessage` tool.
 Reaching into a session that is still running is not built on: that path is guarded against injection and still moving, while the `--bg` spawn and `--resume` are the slow layer.
 

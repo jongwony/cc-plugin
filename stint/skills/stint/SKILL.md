@@ -310,12 +310,13 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 ### Resuming
 
 ```bash
-( cd <its-cwd> && claude --resume <sessionId> -- "<next instruction>" )
+( cd <its-cwd> && claude --resume <sessionId> --bg -- "<next instruction>" )
 ```
 
-- **A resume continues the named session only when it is stopped and the command carries
-  nothing besides the instruction.** Anything else starts a copy, and the spawn line says which
-  case it hit. `--fork-session` forks on purpose.
+- **With `--bg` and no other flag, a resume wakes a stopped Stint under its own id, with the
+  options its spawn saved.** Any other flag starts a copy, and the printed line says which case it
+  hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
+  command answers once and leaves the job stopped.
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this

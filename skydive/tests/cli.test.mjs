@@ -110,6 +110,11 @@ test("open brings up a Skydive that was off, on a Mac too busy to answer at firs
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
 });
 
+test("open leaves a Skydive that starts slowly alone until its window is there", () => {
+  world({ off: true, slow: 14000 });
+  assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
+});
+
 test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
   world({ refusesQuit: true });
   assert.equal(call(["quit"]).reason, "Skydive still runs");

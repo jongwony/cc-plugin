@@ -63,12 +63,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 // While a task runs, ocu's own choice of window is Skydive's empty full-screen overlay, so the bar
 // is found among the windows on screen: it is the one with a text field.
-const find = async () => {
-  const ids = JSON.parse(jxa(\`ObjC.import("CoreGraphics");
+const windows = () => JSON.parse(jxa(\`ObjC.import("CoreGraphics");
     JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)))
       .filter(w => w.kCGWindowOwnerName === "Skydive").map(w => w.kCGWindowNumber))\`));
+const find = async () => {
   let failed = null;
-  for (const windowId of ids) try {
+  for (const windowId of windows()) try {
     const [field] = (await sky.query({ role: "AXTextArea", windowId })).matches;
     if (field) return { windowId, field };
   } catch (e) { failed = e; } // the overlay can close between the list and its query
@@ -116,14 +116,18 @@ if (command === "state") out({ exit: 0, status: "read", state: need("emit(await 
 if (command === "open") {
   // Reopening, as the Dock icon does, puts the cursor in the field. Activating the app alone leaves
   // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
-  // comes after some 11 s, behind, with no field, until it is reopened once more.
+  // comes after some 10 s, behind, and it is reopened once more.
   const state = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
-    const end = Date.now() + 40000; let sent = launch(), s;
+    const end = Date.now() + 60000; let sent = launch(), shown = null, s;
     for (;;) {
       await sleep(1500); s = await look();
-      if (s.frontmost || Date.now() >= end) break;
-      if (Date.now() - sent >= 6000) sent = launch();
+      const now = Date.now();
+      if (s.frontmost || now >= end) break;
+      try { shown = windows().length ? shown ?? now : null; } catch {}
+      // Reopened while it starts, Skydive can go down again: once its field is there, or its window
+      // has stood for 10 s without one, or nothing has come for 30 s.
+      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; }
     }
     emit(s);`, 90);
   out(state.frontmost ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });

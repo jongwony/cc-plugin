@@ -37,8 +37,15 @@ const sky = {
 const execFileSync = (path, args) => {
   const w = load();
   if (path === "/usr/bin/open") {
-    // A launch leaves the window behind, without its field; reopening brings both.
-    change(x => { x.opens = (x.opens ?? 0) + 1; x.launching = Boolean(x.off); if (!x.off) x.front = SKYDIVE; x.off = false; });
+    // A launch leaves the window behind, without its field; reopening brings both. Reopened before
+    // its window is there, `slow` ms after the launch, it goes down again.
+    change(x => {
+      const starting = Date.now() < (x.up ?? 0);
+      x.opens = (x.opens ?? 0) + 1;
+      if (x.off) Object.assign(x, { off: false, launching: true, up: Date.now() + (x.slow ?? 0) });
+      else if (starting) x.off = true;
+      else Object.assign(x, { front: SKYDIVE, launching: false });
+    });
     return "";
   }
   const script = args.at(-1);
@@ -47,7 +54,7 @@ const execFileSync = (path, args) => {
     if (script.includes("true &&") && !w.refusesQuit) change(x => { Object.assign(x, { off: true, draft: "" }); });
     return w.off ? "0" : "1";
   }
-  return script.includes("CGWindowList") ? (w.off ? "[]" : "[400,313]") : w.front;
+  return script.includes("CGWindowList") ? (w.off || Date.now() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
 };
 const program = fs.readFileSync(0, "utf8").replace('await import("node:child_process")', "childProcess");
 if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");

@@ -1,0 +1,109 @@
+// The driver against a stand-in for ocu and Skydive (fake-ocu.mjs), whose states were recorded in a
+// guest Mac on 2026-12-16 and 17. Nothing here reaches Skydive.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const cli = path.join(here, "../scripts/skydive");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "skydive-"));
+after(() => fs.rmSync(dir, { recursive: true }));
+const SKYDIVE = "com.openai.sky.dive", TEXTEDIT = "com.apple.TextEdit";
+const ASK = "In TextEdit, type 1 2 3. Then ask me on screen whether anything is left.";
+
+const file = path.join(dir, "world.json");
+const fake = `"${process.execPath}" "${path.join(here, "fake-ocu.mjs")}" "${file}"`;
+const world = w => fs.writeFileSync(file, JSON.stringify({ front: TEXTEDIT, draft: "", ...w }));
+const now = () => JSON.parse(fs.readFileSync(file, "utf8"));
+const call = (args, input, ocu = fake) => {
+  const p = spawnSync(cli, [...args, "--ocu", ocu], { input, encoding: "utf8" });
+  const r = JSON.parse(p.stdout);
+  assert.equal(p.status, r.exit);
+  return r;
+};
+const fill = text => call(["fill", "--text-file", "-"], text);
+const submit = (text, ret = `${fake} return`) => call(["submit", "--text-file", "-", ...(ret ? ["--return", ret] : [])], text);
+
+test("a request and then an answer go in, and Skydive is turned off and on again", () => {
+  world();
+  assert.equal(call(["open"]).status, "open");
+  assert.equal(fill(ASK).status, "ready");
+  assert.equal(submit(ASK).status, "sent");
+  assert.deepEqual([now().took, now().front], [ASK, TEXTEDIT]);
+  call(["open"]);
+  fill("No, that is all.");
+  assert.equal(submit("No, that is all.").status, "sent");
+  assert.deepEqual([now().took, now().pressed, now().stray], ["No, that is all.", 2, undefined]);
+  assert.equal(call(["quit"]).status, "quit");
+  assert.equal(call(["quit"]).status, "already_quit");
+  assert.equal(call(["state"]).state.bar, false);
+  assert.equal(fill(ASK).reason, "bar_not_open");
+});
+
+test("Return is not pressed unless Skydive is in front with exactly that text taken in", () => {
+  for (const [w, reason] of [
+    [{ front: SKYDIVE, draft: ASK + " " }, "draft_differs"],
+    [{ front: SKYDIVE }, "draft_differs"],
+    [{ front: SKYDIVE, draft: ASK, refusesText: true }, "draft_not_accepted"],
+    [{ draft: ASK }, "not_frontmost"], // the state in which Return went into TextEdit
+    [{ off: true }, "bar_not_open"],
+  ]) {
+    world(w);
+    const r = submit(ASK);
+    assert.deepEqual([r.status, r.reason, now().pressed], ["not_ready", reason, undefined]);
+  }
+});
+
+test("only an empty field after Return counts as sent, and Return is never pressed twice", () => {
+  world({ front: SKYDIVE, draft: ASK });
+  assert.deepEqual([submit(ASK, "true").status, now().draft], ["not_confirmed", ASK]);
+  const failed = submit(ASK, "echo the window is hidden >&2; exit 3");
+  assert.deepEqual([failed.status, failed.reason], ["return_failed", "the window is hidden"]);
+  world({ front: SKYDIVE, draft: ASK });
+  assert.deepEqual([submit(ASK, `${fake} return; exit 4`).status, now().pressed], ["sent", 1]);
+});
+
+test("without a Return command, submit presses nothing and waits for the user's", () => {
+  world({ front: "com.apple.Terminal", draft: ASK, userReturn: 4 });
+  assert.deepEqual([submit(ASK, null).status, now().took], ["sent", ASK]);
+  world({ draft: ASK, userTypes: { after: 3, text: "something else" } });
+  const r = submit(ASK, null);
+  assert.deepEqual([r.status, r.state.draft], ["not_confirmed", "something else"]);
+});
+
+test("fill keeps a text that is not the one it was given, also one typed meanwhile", () => {
+  for (const w of [{ front: SKYDIVE, draft: "a draft of the user's" }, { front: SKYDIVE, userTypes: { after: 2, text: "a draft of the user's" } }]) {
+    world(w);
+    assert.deepEqual([fill(ASK).status, now().draft], ["draft_present", "a draft of the user's"]);
+  }
+  world({ front: SKYDIVE, draft: ASK });
+  assert.equal(fill(ASK).status, "ready");
+  world({ front: SKYDIVE, refusesText: true });
+  assert.equal(fill(ASK).reason, "draft_not_accepted");
+});
+
+test("open brings up a Skydive that was off, on a Mac too busy to answer at first", () => {
+  world({ off: true, busy: 2 });
+  assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
+});
+
+test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
+  world({ refusesQuit: true });
+  assert.equal(call(["quit"]).status, "quit_unconfirmed");
+  assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
+  assert.equal(call(["state"], "", "echo no bridge >&2; exit 1").reason, "no bridge");
+});
+
+test("bad arguments exit 2 before ocu is reached", () => {
+  const bin = path.join(dir, "bin"), long = path.join(dir, "long");
+  fs.mkdirSync(bin);
+  // Should one of them get through, it meets a stub and not the ocu of this Mac.
+  fs.writeFileSync(path.join(bin, "ocu"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  fs.writeFileSync(long, "a".repeat(1000));
+  for (const args of [[], ["nope"], ["toString"], ["stop"], ["fill"], ["fill", "--text-file", long], ["submit", "--text-file", cli], ["fill", "--text-file", long, "--return", "x"], ["state", "--ocu", ""]])
+    assert.equal(spawnSync(cli, args, { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } }).status, 2, args.join(" "));
+});

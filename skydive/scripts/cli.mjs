@@ -100,7 +100,7 @@ function remote(body, budget = 45) {
   const run = spawnSync("/bin/sh", ["-c", opt.ocu], { input: REMOTE + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
   if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
-  return { reason: (run.error?.message || run.stderr || run.stdout || "ocu returned nothing").trim().slice(-400) };
+  return { reason: ([run.error?.message, run.stderr].filter(Boolean).join(": ") || run.stdout || "ocu returned nothing").trim().slice(-400) };
 }
 // For a command that has touched nothing yet, or whose only answer is the reading.
 const need = (body, budget) => {

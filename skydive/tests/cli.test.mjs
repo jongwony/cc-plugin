@@ -114,7 +114,7 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   world({ refusesQuit: true });
   assert.equal(call(["quit"]).status, "quit_unconfirmed");
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
-  assert.equal(call(["state"], "", "echo no bridge >&2; exit 1").reason, "no bridge");
+  assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
 });
 
 test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", () => {

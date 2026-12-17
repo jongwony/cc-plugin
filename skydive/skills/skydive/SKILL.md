@@ -11,7 +11,7 @@ description: >
 
 # skydive
 
-- OpenAI documents no way for another program to use Skydive (checked 2026-12-16); this skill drives its window through ocu, so an app update can break it. Asked whether that is supported, say no, with the date, and offer the recheck in `references/recheck.md`.
+- OpenAI documents no way for another program to use Skydive (checked 2026-12-16); this skill drives its window through ocu, so an app update can break it. Asked whether that is supported, say no, with the date; asked whether a supported way has appeared, make the recheck in `references/recheck.md` and answer from it.
 - Where a task paused or ended on usage, tell the user what `references/usage-and-privacy.md` §Usage and credits says. The same file answers questions on steering, cost and privacy.
 - Not set up yet, or a button, permission or command is missing → `references/setup.md`.
 
@@ -31,13 +31,13 @@ Where a command answers `not_ready`, `unavailable` or `quit_unconfirmed`, or suc
 
 ## Running a task
 
-1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left: that question is how the end shows. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
+1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left, in words no earlier request used: that question is how the end shows, and it stays on screen into the next task. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
 2. **Turn Skydive on**: bring the guest up, take a screenshot, run `open` and capture the start: the screenshot and, where Claude can read it, the content the task will change. Where Skydive shows at a task or a prompt that is not Claude's, before `open` or after it, go no further: leave it on and ask the user.
 3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. Where Claude put it there, `--over <file>`, the file holding that text, replaces it; otherwise leave it and ask the user.
 4. **Look, then Return**: take a screenshot right before every Return, and go on only where the bar is in it and no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and, with an answer, only while its question stands. `submit --text-file - --return <command>` then presses Return once, and only with Skydive in front holding exactly that text.
    - `pressed` says only that the command ran; `return_failed`, that it reported an error. A new screenshot shows where the Return went, with `draft` and the app `front` names where they were read. Do not fill the text again: where the bar still holds it, run `open` and repeat this step once. `draft_differs` then can mean that the first Return went in late, which a screenshot shows.
 5. **Follow by screenshots**, the first within seconds, further apart on a long task. A label under the bar, a larger one over the document, or the Stop square in the bar shows what Skydive is doing or asking.
-   - The closing question → step 7. Without it, a screen that stays as it is with no Stop square shows an end only well after the start: a task can run for seconds before anything shows.
+   - This request's own closing question → step 7. Without it, a screen that stays as it is with no Stop square shows an end only well after the start: a task can run for seconds before anything shows.
    - Still no screenshot with the bar in it → step 6.
    - A question the request settles: `open`, then steps 3 and 4 with the answer; Skydive keeps the context. Any other goes to the user.
    - An approval, and a prompt to continue past the allowance, are the user's. Where the user has to answer on the guest's screen, show it to them. A review request stands only a few seconds and can pass between two screenshots: tell the user of one that shows.

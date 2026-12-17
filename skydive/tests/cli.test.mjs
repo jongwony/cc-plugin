@@ -130,7 +130,12 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
   }
+  // Should one of them get through, it meets a stub and not the ocu of the Mac the tests run on.
+  const bin = path.join(dir, "bin");
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short, "--return", "true"]])
-    assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8" }).stdout).reason, "--ocu is required");
+    assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu is required");
   assert.equal(fs.existsSync(reached), false);
 });

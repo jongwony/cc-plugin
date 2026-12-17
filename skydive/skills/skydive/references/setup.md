@@ -6,7 +6,7 @@ In the guest:
 
 - Skydive set up once from ChatGPT's sidebar, its permissions granted by the user.
 - `ocu`: `npm i -g open-computer-use`, then `ocu doctor` for the Accessibility and Screen Recording the user grants it.
-- ChatGPT signed in. Whether Skydive works with ChatGPT closed was not tried.
+- ChatGPT signed in. It need not be open (one guest run, 2026-12-17; not tried right after the guest started).
 
 Node.js 18+ (`brew install node`) where the script runs.
 

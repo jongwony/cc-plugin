@@ -41,7 +41,7 @@ description: >
 ## Exit codes
 
 - 0 — `sent` (send): after Return the selected chat's composer no longer held the draft, and either Muse started answering (`중지`) or the first line's count in the chat rose, both counts from complete queries under the cap. The typed text is not read back, so a doubled or dropped keystroke is not caught; `landed` is best-effort and may be null after a real send. `selected` (check): the chat is open; `composer_state` says what its composer holds.
-- 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines, one of `--text` / `--text-file`, within ocu's 300 s cap.
+- 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines and not starting with `/` (put words before it: Muse ran a leading `/status` as a command and dropped the rest), one of `--text` / `--text-file`, within ocu's 300 s cap.
 - 4 — `selection_failed`: nothing typed; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
 - 5 — nothing typed. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), the target composer's text would not clear, or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (Muse started answering while typing included), `typing_failed`, `budget_exhausted` (the time left would not cover a line break, the rest and the confirmation, or the confirmation before Return): no line break and no Return was pressed; the composer may hold the typed text, so look before retrying.

@@ -39,6 +39,16 @@ expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
 expect2 "$muse" send --text "$(head -c 2000 /dev/zero | tr '\0' a)" --wait 239
 expect2 "$muse" send --text hi --text-file /dev/null
 expect2 "$muse" send --text "$(printf 'a\tb')"
+expect2 "$muse" send --text '/status hello'
+expect2 "$muse" send --text "$(printf '\n /clear')"
+expect9() {
+  set +e
+  "$@" >/dev/null; rc=$?
+  set -e
+  [ "$rc" -eq 9 ] || { echo "expected exit 9 (stub ocu) for: ${*:2}, got $rc" >&2; exit 1; }
+}
+expect9 "$muse" send --text 'see /tmp/a or https://example.com/b'
+expect9 "$muse" send --text "$(printf 'first line\n/status')"
 big="$stub/big.txt"; head -c 70000 /dev/zero | tr '\0' a > "$big"
 expect2 "$muse" send --text-file "$big"
 "$muse" --help | head -1

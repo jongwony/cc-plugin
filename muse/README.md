@@ -47,7 +47,7 @@ Node.js 18+ is needed by both `ocu` and the helper. The default installer (`scri
 
 | Command | What it does |
 | -- | -- |
-| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms arrival as described above. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
+| `muse send [--chat <name>] --text <text>` | Selects the chat, discards a draft in its composer, types, presses Return and confirms arrival as described above. `--text-file <path\|->` reads the text from a file or stdin. `--wait <s>` waits for Muse to finish answering first. Text starting with `/` (Muse ran `/status` from a longer text and dropped the rest; leading spaces and line breaks are ignored in this check), text over 4000 characters, a file that is not valid UTF-8, text with a control character other than a newline, and a run too long for ocu's time cap are refused; the error names what to cut. |
 | `muse check [--chat <name>]` | Selects the chat and reports the composer state, typing nothing. It takes no `--wait`. |
 
 Every command prints one JSON object with `ok`, `exit` and `status`; a run that reached Muse adds `front_before` and `front_after`, except one ended by a signal, whose phase-based result carries no front fields. `--help` prints the plain usage text. The exit codes are in `skills/muse/SKILL.md`.

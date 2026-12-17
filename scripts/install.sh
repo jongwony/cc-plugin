@@ -1,8 +1,8 @@
 #!/bin/bash
 # Install every plugin in the cc-plugin marketplace for Claude Code.
-# macOS-only plugins are opt-in — see SKIP_PLUGINS below.
-# The plugin list is derived from the marketplace manifest, so adding or
-# retiring a plugin needs no edit here beyond that list.
+# Opt-in plugins are left out: the marketplace manifest tags them "opt-in".
+# The plugin list and that tag both come from the manifest, so adding or
+# retiring a plugin needs no edit here.
 # Idempotent: a re-run adds new plugins and brings installed ones to the
 # marketplace's current version.
 #
@@ -15,17 +15,6 @@ REPO="jongwony/cc-plugin"
 MARKETPLACE="cc-plugin"
 MANIFEST_URL="https://raw.githubusercontent.com/$REPO/main/.claude-plugin/marketplace.json"
 
-# Opt-in plugins the default installer leaves out: each drives a macOS-only
-# facility (pmset, Apple Notes, the macOS uninstall surface, an iOS/Android
-# device attach, a whisper.cpp paste daemon, a second tailscaled, the Muse
-# app's window, an iPhone's lock screen, ChatGPT's Skydive) or needs a terminal not everyone runs (a Rex pane).
-# Install one deliberately:
-#   claude plugin install <name>@cc-plugin
-# The plugin list itself comes from the manifest; this is the one
-# hand-maintained exclusion, and every name here is checked against the
-# fetched manifest below so a retired plugin cannot linger in it.
-SKIP_PLUGINS="caffeinate safe-uninstall handwriting voice-dictation agent-device-preflight rex-pane findmy-location tailnet-inbound muse iphone-unlock skydive"
-
 command -v claude >/dev/null 2>&1 || { echo "Error: claude CLI not found. Install Claude Code first." >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "Error: python3 not found." >&2; exit 1; }
 
@@ -36,23 +25,22 @@ claude plugin marketplace add "https://github.com/$REPO" < /dev/null 2>/dev/null
 claude plugin marketplace update "$MARKETPLACE" < /dev/null || true
 
 echo "Fetching plugin list..."
-plugins=$(curl -fsSL "$MANIFEST_URL" \
-  | python3 -c "import json,sys; [print(p['name']) for p in json.load(sys.stdin)['plugins']]")
-
-for s in $SKIP_PLUGINS; do
-  [[ " ${plugins//$'\n'/ } " == *" $s "* ]] \
-    || { echo "Error: SKIP_PLUGINS names '$s', which is not in the marketplace manifest. Remove it from scripts/install.sh." >&2; exit 1; }
-done
+manifest=$(curl -fsSL "$MANIFEST_URL")
+# An opt-in plugin drives a macOS-only facility or needs a particular app or
+# terminal. Install one deliberately:
+#   claude plugin install <name>@cc-plugin
+list() {
+  python3 -c "import json,sys; [print(p['name']) for p in json.loads(sys.argv[1])['plugins'] if ('opt-in' in p.get('tags', [])) == (sys.argv[2] == 'opt-in')]" "$manifest" "$1"
+}
+plugins=$(list default)
+opted_out=$(list opt-in)
+# A manifest without one tag is a stale copy, and would install all of them.
+[[ -n "$opted_out" ]] || { echo "Error: the marketplace manifest marks no plugin opt-in; it may be a cached older copy. Try again in a few minutes." >&2; exit 1; }
 
 installed=0
 skipped=0
-opted_out=""
 
 for p in $plugins; do
-  if [[ " $SKIP_PLUGINS " == *" $p "* ]]; then
-    opted_out="$opted_out $p"
-    continue
-  fi
   if claude plugin install "$p@$MARKETPLACE" < /dev/null 2>/dev/null; then
     installed=$((installed + 1))
     # Install leaves an already-installed plugin at its installed version.

@@ -1,7 +1,7 @@
 # What the harness actually does
 
 Read this when a dispatch did nothing and raised no error, when a command's
-argument appears to be ignored, when a monitor was created but receives nothing,
+argument appears to be ignored, when a routine was created but receives nothing,
 when a worktree lands somewhere unexpected, when reaching a cloud session, or
 when deciding whether a surface is safe to build on.
 
@@ -258,6 +258,18 @@ exists. How long `statusUpdatedAt` has been frozen is what judges a stall.
 crashed worker on its own. The messaging socket is decided at launch, and the
 app bridge at launch or later as SKILL.md §Resuming says, so after a restart
 re-read `ListAgents` and re-check `bridgeSessionId` before relying on either.
+
+**`--settings '{"autoCompactEnabled":true}'` on the `--bg` spawn line turns auto-compaction on for
+that session alone.** It overrides a user setting that turns it off. At 2.1.348 on Opus 5.5's 1M
+window, `/context` showed a 400k auto-compact window once the session had taken a reply, and 1M
+before its first one. A stopped job woken with `--resume --bg` kept the setting. One probe still
+showed 1M after a reply, cause not established. The setting also turns on idle compaction, which the
+documentation places at about an hour idle from 200k. A live session compacting by itself at 400k
+has not been observed, and neither has a running session switching the setting.
+
+**A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
+hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing
+typed by the user.
 
 ## The peer socket, and what to stand on instead
 

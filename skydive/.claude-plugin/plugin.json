@@ -1,7 +1,7 @@
 {
   "name": "skydive",
   "description": "Hand a GUI task in a guest Mac (VM) to ChatGPT's Skydive as an agent is called: Claude turns it on, submits the request, follows it by screenshots, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

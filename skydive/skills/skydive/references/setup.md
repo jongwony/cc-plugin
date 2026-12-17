@@ -8,7 +8,7 @@ In the guest:
 - `ocu`: `npm i -g open-computer-use`, then `ocu doctor` for the Accessibility and Screen Recording the user grants it.
 - ChatGPT signed in. It need not be open (guest runs of 2026-12-17, one of them right after the guest started).
 
-Node.js 18+ (`brew install node`) where the script runs.
+Node.js 18+ (`brew install node`) in the guest, for `ocu`, and where the script runs.
 
 ## When something is wrong
 

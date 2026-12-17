@@ -38,6 +38,9 @@ list() {
 }
 plugins=$(list default)
 opted_out=$(list opt-in)
+# A marketplace registered from an older branch or directory can update without
+# error and still carry no tag; every opt-in plugin would then be installed.
+[[ -n "$opted_out" ]] || { echo "Error: the '$MARKETPLACE' marketplace manifest marks no plugin opt-in, so nothing was installed. Check its source with 'claude plugin marketplace list' and re-run." >&2; exit 1; }
 
 installed=0
 skipped=0

@@ -40,6 +40,7 @@ CWD=""
 OUTPUT_FILE=""
 TIER=""
 NO_SUBAGENTS=""
+DAEMON=""
 
 usage() {
   LC_ALL=C sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
@@ -91,6 +92,12 @@ Options:
                          on resume where the session started with it. The
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
+      --daemon           Set a new session up on codex's shared app-server
+                         daemon and run it there through `codex exec --remote`,
+                         so it can be opened in a terminal while it runs. Not
+                         with -S. Where it differs from a run without it: the
+                         codex skill's references/tui-handoff.md. Needs python3
+                         and a running codex daemon
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -130,11 +137,17 @@ while [[ $# -gt 0 ]]; do
     -S|--session-id) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; SESSION_ID="$2"; shift 2 ;;
     -o|--output-last-message) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; OUTPUT_FILE="$2"; shift 2 ;;
     --no-subagents) NO_SUBAGENTS=1; shift ;;
+    --daemon) DAEMON=1; shift ;;
     -h|--help) usage 0 ;;
     -*) echo "Unknown option: $1" >&2; usage 1 ;;
     *) [[ -z "${PROMPT_FILE:-}" ]] || { echo "Error: only one prompt file is accepted, got \"$PROMPT_FILE\" and \"$1\"" >&2; usage 1; }; PROMPT_FILE="$1"; shift ;;
   esac
 done
+
+if [[ -n "$DAEMON" && -n "$SESSION_ID" ]]; then
+  echo "Error: --daemon starts a new session and does not take -S: start a new --daemon run, or resume the session without --daemon once the daemon has let it go (about a minute after its last run)" >&2
+  exit 1
+fi
 
 # Validate prompt file
 if [[ -z "${PROMPT_FILE:-}" ]]; then
@@ -175,6 +188,44 @@ CODEX_BIN="$(command -v codex)" || {
   exit 1
 }
 [[ "$CODEX_BIN" == /* ]] || CODEX_BIN="$PWD/$CODEX_BIN"
+
+if [[ -n "$DAEMON" ]]; then
+  HELPER="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/codex-daemon-run.py"
+  # The trailing x keeps a newline that ends the directory's name.
+  RUN_DIR="$(cd -P -- "${CWD:-.}" && pwd -P && echo x)" || exit 1
+  RUN_DIR="${RUN_DIR%$'\n'x}"
+  DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
+  [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
+  [[ -n "$NO_SUBAGENTS" ]] && DAEMON_ARGS+=(--no-subagents)
+  # The helper prints the daemon's socket path, then the session id.
+  SETUP="$(python3 "$HELPER" "${DAEMON_ARGS[@]}")" || exit 1
+  SOCKET="${SETUP%$'\n'*}"
+  THREAD="${SETUP##*$'\n'}"
+  EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
+  [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
+  CHILD=""
+  stop_turn() {
+    [[ -n "${THREAD:-}" ]] && python3 "$HELPER" --codex "$CODEX_BIN" --interrupt "$THREAD"
+  }
+  interrupt() {
+    if [[ -n "$CHILD" ]]; then
+      kill -INT "$CHILD" 2>/dev/null
+      wait "$CHILD" || true
+    fi
+    stop_turn || true
+    exit "$1"
+  }
+  trap 'interrupt 143' TERM
+  trap 'interrupt 129' HUP
+  trap 'interrupt 130' INT
+  "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
+  CHILD=$!
+  STATUS=0
+  wait "$CHILD" || STATUS=$?
+  CHILD=""
+  [[ $STATUS -eq 0 ]] || stop_turn || true
+  exit $STATUS
+fi
 
 # Build codex argv. Resume iff a session id was given.
 CODEX_ARGS=(exec --skip-git-repo-check)

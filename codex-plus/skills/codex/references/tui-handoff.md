@@ -1,23 +1,44 @@
-# Interactive TUI — a codex run in a terminal the user can see
+# A codex session in a terminal the user can see
 
-Open codex's interactive TUI only for the two situations below; every other step stays in
-`codex exec`.
+## A run the user asks to see or join
 
-## A new run the user asks to see
+- **Start it as SKILL.md says, with `--daemon`.** The wrapper sets a new session up on
+  codex's shared daemon and hands the turn to `codex exec --remote`, which waits for it as
+  for any other run. A run started without `--daemon` cannot be opened until it ends.
+  Computer-use work runs without `--daemon` (the next section).
+- **`--daemon` with `-S` exits 1.** To continue a `--daemon` session's work, start a new
+  `--daemon` run, or resume the session without `--daemon` once the daemon has let it go,
+  about a minute after its last run.
+- **The daemon must already be running**; otherwise the wrapper exits 1 and names
+  `codex app-server daemon start`, which the user runs in their own terminal.
+- **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
+  in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
+  terminal leaves the run going.
+- **SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the run**; SIGKILL does not.
+- **The session keeps the settings the wrapper gave it as soon as it is set up**, even when
+  no turn runs. After a read-only run, once the daemon unloads the session (about a minute
+  after its last run), a bare `codex resume <SESSION_ID>` fails with
+  `Could not load saved permission profile codex_plus_read_only`; `codex-run.sh -S` without
+  `--daemon` still resumes it.
+- **The wrapper exits 1 when the daemon reports a sandbox, approval, model, directory or
+  effort other than the ones it asked for.**
 
-- **Launch from the work directory, with the prompt as the first turn**:
-  `codex --no-daemon -C <absolute DIR> -m <MODEL> -s <SANDBOX> -a on-request -c model_reasoning_effort=<EFFORT> -c service_tier=<TIER> -c sandbox_workspace_write.network_access=true -- "$(cat <prompt file>)"`.
-  Model, effort, tier, sandbox and the prompt file come from SKILL.md, Running a Task,
-  steps 1–3; leave `-c service_tier` out where step 1 gives no tier.
-- **With `-s read-only`, pass `-a never`**, as the wrapper does: under `on-request` an
-  approved request runs its command outside the sandbox and can write. Unlike the
-  wrapper's, such a run has no network.
-- **Keep the terminal open after codex exits.** codex ends at startup on a flag it
-  rejects, and a terminal that closes with it takes the error along.
-- **When the TUI quits, codex prints `codex resume <SESSION_ID>` in that terminal**; record
-  the id as SKILL.md step 5 says.
+### Where `--daemon` options differ from a run without it
+
+- **With no terminal attached, a request that needs a person's approval is refused**:
+  `codex exec --remote` does not wait for an answer.
+- **The session runs codex's multi-agent v1**, where a run without `--daemon` gets v2.
+- **The run's commands get the daemon's environment**, not what is exported to the
+  wrapper.
+- **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
+  reported when the session was set up**; codex prints no `warning:` line for a service
+  tier it drops.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
+
+`codex exec` cannot show this request. Open the same session in codex's interactive TUI
+for that one step; every other step stays in `codex exec`. This section is for a session
+that never ran with `--daemon`.
 
 - **Signal**: a computer-use call such as `cua.getApp("<App>")` returns
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
@@ -27,23 +48,19 @@ Open codex's interactive TUI only for the two situations below; every other step
   Pass the session's model and sandbox again. After `Allow` the same call returns
   `not approved` again in the headless continuation; after `Always allow` it succeeds
   there and in a new `codex exec` session.
-- **The user approves the request in that terminal**, and the gated call runs in the
-  TUI turn.
-- **Once the gated call has succeeded in the TUI turn and the TUI has been quit (Either
-  way, below), continue headless with the work after it**: resume the session with
-  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
-  `auto_review` keeps it through this hand-off, so the resumed run's escalation
-  requests still go to it.
-
-## Either way
-
 - **On the way in, the TUI may first show `Hooks need review`.** `Continue without
   trusting (hooks won't run)` goes on to the turn, leaves the hook trust in
   `config.toml` as it was, and the hooks fail with `hook approval required`. Trusting
   them is the user's call.
-- **A headless resume waits until the TUI has been quit with `/quit`**; a new run is the
-  user's to quit. With `--no-daemon` the TUI process holds the session's
+- **The user approves the request in that terminal**, and the gated call runs in the
+  TUI turn.
+- **Quit the TUI with `/quit`.** With `--no-daemon` the TUI process holds the session's
   lock (`$CODEX_HOME/thread-writer-locks/<SESSION_ID>.lock`), and quitting removes it.
   Without `--no-daemon`, the shared `codex app-server --managed-daemon` keeps the lock
-  after the TUI quits, and the next resume fails with
-  `thread <SESSION_ID> already has an active writer`.
+  after the TUI quits, until it unloads the idle session about a minute later; a resume in
+  that time fails with `thread <SESSION_ID> already has an active writer`.
+- **Once the gated call has succeeded in the TUI turn, continue headless with the work
+  after it**: resume the session with
+  `codex-run.sh -S <SESSION_ID>` as SKILL.md step 6 says. A session using
+  `auto_review` keeps it through this hand-off, so the resumed run's escalation
+  requests still go to it.

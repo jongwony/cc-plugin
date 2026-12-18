@@ -129,7 +129,7 @@ if (command === "open") {
       // has stood for 10 s without one, or nothing has come for 30 s.
       if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; }
     }
-    emit(s);`, 90);
+    emit(s);`, 105);
   out(state.frontmost ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
 }
 

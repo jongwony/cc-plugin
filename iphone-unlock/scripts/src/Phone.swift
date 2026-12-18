@@ -12,8 +12,9 @@ struct USBPhone: Phone {
     static func connect(_ udid: String) async throws -> USBPhone {
         let details = try devicectl(["device", "info", "details", "--device", udid])
         guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
-        guard (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired" else {     // over Wi-Fi it could be in anyone's hands
-            throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.")
+        guard wired(details) else { throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.") }
+        guard isHardware(details, udid) else {
+            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. store에 xcrun devicectl list devices의 UDID를 넣어 다시 저장하세요. 아무것도 누르지 않았습니다.")
         }
         Screen.warmUp()
         let manager = DeviceManager.shared
@@ -24,11 +25,18 @@ struct USBPhone: Phone {
                    withReason: "iphone-unlock", options: UsageAssertionOptions(requiredPreparedness: .developerDiskImageServicesEnabled)),
                let button = try? await device.getImplementation(for: .hid.button),
                let keyboard = try? await device.getImplementation(for: .hid.keyboard) {
+                guard try wired(devicectl(["device", "info", "details", "--device", udid])) else { throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.") }    // the cable may have dropped while connecting
+                for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
                 return USBPhone(udid: udid, button: button, keyboard: keyboard, assertion: assertion)
             }
             try await Task.sleep(for: .milliseconds(250))
         }
         throw Stop("iPhone의 버튼·키 입력 기능을 열지 못했습니다. USB 연결과 개발자 모드를 확인하세요.")
+    }
+
+    /// Over Wi-Fi the phone could be in anyone's hands.
+    private static func wired(_ details: [String: Any]) -> Bool {
+        (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired"
     }
 
     func locked() throws -> Bool {

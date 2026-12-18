@@ -4,7 +4,7 @@ import Foundation
 setvbuf(stdout, nil, _IOLBF, 0)
 let usage = """
 iphone-unlock store <UDID>                            비밀번호를 키체인에 저장 (터미널에서 직접)
-iphone-unlock check [<UDID>]                          비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
+iphone-unlock check                                   비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
 iphone-unlock unlock                                  비밀번호를 한 번 넣음
 iphone-unlock button --device <StableID> [--minutes N]  푸시 버튼을 보내고, 그 기기가 누르면 한 번 넣음 (ntfy 토픽은 stdin)
 """
@@ -25,7 +25,6 @@ func unlockOnce(expected: String? = nil) async throws -> String {
     let udid = try Secret.udid()
     guard expected == nil || expected == udid else { throw Stop("버튼을 보낸 뒤 저장된 iPhone이 바뀌어 아무것도 하지 않았습니다.") }
     let phone = try await USBPhone.connect(udid)
-    for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
     return try unlock(phone, attempts(udid)) { try Secret.passcode(udid) }
 }
 
@@ -33,20 +32,21 @@ func button(device: String, minutes: Double) async throws -> Int32 {
     let topic = (readLine() ?? "").trimmingCharacters(in: .whitespaces)
     guard topic.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil else { throw Stop("stdin으로 받은 ntfy 토픽이 올바르지 않습니다.") }
     let udid = try Secret.udid()
-    guard try USBPhone.lockState(udid)["passcodeRequired"] as? Bool == true else { throw Stop("iPhone이 이미 풀려 있어 푸시를 보내지 않았습니다.") }
+    guard let locked = try USBPhone.lockState(udid)["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다. 푸시를 보내지 않았습니다.") }
+    guard locked else { throw Stop("iPhone이 이미 풀려 있어 푸시를 보내지 않았습니다.") }
     try attempts(udid).requireRoom()
     Screen.warmUp()
     let here = try Tailnet(presser: device)
 
     var gate = Gate(nonce: Gate.newNonce(), device: device)
-    let listener = try Listener(), push = Push(topic: topic), end = Date(timeIntervalSinceNow: minutes * 60)
+    let listener = try Listener(port: Listener.buttonPort), push = Push(topic: topic), end = Date(timeIntervalSinceNow: minutes * 60)
     let clock = DateFormatter()
     (clock.timeZone, clock.dateFormat) = (TimeZone(identifier: "Asia/Seoul"), "HH:mm")
     try await push.send("시험 iPhone 잠금 풀기", "누르면 Mac이 시험 iPhone의 잠금 화면에 저장된 비밀번호를 한 번 넣습니다. \(clock.string(from: end))까지 한 번만 듣습니다. 이 기기의 Tailscale이 켜져 있어야 합니다.",
                         priority: 4, button: "http://\(here.address):\(listener.port)/\(gate.nonce)")
     print("푸시를 보냈습니다. \(clock.string(from: end))(KST)까지 누름을 기다립니다.")
 
-    guard listener.waitForPress(&gate, until: end, peer: Tailnet.device(atPort:)) else {
+    guard listener.waitForPress(&gate, until: end, peer: Tailnet.device(from:)) else {
         try? await push.send("잠금 풀기 버튼 만료", "누르지 않아 버튼을 닫았습니다.", priority: 1)
         print("시간이 지나 버튼을 닫았습니다. 누름은 없었습니다.")
         return 3
@@ -66,11 +66,10 @@ do {
     case ("store", 2):
         try takeTurn()
         try Secret.store(words[1])
-        attempts(words[1]).clear()
         print("키체인에 저장했습니다.")
-    case ("check", 1...2):
+    case ("check", 1):
         try takeTurn()
-        let udid = try words.count == 2 ? words[1] : Secret.udid()
+        let udid = try Secret.udid()
         if try reachPasscodeScreen(await USBPhone.connect(udid)) {
             print("비밀번호 화면이 떴고 칸이 비어 있습니다. 숫자는 넣지 않았습니다.")
         } else {

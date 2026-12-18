@@ -184,9 +184,10 @@ What each type is, and what its brief states:
 - **Link by symlink, never by hard link.** A hard-linked file silently becomes two copies on the
   first write from either side.
 - **A session carries across accounts by fork.** From the session's cwd,
-  `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session --settings '<type-settings>' "<prompt>"`
-  continues it on the other account and leaves the source untouched. The fork records both
-  organizations, so it cannot be moved to the cloud with `/teleport`.
+  `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session "<prompt>"`
+  continues it on the other account and leaves the source untouched. A Stint's fork adds its type's
+  `--settings` (§Resuming). The fork records both organizations, so it cannot be moved to the cloud
+  with `/teleport`.
 - **Workspace trust is per account.** A spawn into a directory the other account has not trusted
   stops with `Workspace not trusted`. Where the user trusted that path on the main account, copy
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when

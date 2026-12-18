@@ -66,8 +66,8 @@ The type also sets auto-compaction when the session starts, and your own setting
 | Monitor | on | 400k tokens |
 | Orchestrator | on | 800k tokens |
 
-A window is the context size at which the session compacts by itself. A session left idle for about an
-hour can compact earlier, from 200k.
+The session compacts by itself a little before its context reaches the window. A session left idle for
+about an hour can compact earlier, from 200k.
 
 Work that also needs watching can be split. One Stint implements and opens the pull request, and a
 monitor watches the pull request and messages that Stint when a review comment arrives or a check

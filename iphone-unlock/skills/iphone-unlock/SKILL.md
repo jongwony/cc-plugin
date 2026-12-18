@@ -27,7 +27,8 @@ description: >
 ## When the test iPhone is locked
 
 - Read it first: `xcrun devicectl device info lockState --device ${user_config.device_udid}` → `passcodeRequired`.
-- **The user is at the session** → where they have not asked for the unlock themselves, ask whether to type the stored passcode into the test iPhone now. On their yes, run `iphone-unlock unlock ${user_config.device_udid}`. It reads the passcode from the Keychain itself and prints no digit.
+- Then check that the stored passcode is this iPhone's: `security find-generic-password -s iphone-unlock -a '${user_config.device_udid}' >/dev/null`. The tool types into the iPhone `store` was run for, whichever way the entry starts, so where it finds none (exit 44) the user runs the `store` line above before any of the ways below.
+- **The user is at the session** → on their yes, run `iphone-unlock unlock`; without one yet, ask whether to type the stored passcode into the test iPhone now. The tool reads the passcode from the Keychain itself and prints no digit.
   - Where the harness denies that run, or your own instructions bar it, the user starts the entry: at this Mac's terminal with the line `! iphone-unlock unlock`, whose `!` has to be the first character (after a space, the line reaches Claude as a message and nothing runs); from the Claude app or the web, where a `!` line runs nothing, with the button below.
 
 - **The user is away, or asks for the button** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:

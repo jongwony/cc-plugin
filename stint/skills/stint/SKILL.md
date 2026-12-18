@@ -84,10 +84,16 @@ Independent work needs something to start it. Route to exactly one.
 ## Stint types
 
 The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
-so their spawn line leaves out `--worktree`.
+so their spawn line leaves out `--worktree`. The type also fixes the auto-compaction the spawn
+line's `--settings` carries, whatever the user's own setting is:
 
-- **Monitor: it watches and reports, and changes nothing.** Its spawn line, and no other
-  type's, adds `--settings '{"autoCompactEnabled":true}'`. Its brief states:
+- monitor → `{"autoCompactEnabled":true,"autoCompactWindow":400000}`
+- orchestrator → `{"autoCompactEnabled":true,"autoCompactWindow":800000}`
+- regular → `{"autoCompactEnabled":false}`
+
+What each type is, and what its brief states:
+
+- **Monitor: it watches and reports, and changes nothing.** Its brief states:
   - that it is read-only: besides messages to sessions, it writes only its own scratch files
     and, when the watch ends, its final report;
   - where it reads what it watches;
@@ -102,9 +108,10 @@ so their spawn line leaves out `--worktree`.
 - **Orchestrator: it divides work among sessions and relays between them.** Its brief states:
   - that it does none of the divided work itself;
   - where it starts in a repository, that it stays in the main checkout on the main branch;
-  - what is already assigned and to whom, and where it keeps that ledger as it divides the rest;
+  - what is already assigned and to whom, and where it keeps that ledger as it divides the rest,
+    read again after a compaction;
   - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
-    so, and again after a plugin reload or a restart;
+    so, and again after a compaction, a plugin reload or a restart;
   - that what it relays carries no approval of the user's;
   - that it ends on the user's word in its session, and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
@@ -115,6 +122,7 @@ so their spawn line leaves out `--worktree`.
 ```bash
 ( cd <project-dir> && claude --bg --worktree <surface> \
                              --remote-control "<name>" -n "<name>" \
+                             --settings '<type-settings>' \
                              --permission-mode auto -- "<brief>" )
 ```
 
@@ -124,6 +132,7 @@ so their spawn line leaves out `--worktree`.
 - **Dropping `--worktree` does not let a Stint edit the shared checkout** — it gives up the
   named branch, and the session's edits there are refused until it isolates itself under
   `.claude/worktrees/`.
+- **`<type-settings>` is the type's line in §Stint types**, on every spawn.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
   without one gets one mid-run only as §Resuming says.
@@ -176,8 +185,9 @@ so their spawn line leaves out `--worktree`.
   first write from either side.
 - **A session carries across accounts by fork.** From the session's cwd,
   `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session "<prompt>"`
-  continues it on the other account and leaves the source untouched. The fork records both
-  organizations, so it cannot be moved to the cloud with `/teleport`.
+  continues it on the other account and leaves the source untouched. A Stint's fork adds its type's
+  `--settings` (§Resuming). The fork records both organizations, so it cannot be moved to the cloud
+  with `/teleport`.
 - **Workspace trust is per account.** A spawn into a directory the other account has not trusted
   stops with `Workspace not trusted`. Where the user trusted that path on the main account, copy
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when
@@ -316,7 +326,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 - **With `--bg` and no other flag, a resume wakes a stopped Stint under its own id, with the
   options its spawn saved.** Any other flag starts a copy, and the printed line says which case it
   hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
-  command answers once and leaves the job stopped.
+  command answers once and leaves the job stopped. A copy and a run without `--bg` do not keep the
+  spawn's `--settings`: pass the type's line again.
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this

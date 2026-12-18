@@ -188,9 +188,9 @@ printed `woke session X with its saved options` and the flags it restored,
 `--settings` among them. An instruction after `--` was taken, and a background
 `sleep` it started woke the next turn. With `--effort low` added, the same
 command started a copy. Without `--bg`, from a shell with no terminal, the command
-answered once and left the job stopped; in the one such run whose settings were
-read, the spawn's `--settings` did not apply. Exercised at 2.1.348 and 2.1.351,
-every run from a shell with no terminal. Read the classifier, not the help text,
+answered once and left the job stopped; in the two such runs whose settings were
+read, the spawn's `--settings` did not apply. Exercised at 2.1.348, 2.1.351 and
+2.1.352, every run from a shell with no terminal. Read the classifier, not the help text,
 when this moves.
 
 **The `own-options` branch reaches background jobs only.** It sits behind a test
@@ -262,13 +262,23 @@ crashed worker on its own. The messaging socket is decided at launch, and the
 app bridge at launch or later as SKILL.md §Resuming says, so after a restart
 re-read `ListAgents` and re-check `bridgeSessionId` before relying on either.
 
-**`--settings '{"autoCompactEnabled":true}'` on the `--bg` spawn line turns auto-compaction on for
-that session alone.** It overrides a user setting that turns it off. At 2.1.348 on Opus 5.5's 1M
-window, `/context` showed a 400k auto-compact window once the session had taken a reply, and 1M
-before its first one. A stopped job woken with `--resume --bg` kept the setting. One probe still
-showed 1M after a reply, cause not established. The setting also turns on idle compaction, which the
-documentation places at about an hour idle from 200k. A live session compacting by itself at 400k
-has not been observed, and neither has a running session switching the setting.
+**`--settings` on the `--bg` spawn line sets auto-compaction for that session alone.**
+`autoCompactEnabled` turns it on or off, and `autoCompactWindow` is its window in tokens, at least
+100000 and capped at the model's own. Both override the user's settings, a window saved for the
+model under `modelSettings` included. A spawn that only turns compaction on takes that saved window,
+else a top-level `autoCompactWindow` (documented, not probed), else the model's `auto`, which the
+documentation puts at 400k on a 1M model. Read from `/context` at 2.1.352, with 800k saved for Opus
+5.5 and 1M for Fable 5.2: turned on with no window, 800k and 1M; with 400000, 400k on both; with
+800000, 800k on both; turned off, 1M with no auto-compaction on Opus 5.5. A stopped job woken with
+`--resume --bg` kept these settings. A copy made with `-p --fork-session`, `--bg --fork-session`, or
+`--bg` and another flag took the user's window instead, 800k on Opus 5.5; `--settings` passed again
+held, on with 400000 for `-p --fork-session` and a `--bg` copy, off for `-p --fork-session`.
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` is documented to override the window, but 300000 set in the shell
+that ran the spawn did not reach the session. With compaction on, idle compaction also runs where
+`idleCompaction` is on, its default, and the session has the one-hour prompt cache; the
+documentation places it at about an hour idle from 200k, below either window. A live session
+compacting by itself near its window has not been observed, and neither has a running session
+switching the setting.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

@@ -53,12 +53,21 @@ brief has to say.
 
 - **Regular** does a piece of work. Most Stints are this one, including a Stint that opens a pull
   request and sees it through to its merge.
-- **Monitor** watches something and reports on it, and changes nothing. It is always started with
-  auto-compaction on, because a watch reads far more than it needs to remember; the other two types
-  follow your own setting. It keeps its place in a scratch file and picks the watch up from there
-  after a compaction.
+- **Monitor** watches something and reports on it, and changes nothing. It keeps its place in a
+  scratch file and picks the watch up from there after a compaction.
 - **Orchestrator** divides work among other sessions and passes messages between them. It does none
   of that work itself, stays on the repository's main branch, and ends only when you say so.
+
+The type also sets auto-compaction when the session starts, and your own setting does not change it.
+
+| Type | Auto-compaction | Window |
+|---|---|---|
+| Regular | off | — |
+| Monitor | on | 400k tokens |
+| Orchestrator | on | 800k tokens |
+
+The session compacts by itself a little before its context reaches the window. A session left idle for
+about an hour can compact earlier, from 200k.
 
 Work that also needs watching can be split. One Stint implements and opens the pull request, and a
 monitor watches the pull request and messages that Stint when a review comment arrives or a check

@@ -1,7 +1,7 @@
 # What the harness actually does
 
 Read this when a dispatch did nothing and raised no error, when a command's
-argument appears to be ignored, when a monitor was created but receives nothing,
+argument appears to be ignored, when a routine was created but receives nothing,
 when a worktree lands somewhere unexpected, when reaching a cloud session, or
 when deciding whether a surface is safe to build on.
 
@@ -176,25 +176,28 @@ against a real repository. Fire it once before depending on it.
 installed 2.1.278 classifier returns `copy` with reason
 `running` when any live process holds the session — so a running session forks
 however the command is written — and, for a *stopped* background job, `copy`
-with reason `own-options` when the command carries anything beyond the
-instruction. Its own message says why: `background session X keeps its own saved
+with reason `own-options` when the command carries a flag of its own. Its own
+message says why: `background session X keeps its own saved
 options, so the flags you passed started a copy as Y. Without flags, the same
-command continues X.` The option filter drops `--resume` and its value and keeps
-everything else, so with a `--` separator any surviving flag forks, and without
-one, more than a single trailing token does.
+command continues X.` The option filter drops `--resume` and its value, and
+`--bg` as run at 2.1.351, and keeps everything else, so with a `--` separator any
+surviving flag forks, and without one, more than a single trailing token does.
+
+**`--resume <id> --bg` wakes a stopped background job under its own id.** It
+printed `woke session X with its saved options` and the flags it restored,
+`--settings` among them. An instruction after `--` was taken, and a background
+`sleep` it started woke the next turn. With `--effort low` added, the same
+command started a copy. Without `--bg`, from a shell with no terminal, the command
+answered once and left the job stopped; in the one such run whose settings were
+read, the spawn's `--settings` did not apply. Exercised at 2.1.348 and 2.1.351,
+every run from a shell with no terminal. Read the classifier, not the help text,
+when this moves.
 
 **The `own-options` branch reaches background jobs only.** It sits behind a test
 for saved background-job state, so a session started any other way — a headless
 `claude -p` run, for one — has none, and its resume continues whatever flags
-accompany it. Only the running-session check reaches both. SKILL.md's
-pass-nothing rule is written for the background case, which is what a Stint is.
-
-This corrects two earlier readings. An earlier run had flags alongside
-`--resume` start a second job; the rule drawn from it — that any flag forks —
-was right for the stopped case and silent about the running one. The correction
-then drawn from `claude --help` — that only a running session forks — was wrong
-in the other direction, and re-passing `--bg` on a stopped job is exactly the
-`own-options` fork. Read the classifier, not the help text, when this moves.
+accompany it. Only the running-session check reaches both. SKILL.md's rule
+against other flags is written for the background case, which is what a Stint is.
 
 **`claude rm` takes the worktree only from the job that created it.** Two jobs
 shared one worktree — one created it, the other was spawned into it. Retiring
@@ -259,6 +262,18 @@ crashed worker on its own. The messaging socket is decided at launch, and the
 app bridge at launch or later as SKILL.md §Resuming says, so after a restart
 re-read `ListAgents` and re-check `bridgeSessionId` before relying on either.
 
+**`--settings '{"autoCompactEnabled":true}'` on the `--bg` spawn line turns auto-compaction on for
+that session alone.** It overrides a user setting that turns it off. At 2.1.348 on Opus 5.5's 1M
+window, `/context` showed a 400k auto-compact window once the session had taken a reply, and 1M
+before its first one. A stopped job woken with `--resume --bg` kept the setting. One probe still
+showed 1M after a reply, cause not established. The setting also turns on idle compaction, which the
+documentation places at about an hour idle from 200k. A live session compacting by itself at 400k
+has not been observed, and neither has a running session switching the setting.
+
+**A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
+hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing
+typed by the user.
+
 ## The peer socket, and what to stand on instead
 
 **A session publishes its own messaging surface.** The registry entry at
@@ -288,8 +303,8 @@ daemon from an unknown thread.
 
 **The reverse direction goes through the `--bg` spawn and `--resume`.** The
 `claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, and a stopped session takes a message through
-`claude --resume <sessionId> -- "<msg>"`. Those are the slow layer. A running
+with a `--bg` spawn, and a stopped session takes a message through the command
+in SKILL.md §Resuming. Those are the slow layer. A running
 session's inbound path is the fast one: a resume of it starts a copy (the
 classifier above), and every peer-origin message is forced to
 `skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —

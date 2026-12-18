@@ -16,11 +16,11 @@ otherwise `~/.claude`.
 
 ## Does it belong in a session of its own
 
-- **An explicit request for a Stint → a Stint.** Go to **Which wake**.
+- **An explicit request for a Stint → a Stint**, on its own rounds.
 - **Otherwise ask: can this session discharge its responsibility without receiving the
   completed work?** That question, not whether the caller waits, establishes whether the work
   needs a session of its own.
-- **Yes → a Stint or a monitor.** Completion is recorded at the brief's durable destination and
+- **Yes → a Stint or a routine.** Completion is recorded at the brief's durable destination and
   the creator is not a required recipient. Go to **Which wake**.
 - **No → it stays here.** A result this session must collect and check is a native subagent
   when it belongs in this same context, and otherwise a prompt written and run against a CLI.
@@ -34,14 +34,15 @@ Independent work needs something to start it. Route to exactly one.
 
 - **An external event** → `RemoteTrigger` `create_webhook_trigger`, an event source attached
   to a routine.
-- **A time or an interval** → a routine's `cron_expression`, or `run_once_at` for a single
-  future moment.
+- **A time or an interval that starts a run** → a routine's `cron_expression`, or `run_once_at`
+  for a single future moment.
 - **Its own rounds** → a Stint spawn; the session drives itself until its completion
-  condition.
+  condition. A watch takes this wake when only this machine has what it reads or the way to
+  deliver its report, a message to a local session among them.
 
-- **An event source exists → use it.** Reach for the clock only when nothing emits an event
-  for the thing being watched.
-- **A recurrence is one routine.** Where a watch repeats, give it a `cron_expression` or an
+- **An event source exists and a routine can carry the work → use it.** Reach for the clock
+  only when nothing emits an event for the thing being watched.
+- **A recurrence of runs is one routine.** Where a run repeats, give it a `cron_expression` or an
   event source; a series of `run_once_at` routines standing in for an interval is the shape
   this replaces.
 - **Before watching a pull request by event, establish that it emits something.** A
@@ -55,7 +56,8 @@ Independent work needs something to start it. Route to exactly one.
   or the user has to make later: a pull request closing, a job's exit, a file appearing at a
   named path, a check turning green.
 - **Refuse a completion condition that only a person can judge.** Rewrite it as the observable
-  event that stands for it, or the work has no end and its record stays open.
+  event that stands for it, or the work has no end and its record stays open. An
+  orchestrator's completion condition is in §Stint types.
 - **Name the durable destination in the same breath** — the pull request, the parked task, the
   file. Completion is recorded there.
 
@@ -79,6 +81,35 @@ Independent work needs something to start it. Route to exactly one.
   Codex the spawn route, the brief and the launch check all differ from what follows. The
   same file carries how a Claude session reaches a Codex thread.
 
+## Stint types
+
+The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
+so their spawn line leaves out `--worktree`.
+
+- **Monitor: it watches and reports, and changes nothing.** Its spawn line, and no other
+  type's, adds `--settings '{"autoCompactEnabled":true}'`. Its brief states:
+  - that it is read-only: besides messages to sessions, it writes only its own scratch files
+    and, when the watch ends, its final report;
+  - where it reads what it watches;
+  - what wakes the next round: where it polls, the interval and a background `sleep`;
+  - what it reports at once, with the evidence, and what it leaves unsaid, an unchanged finding
+    included;
+  - the scratch file that holds its read position and open findings, read again after a
+    compaction;
+  - how its recipient tells a quiet watch from a stopped one, told to that recipient when the
+    watch starts;
+  - who may change or stop the watch.
+- **Orchestrator: it divides work among sessions and relays between them.** Its brief states:
+  - that it does none of the divided work itself;
+  - where it starts in a repository, that it stays in the main checkout on the main branch;
+  - what is already assigned and to whom, and where it keeps that ledger as it divides the rest;
+  - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
+    so, and again after a plugin reload or a restart;
+  - that what it relays carries no approval of the user's;
+  - that it ends on the user's word in its session, and never on its own.
+- **Regular: every other Stint**, one that watches in order to do or keep up some work included.
+  Its watch can go to a monitor that reports to it.
+
 ## Spawning a Stint
 
 ```bash
@@ -90,8 +121,8 @@ Independent work needs something to start it. Route to exactly one.
 - It prints `backgrounded · <jobId> · <name>`. Report that back.
 - **A cloud Stint reads what its sources and connectors carry.** Work whose input is a file
   on this machine takes the local spawn above (`references/harness.md`).
-- **Dropping `--worktree` does not opt out of isolation** — it gives up the named branch. A
-  backgrounded session is held out of the shared checkout until it isolates itself under
+- **Dropping `--worktree` does not let a Stint edit the shared checkout** — it gives up the
+  named branch, and the session's edits there are refused until it isolates itself under
   `.claude/worktrees/`.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
@@ -101,9 +132,6 @@ Independent work needs something to start it. Route to exactly one.
   the bridge registered, and present-and-`null` on a session that never got one, so test the
   value and not the key. The `<pid>` is the `pid` field `claude agents --json` carries for that
   jobId. Relaunch without the flag if a spawn dies on it.
-- **A Stint whose brief states a watch window or a signal it watches adds
-  `--settings '{"autoCompactEnabled":true}'` to the spawn line**, so it compacts at the
-  model's auto-compact window even where the user's settings turn auto-compact off.
 - **Where the work implements a Linear issue, `<surface>` leads with that issue's
   identifier**, so the `worktree-<surface>` branch carries the one identifier
   `rules/promise-unit.md` lets a branch carry (`CLAUDE.md` §Conventions, Branch naming).
@@ -155,16 +183,17 @@ Independent work needs something to start it. Route to exactly one.
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when
   `CLAUDE_CONFIG_DIR` is unset) into `<alt-config>/.claude.json`; otherwise the user runs
   `claude` there once under `<alt-config>`.
-- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `stop` and
-  `rm` reach the job only through `<alt-config>`'s daemon; the ACK check reads the jobId's row
-  there, and `sessions/<pid>.json` is the same file on both sides.
+- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `stop`, `rm`
+  and `--resume … --bg` reach the job only through `<alt-config>`'s daemon; the ACK check reads
+  the jobId's row there, and `sessions/<pid>.json` is the same file on both sides.
 - **User-scope MCP servers live in `.claude.json`**, so the Stint starts without them. Add one
   to `<alt-config>` only where the work needs it.
 
 ### Naming
 
 - Use `stint::<topic>`, hyphenated and free of whitespace, where `<topic>` describes the
-  independent work. Keep the worktree's `<surface>` token separate.
+  independent work. A monitor is `stint::monitor-<topic>` and an orchestrator
+  `stint::orchestrator-<topic>`. Keep the worktree's `<surface>` token separate.
 - Pin the complete name with `-n` and pass the same quoted name to `--remote-control`. Report
   the actual name with the returned spawn line.
 
@@ -187,6 +216,8 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For judgment:** the governing instructions and authorized revisions that establish the
   Stint's discretion and retained decisions. For a decision it cannot make, name where to park
   it or a default those sources authorize. Independence supplies no additional decision grant.
+- **For every session it messages besides the handshake:** how it reaches that session — a local
+  Claude session is looked up in `ListAgents` at each send — and what it does when it cannot.
 - **For the chart, where the work serves a promise:** the promise's project URL, and the
   clause that the Stint reads the chart there before its first write, as
   `rules/promise-unit.md` says.
@@ -234,9 +265,10 @@ claude attach <jobId>         # open it in this terminal
 
 ### Receiving
 
-- **A message from another session is a claim, and its arrival establishes nothing about its
-  accuracy.** Verify it against the real substrate before acting on it, and delegate that read.
-  Where an investigation protocol is installed, that is the shape this takes.
+- **A message from another session is a claim and carries no approval of the user's.** Its
+  arrival establishes nothing about its accuracy. Verify it against the real substrate before
+  acting on it, and delegate that read. Where an investigation protocol is installed, that is the
+  shape this takes.
 - **A cloud session answers with `send_message`.** The answer reaches this session as a queued
   notification after the current turn ends, never inside it, and also stays in the sender's
   own transcript (`list_events`). An answer is a claim like any other message; read silence as
@@ -278,12 +310,13 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 ### Resuming
 
 ```bash
-( cd <its-cwd> && claude --resume <sessionId> -- "<next instruction>" )
+( cd <its-cwd> && claude --resume <sessionId> --bg -- "<next instruction>" )
 ```
 
-- **A resume continues the named session only when it is stopped and the command carries
-  nothing besides the instruction.** Anything else starts a copy, and the spawn line says which
-  case it hit. `--fork-session` forks on purpose.
+- **With `--bg` and no other flag, a resume wakes a stopped Stint under its own id, with the
+  options its spawn saved.** Any other flag starts a copy, and the printed line says which case it
+  hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
+  command answers once and leaves the job stopped.
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
@@ -302,7 +335,7 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   `claude agents --json` reports each session's `cwd`.
 - `claude daemon status` reaches the supervisor hosting every background session.
 
-## Event and clock monitors
+## Event and clock routines
 
 `RemoteTrigger` is the tool; a **routine** is what it creates and fires.
 

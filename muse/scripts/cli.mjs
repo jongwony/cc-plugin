@@ -105,6 +105,7 @@ function parse(argv) {
     o.text = o.text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
     if (/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/.test(o.text)) usage("the text holds a control character other than a newline (a tab included); remove it");
     if (!o.text.trim()) usage("the text is empty");
+    if (o.text.trimStart().startsWith("/")) usage("the text starts with \"/\", which Muse can run as a command, dropping the rest; put words before it");
     if ([...o.text].length > MAX_CHARS) usage(`the text is over ${MAX_CHARS} characters; send something shorter`);
   } else {
     if (o.text !== undefined) usage("check takes no text");

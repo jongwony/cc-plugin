@@ -5,7 +5,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let usage = """
 iphone-unlock store <UDID>                            비밀번호를 키체인에 저장 (터미널에서 직접)
 iphone-unlock check [<UDID>]                          비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
-iphone-unlock unlock                                  비밀번호를 한 번 넣음
+iphone-unlock unlock [<UDID>]                         비밀번호를 한 번 넣음. UDID를 주면 저장된 iPhone이 그것일 때만
 iphone-unlock button --device <StableID> [--minutes N]  푸시 버튼을 보내고, 그 기기가 누르면 한 번 넣음 (ntfy 토픽은 stdin)
 """
 
@@ -19,11 +19,11 @@ func takeTurn() throws {
     guard fd >= 0, flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw Stop("다른 iphone-unlock 실행이 진행 중입니다.") }
 }
 
-/// `expected`: the phone a button was sent for; another one may have been stored since.
+/// `expected`: the phone this run was started for; the stored one may be another.
 func unlockOnce(expected: String? = nil) async throws -> String {
     try takeTurn()
     let udid = try Secret.udid()
-    guard expected == nil || expected == udid else { throw Stop("버튼을 보낸 뒤 저장된 iPhone이 바뀌어 아무것도 하지 않았습니다.") }
+    guard expected == nil || expected == udid else { throw Stop("비밀번호가 저장된 iPhone이 풀려던 iPhone과 달라 아무것도 하지 않았습니다. 풀려던 iPhone의 비밀번호를 터미널에서 iphone-unlock store <UDID>로 저장해야 합니다.") }
     let phone = try await USBPhone.connect(udid)
     for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
     return try unlock(phone, attempts(udid)) { try Secret.passcode(udid) }
@@ -77,8 +77,8 @@ do {
             attempts(udid).clear()
             print("iPhone이 풀려 있습니다.")
         }
-    case ("unlock", 1):
-        print(try await unlockOnce())
+    case ("unlock", 1...2):
+        print(try await unlockOnce(expected: words.count == 2 ? words[1] : nil))
     case ("button", 3), ("button", 5):
         let minutes = words.count == 5 ? (words[3] == "--minutes" ? Double(words[4]) : nil) : 30
         guard words[1] == "--device", let minutes, (1...720).contains(minutes) else { fallthrough }

@@ -27,8 +27,8 @@ description: >
 ## When the test iPhone is locked
 
 - Read it first: `xcrun devicectl device info lockState --device ${user_config.device_udid}` → `passcodeRequired`.
-- **The user is at the session** → where they have not asked for the unlock themselves, ask whether to type the stored passcode into the test iPhone now. On their yes, run `iphone-unlock unlock`. It reads the passcode from the Keychain itself and prints no digit.
-  - Where the harness denies that run, give the user the line `! iphone-unlock unlock`. The `!` has to be the first character: after a space, the line reaches Claude as a message and nothing runs.
+- **The user is at the session** → where they have not asked for the unlock themselves, ask whether to type the stored passcode into the test iPhone now. On their yes, run `iphone-unlock unlock ${user_config.device_udid}`. It reads the passcode from the Keychain itself and prints no digit.
+  - Where the harness denies that run, or your own instructions bar it, the user starts the entry: at this Mac's terminal with the line `! iphone-unlock unlock`, whose `!` has to be the first character (after a space, the line reaches Claude as a message and nothing runs); from the Claude app or the web, where a `!` line runs nothing, with the button below.
 
 - **The user is away, or asks for the button** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:
 
@@ -42,6 +42,6 @@ description: >
 ## Outcomes
 
 - Exit 0: the iPhone is unlocked (`check`: an empty passcode screen is up, or the iPhone was unlocked already). The last line says which.
-- Exit 1: stopped; the line printed says why and whether digits were typed. Relay it. After "아직 잠겨 있습니다", the stored passcode may be wrong: ask the user before another entry.
+- Exit 1: stopped; the line printed says why and whether digits were typed. Relay it. After "아직 잠겨 있습니다", the stored passcode may be wrong: say so when asking about the next entry.
 - Exit 2: wrong arguments. Exit 3: the button expired unpressed.
 - After 3 failed entries in a row the tool refuses until it sees the iPhone unlocked (`check` after the user unlocks it by hand) or the user runs `store` again. Leave the count file as it is.

@@ -188,9 +188,9 @@ printed `woke session X with its saved options` and the flags it restored,
 `--settings` among them. An instruction after `--` was taken, and a background
 `sleep` it started woke the next turn. With `--effort low` added, the same
 command started a copy. Without `--bg`, from a shell with no terminal, the command
-answered once and left the job stopped; in the one such run whose settings were
-read, the spawn's `--settings` did not apply. Exercised at 2.1.348 and 2.1.351,
-every run from a shell with no terminal. Read the classifier, not the help text,
+answered once and left the job stopped; in the two such runs whose settings were
+read, the spawn's `--settings` did not apply. Exercised at 2.1.348, 2.1.351 and
+2.1.352, every run from a shell with no terminal. Read the classifier, not the help text,
 when this moves.
 
 **The `own-options` branch reaches background jobs only.** It sits behind a test
@@ -269,7 +269,10 @@ under `modelSettings` included. A spawn that only turns compaction on takes that
 without one the model's `auto`, which the documentation puts at 400k on a 1M model. Read from
 `/context` at 2.1.352, with 800k saved for Opus 5.5 and 1M for Fable 5.2: turned on with no window,
 800k and 1M; with 400000, 400k on both; with 800000, 800k on both; turned off, 1M with no
-auto-compaction on Opus 5.5. A stopped job woken with `--resume --bg` kept these settings.
+auto-compaction on Opus 5.5. A stopped job woken with `--resume --bg` kept these settings. A copy
+made with `-p --fork-session`, `--bg --fork-session`, or `--bg` and another flag took the user's
+window instead, 800k on Opus 5.5; `--settings` passed again to `-p --fork-session` held, on with
+400000 and off.
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` is documented to override the window, but 300000 set in the shell
 that ran the spawn did not reach the session. Turning compaction on also turns on idle compaction,
 which the documentation places at about an hour idle from 200k, below either window. A live session

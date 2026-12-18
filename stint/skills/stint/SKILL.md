@@ -184,7 +184,7 @@ What each type is, and what its brief states:
 - **Link by symlink, never by hard link.** A hard-linked file silently becomes two copies on the
   first write from either side.
 - **A session carries across accounts by fork.** From the session's cwd,
-  `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session "<prompt>"`
+  `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session --settings '<type-settings>' "<prompt>"`
   continues it on the other account and leaves the source untouched. The fork records both
   organizations, so it cannot be moved to the cloud with `/teleport`.
 - **Workspace trust is per account.** A spawn into a directory the other account has not trusted
@@ -325,7 +325,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 - **With `--bg` and no other flag, a resume wakes a stopped Stint under its own id, with the
   options its spawn saved.** Any other flag starts a copy, and the printed line says which case it
   hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
-  command answers once and leaves the job stopped.
+  command answers once and leaves the job stopped. A copy and a run without `--bg` do not keep the
+  spawn's `--settings`: pass the type's line again.
 - **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
   flag that makes a resume land in a session that is already up.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this

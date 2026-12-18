@@ -37,16 +37,19 @@
     {
       "name": "caffeinate",
       "source": "./caffeinate",
+      "tags": ["opt-in"],
       "description": "macOS sleep prevention toggle with battery and network monitoring"
     },
     {
       "name": "safe-uninstall",
       "source": "./safe-uninstall",
+      "tags": ["opt-in"],
       "description": "Safely identify, investigate, and remove macOS programs with risk-assessed execution"
     },
     {
       "name": "voice-dictation",
       "source": "./voice-dictation",
+      "tags": ["opt-in"],
       "description": "Push-to-talk voice dictation daemon (whisper.cpp) transcribing speech into the active window"
     },
     {
@@ -57,6 +60,7 @@
     {
       "name": "handwriting",
       "source": "./handwriting",
+      "tags": ["opt-in"],
       "description": "Apple Notes handwriting reader — scan Apple Pencil drawings via NoteStore.sqlite and read them multimodally"
     },
     {
@@ -72,6 +76,7 @@
     {
       "name": "agent-device-preflight",
       "source": "./agent-device-preflight",
+      "tags": ["opt-in"],
       "description": "Resolve agent-device attachment prerequisites before `open` — device lock state, signing team from the certificate OU, developer-account device registration, developer disk image mount, macOS DevToolsSecurity, stale runner cache and daemon environment, and physical-vs-virtual device selection"
     },
     {
@@ -127,6 +132,7 @@
     {
       "name": "rex-pane",
       "source": "./rex-pane",
+      "tags": ["opt-in"],
       "description": "Opens the other side of /fork and /branch in a new Rex pane."
     },
     {
@@ -137,6 +143,7 @@
     {
       "name": "muse",
       "source": "./muse",
+      "tags": ["opt-in"],
       "description": "Send a message from any Claude Code session into a chat of the macOS Muse app (Meta), by default the side chat \"To Muse\", in the background through ocu, confirming arrival by Accessibility"
     },
     {
@@ -147,6 +154,7 @@
     {
       "name": "findmy-location",
       "source": "./findmy-location",
+      "tags": ["opt-in"],
       "description": "Read where the user is right now from the macOS Find My app, when a task needs the user's current location as context"
     },
     {
@@ -165,16 +173,19 @@
     {
       "name": "tailnet-inbound",
       "source": "./tailnet-inbound",
+      "tags": ["opt-in"],
       "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate"
     },
     {
       "name": "iphone-unlock",
       "source": "./iphone-unlock",
+      "tags": ["opt-in"],
       "description": "Unlock a test iPhone attached by USB without touching it: types the passcode kept in the macOS Keychain, started only by the user's own `!` line or a button on a push to their phone"
     },
     {
       "name": "skydive",
       "source": "./skydive",
+      "tags": ["opt-in"],
       "description": "Hand a GUI task to ChatGPT's Skydive as an agent is called, in a guest VM or on this Mac: Claude turns it on, submits the request (on this Mac the user presses Return), follows it, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
     }
   ]

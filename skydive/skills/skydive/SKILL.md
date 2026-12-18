@@ -1,46 +1,45 @@
 ---
 name: skydive
 description: >
-  Hand a GUI task to Skydive, the ChatGPT desktop app's Mac control feature, as
-  an agent is called, in a guest VM or on this Mac: turn it on, give it the
-  request, follow or stop it, compare the screen before and after, turn it off.
-  Use when the user names Skydive ("Skydive로", "스카이다이브"): to give it a
-  task, set it up, steer or stop it, or ask why it paused or is missing.
+  Hand a GUI task in a guest Mac (VM) to Skydive, the ChatGPT desktop app's Mac
+  control feature, as an agent is called: turn it on, give it the request,
+  follow it by screenshots, compare the start and the end, turn it off. Use for
+  a GUI task in a guest that spans apps or reads a picture or a canvas, and when
+  the user names Skydive ("Skydive로", "스카이다이브"): to give it a task, set it
+  up, steer or stop it, or ask why it paused or is missing.
 ---
 
 # skydive
 
-Calling Skydive hands it a whole Mac's screen. Claude delegates the task as it calls an agent, and controls the start and the end.
-
-- OpenAI documents no way for another program to use Skydive (checked 2026-12-16); this skill drives its window through ocu, so an app update can break it. Asked whether that is supported, say no, with the date, and offer the recheck in `references/recheck.md`.
-- Tell the user what `references/usage-and-privacy.md` §Usage and credits says before a session's first task, and whenever one paused or ended on usage. The same file answers questions on steering and privacy.
+- OpenAI documents no way for another program to use Skydive (checked 2026-12-16); this skill drives its window through ocu, so an app update can break it. Asked whether that is supported, say no, with the date; asked whether a supported way has appeared, make the recheck in `references/recheck.md` and answer from it.
+- Where a task paused or ended on usage, tell the user what `references/usage-and-privacy.md` §Usage and credits says. The same file answers questions on steering, cost and privacy.
 - Not set up yet, or a button, permission or command is missing → `references/setup.md`.
 
 ## Place
 
-- **A guest VM** is the place for this: its screen can be handed over while the user keeps theirs.
-- **This Mac** where the user names it, the task needs an app, file or login it alone has, or no skill here manages a guest. Skydive takes the pointer and the front: start once the user is ready, and make no other ocu, Accessibility or Chrome act during a task.
-- On either, Skydive streams the whole desktop as live video: close what the task does not need first, and where the task puts work or customer data on screen, tell the user what §Privacy of that file says.
-- Where another tool reaches the same result, say so, and use it unless the user asked for Skydive.
+- A guest VM only: Skydive is handed its whole screen, pointer and front, and the user keeps their own. Make no other ocu, Accessibility or Chrome act in the guest during a task. Where no skill here manages a guest, or the task needs what only the user's Mac has, say so.
+- Skydive streams the guest's whole desktop as live video: close what the task does not need first. Work or customer data goes on that screen only where the user named that task for Skydive; tell them first what `references/usage-and-privacy.md` §Privacy says.
+- Where a file, a command, an API or an app's own tool reaches the same result, say so, and use that unless the user asked for Skydive.
 
 ## Commands
 
-`"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, with a Bash timeout of 300000 ms, prints one JSON object. For a guest, the skill that manages it supplies two commands: `--ocu <command>`, on every call, runs ocu JavaScript from stdin in the guest, for up to 120 s; `--return <command>` presses Return once through the VM's window, from outside: Skydive took no key that software made on its own Mac.
+`"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, with a Bash timeout of 300000 ms, prints one JSON object. It reads only the bar's text field and which app is in front. Whether Skydive took a text, and whether a task runs, asks something or has ended, Claude sees in a screenshot of the whole screen; once Skydive is on, one without the bar in it says nothing about the task.
 
-From `open`, `fill` and `submit`, `not_ready` and `unavailable` mean that nothing was sent: go by the `reason` and, unless step 3 says otherwise, run `open` and the command once more, then report it. Once a text was submitted, a task counts as running until `idle`, `stopped`, `already_idle`, `quit` or `already_quit` says otherwise; where `watch` or `state` cannot read it (`unreadable`, `unavailable`, `running` `null`), call it once more, then `stop`.
+The skill that manages the guest supplies the screenshot and two commands: `--ocu <command>`, on every call, runs ocu JavaScript from stdin in the guest, for up to 120 s; `--return <command>` presses Return once through the VM's window, from outside: Skydive took no key that software in the guest made.
+
+**A screenshot taken right before it decides each act**: `open`, `fill`, the Return, `quit`, the guest's shutdown. It shows whether the act before took, and whose task, question, text or other work is in the guest; what is not Claude's stays as it is, and the user is asked. Where it shows that an act did not take, do that act once more, a `fill` or a Return with `open` first where the bar is missing, is not in front or has not taken the text in (`draft_not_accepted`); a second failure is reported. Where no screenshot can be had, only step 6 goes without one.
 
 ## Running a task
 
-1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left, so that the end shows. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
-2. **Turn Skydive on**: bring the guest up, run `open`, and capture the start: the whole screen and, where Claude can read it, the content the task will change.
-3. **`fill --text-file -`** with the request on stdin.
-   - `draft_present`: the bar holds another text. Replace it with `--over <draft_id>` only where `draft` is one Claude put there; otherwise leave it and ask the user.
-   - `task_running`, `message_standing`: the bar is at another task or a prompt. Leave it and ask. A usage notice alone (`Weekly usage · 11%`) passes in seconds: run the command again.
-4. **`submit --text-file - --return <command>`** presses Return once, and only with Skydive in front holding exactly that text. On this Mac a software key is expected to fail too (untried): ask the user to press Return in the bar, then run `submit` without `--return`, which waits 90 s for it.
-   - `return_failed`, `submit_unconfirmed`: press nothing more, and look at the app `front` names for a stray Return. Where `draft` still holds the request, go back to step 3.
-5. **`watch`** returns when no task runs (`idle`, any closing text in `message`), when a message has stood for 8 s (`message_standing`), or after `--seconds` (`running`: call it again). Where that does not say how far it is, a screenshot shows Skydive's label: its question or what it is doing.
-   - Answer a standing question the request settles through steps 3 and 4, with its `--reply-to <message_id>` on `fill` and `submit`; take any other to the user. A message that asks nothing: `watch` again.
-   - A request for approval, and a prompt to continue past the allowance, are the user's, also with `idle`. Never reply to one: Return accepts the allowance prompt, and may accept an approval. A review request stands a few seconds, perhaps only in `messages`: tell the user of it.
-6. **`stop`** where Claude's task must end early. `stop_unconfirmed`, or no answer → `quit`; not confirmed either → capture the end and shut the guest down, or on this Mac tell the user at once to select **Stop** in the bar, then **Quit** on Skydive's Dock icon.
-7. **Capture the end** as the start was captured, and compare it with the start and the requested end state. `idle` says only that Skydive stopped, perhaps partway or at a question only the screenshot shows; a needed answer goes in as a new request, which keeps the context. Read a document over 1000 characters with `get_app_state` and `text_limit` `"max"`. Report what changed, the end state checked against and what went unread. Where the result departs from the request, ask whether the user changed it: what they tell Skydive does not reach Claude.
-8. **Turn it off**: `quit` at every end, a failed one included; not confirmed, as in step 6. With nothing more asked, shut the guest down as the skill that manages it says, once its result is saved. A Skydive left alone in step 3 stays on, its guest up.
+1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, a checkable end state, saving included where the result is to be kept, and, last, to ask on screen whether anything is left, in words no earlier request used: that question is how the end shows. It holds no password, token or code, and ends before a step that sends, buys, publishes or deletes, which stays the user's.
+2. **Turn Skydive on**: bring the guest up, run `open`, and capture the start: the screenshot and, where Claude can read it, the content the task will change.
+3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. One that Claude put there is replaced with `--over <file>`, the file holding it.
+4. **Return**: only where the bar is in the screenshot, no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and, with an answer, its question is still open. `submit --text-file - --return <command>` presses Return once, and only with Skydive in front holding exactly that text. `pressed` says only that the command ran; `return_failed`, that it reported an error. A text that has left the bar is not filled again; a Return that Skydive did not take may have gone into another app: look what it did there before the next one.
+5. **Follow by screenshots**, the first within seconds, further apart on a long task. A label under the bar, a larger one over the document, or the Stop square in the bar shows what Skydive is doing or asking. A closing question can stay on screen from an earlier request, and then says nothing.
+   - This request's own closing question → step 7. Without it, a screen that stays as it is with no Stop square shows an end only well after the start: a task can run for seconds before anything shows.
+   - No bar in the screenshot → `open` and look again. Still none, or no screenshot to be had a second time → step 6.
+   - A question the request settles: `open`, then steps 3 and 4 with the answer; Skydive keeps the context. Any other goes to the user.
+   - An approval, and a prompt to continue past the allowance, are the user's. Where the user has to answer on the guest's screen, show it to them. A review request stands only a few seconds and can pass between two screenshots: tell the user of one that shows.
+6. **To end a task early, `quit`**, and once more where it is not confirmed. Still not → capture the end if it can be had, and shut the guest down; where that fails, or the last screenshot shows other work in it, tell the user to end Skydive at once: **Stop** in the bar, then **Quit** on its Dock icon.
+7. **Capture the end** as the start was captured, and compare it with the start and the requested end state; a task may have ended partway. Read a document that may run past 1000 characters from its saved file, or by scrolling and screenshots: ocu in the guest did not return one whole, and a cut read does not say so. Report what changed, the end state checked against and what went unread. Where the result departs from the request, ask whether the user changed it: what they tell Skydive does not reach Claude.
+8. **Turn it off**: `quit` at every end of Claude's own task, a failed one included; not confirmed, as in step 6. With nothing more asked, shut the guest down as the skill that manages it says, once its result is saved.

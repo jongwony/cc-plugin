@@ -24,16 +24,16 @@ flowchart LR
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> H[Revised draft and items, to the user ◆]
+  A --> H[Revised draft and items, to the user ◆◆]
   X --> H
   K --> H
   U --> H
-  H --> S{Complete round on the current brief, round clear, no new grounded objection? ◆}
+  H --> S{Complete round on the current brief, round clear, no new grounded objection?}
   S -->|no| Q[Delta brief to the same sessions, next brief number ◆] --> P
   S -->|yes| E[Exit: open items, and the claim that this panel raised no new grounded objection to the current brief]
 ```
 
-◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs before their answers are read, on the reading, on what verification found, on the dispositions before they are applied, on the hand-over before the user sees it, and before the stop is read. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
+◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs before their answers are read, on the reading, on what verification found, on the dispositions before they are applied, on the judgments the stop rests on, and on the hand-over. The last two both come before the user sees the hand-over, so nothing the reviewer says changes it afterwards. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
 
 ## What the contract fixes
 

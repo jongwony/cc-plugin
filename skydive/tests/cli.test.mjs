@@ -27,22 +27,23 @@ const call = (args, input, ocu = fake) => {
 };
 const fill = text => call(["fill", "--text-file", "-"], text);
 const submit = (text, ocu) => call(["submit", "--text-file", "-"], text, ocu);
-const task = (id, ...more) => call(["task", "--id", String(id), ...more]);
+const task = (text, after, ...more) => call(["task", "--text-file", "-", "--after", String(after), ...more], text);
 
 test("a request and then an answer go in, each by its own record, and Skydive is turned off", () => {
   world({ late: 3000 });
   assert.deepEqual([call(["open"]).status, call(["state"]).state.records], ["open", true]);
   assert.equal(fill(ASK).status, "ready");
   const sent = submit(ASK);
-  assert.deepEqual([sent.status, sent.task, sent.state.draft], ["taken", { id: 54, state: "active", reason: null, ended: false }, ""]);
+  assert.deepEqual([sent.status, sent.after, sent.task, sent.state.draft], ["taken", 0, { state: "active", reason: null, ended: false }, ""]);
   assert.deepEqual([now().took, now().pressed, now().front], [ASK, 1, TEXTEDIT]);
   call(["open"]);
   fill("Blue.");
-  assert.deepEqual(submit("Blue.").task, { id: 55, state: "queued", reason: null, ended: false });
-  assert.deepEqual([task(55, "--wait", "10").task.ended, task(54, "--wait", "2").task.ended], [true, false]);
+  const answer = submit("Blue.");
+  assert.deepEqual([answer.after, answer.task], [54, { state: "queued", reason: null, ended: false }]);
+  assert.deepEqual([task("Blue.", 54, "--wait", "10").task.ended, task(ASK, 0, "--wait", "2").task.ended], [true, false]);
   assert.equal(call(["quit"]).status, "quit");
   assert.equal(call(["quit"]).status, "already_quit");
-  assert.deepEqual(task(54).task, { id: 54, state: "done", reason: "appQuit", ended: true });
+  assert.deepEqual(task(ASK, 0).task, { state: "done", reason: "appQuit", ended: true });
   const off = call(["state"]).state;
   assert.deepEqual([off.bar, off.front], [false, TEXTEDIT]);
   assert.equal(fill(ASK).reason, "bar_not_open");
@@ -64,7 +65,7 @@ test("Return is not pressed unless the bar has taken in exactly that text, whate
   assert.equal(submit(ASK).status, "taken");
 });
 
-test("submit says taken only on a new record of exactly that text, and presses once on every path", () => {
+test("submit says taken only on a new record of exactly that text, gone from the bar, and presses once on every path", () => {
   const old = { id: 53, request: ASK, state: "done", due: 0 };
   for (const [w, status, reason] of [
     [{ tasks: [old], deaf: true }, "not_taken", undefined],
@@ -74,10 +75,13 @@ test("submit says taken only on a new record of exactly that text, and presses o
     [{ version: 5 }, "unconfirmed", /version 5, not 4/],
     [{ version: 5, deaf: true }, "unconfirmed", /version 5, not 4/],
     [{ keyError: "reported late" }, "taken", undefined],
+    // An earlier Return on the same text gets its record only now, and this one does not go in.
+    [{ tasks: [{ ...old, id: 54, state: "active", due: Date.now() + 10000 }], deaf: true }, "unconfirmed", /still holds it/],
+    [{ tasks: [{ id: 54, request: ASK, due: Date.now() + 10000 }], deaf: true }, "unconfirmed", /no state/],
   ]) {
     world({ front: SKYDIVE, draft: ASK, ...w });
     const r = submit(ASK);
-    assert.deepEqual([r.status, now().pressed], [status, 1], JSON.stringify(w));
+    assert.deepEqual([r.status, now().pressed, r.after], [status, 1, w.version ? undefined : w.tasks?.[0].due === 0 ? 53 : 0], JSON.stringify(w));
     if (reason) assert.match(r.reason, reason);
     else assert.equal(r.reason, undefined);
   }
@@ -86,26 +90,32 @@ test("submit says taken only on a new record of exactly that text, and presses o
   assert.deepEqual([submit(ASK).status, now().took], ["unconfirmed", undefined]);
 });
 
-test("a submit whose answer is cut off is unconfirmed, and a later look finds the record", () => {
+test("a text whose submit gave no answer is followed by what submit printed, and nothing is pressed where the first run gives none", () => {
+  const second = last => `if [ -e "${dir}/first" ]; then rm "${dir}/first"; ${last}; else touch "${dir}/first"; ${fake}; fi`;
+  for (const lost of [`${fake} >/dev/null; echo '@@SKYDIVE {'`, `${fake} >/dev/null; exit 1`]) {
+    world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 53, request: ASK, state: "done", due: 0 }], late: 5000 });
+    const r = submit(ASK, second(lost));
+    assert.deepEqual([r.status, now().pressed, r.after], ["unconfirmed", 1, 53]);
+    assert.deepEqual(task(ASK, r.after, "--wait", "30").task, { state: "active", reason: null, ended: false });
+  }
   world({ front: SKYDIVE, draft: ASK });
-  const r = submit(ASK, `${fake} >/dev/null; echo '@@SKYDIVE {'`);
-  assert.deepEqual([r.status, now().pressed, task(54).status], ["unconfirmed", 1, "read"]);
+  assert.deepEqual([submit(ASK, "exit 1").status, now().pressed], ["unavailable", undefined]);
 });
 
-test("task waits for the end, no longer than asked, and reads the records with Skydive off", () => {
+test("task waits for the record and its end, no longer than asked, with Skydive off too, and finds no other text's record", () => {
   world({ front: SKYDIVE, draft: ASK, runs: 30000 });
   submit(ASK);
-  assert.equal(task(54, "--wait", "5").task.ended, false);
-  assert.equal(task(54, "--wait", "90").task.ended, true);
-  assert.equal(task(99, "--wait", "90").status, "no_record");
+  assert.equal(task(ASK, 0, "--wait", "5").task.ended, false);
+  assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
+  for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "90").status, "no_record");
   world({ off: true, tasks: [{ id: 54, request: ASK, state: "done", reason: "success", due: 0 }] });
-  assert.deepEqual(task(54).task, { id: 54, state: "done", reason: "success", ended: true });
+  assert.deepEqual(task(ASK, 53).task, { state: "done", reason: "success", ended: true });
 });
 
 test("a store of another shape is not read, and open and state say so", () => {
   for (const [w, reason] of [
     [{ store: [] }, /found 0/], [{ store: ["a7".repeat(32), "b8".repeat(32)] }, /found 2/], [{ version: 5 }, /version 5/],
-    [{ storeError: "unable to open database file" }, /unable to open/], [{ tasks: [{ id: 1, status: "done", due: 0 }] }, /no state/],
+    [{ storeError: "unable to open database file" }, /unable to open/], [{ column: "task" }, /record/],
   ]) {
     world({ front: SKYDIVE, ...w });
     for (const command of ["state", "open"]) {
@@ -115,7 +125,10 @@ test("a store of another shape is not read, and open and state say so", () => {
     }
   }
   world({ version: 5 });
-  assert.equal(task(54).status, "records_unreadable");
+  assert.equal(task(ASK, 53).status, "records_unreadable");
+  // A record that is not Claude's is not looked into, so its shape changes nothing.
+  world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 1, status: "done", due: 0 }] });
+  assert.deepEqual([call(["state"]).state.records, submit(ASK).status], [true, "taken"]);
 });
 
 test("a Skydive window that cannot be read does not hide the bar", () => {
@@ -169,7 +182,8 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
     [["fill"], /--text-file is required/], [["fill", "--text-file", long], /under 1000/],
     [["fill", "--text-file", short, "--over", long], /under 1000/], [["fill", "--text-file", short, "--over", path.join(dir, "none")], /ENOENT/],
     [["submit", "--text-file", short, "--return", "x"], /unexpected --return/], [["submit"], /--text-file is required/],
-    [["task"], /--id takes/], [["task", "--id", "1 OR 1"], /--id takes/], [["task", "--id", "1", "--wait", "91"], /--wait takes/],
+    [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
+    [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
@@ -179,7 +193,7 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
-  for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short], ["task", "--id", "1"]])
+  for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short], ["task", "--text-file", short, "--after", "1"]])
     assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu is required");
   assert.equal(fs.existsSync(reached), false);
 });

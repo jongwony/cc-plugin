@@ -53,7 +53,7 @@ const execFileSync = (path, args) => {
     change(settle);
     const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, ...record }) =>
       `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ reason: null, title: "private", ...record })).toString("hex")}');`);
-    return start("sqlite3", ["-json", ":memory:", `PRAGMA user_version=${w.version ?? 4}; CREATE TABLE tasks (id INTEGER PRIMARY KEY, record BLOB); ${rows.join(" ")} ${args.at(-1)}`]).toString();
+    return start("sqlite3", ["-json", ":memory:", `PRAGMA user_version=${w.version ?? 4}; CREATE TABLE tasks (id INTEGER PRIMARY KEY, ${w.column ?? "record"} BLOB); ${rows.join(" ")} ${args.at(-1)}`]).toString();
   }
   if (path === "/usr/bin/open") {
     // A launch leaves the window behind, without its field; reopening brings both. Reopened before

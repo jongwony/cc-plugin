@@ -10,13 +10,13 @@ const USAGE = `usage: skydive state  --ocu <command>
        skydive open   --ocu <command>
        skydive fill   --ocu <command> --text-file <path|-> [--over <path>]
        skydive submit --ocu <command> --text-file <path|->
-       skydive task   --ocu <command> --id <n> [--wait <seconds>]
+       skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
        skydive quit   --ocu <command>
 --ocu <command>     runs ocu JavaScript from stdin in the guest Skydive runs in; a run takes up to
                     120 s
 --over <path>       holds the text in the bar that the new one replaces
---id <n>            the record submit named
---wait <seconds>    returns when that task has ended, or after so many seconds, at most 90`;
+--after <n>         as submit printed it: the last record there was before that text's Return
+--wait <seconds>    returns when the record of that text has ended, or after so many seconds, at most 90`;
 
 const out = obj => {
   fs.writeSync(1, JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -26,7 +26,7 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["id", "wait"], quit: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["text-file", "after", "wait"], quit: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
@@ -52,14 +52,15 @@ if (ALLOWED[command].includes("text-file")) {
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }
 if (command === "task") {
-  if (!/^[1-9]\d{0,14}$/.test(opt.id ?? "")) usage("--id takes a record's number");
+  if (!/^\d{1,15}$/.test(opt.after ?? "")) usage("--after takes the number submit printed");
   if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 90) usage("--wait takes 0 to 90 seconds");
 }
 
 if (!opt.ocu) usage("--ocu is required");
 
-// Both parts run in the guest, inside ocu. This one needs no Skydive: it reads the records Skydive keeps
-// of its tasks, in a store OpenAI documents nowhere. A store of any other shape is not read at all.
+// Both parts run in the guest, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
+// its tasks, which OpenAI documents nowhere. Of the records there, the content is looked at only in those
+// that came after a given one, and returned only of the one whose request is exactly `text`.
 const RECORDS = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -79,16 +80,14 @@ const rows = async sql => {
   return ask(sql);
 };
 const json = name => "json_extract(CAST(record AS TEXT), '$." + name + "')";
-const record = async where => {
-  const [r] = await rows("SELECT id, " + json("state") + " AS state, " + json("reason") + " AS reason FROM tasks WHERE " + where + " ORDER BY id LIMIT 1");
+const last = async () => (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id;
+const recordOf = async after => {
+  const [r] = await rows("SELECT " + json("state") + " AS state, " + json("reason") + " AS reason FROM tasks WHERE id > " + after + " AND " + json("request") + " = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id LIMIT 1");
+  if (r && typeof r.state !== "string") throw new Error("the record has no state");
   return r ? { ...r, ended: r.state === "done" } : null;
 };
-const highest = async () => {
-  const [r] = await rows("SELECT coalesce(max(id), 0) AS id, count(*) AS n, count(" + json("state") + ") AS known FROM tasks");
-  if (r.n !== r.known) throw new Error("a record has no state");
-  return r.id;
-};
-const readable = async () => { try { await highest(); return { records: true }; } catch (e) { return { records: false, records_reason: e.message.trim().slice(-200) }; } };
+const why = e => e.message.trim().slice(-200);
+const readable = async () => { try { await last(); return { records: true }; } catch (e) { return { records: false, records_reason: why(e) }; } };
 `;
 const BAR = `
 const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
@@ -182,33 +181,36 @@ if (command === "fill") {
 }
 
 if (command === "submit") {
+  // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
+  // the number is there to follow the text by even where the run that presses gives no answer.
+  const { unread, ...known } = need("try { emit({ after: await last() }); } catch (e) { emit({ unread: why(e) }); }", 45, RECORDS);
   const { value, reason } = remote(`
-    const before = await look(), reason = blocked(before);
+    const after = ${known.after ?? null}, before = await look(), reason = blocked(before);
     if (reason) emit({ reason, state: before });
     else {
-      let base = null, unread = null, pressing = null, reading = null, task = null, s = null;
-      try { base = await highest(); } catch (e) { unread = e.message.trim().slice(-200); }
+      let pressing = null, reading = null, task = null, s = null;
       emit({ pressed: true, state: { bar: false, reason: "the run ended before the bar was read again" } });
       // Once and never again: a second Return could accept a prompt that has come up since.
-      try { await sky.pressKey("Return"); } catch (e) { pressing = e.message.trim().slice(-200); }
+      try { await sky.pressKey("Return"); } catch (e) { pressing = why(e); }
       // The record can come seconds after the field has emptied. Without records the field is all there is.
-      const end = Date.now() + (unread ? 5000 : 20000);
+      const end = Date.now() + (after === null ? 5000 : 20000);
       for (;;) {
         await sleep(500);
-        if (!unread) try { task = await record("id > " + base + " AND " + json("request") + " = CAST(X'${Buffer.from(text).toString("hex")}' AS TEXT)"); reading = null; } catch (e) { reading = e.message.trim().slice(-200); }
-        else s = await look();
-        if (task || (s?.bar && s.draft !== text) || Date.now() >= end) break;
+        if (after !== null) try { task = await recordOf(after); reading = null; } catch (e) { reading = why(e); }
+        if (task || after === null) s = await look();
+        // A record beside the text still in the bar is of an earlier Return on the same text.
+        if ((s && s.draft !== text && (task || s.bar)) || Date.now() >= end) break;
       }
-      emit({ pressed: true, task, unread: unread ?? reading, pressing, state: s ?? await look() });
+      emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
   // Not answered at all, the run may still have pressed.
-  if (!value) out({ exit: 7, status: "unconfirmed", reason });
-  const { pressed, task, unread, pressing, state } = value;
+  if (!value) out({ exit: 7, status: "unconfirmed", reason, ...known });
+  const { pressed, task, reading, pressing, state } = value, holds = state.draft === text;
   if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, state });
-  if (task) out({ exit: 0, status: "taken", task, state });
-  if (unread) out({ exit: 7, status: "unconfirmed", reason: `the records could not be read: ${unread}`, state });
-  if (state.bar && state.draft === text) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, state });
-  out({ exit: 7, status: "unconfirmed", reason: pressing ?? state.reason ?? "the field changed and no record of the text came", state });
+  if (task && !holds) out({ exit: 0, status: "taken", ...known, task, state });
+  const unclear = unread ?? reading ? `the records could not be read: ${unread ?? reading}` : task ? "a record of the text came and the bar still holds it" : null;
+  if (!unclear && holds) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, ...known, state });
+  out({ exit: 7, status: "unconfirmed", reason: unclear ?? pressing ?? state.reason ?? "the field changed and no record of the text came", ...known, state });
 }
 
 if (command === "task") {
@@ -216,8 +218,8 @@ if (command === "task") {
   const { task, unread } = need(`
     const end = Date.now() + ${wait * 1000}; let task = null, unread = null;
     for (;;) {
-      try { task = await record("id = ${opt.id}"); unread = null; } catch (e) { unread = e.message.trim().slice(-200); }
-      if ((!unread && (!task || task.ended)) || Date.now() >= end) break;
+      try { task = await recordOf(${Number(opt.after)}); unread = null; } catch (e) { unread = why(e); }
+      if ((!unread && task?.ended) || Date.now() >= end) break;
       await sleep(1000);
     }
     emit({ task, unread });`, wait + 20, RECORDS);

@@ -1,6 +1,6 @@
 # delphi
 
-`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator calls it in every step, before anything is built on that step's result; the reviewer is not a seat.
+`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator calls it in every step; the reviewer is not a seat.
 
 The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
 
@@ -16,24 +16,24 @@ The two seats run through `codex-plus` and `agy-plus`, and the brief follows `st
 
 ```mermaid
 flowchart LR
-  B[One read-only brief, numbered] --> P{{Codex and Antigravity, in parallel}}
-  P --> R[Read each answer whole]
-  R --> V[Verify objection and endorsement premises against primary sources]
-  V --> D{Dispose}
+  B[One read-only brief, numbered ◆] --> P{{Codex and Antigravity, in parallel ◆}}
+  P --> R[Read each answer whole ◆]
+  R --> V[Verify objection and endorsement premises against primary sources ◆]
+  V --> D{Dispose ◆}
   D -->|holds, no user value left| A[Apply to the draft]
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> H[Revised draft and items, to the user]
+  A --> H[Revised draft and items, to the user ◆]
   X --> H
   K --> H
   U --> H
-  H --> S{Complete round on the current brief, round clear, no new grounded objection?}
-  S -->|no| Q[Delta brief to the same sessions, next brief number] --> P
+  H --> S{Complete round on the current brief, round clear, no new grounded objection? ◆}
+  S -->|no| Q[Delta brief to the same sessions, next brief number ◆] --> P
   S -->|yes| E[Exit: open items, and the claim that this panel raised no new grounded objection to the current brief]
 ```
 
-Where the host offers the reviewer, every step of the procedure ends with one call to it: the first brief or a delta brief before it is sent, the runs the seats return, the reading, the verification, the dispositions, the drafted hand-over before the user sees it, and the stop. That is seven calls in a round. A host without a reviewer runs the same procedure without them.
+◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs, on the reading, on what verification found, on the dispositions before they are applied, on the hand-over before the user sees it, and before the stop is read. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
 
 ## What the contract fixes
 

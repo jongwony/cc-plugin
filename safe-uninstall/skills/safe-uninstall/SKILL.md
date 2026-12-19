@@ -162,7 +162,8 @@ contract; an answer that informs or clarifies does not authorize continuing.
 **Every path.** A step handed to the user carries the same contract and halt.
 When the session cannot answer a `sudo` password prompt, hand over only the
 blocked operation, in its place in the order, with its re-check, as a command
-the user runs with the `!` prefix at the Claude Code prompt; continue once the
+the user runs in a terminal window of their own, since a `!` line has no terminal
+to type the password into; continue once the
 user reports it ran and its post-state checks out.
 
 Merismos does not order units; run them in this order (KeepAlive-aware):

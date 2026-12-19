@@ -4,10 +4,10 @@ description: >
   Hand a GUI task in a guest Mac (VM) to Skydive, the ChatGPT desktop app's Mac
   control feature, as an agent is called: turn it on, give it the request,
   follow it by its task record and by screenshots, compare the start and the
-  end, turn it off. Use for
-  a GUI task in a guest that spans apps or reads a picture or a canvas, and when
-  the user names Skydive ("Skydive로", "스카이다이브"): to give it a task, set it
-  up, steer or stop it, or ask why it paused or is missing.
+  end, turn it off. Use for a GUI task in a guest that spans apps or reads a
+  picture or a canvas, and when the user names Skydive ("Skydive로",
+  "스카이다이브"): to give it a task, set it up, steer or stop it, or ask why it
+  paused or is missing.
 ---
 
 # skydive

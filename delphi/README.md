@@ -33,7 +33,7 @@ flowchart LR
   S -->|yes| E[Exit: open items, and the claim that this panel raised no new grounded objection to the current brief]
 ```
 
-◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs, on the reading, on what verification found, on the dispositions before they are applied, on the hand-over before the user sees it, and before the stop is read. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
+◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs before their answers are read, on the reading, on what verification found, on the dispositions before they are applied, on the hand-over before the user sees it, and before the stop is read. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
 
 ## What the contract fixes
 

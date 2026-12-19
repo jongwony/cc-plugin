@@ -103,11 +103,29 @@ test("a text whose submit gave no answer is followed by what submit printed, and
   assert.deepEqual([submit(ASK, "exit 1").status, now().pressed], ["unavailable", undefined]);
 });
 
+test("a run the --ocu command sends twice presses once, and tells what became of the text", () => {
+  const twice = `p=$(cat); printf '%s' "$p" | ${fake} >/dev/null; printf '%s' "$p" | ${fake}`;
+  for (const [w, status] of [[{}, "taken"], [{ deaf: true }, "not_taken"], [{ version: 5 }, "unconfirmed"]]) {
+    world({ front: SKYDIVE, draft: ASK, ...w });
+    assert.deepEqual([submit(ASK, twice).status, now().pressed], [status, 1]);
+    world({ front: SKYDIVE, draft: ASK, ...w });
+    assert.deepEqual([submit(ASK).status, now().pressed], [status, 1]); // the next submit is not held by the mark
+  }
+});
+
 test("task waits for the record and its end, no longer than asked, with Skydive off too, and finds no other text's record", () => {
   world({ front: SKYDIVE, draft: ASK, runs: 30000 });
   submit(ASK);
   assert.equal(task(ASK, 0, "--wait", "5").task.ended, false);
   assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
+  world({ front: SKYDIVE, draft: ASK, runs: 60000 });
+  submit(ASK);
+  fs.writeFileSync(file, JSON.stringify({ ...now(), storeBusy: 2 }));
+  assert.equal(task(ASK, 0).status, "read");
+  // Only the last reads fail: what was read before stands.
+  fs.writeFileSync(file, JSON.stringify({ ...now(), storeGone: Date.now() + (now().skew ?? 0) + 10000 }));
+  assert.deepEqual([task(ASK, 0, "--wait", "15").status, task(ASK, 0).status], ["read", "records_unreadable"]);
+  world({ tasks: [{ id: 54, request: ASK, state: "done", due: 0 }] });
   for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "90").status, "no_record");
   const known = { id: 54, title: "Numbers", state: "done", reason: "success", hidden: false, deactivated: 1797694000 };
   world({ off: true, tasks: [{ ...known, request: ASK, due: 0 }] });
@@ -141,7 +159,9 @@ test("a store of another shape is not read, and open and state say so", () => {
     }
   }
   world({ version: 5 });
+  const at = now().skew ?? 0;
   assert.equal(task(ASK, 53).status, "records_unreadable");
+  assert.equal(now().skew ?? 0, at); // no second try, which a Return would wait for
   // A record that is not Claude's is not looked into, so its shape changes nothing.
   world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 1, status: "done", due: 0 }] });
   assert.deepEqual([call(["state"]).state.records, submit(ASK).status], [true, "taken"]);

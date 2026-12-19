@@ -49,8 +49,10 @@ const execFileSync = (path, args) => {
   const w = load();
   if (path === "/usr/bin/sqlite3") {
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
-    if (w.storeError) throw new Error(w.storeError);
-    if (w.storeBusy) { change(x => { x.storeBusy--; }); throw new Error("spawnSync /usr/bin/sqlite3 ETIMEDOUT"); }
+    // What a child process leaves unanswered or refuses carries a status, null on a timeout.
+    const fail = m => { throw Object.assign(new Error(m), { status: null }); };
+    if (w.storeError) fail(w.storeError);
+    if (w.storeBusy || clock() >= (w.storeGone ?? Infinity)) { change(x => { x.storeBusy &&= x.storeBusy - 1; }); fail("spawnSync /usr/bin/sqlite3 ETIMEDOUT"); }
     change(settle);
     const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, due, ends, ...record }) =>
       `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ id, title: "", ...record })).toString("hex")}');`);
@@ -81,8 +83,12 @@ const execFileSync = (path, args) => {
 };
 const modules = {
   "node:child_process": { execFileSync },
-  "node:os": { homedir: () => "/guest" },
-  "node:fs": { readdirSync: () => load().store ?? [".DS_Store", "a7".repeat(32)] },
+  "node:os": { homedir: () => "/guest", tmpdir: () => "/guest/tmp" },
+  "node:fs": {
+    readdirSync: () => load().store ?? [".DS_Store", "a7".repeat(32)],
+    existsSync: p => Boolean(load().marks?.includes(p)),
+    mkdirSync: p => change(w => { w.marks = [...(w.marks ?? []), p]; }),
+  },
 };
 const program = fs.readFileSync(0, "utf8").replace(/await import\("(node:\w+)"\)/g, 'modules["$1"]');
 if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");

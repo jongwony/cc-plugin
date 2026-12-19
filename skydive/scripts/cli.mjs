@@ -2,6 +2,7 @@
 // It reports what it did, what the bar's field and the frontmost app read as, and what Skydive's own
 // record of a request says: taken, and ended. Whether a task asks something, a screenshot shows.
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 
 const MARK = "@@SKYDIVE ";
@@ -79,16 +80,17 @@ const rows = async sql => {
   }
   return ask(sql);
 };
-// A busy guest can leave a call unanswered, so the store is asked again for some seconds.
-const last = async () => {
+// A busy guest can leave a call to sqlite3 unanswered, so it is made again for some seconds. An error
+// that is not its own stands at once, so that no Return waits on a store this does not read.
+const read = async sql => {
   const end = Date.now() + 5000;
-  for (;;) try { return (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id; }
-  catch (e) { if (Date.now() >= end) throw e; await sleep(1000); }
+  for (;;) try { return await rows(sql); } catch (e) { if (!("status" in e) || Date.now() >= end) throw e; await sleep(1000); }
 };
+const last = async () => (await read("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id;
 // The same text can have more than one record there, and it has ended when each of them has.
 const ended = r => r.state === "done" && r.reason !== "paused";
 const recordOf = async after => {
-  const found = (await rows("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
+  const found = (await read("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
   if (found.some(r => typeof r.state !== "string")) throw new Error("the record has no state");
   const r = found.find(r => !ended(r)) ?? found.at(-1);
   return r ? { ...r, ended: ended(r) } : null;
@@ -195,13 +197,17 @@ if (command === "submit") {
   // the number is there to follow the text by even where the run that presses gives no answer.
   const { unread, ...known } = need("try { emit({ after: await last() }); } catch (e) { emit({ unread: why(e) }); }", 45, RECORDS);
   const { value, reason } = remote(`
-    const after = ${known.after ?? null}, before = await look(), reason = blocked(before);
+    const after = ${known.after ?? null}, { existsSync, mkdirSync } = await import("node:fs");
+    // The --ocu command may send a run again whose result it took for a failure: the mark tells that run
+    // that the Return has gone.
+    const mark = (await import("node:os")).tmpdir() + "/skydive-${randomUUID()}", again = existsSync(mark);
+    const before = again ? null : await look(), reason = again ? null : blocked(before);
     if (reason) emit({ reason, state: before });
     else {
       let pressing = null, reading = null, task = null, s = null;
       emit({ pressed: true, state: { bar: false, reason: "the run ended before the bar was read again" } });
       // Once and never again: a second Return could accept a prompt that has come up since.
-      try { await sky.pressKey("Return"); } catch (e) { pressing = why(e); }
+      if (!again) { mkdirSync(mark); try { await sky.pressKey("Return"); } catch (e) { pressing = why(e); } }
       // The record can come seconds after the field has emptied. Without records the field is all there is.
       const end = Date.now() + (after === null ? 5000 : 20000);
       for (;;) {
@@ -233,7 +239,7 @@ if (command === "task") {
       await sleep(1000);
     }
     emit({ task, unread });`, wait + 20, RECORDS);
-  if (unread) out({ exit: 9, status: "records_unreadable", reason: unread });
+  if (unread && !task) out({ exit: 9, status: "records_unreadable", reason: unread });
   out(task ? { exit: 0, status: "read", task } : { exit: 4, status: "no_record" });
 }
 

@@ -103,6 +103,13 @@ test("a text whose submit gave no answer is followed by what submit printed, and
   assert.deepEqual([submit(ASK, "exit 1").status, now().pressed], ["unavailable", undefined]);
 });
 
+test("a run left waiting in the guest does not press once it comes to be run", () => {
+  const late = `if grep -q pressKey "$(tee "${dir}/run" >/dev/null; echo "${dir}/run")"; then node -e 'const fs = require("fs"), f = process.argv[1], w = JSON.parse(fs.readFileSync(f)); w.skew = (w.skew ?? 0) + 31000; fs.writeFileSync(f, JSON.stringify(w))' "${file}"; fi; ${fake} < "${dir}/run"`;
+  world({ front: SKYDIVE, draft: ASK });
+  const r = submit(ASK, late);
+  assert.deepEqual([r.status, r.reason, now().pressed], ["not_ready", "too_late", undefined]);
+});
+
 test("a run the --ocu command sends twice presses once, and tells what became of the text", () => {
   const twice = `p=$(cat); printf '%s' "$p" | ${fake} >/dev/null; printf '%s' "$p" | ${fake}`;
   for (const [w, status] of [[{}, "taken"], [{ deaf: true }, "not_taken"], [{ version: 5 }, "unconfirmed"]]) {
@@ -162,6 +169,8 @@ test("a store of another shape is not read, and open and state say so", () => {
   const at = now().skew ?? 0;
   assert.equal(task(ASK, 53).status, "records_unreadable");
   assert.equal(now().skew ?? 0, at); // no second try, which a Return would wait for
+  assert.equal(task(ASK, 53, "--wait", "90").status, "records_unreadable");
+  assert.equal(now().skew ?? 0, at); // nor a wait for an end it could not read
   // A record that is not Claude's is not looked into, so its shape changes nothing.
   world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 1, status: "done", due: 0 }] });
   assert.deepEqual([call(["state"]).state.records, submit(ASK).status], [true, "taken"]);

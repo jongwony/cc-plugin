@@ -33,7 +33,7 @@ description: >
 
 The skill that manages the guest supplies the screenshot and `--ocu <command>`, on every call, which runs ocu JavaScript from stdin in the guest, for up to 120 s.
 
-**A screenshot taken right before it decides each act**: `open`, `fill`, the Return, `quit`, the guest's shutdown. It shows whether the act before took, and whose task, question, text or other work is in the guest; what is not Claude's stays as it is, and the user is asked. Where it or the command's answer shows that an act did not take, do that act once more, with `open` before a `fill`, and `open` and `fill` before a Return, which step 4 allows only where the text did not go in: `open` puts the cursor in the bar, a text set without it there is not taken in (`draft_not_accepted`) and no Return reaches it, and the cursor coming back empties it. A second failure is reported. Where no screenshot can be had, only step 6 goes without one.
+**A screenshot taken right before it decides each act**: `open`, `fill`, the Return, `quit`, the guest's shutdown. It shows whether the act before took, and whose task, question, text or other work is in the guest; what is not Claude's stays as it is, and the user is asked. Where it or the command's answer shows that an act did not take, do that act once more, with `open` before a `fill`, and `open` and `fill` before a Return, which step 4 allows only where the text did not go in: only a text set with the cursor in the bar, where `open` puts it, is taken in (`draft_not_accepted` where it was not). A second failure is reported. Where no screenshot can be had, only step 6 goes without one.
 
 ## Running a task
 
@@ -42,7 +42,7 @@ The skill that manages the guest supplies the screenshot and `--ocu <command>`, 
 3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. One that Claude put there is replaced with `--over <file>`, the file holding it.
 4. **Return**: `submit --text-file -`, only where the bar is in the screenshot, no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and, with an answer, its question is still open. It presses Return once, in Skydive alone, and only with the bar holding exactly that text.
    - `taken`: Skydive has the text.
-   - `not_taken` or `unconfirmed`: take a screenshot and, where `after` was printed, a `task` as in step 5. The text did not go in where it is still in the bar and has no record. Anything else may have gone in: follow it, and do not fill it again.
+   - `not_taken` or `unconfirmed`: take a screenshot and, where `after` was printed, a `task` as in step 5. The text did not go in where it is still in the bar and no record of it was read. Anything else may have gone in: follow it, and do not fill it again.
 5. **Follow** with `task --text-file - --after <n> --wait <seconds>`, the sent text on stdin and the `after` its `submit` printed, and a screenshot in turn, the first within seconds, further apart on a long task.
    - The task has ended when the record of every text sent in it, the request and each answer, has `ended`. Then, with no prompt on the screen and no question but a closing one the request asked for → step 7.
    - The records give no end — `submit` printed no `after`, `task` twice answers anything but `read`, or the task has not ended while the screen stays as it is and asks nothing → `references/without-records.md` tells the end.

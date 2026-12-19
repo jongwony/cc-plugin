@@ -195,13 +195,15 @@ if (command === "fill") {
 if (command === "submit") {
   // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
   // the number is there to follow the text by even where the run that presses gives no answer.
-  const { unread, ...known } = need("try { emit({ after: await last() }); } catch (e) { emit({ unread: why(e) }); }", 45, RECORDS);
+  const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, RECORDS);
   const { value, reason } = remote(`
     const after = ${known.after ?? null}, { existsSync, mkdirSync } = await import("node:fs");
     // The --ocu command may send a run again whose result it took for a failure: the mark tells that run
     // that the Return has gone.
     const mark = (await import("node:os")).tmpdir() + "/skydive-${randomUUID()}", again = existsSync(mark);
-    const before = again ? null : await look(), reason = again ? null : blocked(before);
+    const before = again ? null : await look();
+    // A run left waiting in the guest is not to press long after the look at the screen that allowed it.
+    const reason = again ? null : blocked(before) ?? (Date.now() - ${now} > 30000 ? "too_late" : null);
     if (reason) emit({ reason, state: before });
     else {
       let pressing = null, reading = null, task = null, s = null;
@@ -234,7 +236,7 @@ if (command === "task") {
   const { task, unread } = need(`
     const end = Date.now() + ${wait * 1000}; let task = null, unread = null;
     for (;;) {
-      try { task = await recordOf(${Number(opt.after)}); unread = null; } catch (e) { unread = why(e); }
+      try { task = await recordOf(${Number(opt.after)}); unread = null; } catch (e) { unread = why(e); if (!("status" in e)) break; }
       if ((!unread && task?.ended) || Date.now() >= end) break;
       await sleep(1000);
     }

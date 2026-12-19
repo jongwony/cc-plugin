@@ -77,7 +77,6 @@ test("submit says taken only on a new record of exactly that text, and presses o
     [{ keyError: "reported late" }, "taken", undefined],
     // An earlier Return on the same text gets its record only now: Skydive has the text.
     [{ tasks: [{ ...old, id: 54, state: "active", due: Date.now() + 10000 }], deaf: true }, "taken", undefined],
-    [{ storeBusy: 2 }, "taken", undefined],
     [{ tasks: [{ id: 54, request: ASK, due: Date.now() + 10000 }], deaf: true }, "unconfirmed", /no state/],
   ]) {
     world({ front: SKYDIVE, draft: ASK, ...w });
@@ -127,9 +126,7 @@ test("task waits for the record and its end, no longer than asked, with Skydive 
   assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
   world({ front: SKYDIVE, draft: ASK, runs: 60000 });
   submit(ASK);
-  fs.writeFileSync(file, JSON.stringify({ ...now(), storeBusy: 2 }));
-  assert.equal(task(ASK, 0).status, "read");
-  // Only the last reads fail: what was read before stands.
+  // Only the last read fails: what was read before stands.
   fs.writeFileSync(file, JSON.stringify({ ...now(), storeGone: Date.now() + (now().skew ?? 0) + 10000 }));
   assert.deepEqual([task(ASK, 0, "--wait", "15").status, task(ASK, 0).status], ["read", "records_unreadable"]);
   world({ tasks: [{ id: 54, request: ASK, state: "done", due: 0 }] });
@@ -166,11 +163,8 @@ test("a store of another shape is not read, and open and state say so", () => {
     }
   }
   world({ version: 5 });
-  const at = now().skew ?? 0;
-  assert.equal(task(ASK, 53).status, "records_unreadable");
-  assert.equal(now().skew ?? 0, at); // no second try, which a Return would wait for
   assert.equal(task(ASK, 53, "--wait", "90").status, "records_unreadable");
-  assert.equal(now().skew ?? 0, at); // nor a wait for an end it could not read
+  assert.equal(now().skew ?? 0, 0); // without waiting for an end it could not read
   // A record that is not Claude's is not looked into, so its shape changes nothing.
   world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 1, status: "done", due: 0 }] });
   assert.deepEqual([call(["state"]).state.records, submit(ASK).status], [true, "taken"]);

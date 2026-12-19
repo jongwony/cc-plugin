@@ -44,7 +44,7 @@ The skill that manages the guest supplies the screenshot and `--ocu <command>`, 
    - `taken`: Skydive has the text.
    - `not_taken` or `unconfirmed`: take a screenshot and, where `after` was printed, a `task` as in step 5. The text did not go in where it is still in the bar and no record of it was read. Anything else may have gone in: follow it, and do not fill it again.
 5. **Follow** with `task --text-file - --after <n> --wait <seconds>`, the sent text on stdin and the `after` its `submit` printed, and a screenshot in turn, the first within seconds, further apart on a long task.
-   - The task has ended when the record of every text sent in it, the request and each answer, has `ended`. Then, with no prompt on the screen and no question but a closing one the request asked for → step 7.
+   - The request's record ends with the work; that of a text sent while it runs, an answer or a correction, once the running task has it. The task has ended when every one of them has `ended`. Then, with no prompt on the screen and no question but a closing one the request asked for → step 7.
    - The records give no end — `submit` printed no `after`, `task` twice answers anything but `read`, or the task has not ended while the screen stays as it is and asks nothing → `references/without-records.md` tells the end.
    - A question the request settles: `open`, then steps 3 and 4 with the answer; Skydive keeps the context. Any other question goes to the user.
    - An approval, and a prompt to continue past the allowance, are the user's. Where the user has to answer on the guest's screen, show it to them. A review request stands only a few seconds and can pass between two screenshots: tell the user of one that shows.

@@ -80,17 +80,11 @@ const rows = async sql => {
   }
   return ask(sql);
 };
-// A busy guest can leave a call to sqlite3 unanswered, so it is made again for some seconds. An error
-// that is not its own stands at once, so that no Return waits on a store this does not read.
-const read = async sql => {
-  const end = Date.now() + 5000;
-  for (;;) try { return await rows(sql); } catch (e) { if (!("status" in e) || Date.now() >= end) throw e; await sleep(1000); }
-};
-const last = async () => (await read("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id;
+const last = async () => (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id;
 // The same text can have more than one record there, and it has ended when each of them has.
 const ended = r => r.state === "done" && r.reason !== "paused";
 const recordOf = async after => {
-  const found = (await read("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
+  const found = (await rows("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
   if (found.some(r => typeof r.state !== "string")) throw new Error("the record has no state");
   const r = found.find(r => !ended(r)) ?? found.at(-1);
   return r ? { ...r, ended: ended(r) } : null;
@@ -236,8 +230,8 @@ if (command === "task") {
   const { task, unread } = need(`
     const end = Date.now() + ${wait * 1000}; let task = null, unread = null;
     for (;;) {
-      try { task = await recordOf(${Number(opt.after)}); unread = null; } catch (e) { unread = why(e); if (!("status" in e)) break; }
-      if ((!unread && task?.ended) || Date.now() >= end) break;
+      try { task = await recordOf(${Number(opt.after)}); } catch (e) { unread = why(e); }
+      if (unread || task?.ended || Date.now() >= end) break;
       await sleep(1000);
     }
     emit({ task, unread });`, wait + 20, RECORDS);

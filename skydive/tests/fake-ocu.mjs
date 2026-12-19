@@ -49,10 +49,7 @@ const execFileSync = (path, args) => {
   const w = load();
   if (path === "/usr/bin/sqlite3") {
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
-    // What a child process leaves unanswered or refuses carries a status, null on a timeout.
-    const fail = m => { throw Object.assign(new Error(m), { status: null }); };
-    if (w.storeError) fail(w.storeError);
-    if (w.storeBusy || clock() >= (w.storeGone ?? Infinity)) { change(x => { x.storeBusy &&= x.storeBusy - 1; }); fail("spawnSync /usr/bin/sqlite3 ETIMEDOUT"); }
+    if (w.storeError || clock() >= (w.storeGone ?? Infinity)) throw new Error(w.storeError ?? "unable to open database file");
     change(settle);
     const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, due, ends, ...record }) =>
       `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ id, title: "", ...record })).toString("hex")}');`);

@@ -60,14 +60,14 @@ if (!opt.ocu) usage("--ocu is required");
 
 // Both parts run in the guest, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
 // its tasks, which OpenAI documents nowhere. Of the records there, the content is looked at only in those
-// that came after a given one, and returned only of the one whose request is exactly `text`.
+// that came after a given one, and returned only of those whose request is exactly `text`.
 const RECORDS = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 let store = null;
 const rows = async sql => {
-  const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 10000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
+  const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
   if (!store) {
     const root = (await import("node:os")).homedir() + "/Library/Application Support/com.openai.sky.dive/Tasks";
     const found = (await import("node:fs")).readdirSync(root).filter(n => /^[0-9a-f]{64}$/.test(n));
@@ -79,12 +79,19 @@ const rows = async sql => {
   }
   return ask(sql);
 };
-const json = name => "json_extract(CAST(record AS TEXT), '$." + name + "')";
-const last = async () => (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id;
+// A busy guest can leave a call unanswered, so the store is asked again for some seconds.
+const last = async () => {
+  const end = Date.now() + 5000;
+  for (;;) try { return (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT record FROM tasks WHERE 0) AS shape FROM tasks"))[0].id; }
+  catch (e) { if (Date.now() >= end) throw e; await sleep(1000); }
+};
+// The same text can have more than one record there, and it has ended when each of them has.
+const ended = r => r.state === "done" && r.reason !== "paused";
 const recordOf = async after => {
-  const [r] = await rows("SELECT " + json("state") + " AS state, " + json("reason") + " AS reason FROM tasks WHERE id > " + after + " AND " + json("request") + " = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id LIMIT 1");
-  if (r && typeof r.state !== "string") throw new Error("the record has no state");
-  return r ? { ...r, ended: r.state === "done" } : null;
+  const found = (await rows("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
+  if (found.some(r => typeof r.state !== "string")) throw new Error("the record has no state");
+  const r = found.find(r => !ended(r)) ?? found.at(-1);
+  return r ? { ...r, ended: ended(r) } : null;
 };
 const why = e => e.message.trim().slice(-200);
 const readable = async () => { try { await last(); return { records: true }; } catch (e) { return { records: false, records_reason: why(e) }; } };
@@ -161,7 +168,10 @@ if (command === "open") {
       // has stood for 10 s without one, or nothing has come for 30 s.
       if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; }
     }
-    emit({ ...s, ...await readable() });`, 105);
+    emit(s);`, 105);
+  // In a run of its own, since the one above may take all the time a run has.
+  const { value: records, reason: records_reason } = remote("emit(await readable());", 45, RECORDS);
+  Object.assign(state, records ?? { records: false, records_reason });
   out(state.frontmost ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
 }
 
@@ -196,21 +206,21 @@ if (command === "submit") {
       const end = Date.now() + (after === null ? 5000 : 20000);
       for (;;) {
         await sleep(500);
-        if (after !== null) try { task = await recordOf(after); reading = null; } catch (e) { reading = why(e); }
-        if (task || after === null) s = await look();
-        // A record beside the text still in the bar is of an earlier Return on the same text.
-        if ((s && s.draft !== text && (task || s.bar)) || Date.now() >= end) break;
+        if (after === null) s = await look();
+        else try { task = await recordOf(after); reading = null; } catch (e) { reading = why(e); }
+        if (task || (s?.bar && s.draft !== text) || Date.now() >= end) break;
       }
       emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
   // Not answered at all, the run may still have pressed.
   if (!value) out({ exit: 7, status: "unconfirmed", reason, ...known });
-  const { pressed, task, reading, pressing, state } = value, holds = state.draft === text;
+  const { pressed, task, reading, pressing, state } = value;
   if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, state });
-  if (task && !holds) out({ exit: 0, status: "taken", ...known, task, state });
-  const unclear = unread ?? reading ? `the records could not be read: ${unread ?? reading}` : task ? "a record of the text came and the bar still holds it" : null;
-  if (!unclear && holds) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, ...known, state });
-  out({ exit: 7, status: "unconfirmed", reason: unclear ?? pressing ?? state.reason ?? "the field changed and no record of the text came", ...known, state });
+  // Whichever Return on this text made the record, Skydive has the text.
+  if (task) out({ exit: 0, status: "taken", ...known, task, state });
+  if (unread ?? reading) out({ exit: 7, status: "unconfirmed", reason: `the records could not be read: ${unread ?? reading}`, ...known, state });
+  if (state.draft === text) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, ...known, state });
+  out({ exit: 7, status: "unconfirmed", reason: pressing ?? state.reason ?? "the field changed and no record of the text came", ...known, state });
 }
 
 if (command === "task") {

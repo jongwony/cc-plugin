@@ -50,9 +50,10 @@ const execFileSync = (path, args) => {
   if (path === "/usr/bin/sqlite3") {
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
     if (w.storeError) throw new Error(w.storeError);
+    if (w.storeBusy) { change(x => { x.storeBusy--; }); throw new Error("spawnSync /usr/bin/sqlite3 ETIMEDOUT"); }
     change(settle);
-    const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, ...record }) =>
-      `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ reason: null, title: "private", ...record })).toString("hex")}');`);
+    const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, due, ends, ...record }) =>
+      `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ id, title: "", ...record })).toString("hex")}');`);
     return start("sqlite3", ["-json", ":memory:", `PRAGMA user_version=${w.version ?? 4}; CREATE TABLE tasks (id INTEGER PRIMARY KEY, ${w.column ?? "record"} BLOB); ${rows.join(" ")} ${args.at(-1)}`]).toString();
   }
   if (path === "/usr/bin/open") {

@@ -34,16 +34,16 @@ test("a request and then an answer go in, each by its own record, and Skydive is
   assert.deepEqual([call(["open"]).status, call(["state"]).state.records], ["open", true]);
   assert.equal(fill(ASK).status, "ready");
   const sent = submit(ASK);
-  assert.deepEqual([sent.status, sent.after, sent.task, sent.state.draft], ["taken", 0, { state: "active", reason: null, ended: false }, ""]);
+  assert.deepEqual([sent.status, sent.after, sent.task, sent.state.draft], ["taken", 0, { id: 54, title: "", state: "active", ended: false }, ""]);
   assert.deepEqual([now().took, now().pressed, now().front], [ASK, 1, TEXTEDIT]);
   call(["open"]);
   fill("Blue.");
   const answer = submit("Blue.");
-  assert.deepEqual([answer.after, answer.task], [54, { state: "queued", reason: null, ended: false }]);
+  assert.deepEqual([answer.after, answer.task], [54, { id: 55, title: "", state: "queued", ended: false }]);
   assert.deepEqual([task("Blue.", 54, "--wait", "10").task.ended, task(ASK, 0, "--wait", "2").task.ended], [true, false]);
   assert.equal(call(["quit"]).status, "quit");
   assert.equal(call(["quit"]).status, "already_quit");
-  assert.deepEqual(task(ASK, 0).task, { state: "done", reason: "appQuit", ended: true });
+  assert.deepEqual(task(ASK, 0).task, { id: 54, title: "", state: "done", reason: "appQuit", ended: true });
   const off = call(["state"]).state;
   assert.deepEqual([off.bar, off.front], [false, TEXTEDIT]);
   assert.equal(fill(ASK).reason, "bar_not_open");
@@ -65,7 +65,7 @@ test("Return is not pressed unless the bar has taken in exactly that text, whate
   assert.equal(submit(ASK).status, "taken");
 });
 
-test("submit says taken only on a new record of exactly that text, gone from the bar, and presses once on every path", () => {
+test("submit says taken only on a new record of exactly that text, and presses once on every path", () => {
   const old = { id: 53, request: ASK, state: "done", due: 0 };
   for (const [w, status, reason] of [
     [{ tasks: [old], deaf: true }, "not_taken", undefined],
@@ -75,8 +75,9 @@ test("submit says taken only on a new record of exactly that text, gone from the
     [{ version: 5 }, "unconfirmed", /version 5, not 4/],
     [{ version: 5, deaf: true }, "unconfirmed", /version 5, not 4/],
     [{ keyError: "reported late" }, "taken", undefined],
-    // An earlier Return on the same text gets its record only now, and this one does not go in.
-    [{ tasks: [{ ...old, id: 54, state: "active", due: Date.now() + 10000 }], deaf: true }, "unconfirmed", /still holds it/],
+    // An earlier Return on the same text gets its record only now: Skydive has the text.
+    [{ tasks: [{ ...old, id: 54, state: "active", due: Date.now() + 10000 }], deaf: true }, "taken", undefined],
+    [{ storeBusy: 2 }, "taken", undefined],
     [{ tasks: [{ id: 54, request: ASK, due: Date.now() + 10000 }], deaf: true }, "unconfirmed", /no state/],
   ]) {
     world({ front: SKYDIVE, draft: ASK, ...w });
@@ -96,7 +97,7 @@ test("a text whose submit gave no answer is followed by what submit printed, and
     world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 53, request: ASK, state: "done", due: 0 }], late: 5000 });
     const r = submit(ASK, second(lost));
     assert.deepEqual([r.status, now().pressed, r.after], ["unconfirmed", 1, 53]);
-    assert.deepEqual(task(ASK, r.after, "--wait", "30").task, { state: "active", reason: null, ended: false });
+    assert.deepEqual(task(ASK, r.after, "--wait", "30").task, { id: 55, title: "", state: "active", ended: false });
   }
   world({ front: SKYDIVE, draft: ASK });
   assert.deepEqual([submit(ASK, "exit 1").status, now().pressed], ["unavailable", undefined]);
@@ -108,8 +109,23 @@ test("task waits for the record and its end, no longer than asked, with Skydive 
   assert.equal(task(ASK, 0, "--wait", "5").task.ended, false);
   assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
   for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "90").status, "no_record");
-  world({ off: true, tasks: [{ id: 54, request: ASK, state: "done", reason: "success", due: 0 }] });
-  assert.deepEqual(task(ASK, 53).task, { state: "done", reason: "success", ended: true });
+  const known = { id: 54, title: "Numbers", state: "done", reason: "success", hidden: false, deactivated: 1797694000 };
+  world({ off: true, tasks: [{ ...known, request: ASK, due: 0 }] });
+  assert.deepEqual(task(ASK, 53).task, { ...known, ended: true }); // as Skydive wrote it, the request left out
+});
+
+test("a text has ended when every record of it has, and one that is paused has not", () => {
+  const one = (id, more) => ({ id, request: ASK, due: 0, ...more }), done = { state: "done" };
+  for (const [tasks, id, ended] of [
+    [[one(54, done), one(55, { state: "active" })], 55, false],
+    [[one(54, done), one(55, done)], 55, true],
+    [[one(54, { ...done, reason: "paused" })], 54, false],
+    [[one(54, { ...done, reason: "never seen" })], 54, true],
+  ]) {
+    world({ tasks });
+    const r = task(ASK, 53).task;
+    assert.deepEqual([r.id, r.ended], [id, ended]);
+  }
 });
 
 test("a store of another shape is not read, and open and state say so", () => {

@@ -24,16 +24,16 @@ description: >
 
 ## Commands
 
-`"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, with a Bash timeout of 300000 ms, prints one JSON object. It reads the bar's text field, which app is in front, and Skydive's own record of a text it took:
+`"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, with a Bash timeout of 300000 ms, prints one JSON object. It reads the bar's text field, which app is in front, and Skydive's own record of a text Claude sent:
 
-- **The record tells** that Skydive took the text (a record exists) and that its work on it ended (`ended`). `reason` is `appQuit` after a quit, and `success` or null on an ordinary end; any other, such as `paused`, is looked into on the screen.
-- **It does not tell** whether the result is right, nor whether a running task waits: one that asks something reads `active` like one that works. A question, an approval and a prompt to continue past the allowance show only in a screenshot of the whole screen; once Skydive is on, one without the bar in it says nothing about the task.
+- **The record tells** that Skydive's work on the text ended: `ended`, which stays false for one that is `paused`. `reason` is `appQuit` after a quit, and `success` or absent on an ordinary end; any other is looked into on the screen. The rest is passed on as Skydive wrote it, for clues: `title`, often empty; times, in Unix seconds; `changed`, which stands still in a question and in long typing alike.
+- **It does not tell** whether the result is right, nor whether a running task waits: one that asks something reads `active` like one that works. A question, an approval and a prompt to continue past the allowance show only in a screenshot of the whole screen; once Skydive is on, one without the bar in it says nothing about the task. A question of an earlier task can stand there until Skydive is quit, and says nothing about this one.
 - `records` false in what `open` prints → `references/without-records.md` before the request is filled.
-- The store behind the records is read through these commands alone: the user allowed the record of a text Claude sent, in a guest.
+- The store behind the records is read through these commands alone: the user allowed every field of the record of a text Claude sent, in a guest, and no other record.
 
 The skill that manages the guest supplies the screenshot and `--ocu <command>`, on every call, which runs ocu JavaScript from stdin in the guest, for up to 120 s.
 
-**A screenshot taken right before it decides each act**: `open`, `fill`, the Return, `quit`, the guest's shutdown. It shows whether the act before took, and whose task, question, text or other work is in the guest; what is not Claude's stays as it is, and the user is asked. Where it or the command's answer shows that an act did not take, do that act once more, a `fill` or a Return with `open` and `fill` first: `open` puts the cursor in the bar, a text set without it there is not taken in (`draft_not_accepted`) and no Return reaches it, and the cursor coming back empties it. A second failure is reported. Where no screenshot can be had, only step 6 goes without one.
+**A screenshot taken right before it decides each act**: `open`, `fill`, the Return, `quit`, the guest's shutdown. It shows whether the act before took, and whose task, question, text or other work is in the guest; what is not Claude's stays as it is, and the user is asked. Where it or the command's answer shows that an act did not take, do that act once more, a Return only where step 4 finds that the text did not go in, and a `fill` or a Return with `open` and `fill` first: `open` puts the cursor in the bar, a text set without it there is not taken in (`draft_not_accepted`) and no Return reaches it, and the cursor coming back empties it. A second failure is reported. Where no screenshot can be had, only step 6 goes without one.
 
 ## Running a task
 
@@ -42,11 +42,10 @@ The skill that manages the guest supplies the screenshot and `--ocu <command>`, 
 3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. One that Claude put there is replaced with `--over <file>`, the file holding it.
 4. **Return**: `submit --text-file -`, only where the bar is in the screenshot, no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and, with an answer, its question is still open. It presses Return once, in Skydive alone, and only with the bar holding exactly that text.
    - `taken`: Skydive has the text.
-   - `not_taken`: the text is still in the bar.
-   - `unconfirmed`: Skydive may have it. Look in a screenshot: a text still in the bar has not gone in, and one that has left it is not filled again but followed as in step 5.
+   - `not_taken` or `unconfirmed`: a `task` as in step 5 and a screenshot tell. A record, or a text that has left the bar: it went in; follow it, and do not fill it again. Still in the bar, with no record read: it did not go in.
 5. **Follow** with `task --text-file - --after <n> --wait <seconds>`, the sent text on stdin and the `after` its `submit` printed, and a screenshot in turn, the first within seconds, further apart on a long task.
    - The task has ended when the record of every text sent in it, the request and each answer, has `ended`. Then, with no question and no prompt on the screen → step 7.
-   - The records give no end — no `after`, `no_record`, `records_unreadable`, or not ended while the screen stays as it is and asks nothing → `references/without-records.md`.
+   - The records give no end — `submit` printed no `after`, `task` twice answers anything but `read`, or the task has not ended while the screen stays as it is and asks nothing → `references/without-records.md`.
    - A question the request settles: `open`, then steps 3 and 4 with the answer; Skydive keeps the context. Any other question goes to the user.
    - An approval, and a prompt to continue past the allowance, are the user's. Where the user has to answer on the guest's screen, show it to them. A review request stands only a few seconds and can pass between two screenshots: tell the user of one that shows.
    - No bar in the screenshot before the task has ended → `open` and look again. Still none, or no screenshot to be had a second time → step 6.

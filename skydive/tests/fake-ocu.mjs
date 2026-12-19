@@ -63,11 +63,12 @@ const execFileSync = (path, args) => {
       x.opens = (x.opens ?? 0) + 1;
       if (x.off) Object.assign(x, { off: false, launching: true, up: clock() + (x.slow ?? 0) });
       else if (starting) x.off = true;
-      else Object.assign(x, { front: SKYDIVE, launching: false });
+      else Object.assign(x, { front: SKYDIVE, launching: false, back: x.works ? clock() + 900 : undefined });
     });
     return "";
   }
   const script = args.at(-1);
+  if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
   if (script.includes("NSRunningApplication")) {
     if (script.includes("true &&") && !w.refusesQuit) change(x => {

@@ -126,9 +126,11 @@ test("task waits for the record and its end, no longer than asked, with Skydive 
   assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
   world({ front: SKYDIVE, draft: ASK, runs: 60000 });
   submit(ASK);
-  // Only the last read fails: what was read before stands.
+  // A read that fails later in the wait is said, and at once.
   fs.writeFileSync(file, JSON.stringify({ ...now(), storeGone: Date.now() + (now().skew ?? 0) + 10000 }));
-  assert.deepEqual([task(ASK, 0, "--wait", "15").status, task(ASK, 0).status], ["read", "records_unreadable"]);
+  const at = now().skew ?? 0;
+  assert.equal(task(ASK, 0, "--wait", "60").status, "records_unreadable");
+  assert.ok((now().skew ?? 0) - at < 12000);
   world({ tasks: [{ id: 54, request: ASK, state: "done", due: 0 }] });
   for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "90").status, "no_record");
   const known = { id: 54, title: "Numbers", state: "done", reason: "success", hidden: false, deactivated: 1797694000 };
@@ -148,6 +150,8 @@ test("a text has ended when every record of it has, and one that is paused has n
     const r = task(ASK, 53).task;
     assert.deepEqual([r.id, r.ended], [id, ended]);
   }
+  world({ tasks: [one(54, { ...done, request: ["x"] })] }); // a request that is no text is not a text Claude sent
+  assert.equal(task('["x"]', 53).status, "no_record");
 });
 
 test("a store of another shape is not read, and open and state say so", () => {
@@ -196,6 +200,12 @@ test("fill keeps a text that is neither the one it was given nor the one it may 
 test("open brings up a Skydive that was off, on a Mac too busy to answer at first", () => {
   world({ off: true, busy: 2 });
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
+});
+
+test("open during a task takes the front from it once", () => {
+  world({ works: true });
+  const r = call(["open"]);
+  assert.deepEqual([r.status, r.state.frontmost, now().opens], ["open", false, 1]);
 });
 
 test("open leaves a Skydive that starts slowly alone until its window is there", () => {

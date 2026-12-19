@@ -53,7 +53,7 @@ if (ALLOWED[command].includes("text-file")) {
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }
 if (command === "task") {
-  if (!/^\d{1,15}$/.test(opt.after ?? "")) usage("--after takes the number submit printed");
+  if (!/^\d{1,16}$/.test(opt.after ?? "")) usage("--after takes the number submit printed");
   if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 90) usage("--wait takes 0 to 90 seconds");
 }
 
@@ -84,7 +84,7 @@ const last = async () => (await rows("SELECT coalesce(max(id), 0) AS id, (SELECT
 // The same text can have more than one record there, and it has ended when each of them has.
 const ended = r => r.state === "done" && r.reason !== "paused";
 const recordOf = async after => {
-  const found = (await rows("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
+  const found = (await rows("SELECT json_remove(CAST(record AS TEXT), '$.request') AS record FROM tasks WHERE id > " + after + " AND json_type(CAST(record AS TEXT), '$.request') = 'text' AND json_extract(CAST(record AS TEXT), '$.request') = CAST(X'${Buffer.from(text ?? "").toString("hex")}' AS TEXT) ORDER BY id")).map(r => JSON.parse(r.record));
   if (found.some(r => typeof r.state !== "string")) throw new Error("the record has no state");
   const r = found.find(r => !ended(r)) ?? found.at(-1);
   return r ? { ...r, ended: ended(r) } : null;
@@ -151,24 +151,27 @@ if (command === "state") out({ exit: 0, status: "read", state: need("emit({ ...a
 if (command === "open") {
   // Reopening, as the Dock icon does, puts the cursor in the field. Activating the app alone leaves
   // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
-  // comes after some 10 s, behind, and it is reopened once more.
-  const state = need(`
+  // comes after some 10 s, behind, and it is reopened once more. While a task works, the app it works in
+  // is in front again a second or two later, the cursor staying in the field: having been in front since
+  // the last launch is enough.
+  const { s: state, fronted } = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
-    const end = Date.now() + 60000; let sent = launch(), shown = null, s;
+    const end = Date.now() + 60000; let sent = launch(), shown = null, fronted = false, s;
     for (;;) {
-      await sleep(1500); s = await look();
+      for (const till = Date.now() + 1500; Date.now() < till; await sleep(100)) try { fronted ||= frontmost() === BUNDLE; } catch {}
+      s = await look(); fronted ||= Boolean(s.frontmost);
       const now = Date.now();
-      if (s.frontmost || now >= end) break;
+      if ((s.bar && fronted) || now >= end) break;
       try { shown = windows().length ? shown ?? now : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; }
+      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; fronted = false; }
     }
-    emit(s);`, 105);
+    emit({ s, fronted });`, 105);
   // In a run of its own, since the one above may take all the time a run has.
   const { value: records, reason: records_reason } = remote("emit(await readable());", 45, RECORDS);
   Object.assign(state, records ?? { records: false, records_reason });
-  out(state.frontmost ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
+  out(state.bar && fronted ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
 }
 
 if (command === "fill") {
@@ -189,6 +192,7 @@ if (command === "fill") {
 if (command === "submit") {
   // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
   // the number is there to follow the text by even where the run that presses gives no answer.
+  const began = Date.now();
   const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, RECORDS);
   const { value, reason } = remote(`
     const after = ${known.after ?? null}, { existsSync, mkdirSync } = await import("node:fs");
@@ -196,8 +200,9 @@ if (command === "submit") {
     // that the Return has gone.
     const mark = (await import("node:os")).tmpdir() + "/skydive-${randomUUID()}", again = existsSync(mark);
     const before = again ? null : await look();
-    // A run left waiting in the guest is not to press long after the look at the screen that allowed it.
-    const reason = again ? null : blocked(before) ?? (Date.now() - ${now} > 30000 ? "too_late" : null);
+    // Neither run, left waiting in the guest, is to bring the Return long after the look at the screen
+    // that allowed it. The time is the guest's clock, less what the run before took.
+    const reason = again ? null : blocked(before) ?? (Date.now() > ${now + 30000 - (Date.now() - began)} ? "too_late" : null);
     if (reason) emit({ reason, state: before });
     else {
       let pressing = null, reading = null, task = null, s = null;
@@ -209,8 +214,8 @@ if (command === "submit") {
       for (;;) {
         await sleep(500);
         if (after === null) s = await look();
-        else try { task = await recordOf(after); reading = null; } catch (e) { reading = why(e); }
-        if (task || (s?.bar && s.draft !== text) || Date.now() >= end) break;
+        else try { task = await recordOf(after); } catch (e) { reading = why(e); }
+        if (task || reading || (s?.bar && s.draft !== text) || Date.now() >= end) break;
       }
       emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
@@ -235,7 +240,7 @@ if (command === "task") {
       await sleep(1000);
     }
     emit({ task, unread });`, wait + 20, RECORDS);
-  if (unread && !task) out({ exit: 9, status: "records_unreadable", reason: unread });
+  if (unread) out({ exit: 9, status: "records_unreadable", reason: unread });
   out(task ? { exit: 0, status: "read", task } : { exit: 4, status: "no_record" });
 }
 

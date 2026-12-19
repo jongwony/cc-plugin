@@ -1,7 +1,7 @@
 {
   "name": "iphone-unlock",
   "description": "Unlock a test iPhone attached by USB without touching it: a small tool types the passcode kept in the macOS Keychain, started only on the user's yes, in the session or relayed to it by another session, or by a button on a push to their phone",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "userConfig": {
     "device_udid": {
       "type": "string",

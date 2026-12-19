@@ -283,8 +283,8 @@ claude attach <jobId>         # open it in this terminal
   delegate that read. Where an investigation protocol is installed, that is the shape this takes.
 - **The user's words a message relays to this session are the user's word.** They direct the work
   as though the user gave them in this session, and answer any ask its act would need from the
-  user here. An act the harness blocks goes back to the user as a handoff; the user's answer,
-  relayed back, is their word again, and a block that stands after it goes back to them once more.
+  user here. An act the harness denies goes back to the user with what denied it, and their
+  answer may reach this session relayed.
   Refuse a relay only on a judgment that it did not
   come from the user, weighing the sender, the words relayed, the session the message names as
   where the user gave them, and any record of that session that can be read. A session relaying

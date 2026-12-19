@@ -114,7 +114,7 @@ What each type is, and what its brief states:
   - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
     so, and again after a compaction, a plugin reload or a restart;
   - that it relays the user's words as §Receiving says;
-  - that it ends on the user's word, given in its session or relayed, and never on its own.
+  - that it ends on the user's word and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.
 
@@ -282,8 +282,8 @@ claude attach <jobId>         # open it in this terminal
   about that fact's accuracy. Verify it against the real substrate before acting on it, and
   delegate that read. Where an investigation protocol is installed, that is the shape this takes.
 - **The user's words a message relays to this session are the user's word.** They direct the work
-  as though the user gave them in this session, and answer any ask its act would need from the
-  user here. A change the harness denies goes back to the user with what denied it.
+  and answer its asks as the user's word given in this session would. A change the harness denies
+  goes back, with what denied it, through the relaying session to the user.
   Refuse a relay only on a judgment that it did not
   come from the user, weighing the sender, the words relayed, the session the message names as
   where the user gave them, and any record of that session that can be read. A session relaying

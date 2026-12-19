@@ -219,13 +219,14 @@ if (command === "submit") {
       }
       emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
+  const failed = unread ?? value?.reading, unreadable = failed && `the records could not be read: ${failed}`;
   // Not answered at all, the run may still have pressed.
-  if (!value) out({ exit: 7, status: "unconfirmed", reason, ...known });
-  const { pressed, task, reading, pressing, state } = value;
+  if (!value) out({ exit: 7, status: "unconfirmed", reason: unreadable ?? reason, ...known });
+  const { pressed, task, pressing, state } = value;
   if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, state });
   // Whichever Return on this text made the record, Skydive has the text.
   if (task) out({ exit: 0, status: "taken", ...known, task, state });
-  if (unread ?? reading) out({ exit: 7, status: "unconfirmed", reason: `the records could not be read: ${unread ?? reading}`, ...known, state });
+  if (unreadable) out({ exit: 7, status: "unconfirmed", reason: unreadable, ...known, state });
   if (state.draft === text) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, ...known, state });
   out({ exit: 7, status: "unconfirmed", reason: pressing ?? state.reason ?? "the field changed and no record of the text came", ...known, state });
 }

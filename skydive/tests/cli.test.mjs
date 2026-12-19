@@ -98,6 +98,8 @@ test("a text whose submit gave no answer is followed by what submit printed, and
     assert.deepEqual([r.status, now().pressed, r.after], ["unconfirmed", 1, 53]);
     assert.deepEqual(task(ASK, r.after, "--wait", "30").task, { id: 55, title: "", state: "active", ended: false });
   }
+  world({ front: SKYDIVE, draft: ASK, version: 5 });
+  assert.match(submit(ASK, second(`${fake} >/dev/null; exit 1`)).reason, /records could not be read: .*version 5/);
   world({ front: SKYDIVE, draft: ASK });
   assert.deepEqual([submit(ASK, "exit 1").status, now().pressed], ["unavailable", undefined]);
 });

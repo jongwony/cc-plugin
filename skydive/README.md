@@ -63,7 +63,7 @@ claude plugin update skydive@cc-plugin
 | 명령 | 하는 일 |
 | -- | -- |
 | `skydive state` | 막대가 떠 있는지, 입력창의 글, 맨 앞에 있는 앱, 작업 기록을 읽을 수 있는지(`records`)를 읽음 |
-| `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 창이 뜨기를 기다렸다가 다시 열어 맨 앞에 세움. 작업 중에 열면 작업하던 앱이 곧 다시 맨 앞에 오지만 커서는 남음. 최대 60초. 작업 기록을 읽을 수 있는지도 알려 줌 |
+| `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 창이 뜨기를 기다렸다가 다시 열어 맨 앞에 세움. 작업 중에 열면 작업하던 앱이 곧 다시 맨 앞에 오지만 커서는 한동안 남음. 최대 60초. 작업 기록을 읽을 수 있는지도 알려 줌 |
 | `skydive fill --text-file <path\|-> [--over <path>]` | 요청을 채움. 다른 글이 있으면 건드리지 않음. `--over` 파일의 글과 똑같으면 바꿈(Claude가 넣었던 글을 고칠 때) |
 | `skydive submit --text-file <path\|->` | 요청이 그대로 들어가 있을 때만 게스트 안에서 Skydive에 Return을 한 번 보냄. 다시 누르지 않음. 그 글의 기록이 생기면 `taken`, 기록 없이 글이 그대로 남아 있으면 `not_taken`, 어느 쪽인지 모르면 `unconfirmed`. 기록을 읽을 수 있으면 보내기 직전의 마지막 기록 번호를 `after`로 함께 알려 줌 |
 | `skydive task --text-file <path\|-> --after <번호> [--wait <초>]` | `after` 뒤에 생긴 기록 가운데 요청이 그 글과 똑같은 것을 읽어 끝났는지와 함께 보여 줌. 여럿이면 모두 끝나야 끝난 것이고, 일시정지(`paused`)는 끝난 것이 아님. `--wait`를 주면 기록이 생기고 끝날 때까지 기다림. 최대 90초. Skydive가 꺼져 있어도 됨 |

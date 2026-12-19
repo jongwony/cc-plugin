@@ -1,6 +1,6 @@
 # delphi
 
-`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator may consult it within its own judgments; the reviewer is not a seat.
+`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator calls it in every step; the reviewer is not a seat.
 
 The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
 
@@ -16,28 +16,30 @@ The two seats run through `codex-plus` and `agy-plus`, and the brief follows `st
 
 ```mermaid
 flowchart LR
-  B[One read-only brief, numbered] --> P{{Codex and Antigravity, in parallel}}
-  P --> R[Read each answer whole]
-  R --> V[Verify objection and endorsement premises against primary sources]
-  V --> D{Dispose}
+  B[One read-only brief, numbered ◆] --> P{{Codex and Antigravity, in parallel ◆}}
+  P --> R[Read each answer whole ◆]
+  R --> V[Verify objection and endorsement premises against primary sources ◆]
+  V --> D{Dispose ◆}
   D -->|holds, no user value left| A[Apply to the draft]
   D -->|refuted| X[Drop]
   D -->|repeat, nothing new| K[Keep its earlier disposition]
   D -->|user-held value, surviving split, unverifiable premise, fix that turns on the user's choice| U[To the user]
-  A --> H[Revised draft and items, to the user]
+  A --> H[Revised draft and items, to the user ◆◆]
   X --> H
   K --> H
   U --> H
   H --> S{Complete round on the current brief, round clear, no new grounded objection?}
-  S -->|no| Q[Delta brief to the same sessions, next brief number] --> P
+  S -->|no| Q[Delta brief to the same sessions, next brief number ◆] --> P
   S -->|yes| E[Exit: open items, and the claim that this panel raised no new grounded objection to the current brief]
 ```
+
+◆ marks a call to the reviewer, where the host offers one: on each brief before it is sent, on the two returned runs before their answers are read, on the reading, on what verification found, on the dispositions before they are applied, on the judgments the stop rests on, and on the hand-over. The last two both come before the user sees the hand-over, so nothing the reviewer says changes it afterwards. That is seven calls in a round, because a delta brief is the next round's brief. A host without a reviewer runs the same procedure without them.
 
 ## What the contract fixes
 
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
-- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. An applied change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
+- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. A change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a seat-free view of the round: its brief, whether both seats answered, and its points.
 - **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the seats an objection lists. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed seats.
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
@@ -67,7 +69,7 @@ The split into independent perspectives has an earlier form in this author's wor
 
 ## The reviewer outside the panel
 
-The reviewer has no seat in the classical method, and it has none here. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice" ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). On Claude Code it reads the facilitator's own context, so it is not independent of the facilitator's work, and it approves nothing. CREDES advises an independent coordinator where the research team has a conflict of interest (item 5) and an external review of the final draft before dissemination (item 7) ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685)); consulting a reviewer within the facilitator's own judgments, rather than reviewing a final draft, is this skill's adaptation, not a requirement of the classical method.
+The reviewer has no seat in the classical method, and it has none here. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice" ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). On Claude Code it reads the facilitator's own context, so it is not independent of the facilitator's work, and it approves nothing: what it returns enters through the facilitator's own judgments, and the stop does not wait on it. CREDES advises an independent coordinator where the research team has a conflict of interest (item 5) and an external review of the final draft before dissemination (item 7) ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685)); calling a reviewer in every step, rather than for one review of a final draft, is this skill's adaptation, not a requirement of the classical method.
 
 ## Why the delta brief has this shape
 

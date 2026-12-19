@@ -27,7 +27,7 @@
 
 ## Tools
 
-- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the classifier denies a change there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent.
+- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the classifier denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent.
 
 ## Externalization
 

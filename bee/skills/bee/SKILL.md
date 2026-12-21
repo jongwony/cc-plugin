@@ -1,0 +1,50 @@
+---
+name: bee
+description: Read the user's Bee wearable data — conversations and their transcripts, daily summaries, facts, todos, journals, insights, locations, photos — through the `bee` CLI. Use when the user asks about what their Bee recorded, or wants it as context for a task.
+---
+
+# Bee
+
+## Prerequisites
+
+- The Bee CLI: `npm install -g @beeai/cli` (published from github.com/bee-computer/bee-cli). npm may warn that its postinstall script is not covered by allow-scripts; that script only marks the bundled binary executable, and `bee version` printing a version confirms the install works.
+- On the user's phone, the latest Bee app with Developer Mode on (Settings → tap the app version 5 times).
+
+## Login
+
+- Read `bee status` first. `Verified as <name>` means logged in; `Not logged in.` means log in.
+- Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; finish with `bee status` or a re-run of `bee login`.
+- Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
+- `Login timed out. Please try again.` → start a new `bee login`; the old link is dead.
+- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then start a new request. This follows the CLI's own NOTE; it is the likely cause, not a verified one.
+
+## Reading
+
+Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's full flags.
+
+| Need | Command |
+|---|---|
+| What happened lately, across kinds | `bee activity`, `bee now` (recent conversations with utterances), `bee changed` |
+| Today | `bee today --context` (wearable: daily summary, todos, notes, conversations); without `--context`, calendar and email |
+| Conversations | `bee conversations list`, `get <id>`, `transcript <id>`, `related <id>` |
+| A day's summary | `bee daily find <YYYY-MM-DD>`, `bee daily list`, `get <id>` |
+| Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`), `--neural` for semantic search over conversations |
+| Facts about the user | `bee facts list`, `search --query <text>`, `get <id>` |
+| Todos | `bee todos list`, `get <id>`, `suggestions` |
+| Journals, insights | `bee journals list/search/get`, `bee insights list/get` |
+| Where the user was | `bee locations current`, `recent [--from --to]`, `clusters` |
+| Photos | `bee photos list [--date]`, `get <id> --output <path>` |
+| Who accessed Bee data | `bee external-access list` |
+
+## Writing
+
+- `bee facts create/update/confirm/delete` and `bee todos create/update/complete/delete/accept-suggestion/dismiss-suggestion` change the user's Bee data: run one only on the user's request for that change.
+
+## Privacy
+
+- Bee data is the user's private record: read only what the task needs, and keep it out of anything the task does not publish.
+- `bee sync` writes the whole account to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` outside any repository.
+
+## MCP instead of the CLI
+
+- In Claude Code the CLI through Bash covers reading and writing. Clients without a shell (Claude Desktop, claude.ai) need the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`.

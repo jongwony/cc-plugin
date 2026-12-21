@@ -26,14 +26,40 @@ carries what changes when the creator holds shell but no tool.
   the brief — the creator is not a peer and the worker has no one to ACK.
 - **Verify the launch with `claude agents --json`**: the row under the returned
   jobId is live and carries the expected name. That check replaces the ACK.
-- **Codex reaches a Claude session through the CLI.** New work is the `--bg`
-  spawn line above, and the command in SKILL.md §Resuming continues a session
-  that has stopped. Those cover what a Codex creator needs, so a
-  session's messaging socket (`/tmp/cc-socks/<pid>.sock`) stays with the
-  `SendMessage` tool that speaks it.
-- **Do not build on reaching into a running Claude session from Codex.** That
-  path is guarded against injection and still moving. Wait for the session to
-  stop and resume it, or start new work with a `--bg` spawn.
-- **Claude reaches a Codex thread through the CLI too.** `codex queue
-  --thread <id> --message <text>` needs no token and no `--remote`, and persists
-  against a thread that is not running.
+
+## Address an existing session by its receiving runtime
+
+### Codex thread
+
+`codex agents` opens the picker. CLI 0.179.0 has no `agents --json`.
+For structured results, [App Server](https://developers.openai.com/codex/app-server/)
+provides `thread/list` for stored threads, `thread/read` for one thread and
+`thread/loaded/list` for IDs in that server's memory. Check status on the
+server managing the thread. A stored row alone says nothing about activity.
+
+For a local inventory, this read-only query worked on 0.179.0:
+
+```sh
+sqlite3 -readonly -json "${CODEX_HOME:-$HOME/.codex}/state_5.sqlite" \
+  'SELECT id, title, model, cwd FROM threads WHERE archived = 0 ORDER BY updated_at DESC LIMIT 20'
+```
+
+From either shell, `codex queue --thread <UUID> --message "<text>"` queues
+the message for the thread's next turn. Add `--resume` to request a wake.
+A successful queue can still print a resume warning. Check the thread for
+progress before reporting that work resumed.
+
+### Claude Code session
+
+Claude peers use `SendMessage`. From Codex, match the intended account,
+session ID, job and status in `claude agents --json`. For a stopped session
+follow SKILL.md §Resuming. For a live, idle background job, AIward uses
+[interactive resume](https://code.claude.com/docs/en/sessions#resume-a-running-background-session)
+in a terminal under that account from the job's working directory:
+
+```sh
+claude --resume <sessionId> "<message>"
+```
+
+The receipt `Sent your prompt to the background session (<job>)` confirms
+acceptance by that job. A message from another agent carries no user approval.

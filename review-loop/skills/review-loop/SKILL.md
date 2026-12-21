@@ -155,7 +155,7 @@ axiom judgments : Session → List Judgment
     would reach a running service or its users through the merge, the merge act's own production
     check staying the merge rule's; an act that cannot be undone, which needs its own
     authorization, judged per act. A question the contract reserves for the user — an epistemic
-    risk they would bear (Phase 4 step 2), a recurrence (Recurrence) — is settled only by
+    risk they would bear (Phase 4 step 2), a recurrence that Recurrence makes theirs — is settled only by
     `Answered`, their own answer to that item; neither a general grant nor a specific entrustment
     settles it. Where a reviewer's unrefuted challenge or a fit sheet of this invocation says the grant's words do not cover `j`,
     this does not hold. Read over the session as it stands: a revised grant re-reads
@@ -657,7 +657,12 @@ recurrence history in its hand-off. A recurrence — a return after that diagnos
 a repair resting on a `Decided` or `Answered` judgment that the diagnosis does not read as a
 still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
-earlier answer or grant settling nothing of it. It shows the landed repair and its consequence, no further fix written for
+earlier answer or grant settling nothing of it. The one exception is a recurrence on a
+clause that settles a case `premise/specification-and-judgment.md` §Unobserved Failure Cases
+leaves to the multi-turn exchange: where `Granted` reaches it, the repair returns the clause to
+its principle, citing the section, recorded as `Decided` with the recurrence history. A defect
+that survives verification and returns after that repair is the user's. A recurrence that is the
+user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
 already carries, the premise layer included, named where the driving session found it), or

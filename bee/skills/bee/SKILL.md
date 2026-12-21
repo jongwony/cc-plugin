@@ -15,7 +15,7 @@ description: Read the user's Bee wearable data — conversations and their trans
 - Read `bee status` first. `Verified as <name>` means logged in; `Not logged in.` means log in.
 - Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; once the user approves, a re-run of `bee login` resumes the same unexpired request and finishes it, and `bee status` confirms.
 - Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
-- `Login timed out. Please try again.` or `Pairing request expired. Please try again.` → start a new `bee login`; the old link is dead.
+- `Login timed out. Please try again.` or `Pairing request expired. Please try again.` → start a new `bee login`; the old link is dead. Where that login prints the same link again, it fails too: run it once more for a new one.
 - The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then open the link again. This is the likely cause, not a verified one.
 
 ## Reading
@@ -25,7 +25,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 - A result covers only what the command selected: a page, a window, the timestamp it filters on. Before an answer rests on a count, an absence or when something happened, read the records' own timestamps, page with `--cursor <cursor>` from the previous result where it works (some commands take it though `--help` omits it), and say what the read did not cover.
 - Finding what was said:
   1. Read the window the request names, or else today and yesterday, local time, ten at a time: `bee conversations list --limit 10 --json` gives each item's id, start and end time, `state` and `summary`. Pick the items that match the user's intent. An item still being processed may have no summary yet: pick it by its time and `state`, and read its utterances to see what it holds. The newest completed item is only a candidate for the one just processed, since the list carries no completion time. Take the next page with `--cursor` only while the matches so far do not answer the request (a request about everything in the window, such as every decision or a count, reads the whole window) and the page has not yet reached items that ended before the window starts. The list has no date or state filter; newest first is how `bee now` reads it, not an observed guarantee.
-  2. Answer from the utterances, not from a summary. Read each picked conversation with `bee conversations get <id>`: without `--json` it shows the final transcription where one exists and otherwise a realtime one; with `--json`, take the transcription whose `realtime` is false where there is one. A realtime transcription is provisional: say so when an answer rests on it. `bee conversations transcript <id>`, and `bee now` without `--json`, join every transcription, realtime and final, so utterances repeat; `transcript`'s `--since <epochMs>` returns once what was said from then on, so re-run it to follow a conversation still being processed.
+  2. Answer from the utterances, not from a summary. Read each picked conversation with `bee conversations get <id>`: without `--json` it shows the final transcription where one exists and otherwise a realtime one; with `--json`, take the transcription whose `realtime` is false where there is one. A realtime transcription is provisional: say so when an answer rests on it. `bee conversations transcript <id>`, and `bee now` without `--json`, join every transcription, realtime and final, so utterances may repeat; `transcript`'s `--since <epochMs>` returns once what was said from then on, so re-run it to follow a conversation still being processed.
   3. Nothing in the window read matches → where the request named no window, ask the user for one and read it the same way; where it still finds nothing, page on to earlier time, saying which span was read.
 - Utterances are a speech-recognition transcript and can misrecognize words: quote one only where the surrounding utterances support its wording, and as the transcript's.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
@@ -40,8 +40,8 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 | Facts about the user | `bee facts list`, `search --query <text>`, `get <id>` |
 | Todos | `bee todos list`, `get <id>`, `suggestions` |
 | Journals, insights | `bee journals list/search/get`, `bee insights list/get` |
-| Where the user was | `bee locations current`, `recent [--from --to]`, `clusters` |
-| Photos | `bee photos list [--date]`, `get <id> --output <path>`, a new path outside any repository (it overwrites) |
+| Where the user was | `bee locations current`, `recent [--from <date>] [--to <date>]`, `clusters` |
+| Photos | `bee photos list [--date YYYY-MM-DD]`, `get <id> --output <path>`, a new path outside any repository (it overwrites) |
 | Which external services accessed Bee data | `bee external-access list` |
 
 ## Writing

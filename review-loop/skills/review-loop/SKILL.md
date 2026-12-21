@@ -635,7 +635,10 @@ stands, its consequence — who would act on the wrong answer, how soon, and wha
 back — and its `Rests` reading go with it to the starting session or the user when it is
 recorded, and the loop goes on with what is settled.
 
-**Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
+**Recurrence:** identify the same defect by clause or invariant across changes of
+wording and file. Before another repair on that ground, compare the failure case
+with what the earlier repair promised. Cite that repair and why the defect
+returned or differs in the finding's existing trace entry. Settled
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
 requires diagnosis before the loop ends. A still-self-evident incomplete repair, a site a sweep
 missed included, keeps its classification and is rewritten once in the next apply pass with the

@@ -1,7 +1,7 @@
 {
   "name": "bee",
   "description": "Read the user's Bee wearable data — conversations, transcripts, daily summaries, facts, todos, locations — through the bee CLI",
-  "version": "0.1.0",
+  "version": "0.1.23",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

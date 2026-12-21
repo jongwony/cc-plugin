@@ -1,6 +1,6 @@
 # bee
 
-Bee 웨어러블이 기록한 데이터(대화와 전사, 하루 요약, 사실, 할 일, 저널, 인사이트, 위치, 사진)를 Claude Code가 `bee` CLI로 읽게 하는 플러그인입니다. 스크립트 없이 skill 안내문 하나로, 새 세션이 설치부터 로그인, 읽기까지 따라갈 수 있게 합니다.
+Bee 웨어러블과 Bee 앱에 쌓인 데이터(대화와 전사, 하루 요약, 사실, 할 일, 저널, 인사이트, 위치, 휴대폰 갤러리에서 동기화된 사진)를 Claude Code가 `bee` CLI로 읽게 하는 플러그인입니다. 스크립트 없이 skill 안내문 하나로, 새 세션이 설치부터 로그인, 읽기까지 따라갈 수 있게 합니다.
 
 ## 흐름
 
@@ -8,7 +8,7 @@ Bee 웨어러블이 기록한 데이터(대화와 전사, 하루 요약, 사실,
 flowchart LR
   A[bee status] -->|Not logged in| B[bee login<br/>인증 링크 출력]
   B --> C[사용자가 링크를 열거나<br/>Bee 앱으로 QR 스캔·승인]
-  C -->|승인| D[Verified as 이름]
+  C -->|승인| G[bee status] --> D[Verified as 이름]
   C -->|5분 경과| E[Login timed out] --> B
   A -->|Verified| D
   D --> F[bee conversations / daily / search … --json]
@@ -17,7 +17,7 @@ flowchart LR
 ## 설치
 
 ```
-/plugin install bee --marketplace jongwony/cc-plugin
+claude plugin install bee --marketplace jongwony/cc-plugin
 npm install -g @beeai/cli
 bee version
 ```
@@ -31,11 +31,11 @@ npm이 postinstall 스크립트가 allow-scripts에 없다고 경고할 수 있�
 3. 계정 주인이 링크를 열거나 그 페이지의 QR을 Bee 앱으로 스캔해 승인합니다.
 4. `bee status`가 `Verified as <이름>`을 보이면 끝입니다.
 
-앱이 열리기만 하고 확인 화면이 없으면 요청이 `Login timed out`으로 끝납니다. 앱 업데이트와 Developer Mode를 확인한 뒤 `bee login`을 다시 실행하세요.
+앱이 열리기만 하고 확인 화면이 없으면 요청이 `Login timed out`이나 `Pairing request expired`로 끝납니다. 앱 업데이트와 Developer Mode를 확인한 뒤 `bee login`을 다시 실행하세요.
 
 ## CLI와 MCP
 
-Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop이나 claude.ai에서 쓰려면 `bee mcp connect claude`로 MCP 커넥터를 연결해야 합니다.
+Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop에서 쓰려면 `bee mcp connect claude`가 연 설치 패키지에서 Install을 눌러 MCP 커넥터를 연결해야 합니다.
 
 ## 개인정보
 

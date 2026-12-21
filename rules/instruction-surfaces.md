@@ -31,4 +31,4 @@ Each line names the epistemic-protocols premise section that carries the concept
 - Two live instructions at one situation — `premise/instruction-authoring.md` §Conflicting Instructions (re-derive rather than append)
 - One home per obligation — `premise/instruction-authoring.md` §No Duplication (MECE)
 - Inscribing only the slow layer — `premise/instruction-authoring.md` §Inscription Economics (volatility, loading moment)
-- Narrowing the domain rather than writing in the answer — `premise/specification-and-judgment.md` §What a Type Layer Does on the Indeterminate Side, §Cases in Place of a Judgment
+- Narrowing the domain rather than writing in the answer — `premise/specification-and-judgment.md` §What a Type Layer Does on the Indeterminate Side, §Unobserved Failure Cases (a case the multi-turn exchange can correct is left to its principle), §Cases in Place of a Judgment

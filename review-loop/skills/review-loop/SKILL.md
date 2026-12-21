@@ -62,7 +62,9 @@ the order its parts roll out in, and running state the diff does not show; a sou
 the change, or running state it could not read. Ask equally what the artifact carries that its
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
-which clause the [editing rule](references/editing-rule.md)'s reading would reshape. Where the
+which clause the [editing rule](references/editing-rule.md)'s reading would reshape, and, for a
+situation the text does not mention, which obligation governs it, what the reader would do
+there, and whether that was observed in a run or predicted from the text. Where the
 grant is conveyed (Phase 0 rule 5), ask a source to flag a choice that appears to exceed it.
 Ask each source for the reading `Full` requires, recovering before its verdict any span of it
 still unseen and naming in `exercised` any span it did not see.
@@ -499,7 +501,9 @@ in the round, frozen or not.
    what the loop conveys to reviewers; a recorded answer enters only as
    the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
-   high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
+   high, edge-condition failures medium, consistency-only discrepancies and, on an instruction
+   surface, a case `premise/specification-and-judgment.md` §Unobserved Failure Cases leaves to
+   the multi-turn exchange low/suggestion; a
    convention-explained wording preference is not a defect.
 6. Announce once that the user may end the loop at any time, receiving the trace and an
    optional offer to record what outlives it.
@@ -535,15 +539,18 @@ current artifact. Every other finding — one whose basis has moved, one bringin
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. A finding the artifact refutes — an
 existing rule that already prevents its failure included, that rule its basis — is dropped with
-that basis and takes no provenance. A survivor's provenance is read at the captured base,
+that basis and takes no provenance. On an instruction surface, a principle that already delivers
+the obligation is such a rule where the finding seeks only more handling of a case Phase 3 leaves
+to the exchange. A false statement in the text is a defect whatever was observed, outside that
+drop and every reading of an unobserved failure case. A survivor's provenance is read at the captured base,
 following moves and renames: `preExisting` where the issue already held; `introduced` where the
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
 
 A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
 no failure observed, is read by that failure condition, whatever severity its source gave it.
-Where Phase 3's drop already places this failure case outside the contract, it applies before
-anything is exercised. Otherwise
+Where Phase 3 already places this failure case outside the contract or leaves it to the exchange,
+that applies before anything is exercised. Otherwise
 the driving session exercises it here, reusing a reviewer's probe once verified, and stops
 where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
 it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
@@ -590,7 +597,8 @@ stands as reaching a settled direction only once the artifact shows it delivers 
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
 settled decision (a declared standing premise of the repository included) that reaches it, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
-decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
+decision or scope), or it shows only something unstated, which grounds no repair (on an instruction surface,
+`premise/instruction-authoring.md` §Override Gate tells a gap in the text from this); carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
@@ -607,11 +615,14 @@ removal the repair and no carrier withheld, except where Recurrence makes the ju
 user's), the choice between root and local is a judgment, for a shared-cause reading
 too, even when each isolated fix looks mechanical.
 
-A failure case Phase 2 exercised and did not reproduce on the operating path is read under
+An unobserved failure case — one Phase 2 exercised and did not reproduce on the operating path,
+or on an instruction surface any with no failure observed — is read under
 `premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
-the root-or-local judgment brought forward to its first case. Where the contract places the
-condition in the declared input domain of what the obligation governs, that domain settles
-where the judgment goes, and the repair is derived from the obligation across it. Where the
+the root-or-local judgment brought forward to its first case. Where that section leaves the case
+to the multi-turn exchange that can correct it, a finding Phase 2 did not drop is repaired by
+stating the obligation as a principle in place of handling for the case, citing the section. For
+any other case, a declared input domain that includes the condition settles where the judgment
+goes, and the repair covers that domain; where the
 contract does not settle it, a settled decision that reaches this finding applies, and
 otherwise it is a judgment: one per independently unresolved boundary, carrying the scenarios
 its answer settles. A narrowing names

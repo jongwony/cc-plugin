@@ -7,7 +7,7 @@ description: Read the user's Bee wearable data — conversations and their trans
 
 ## Prerequisites
 
-- The Bee CLI: `npm install -g @beeai/cli` (published from github.com/bee-computer/bee-cli). npm may warn that its postinstall script is not covered by allow-scripts; that script only marks the bundled binary executable, and `bee version` printing a version confirms the install works.
+- The Bee CLI: `npm install -g @beeai/cli` (published from github.com/bee-computer/bee-cli). npm may warn that its postinstall script is not covered by allow-scripts; that script only marks the bundled binary executable, and `bee version` printing a version confirms the install works. The commands here were checked against 0.9.0; where a later version's `--help` differs, `--help` governs.
 - On the user's phone, the latest Bee app with Developer Mode on (Settings → tap the app version 5 times).
 
 ## Login
@@ -16,12 +16,13 @@ description: Read the user's Bee wearable data — conversations and their trans
 - Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; once the user approves, a re-run of `bee login` resumes the same unexpired request and finishes it, and `bee status` confirms.
 - Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
 - `Login timed out. Please try again.` → start a new `bee login`; the old link is dead.
-- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then open the link again (a re-run of `bee login` resumes the same request until it expires). This is the likely cause, not a verified one.
+- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then open the link again. This is the likely cause, not a verified one.
 
 ## Reading
 
-Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's usage.
+Add `--json` for structured output; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's usage.
 
+- A read returns one bounded page, and some commands (`today --context`, `photos list`, `locations recent`) give no cursor for the rest. Before counting, or concluding that something is absent, page with `--cursor <cursor>` from the previous result where the command's usage shows it; otherwise narrow the time window, or say the result may be incomplete. `bee changed`'s cursor moves on to newer changes, not to older ones.
 - A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. Where the answer turns on what was said, read the utterances; quote one only where the surrounding utterances support its wording, and as the transcript's.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
 
@@ -37,7 +38,7 @@ Add `--json` for structured output. Page with `--cursor <cursor>` from the previ
 | Journals, insights | `bee journals list/search/get`, `bee insights list/get` |
 | Where the user was | `bee locations current`, `recent [--from --to]`, `clusters` |
 | Photos | `bee photos list [--date]`, `get <id> --output <path>` |
-| Who accessed Bee data | `bee external-access list` |
+| Which external services accessed Bee data | `bee external-access list` |
 
 ## Writing
 

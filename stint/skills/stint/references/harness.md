@@ -172,10 +172,10 @@ against a real repository. Fire it once before depending on it.
 
 ## Sessions, jobs and worktrees
 
-**A resume forks on either of two conditions, and flags are one of them.** The
+**The background resume classifier has two copy conditions.** The
 installed 2.1.278 classifier returns `copy` with reason
-`running` when any live process holds the session — so a running session forks
-however the command is written — and, for a *stopped* background job, `copy`
+`running` when any live process holds the session
+and, for a *stopped* background job, `copy`
 with reason `own-options` when the command carries a flag of its own. Its own
 message says why: `background session X keeps its own saved
 options, so the flags you passed started a copy as Y. Without flags, the same
@@ -304,23 +304,8 @@ non-Claude process — which is what a client written against it would couple to
 Codex has no need to: the CLI covers what it does (below), and
 `references/codex.md` routes it there.
 
-**Claude → Codex already works on one.** `codex queue --thread <id> --message
-<text>` reaches the app-server daemon from a plain shell — no token, no
-`--remote` — and the message persists against a thread that is not running,
-delivered when that thread resumes. Addressing a thread that does not exist
-returns a JSON-RPC error naming the lookup, which is how to tell an unreachable
-daemon from an unknown thread.
-
-**The reverse direction goes through the `--bg` spawn and `--resume`.** The
-`claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, and a stopped session takes a message through the command
-in SKILL.md §Resuming. Those are the slow layer. A running
-session's inbound path is the fast one: a resume of it starts a copy (the
-classifier above), and every peer-origin message is forced to
-`skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —
-guarded against injection and still moving. That, not the socket's framing, is
-why a Codex-driven launch is fire-and-forget and is confirmed by a launch check
-rather than an ACK; `references/codex.md` carries which check fits which route.
+**Cross-runtime delivery.** See `codex.md` for session lookup, queueing and
+interactive handoff to a live background job.
 
 ## Reaching a cloud session
 

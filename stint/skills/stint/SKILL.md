@@ -77,9 +77,10 @@ Independent work needs something to start it. Route to exactly one.
 
 ## When Codex is on either end
 
-- **Read `references/codex.md` before acting.** Codex reaches shell but no tool, so from
-  Codex the spawn route, the brief and the launch check all differ from what follows. The
-  same file carries how a Claude session reaches a Codex thread.
+- **Read `references/codex.md` whenever Codex is the creator, sender or recipient.**
+  For existing sessions it covers lookup, delivery and the return route.
+  A Codex creator launching a Claude worker uses the CLI launch check
+  in place of the Claude peer handshake.
 
 ## Stint types
 
@@ -212,16 +213,14 @@ What each type is, and what its brief states:
 
 A spawned session never reads this file. Everything it owes anyone is carried in the brief.
 
-- **Every brief carries the handshake clause:**
+- **Between Claude peers, the brief carries the handshake clause:**
 
-  > You were spawned by `<creator-address>`. On start, call `ListAgents`, read the exact
-  > `name [ref]` string for that peer, and send it one ACK with that string as `to` in
-  > `SendMessage` — a first send to a peer is answered with a re-send request unless it
-  > carries the ref, and names collide.
+  > You were spawned by `<creator-address>`. On start, look up that peer in
+  > `ListAgents` and send it one ACK with `SendMessage`. Use the current address
+  > as `to`, including the reference when shown.
 
-- **Look up your own address before writing the brief.** `ListAgents` opens with `This session
-  is <name> [<ref>]`, and that exact string is what `<creator-address>` takes. A description in
-  that slot reads plausible, is not an address, and fails silently.
+- **For that handshake, look up your own address before writing the brief.** Use the
+  address that `ListAgents` prints for this session as `<creator-address>`.
 - **For the work:** the bounded goal, its observable completion condition, and the durable
   destination for output and verification.
 - **For judgment:** the governing instructions and authorized revisions that establish the
@@ -233,7 +232,7 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For the chart, where the work serves a promise:** the promise's project URL, and the
   clause that the Stint reads the chart there before its first write, as
   `rules/promise-unit.md` says.
-- **Verify the ACK against the launched session, keyed by the jobId.** The row `claude agents
+- **Verify the Claude peer ACK against the launched session, keyed by the jobId.** The row `claude agents
   --json` holds under that `id` is the session that launch started; its `pid` names
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.
   The ACK's `from` matching that path completes the handshake; a differing socket means the
@@ -253,11 +252,15 @@ claude logs <jobId>           # recent output (TUI frames; prefer the transcript
 claude attach <jobId>         # open it in this terminal
 ```
 
-- From a session, `ListAgents` lists addressable peers and `SendMessage` reaches them. Not every
-  peer is a Stint — an interactive session opened in another terminal is addressed the same way.
-- **Resolve the address at send time** and send the exact `name [ref]` string just printed.
+- Between Claude sessions, `ListAgents` lists addressable peers, including interactive
+  sessions. Put the target in `SendMessage.to` and the request and reply instructions
+  in `message`. The recipient previews its first line. `summary` stays with the sender.
+  A local peer receives the sender's name and reply address automatically.
+  For a one-time notice when a local peer goes idle, set `notify_when_idle: true`.
+  The notice reports session state. Verify the result separately.
+- **Resolve the Claude peer at send time.** Include `[ref]` when the listing or error shows it.
   Names collide and a restart changes both ref and auto-derived name, so never cache one.
-- **A row for a session on this machine is already the result of a live socket connect**, so it
+- **A local `ListAgents` row is already the result of a live socket connect**, so it
   needs no separate liveness check. Cloud and Remote Control rows carry no such guarantee.
 - **A reaped idle worker keeps its fleet row while dropping out of `ListAgents`** — still
   listed, no longer addressable. Read addressability from `ListAgents` at send time.
@@ -338,8 +341,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
   command answers once and leaves the job stopped. A copy and a run without `--bg` do not keep the
   spawn's `--settings`: pass the type's line again.
-- **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
-  flag that makes a resume land in a session that is already up.
+- **The `--bg` command above forks a running session.** Use `claude attach <jobId>` to join it.
+  For delivery from Codex to a live idle job, see `references/codex.md` §Claude Code session.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
   machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
   where the `remoteControlAtStartup` setting is on, it reconnects under its old

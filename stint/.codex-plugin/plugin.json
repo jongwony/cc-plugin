@@ -17,7 +17,7 @@
   "interface": {
     "displayName": "Stint",
     "shortDescription": "Spawn independent bounded work, or a routine that wakes on its own",
-    "longDescription": "Decides whether work belongs in a session of its own at all — an explicit request for a Stint gets one, and otherwise the test is whether this session can discharge its responsibility without receiving the completed work — and then which wake it takes: an event source, a schedule, or a session driving its own rounds to a completion condition someone else can check. From Codex the launch is fire-and-forget and is verified through the CLI.",
+    "longDescription": "Decides whether work belongs in a session of its own at all — an explicit request for a Stint gets one, and otherwise the test is whether this session can discharge its responsibility without receiving the completed work — and then which wake it takes: an event source, a schedule, or a session driving its own rounds to a completion condition someone else can check. Covers session lookup, launch verification and explicit return addresses when either end uses Codex.",
     "developerName": "Jongwon Choi",
     "category": "Productivity",
     "capabilities": [

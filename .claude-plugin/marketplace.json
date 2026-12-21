@@ -186,7 +186,13 @@
       "name": "skydive",
       "source": "./skydive",
       "tags": ["opt-in"],
-      "description": "Hand a GUI task in a guest Mac (VM) to ChatGPT's Skydive as an agent is called: Claude turns it on, submits the request, follows it by screenshots, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
+      "description": "Hand a GUI task in a guest Mac (VM) to ChatGPT's Skydive as an agent is called: Claude turns it on, submits the request, follows it by its task record and by screenshots, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
+    },
+    {
+      "name": "bee",
+      "source": "./bee",
+      "tags": ["opt-in"],
+      "description": "Read the user's Bee wearable data — conversations, transcripts, daily summaries, facts, todos, locations — through the bee CLI"
     }
   ]
 }

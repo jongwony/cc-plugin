@@ -104,15 +104,11 @@ and no CLI subcommand creates a routine, a schedule, or a webhook — so from Co
 through a Claude session holding the tool, rather than through a CLI equivalent that does not
 exist.
 
-So a Codex-driven launch is fire-and-forget: the handshake clause leaves the brief, because the
-creator is not an addressable peer, and a check on the launch stands in its place:
-`claude agents --json` shows the spawned job's row. App reachability survives either way, since `--remote-control` is a CLI flag
-rather than a tool.
-
-From Codex, a Claude session is reached through the CLI — a `--bg` spawn for new work,
-`claude --resume <sessionId> --bg -- "<msg>"` for a session that has stopped — so Codex has no
-reason to open a session's messaging socket; that socket belongs to the `SendMessage` tool.
-Reaching into a session that is still running is not built on: that path is guarded against injection and still moving, while the `--bg` spawn and `--resume` are the slow layer.
+A Codex creator checks the live job in `claude agents --json` to confirm launch.
+For a reply, the sender includes a return address in the brief. The
+[cross-runtime reference](skills/stint/references/codex.md) covers both directions
+and distinguishes a delivery receipt from the eventual result.
+`--remote-control` still provides app access.
 
 ## Who spawned whom: the band
 
@@ -218,6 +214,7 @@ claude agents --json
 command -v claude
 ```
 
-A spawn is confirmed when the row `claude agents --json` holds under the returned jobId is
-live and carries the expected name, and the worker's ACK arrives from that row's socket. A
-created session is not a confirmed one, and an ACK is not the work coming back.
+Match the returned job ID and expected name to a live row. A Claude peer creator
+also verifies the worker's ACK against that row's socket. For a Codex creator
+the live row confirms launch. Check the result at the brief's destination and
+any requested reply in the originating thread.

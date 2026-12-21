@@ -22,17 +22,21 @@ description: Read the user's Bee wearable data — conversations and their trans
 
 Add `--json` for structured output; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's usage.
 
-- A list or search returns one bounded page (`bee now` reads its whole recent window), and some commands (`today --context`, `photos list`, `locations recent`) give no cursor for the rest. Before counting, or concluding that something is absent, page with `--cursor <cursor>` from the previous result (some commands take it though `--help` omits it), and where no cursor returns the rest, say that the result may be incomplete. `bee changed`'s cursor moves on to newer changes, not to older ones.
-- A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. A conversation can hold a realtime transcription and a later one: they are two recognitions of the same speech, not corroboration, so prefer the non-realtime one. Where the answer turns on what was said, read the utterances; quote one only where the surrounding utterances support its wording, and as the transcript's.
+- A result covers only what the command selected: a page, a window, the timestamp it filters on. Before an answer rests on a count, an absence or when something happened, read the records' own timestamps, page with `--cursor <cursor>` from the previous result where it works (some commands take it though `--help` omits it), and say what the read did not cover.
+- Finding what was said:
+  1. Read today and yesterday, local time: `bee conversations list --limit 100 --json`, paging with `--cursor` until the items started before yesterday's local midnight. The list has no date or state filter; newest first is how `bee now` reads it, not an observed guarantee. An item whose `state` is not completed is still being processed, and its `summary` stays empty until then; the newest completed item is the one just processed. Pick the items that match the user's intent.
+  2. Answer from the utterances, not from a summary: a summary, a conversation's or a day's, is Bee's reading and only helps pick. Read each picked conversation with `bee conversations get <id>`: without `--json` it shows the final transcription; with `--json`, take the transcription whose `realtime` is false. `bee conversations transcript <id>` joins every transcription, realtime and final, so utterances repeat; its `--since <epochMs>` follows a conversation still being processed.
+  3. Nothing in those two days matches → ask the user for a time window and read it the same way; where it still finds nothing, page on to earlier time, saying which span was read.
+- Utterances are a speech-recognition transcript and can misrecognize words: quote one only where the surrounding utterances support its wording, and as the transcript's.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
 
 | Need | Command |
 |---|---|
 | What happened lately, across kinds | `bee activity`, `bee now` (recent conversations with utterances), `bee changed` |
-| Today | `bee today --context` for the CLI host's local date, which the output's `date` shows (wearable: daily summary and at most 5 conversations, 5 notes and 10 active todos; its output also carries the calendar-and-email brief); without `--context`, calendar and email only |
+| Today | `bee today --context` (wearable context; its output also carries the calendar-and-email brief); without `--context`, calendar and email only |
 | Conversations | `bee conversations list`, `get <id>`, `transcript <id>`, `related <id>` |
 | A day's summary | `bee daily find <YYYY-MM-DD>`, `bee daily list`, `get <id>` |
-| Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`), `--neural` for semantic search over conversations; `--since`/`--until` bound when a record was created, not when its speech happened |
+| Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`, `--since`/`--until`), `--neural` for semantic search over conversations |
 | Facts about the user | `bee facts list`, `search --query <text>`, `get <id>` |
 | Todos | `bee todos list`, `get <id>`, `suggestions` |
 | Journals, insights | `bee journals list/search/get`, `bee insights list/get` |

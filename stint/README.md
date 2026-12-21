@@ -214,6 +214,7 @@ claude agents --json
 command -v claude
 ```
 
-A spawn is confirmed when the row `claude agents --json` holds under the returned jobId is
-live and carries the expected name, and the worker's ACK arrives from that row's socket. A
-created session is not a confirmed one, and an ACK is not the work coming back.
+Match the returned job ID and expected name to a live row. A Claude peer creator
+also verifies the worker's ACK against that row's socket. For a Codex creator
+the live row confirms launch. Check the result at the brief's destination and
+any requested reply in the originating thread.

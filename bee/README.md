@@ -31,7 +31,7 @@ npm이 postinstall 스크립트가 allow-scripts에 없다고 경고할 수 있�
 3. 계정 주인이 링크를 열거나 그 페이지의 QR을 Bee 앱으로 스캔해 승인합니다.
 4. `bee status`가 `Verified as <이름>`을 보이면 끝입니다.
 
-앱이 열리기만 하고 확인 화면이 없으면 요청이 `Login timed out`이나 `Pairing request expired`로 끝납니다. 앱 업데이트와 Developer Mode를 확인한 뒤 `bee login`을 다시 실행하세요.
+앱이 열리기만 하고 확인 화면이 없으면 요청이 `Login timed out`이나 `Pairing request expired`로 끝납니다. 앱 업데이트와 Developer Mode를 확인한 뒤 `bee login`을 다시 실행하세요. 다시 실행한 `bee login`이 같은 링크를 내놓으면 그 요청도 이미 만료된 것이니, 한 번 더 실행해 새 링크를 받으세요.
 
 ## CLI와 MCP
 

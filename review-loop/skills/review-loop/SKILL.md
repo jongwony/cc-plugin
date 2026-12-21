@@ -481,7 +481,7 @@ in the round, frozen or not.
    and authority order from its own declarations, or that none was found; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
    cites, from the epistemic-protocols premise layer its route plugin delivers, the citing
-   clause's own statement governing where that layer is absent; and the design-decision
+   clause's own statement governing where that layer does not deliver what it cites; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
    decision superseding its predecessor with the retirement on the trace. A question it hands
    back as the user's enters `judgments`. Then invoke `/bound` — the skill call itself — once,
@@ -539,10 +539,10 @@ current artifact. Every other finding — one whose basis has moved, one bringin
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. A finding the artifact refutes — an
 existing rule that already prevents its failure included, that rule its basis — is dropped with
-that basis and takes no provenance. On an instruction surface, a principle that already delivers
-the obligation is such a rule where the finding seeks only more handling of a case Phase 3 leaves
-to the exchange. A false statement in the text is a defect whatever was observed, outside that
-drop and every reading of an unobserved failure case. A survivor's provenance is read at the captured base,
+that basis and takes no provenance. A principle that already delivers the obligation is such a
+rule where the finding seeks only more handling of a case Phase 3 leaves to the exchange and the
+text carries none to remove. A false statement in the text is a defect whatever was observed,
+outside that drop and, unless it settles such a case, every reading of an unobserved failure case. A survivor's provenance is read at the captured base,
 following moves and renames: `preExisting` where the issue already held; `introduced` where the
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
@@ -618,13 +618,13 @@ too, even when each isolated fix looks mechanical.
 An unobserved failure case — one Phase 2 exercised and did not reproduce on the operating path,
 or on an instruction surface any with no failure observed — is read under
 `premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
-the root-or-local judgment brought forward to its first case. Where that section leaves the case
+the root-or-local judgment brought forward to its first case. A settled decision that reaches the
+finding governs it. Otherwise, where on an instruction surface that section leaves the case
 to the multi-turn exchange that can correct it, a finding Phase 2 did not drop is repaired by
 stating the obligation as a principle in place of handling for the case, citing the section. For
 any other case, a declared input domain that includes the condition settles where the judgment
 goes, and the repair covers that domain; where the
-contract does not settle it, a settled decision that reaches this finding applies, and
-otherwise it is a judgment: one per independently unresolved boundary, carrying the scenarios
+contract does not settle it, it is a judgment: one per independently unresolved boundary, carrying the scenarios
 its answer settles. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
 is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
@@ -658,9 +658,8 @@ a repair resting on a `Decided` or `Answered` judgment that the diagnosis does n
 still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
 earlier answer or grant settling nothing of it. The one exception is a recurrence on a
-clause that settles a case `premise/specification-and-judgment.md` §Unobserved Failure Cases
-leaves to the multi-turn exchange: where `Granted` reaches it, the repair returns the clause to
-its principle, citing the section, recorded as `Decided` with the recurrence history. A defect
+clause that settles a case Phase 3 leaves to the exchange: it is a judgment `Granted` reads like
+any other, its repair the return to the principle, its `Decided` record carrying the recurrence history. A defect
 that survives verification and returns after that repair is the user's. A recurrence that is the
 user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the

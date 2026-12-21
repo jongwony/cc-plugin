@@ -617,8 +617,8 @@ and local is a judgment, for a shared-cause reading too, even when each isolated
 An unobserved failure case — one Phase 2 exercised and did not reproduce on the operating path,
 or on an instruction surface any with no failure observed — is read under
 `premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
-the root-or-local judgment brought forward to its first case. A settled decision that reaches the
-finding governs it. Otherwise, where on an instruction surface that section leaves the case
+the root-or-local judgment brought forward to its first case. A settled decision on how the case is
+handled governs it. Otherwise, where on an instruction surface that section leaves the case
 to the multi-turn exchange that can correct it, a finding Phase 2 did not drop is repaired by
 stating the obligation as a principle in place of handling for the case, citing the section. For
 any other case, a declared input domain that includes the condition settles where the judgment
@@ -658,8 +658,8 @@ still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
 earlier answer or grant settling nothing of it. The one exception is a recurrence whose
 failure case Phase 3 leaves to the exchange: it is a judgment `Granted` reads like any other, its
-`Decided` record carrying the recurrence history. A defect that survives verification and returns
-after its clause went back to the principle is the user's. A recurrence that is the
+`Decided` record carrying the recurrence history. A recurrence after a repair so decided is the
+user's. A recurrence that is the
 user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface

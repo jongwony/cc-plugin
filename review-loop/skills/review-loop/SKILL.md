@@ -480,7 +480,7 @@ in the round, frozen or not.
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
-   cites, from the epistemic-protocols premise layer its route plugin delivers, the citing
+   cites, from the premise layer the epistemic-protocols `premise` plugin delivers, the citing
    clause's own statement governing where that layer does not deliver what it cites; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
    decision superseding its predecessor with the retirement on the trace. A question it hands
@@ -611,9 +611,8 @@ an existing carrier before a new one, a removal before an addition
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its
-removal the repair and no carrier withheld, except where Recurrence makes the judgment the
-user's), the choice between root and local is a judgment, for a shared-cause reading
-too, even when each isolated fix looks mechanical.
+removal the repair and no carrier withheld, except on a recurrence), the choice between root
+and local is a judgment, for a shared-cause reading too, even when each isolated fix looks mechanical.
 
 An unobserved failure case — one Phase 2 exercised and did not reproduce on the operating path,
 or on an instruction surface any with no failure observed — is read under
@@ -657,10 +656,10 @@ recurrence history in its hand-off. A recurrence — a return after that diagnos
 a repair resting on a `Decided` or `Answered` judgment that the diagnosis does not read as a
 still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
-earlier answer or grant settling nothing of it. The one exception is a recurrence on a
-clause that settles a case Phase 3 leaves to the exchange: it is a judgment `Granted` reads like
-any other, its repair the return to the principle, its `Decided` record carrying the recurrence history. A defect
-that survives verification and returns after that repair is the user's. A recurrence that is the
+earlier answer or grant settling nothing of it. The one exception is a recurrence whose
+failure case Phase 3 leaves to the exchange: it is a judgment `Granted` reads like any other, its
+`Decided` record carrying the recurrence history. A defect that survives verification and returns
+after its clause went back to the principle is the user's. A recurrence that is the
 user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface

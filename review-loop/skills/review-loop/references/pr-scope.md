@@ -58,8 +58,8 @@ absent at the PR head before the first loop repair and a loop repair supplies it
 loop repair's commit, the invariant it promised and the counterexample, insertions and
 cross-file regressions included; a defect that would hold under any wording of loop-written
 text takes the base's provenance. A `loopIntroduced` survivor's repair re-derives the clause once
-from the obligation its invariant serves, with that history in the writer's hand, except where
-Recurrence makes the judgment the user's.
+from the obligation its invariant serves, with that history in the writer's hand, except on
+a recurrence.
 
 ## The state file
 

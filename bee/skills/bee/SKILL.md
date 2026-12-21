@@ -22,8 +22,8 @@ description: Read the user's Bee wearable data — conversations and their trans
 
 Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's full flags.
 
-- A conversation's summary, in what `conversations list`, `daily` and `search` return, is Bee's AI reading of it and can be wrong; its utterances, in `bee now`, `conversations get <id>` and `conversations transcript <id>`, are what was said. Where the answer turns on what was said, read the utterances.
-- An unconfirmed fact (`bee facts list --unconfirmed`) is Bee's inference, not the user's statement: where an answer or an act rests on one, say that it is unconfirmed.
+- A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. Where the answer turns on what was said, read the utterances, and give a quote from them as the transcript's wording.
+- A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
 
 | Need | Command |
 |---|---|

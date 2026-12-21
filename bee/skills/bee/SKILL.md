@@ -51,7 +51,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 ## Privacy
 
 - Bee data is the user's private record: read only what the task needs, and keep it out of anything the task does not publish.
-- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` a new directory outside any repository, or the one an earlier export used (it overwrites its own file names).
+- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` a new directory outside any repository, or an earlier export's directory where the user asks to update that export.
 
 ## MCP instead of the CLI
 

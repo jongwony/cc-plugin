@@ -51,8 +51,8 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 ## Privacy
 
 - Bee data is the user's private record: read only what the task needs, and keep it out of anything the task does not publish.
-- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` outside any repository.
+- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` a new directory outside any repository, or the one an earlier export used (it overwrites its own file names).
 
 ## MCP instead of the CLI
 
-- In Claude Code the CLI through Bash covers reading and writing. Claude Desktop, which has no shell, needs the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`. For Claude Desktop both see only the generated install package: the installed connector is confirmed and removed in Claude Desktop's settings.
+- In Claude Code the CLI through Bash covers reading and writing. Claude Desktop, which has no shell, needs the MCP connector: `bee mcp connect claude`, checked with `bee mcp status` and removed with `bee mcp disconnect <client>`. For Claude Desktop both see only the generated install package: the installed connector is confirmed and removed in Claude Desktop's settings.

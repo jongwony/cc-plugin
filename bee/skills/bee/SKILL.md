@@ -16,7 +16,7 @@ description: Read the user's Bee wearable data — conversations and their trans
 - Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; once the user approves, a re-run of `bee login` resumes the same unexpired request and finishes it, and `bee status` confirms.
 - Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
 - `Login timed out. Please try again.` → start a new `bee login`; the old link is dead.
-- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then start a new request. This is the likely cause, not a verified one.
+- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then open the link again (a re-run of `bee login` resumes the same request until it expires). This is the likely cause, not a verified one.
 
 ## Reading
 
@@ -46,7 +46,7 @@ Add `--json` for structured output. Page with `--cursor <cursor>` from the previ
 ## Privacy
 
 - Bee data is the user's private record: read only what the task needs, and keep it out of anything the task does not publish.
-- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`; journals, photos and locations are not exported): run it only when the user asks for an export, with `--output` outside any repository.
+- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` outside any repository.
 
 ## MCP instead of the CLI
 

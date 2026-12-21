@@ -1,6 +1,6 @@
 # bee
 
-Bee 웨어러블이 기록한 데이터(대화와 전사, 하루 요약, 사실, 할 일, 저널, 인사이트, 위치, 사진)를 Claude Code가 `bee` CLI로 읽게 하는 플러그인입니다. 스크립트 없이 skill 안내문 하나로, 새 세션이 설치부터 로그인, 읽기까지 따라갈 수 있게 합니다.
+Bee 웨어러블과 Bee 앱에 쌓인 데이터(대화와 전사, 하루 요약, 사실, 할 일, 저널, 인사이트, 위치, 휴대폰 갤러리에서 동기화된 사진)를 Claude Code가 `bee` CLI로 읽게 하는 플러그인입니다. 스크립트 없이 skill 안내문 하나로, 새 세션이 설치부터 로그인, 읽기까지 따라갈 수 있게 합니다.
 
 ## 흐름
 
@@ -35,7 +35,7 @@ npm이 postinstall 스크립트가 allow-scripts에 없다고 경고할 수 있�
 
 ## CLI와 MCP
 
-Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop에서 쓰려면 `bee mcp connect claude`로 MCP 커넥터를 연결해야 합니다.
+Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop에서 쓰려면 `bee mcp connect claude`가 연 설치 패키지에서 Install을 눌러 MCP 커넥터를 연결해야 합니다.
 
 ## 개인정보
 

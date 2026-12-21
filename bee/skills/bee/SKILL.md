@@ -26,7 +26,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 - Finding what was said:
   1. Read the window the request names, or else today and yesterday, local time, ten at a time: `bee conversations list --limit 10 --json` gives each item's id, start and end time, `state` and `summary`. Pick the items that match the user's intent and read their utterances (step 2). An item still being processed may have no summary yet: pick it by its time and `state`, and read its utterances to see what it holds. The newest completed item is only a candidate for the one just processed, since the list carries no completion time. Take the next page with `--cursor` only while the matches so far do not answer the request (a request about everything in the window, such as every decision or a count, reads the whole window) and the page has not yet reached items that ended before the window starts. The list has no date or state filter; newest first is how `bee now` reads it, not an observed guarantee.
   2. Answer from the utterances, not from a summary: a summary, a conversation's or a day's, is Bee's reading and only helps pick. Read each picked conversation with `bee conversations get <id>`: without `--json` it shows the final transcription where one exists and otherwise a realtime one; with `--json`, take the transcription whose `realtime` is false where there is one. A realtime transcription is provisional: say so when an answer rests on it. `bee conversations transcript <id>` joins every transcription, realtime and final, so utterances repeat; its `--since <epochMs>` returns once what was said from then on, so re-run it to follow a conversation still being processed.
-  3. Nothing in today and yesterday matches → ask the user for a time window and read it the same way; where it still finds nothing, page on to earlier time, saying which span was read.
+  3. Nothing in the window read matches → where the request named no window, ask the user for one and read it the same way; where it still finds nothing, page on to earlier time, saying which span was read.
 - Utterances are a speech-recognition transcript and can misrecognize words: quote one only where the surrounding utterances support its wording, and as the transcript's.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
 
@@ -41,7 +41,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 | Todos | `bee todos list`, `get <id>`, `suggestions` |
 | Journals, insights | `bee journals list/search/get`, `bee insights list/get` |
 | Where the user was | `bee locations current`, `recent [--from --to]`, `clusters` |
-| Photos | `bee photos list [--date]`, `get <id> --output <path>` |
+| Photos | `bee photos list [--date]`, `get <id> --output <path>`, a new path outside any repository (it overwrites) |
 | Which external services accessed Bee data | `bee external-access list` |
 
 ## Writing

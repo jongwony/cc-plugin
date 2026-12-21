@@ -24,7 +24,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 
 - A result covers only what the command selected. Before an answer rests on a count, an absence or when something happened, say which span was read; page with `--cursor <cursor>` from the previous result where more is needed.
 - Finding what was said:
-  1. Read the window the request names, or else today and yesterday, ten at a time: `bee conversations list --limit 10 --json` lists each conversation with its time, `state` and `summary`. Pick the ones that match the user's intent by their summaries, and a conversation still being processed by its time and `state`.
+  1. Read the window the request names, or else today and yesterday, ten at a time: `bee conversations list --limit 10 --json` lists each conversation with its time, `state` and `summary`. Pick the ones that match the user's intent by their summaries, and one without a summary by its time and `state`.
   2. Answer from the utterances of each picked conversation (`bee conversations get <id>`), not from a summary. A conversation not yet completed may carry provisional wording: say so when quoting it.
   3. Take the next page while the request is not yet answered, and say which span was read. Nothing matches → ask the user for a window, then read earlier time.
 - Utterances are a speech-recognition transcript and can misrecognize words: quote one only where the surrounding utterances support its wording, and as the transcript's.

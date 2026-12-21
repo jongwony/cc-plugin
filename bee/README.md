@@ -8,7 +8,7 @@ Bee 웨어러블과 Bee 앱에 쌓인 데이터(대화와 전사, 하루 요약,
 flowchart LR
   A[bee status] -->|Not logged in| B[bee login<br/>인증 링크 출력]
   B --> C[사용자가 링크를 열거나<br/>Bee 앱으로 QR 스캔·승인]
-  C -->|승인| D[Verified as 이름]
+  C -->|승인| G[bee status] --> D[Verified as 이름]
   C -->|5분 경과| E[Login timed out] --> B
   A -->|Verified| D
   D --> F[bee conversations / daily / search … --json]

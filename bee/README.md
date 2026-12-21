@@ -17,7 +17,7 @@ flowchart LR
 ## 설치
 
 ```
-/plugin install bee --marketplace jongwony/cc-plugin
+claude plugin install bee --marketplace jongwony/cc-plugin
 npm install -g @beeai/cli
 bee version
 ```
@@ -35,7 +35,7 @@ npm이 postinstall 스크립트가 allow-scripts에 없다고 경고할 수 있�
 
 ## CLI와 MCP
 
-Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop이나 claude.ai에서 쓰려면 `bee mcp connect claude`로 MCP 커넥터를 연결해야 합니다.
+Claude Code에서는 이 플러그인처럼 CLI를 Bash로 실행하는 것으로 충분합니다. 셸이 없는 Claude Desktop에서 쓰려면 `bee mcp connect claude`로 MCP 커넥터를 연결해야 합니다.
 
 ## 개인정보
 

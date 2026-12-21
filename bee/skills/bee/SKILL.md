@@ -13,7 +13,7 @@ description: Read the user's Bee wearable data — conversations and their trans
 ## Login
 
 - Read `bee status` first. `Verified as <name>` means logged in; `Not logged in.` means log in.
-- Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; finish with `bee status` or a re-run of `bee login`.
+- Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; once the user approves, a re-run of `bee login` resumes the same unexpired request and finishes it, and `bee status` confirms.
 - Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
 - `Login timed out. Please try again.` → start a new `bee login`; the old link is dead.
 - The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then start a new request. This follows the CLI's own NOTE; it is the likely cause, not a verified one.
@@ -50,4 +50,4 @@ Add `--json` for structured output. Page with `--cursor <cursor>` from the previ
 
 ## MCP instead of the CLI
 
-- In Claude Code the CLI through Bash covers reading and writing. Clients without a shell (Claude Desktop, claude.ai) need the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`.
+- In Claude Code the CLI through Bash covers reading and writing. Claude Desktop, which has no shell, needs the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`.

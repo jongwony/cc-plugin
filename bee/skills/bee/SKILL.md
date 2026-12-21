@@ -22,7 +22,7 @@ description: Read the user's Bee wearable data — conversations and their trans
 
 Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's usage.
 
-- A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. Where the answer turns on what was said, read the utterances, and give a quote from them as the transcript's wording.
+- A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. Where the answer turns on what was said, read the utterances; quote one only where the surrounding utterances support its wording, and as the transcript's.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
 
 | Need | Command |

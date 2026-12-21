@@ -79,7 +79,7 @@ Independent work needs something to start it. Route to exactly one.
 
 - **Read `references/codex.md` before acting.** Codex reaches shell but no tool, so from
   Codex the spawn route, the brief and the launch check all differ from what follows. The
-  same file carries how a Claude session reaches a Codex thread.
+  same file covers sending and returning results with Codex on either end.
 
 ## Stint types
 
@@ -211,14 +211,14 @@ What each type is, and what its brief states:
 
 A spawned session never reads this file. Everything it owes anyone is carried in the brief.
 
-- **Every brief carries the handshake clause:**
+- **For a Claude creator, the brief carries the peer handshake clause:**
 
   > You were spawned by `<creator-address>`. On start, call `ListAgents`, read the exact
   > `name [ref]` string for that peer, and send it one ACK with that string as `to` in
   > `SendMessage` — a first send to a peer is answered with a re-send request unless it
   > carries the ref, and names collide.
 
-- **Look up your own address before writing the brief.** `ListAgents` opens with `This session
+- **For that handshake, look up your own address before writing the brief.** `ListAgents` opens with `This session
   is <name> [<ref>]`, and that exact string is what `<creator-address>` takes. A description in
   that slot reads plausible, is not an address, and fails silently.
 - **For the work:** the bounded goal, its observable completion condition, and the durable
@@ -231,7 +231,7 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For the chart, where the work serves a promise:** the promise's project URL, and the
   clause that the Stint reads the chart there before its first write, as
   `rules/promise-unit.md` says.
-- **Verify the ACK against the launched session, keyed by the jobId.** The row `claude agents
+- **Verify the Claude peer ACK against the launched session, keyed by the jobId.** The row `claude agents
   --json` holds under that `id` is the session that launch started; its `pid` names
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.
   The ACK's `from` matching that path completes the handshake; a differing socket means the
@@ -328,8 +328,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
   command answers once and leaves the job stopped. A copy and a run without `--bg` do not keep the
   spawn's `--settings`: pass the type's line again.
-- **A running session always forks — `claude attach <jobId>` joins it instead.** There is no
-  flag that makes a resume land in a session that is already up.
+- **The `--bg` command above forks a running session.** Use `claude attach <jobId>` to join it.
+  For delivery from Codex to a live idle job, see `references/codex.md` §Claude Code session.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
   machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
   where the `remoteControlAtStartup` setting is on, it reconnects under its old

@@ -16,11 +16,11 @@ description: Read the user's Bee wearable data — conversations and their trans
 - Run `bee login` in the background: it prints an authentication link (`https://bee.computer/connect#…`) and polls for approval for about 5 minutes. `bee login --no-wait` prints the link and exits; once the user approves, a re-run of `bee login` resumes the same unexpired request and finishes it, and `bee status` confirms.
 - Only the account owner approves: hand the user the link, to open it or scan its QR code with the Bee app.
 - `Login timed out. Please try again.` → start a new `bee login`; the old link is dead.
-- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then start a new request. This follows the CLI's own NOTE; it is the likely cause, not a verified one.
+- The app opens but shows no confirmation → have the user update the Bee app and turn on Developer Mode, then start a new request. This is the likely cause, not a verified one.
 
 ## Reading
 
-Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's full flags.
+Add `--json` for structured output. Page with `--cursor <cursor>` from the previous result; `--since` and `--until` take epoch milliseconds. `bee <command> --help` gives each command's usage.
 
 - A summary, a conversation's or a day's, in whatever command returns it, is Bee's AI reading and can be wrong. Utterances (`bee now`, `conversations get <id>`, `conversations transcript <id>`) are the speech-recognition transcript of what was said and can misrecognize words. Where the answer turns on what was said, read the utterances, and give a quote from them as the transcript's wording.
 - A fact is confirmed only where its `confirmed` is true: `bee facts list` returns confirmed facts only, `--unconfirmed` the pending ones, and `bee facts get <id>` shows the field for a fact a search found. An unconfirmed fact is not the user's word — Bee inferred it, or it was created without confirmation: where an answer or an act rests on one, say that it is unconfirmed.
@@ -28,7 +28,7 @@ Add `--json` for structured output. Page with `--cursor <cursor>` from the previ
 | Need | Command |
 |---|---|
 | What happened lately, across kinds | `bee activity`, `bee now` (recent conversations with utterances), `bee changed` |
-| Today | `bee today --context` (wearable: daily summary, todos, notes, conversations); without `--context`, calendar and email |
+| Today | `bee today --context` (wearable: daily summary and at most 5 conversations, 5 notes and 10 active todos, with no cursor for the rest; its output also carries the calendar-and-email brief); without `--context`, calendar and email only |
 | Conversations | `bee conversations list`, `get <id>`, `transcript <id>`, `related <id>` |
 | A day's summary | `bee daily find <YYYY-MM-DD>`, `bee daily list`, `get <id>` |
 | Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`), `--neural` for semantic search over conversations |
@@ -46,8 +46,8 @@ Add `--json` for structured output. Page with `--cursor <cursor>` from the previ
 ## Privacy
 
 - Bee data is the user's private record: read only what the task needs, and keep it out of anything the task does not publish.
-- `bee sync` writes the whole account to markdown files (default `./bee-sync`): run it only when the user asks for an export, with `--output` outside any repository.
+- `bee sync` writes facts, todos, daily summaries, conversations and insights to markdown files (default `./bee-sync`; journals, photos and locations are not exported): run it only when the user asks for an export, with `--output` outside any repository.
 
 ## MCP instead of the CLI
 
-- In Claude Code the CLI through Bash covers reading and writing. Claude Desktop, which has no shell, needs the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`.
+- In Claude Code the CLI through Bash covers reading and writing. Claude Desktop, which has no shell, needs the MCP connector: `bee mcp connect claude` (Claude Code: `bee mcp connect claude-code`), checked with `bee mcp status` and removed with `bee mcp disconnect <client>`. For Claude Desktop both see only the generated install package: the installed connector is confirmed and removed in Claude Desktop's settings.

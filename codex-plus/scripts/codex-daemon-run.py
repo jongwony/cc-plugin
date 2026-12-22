@@ -87,6 +87,7 @@ class AppServer:
         while self.stream.readline().strip():
             pass
         self.last_id = 0
+        self.warned = set()
         self.call(
             "initialize",
             {"clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"}},
@@ -145,10 +146,25 @@ class AppServer:
         self._frame(1, json.dumps(body).encode())
         return self.last_id
 
+    def _warn(self, message):
+        params = message.get("params") or {}
+        if message.get("method") == "warning":
+            text = params.get("message")
+        elif message.get("method") == "configWarning":
+            text = params.get("summary")
+            if params.get("details"):
+                text = f"{text} ({params['details']})"
+        else:
+            return
+        if text not in self.warned:
+            self.warned.add(text)
+            log(f"warning: {text}")
+
     def call(self, method, params):
         request = self.send(method, params)
         while True:
             message = self._receive()
+            self._warn(message)
             if message.get("id") == request and "method" not in message:
                 if "error" in message:
                     raise Failure(f"{method}: {message['error'].get('message')}")
@@ -192,15 +208,15 @@ def check(args, thread, applied):
 
 def prepare(args, path):
     server = AppServer(path)
-    started = server.call(
-        "thread/start",
-        {
-            "cwd": args.cwd,
-            "model": args.model,
-            "sandbox": "read-only",
-            "config": {"model_reasoning_effort": args.effort},
-        },
-    )
+    start = {
+        "cwd": args.cwd,
+        "model": args.model,
+        "sandbox": "read-only",
+        "config": {"model_reasoning_effort": args.effort},
+    }
+    if args.tier:
+        start["serviceTier"] = args.tier
+    started = server.call("thread/start", start)
     thread = started["thread"]["id"]
     server.call("thread/name/set", {"threadId": thread, "name": f"codex-plus {os.path.basename(args.cwd)}"})
     # The daemon applies a resume's settings only to a session with no subscriber.

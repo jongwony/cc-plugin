@@ -380,8 +380,8 @@ def ReadyToExit (s : Session) : Prop :=
 /-! ── EXIT ── -/
 
 /-- **Your reading** of the exit's fit pass, the `epharmoge:contextualize` call Phase 5 makes at
-    `ready`: its sheet compares the resulting artifact with the user's intent across the
-    originating conversation and the rounds, and leaves every premise of the verdict standing. False where the pass did not run or finish, or a stop ended
+    `ready` on the artifact the latest round reviewed: it returned its sheet, and the sheet leaves
+    every premise of the round verdict standing. False where the pass did not run or finish, or a stop ended
     the invocation (`Move.stop`); a recovery gate the loop resumed from is none. -/
 axiom FitSupportsExit : Session → Prop
 
@@ -732,19 +732,20 @@ reported beside the clearance and never as reviewed: they force no round and set
 ### The exit's fit pass
 
 At each arrival at `ready` the driving session invokes `/contextualize` — the skill call
-itself — before reporting the exit. The call permits no writes outside the conversation.
+itself — on the artifact the latest round reviewed and every `Decided` item, against what the
+user wanted, the grant, the design-decision ledger and touched-surface conventions, before the
+exit is reported. The call states that nothing outside the conversation is within what this run
+may write.
 
 Reconstruct what the user wanted from the originating request, their words in context
 and how the work developed through successive reviews. Revisit the source turns behind
 summaries and prior decisions, including earlier invocations where they bear on the work.
-Distinguish what the user changed or withdrew from what successive repairs let slip.
 A reviewer's proposal or a surviving edit alone establishes no user intent.
 
 Check that reading against the codebase at the reviewed head or working-tree state.
 Follow the affected behavior through its callers and consumers, including unchanged
-paths. Check every `Decided` item against its grant, the design-decision ledger and
-touched-surface conventions. In the sheet, connect each recovered intention to the
-source turn and the behavior found, naming any evidence out of reach.
+paths. In the sheet, connect each recovered intention to the source turn and the
+behavior found.
 
 No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it

@@ -68,7 +68,7 @@ The split into independent perspectives has an earlier form in this author's wor
 
 ## The Claude seat
 
-The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it does not see the facilitator's conversation. It has only tools that read files.
+The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it sees neither the facilitator's conversation nor the user's own Claude Code instructions. It has only tools that read files.
 
 - **What it adds.** It gives an answer that was formed outside the facilitator's context.
 - **What it does not add.** The facilitator is also a Claude model when the skill runs on Claude Code, and models from the same provider make more correlated errors (see the next section). Agreement between this seat and the facilitator is therefore not a check. The facilitator still verifies each premise at its source.

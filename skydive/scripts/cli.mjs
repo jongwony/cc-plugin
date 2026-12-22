@@ -118,13 +118,14 @@ let locked = false, returned = false;
 `;
 const BAR = `
 const PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
-// Every call of the app goes through here: on the user's own Mac, none once it is locked.
-const app = async act => {${opt.host ? '\n  locked ||= !unlocked(); if (locked) throw new Error("this Mac is locked");\n ' : ""} return act(); };
+// Every call of the app goes through here: on the user's own Mac, none once it is locked. Reading the
+// lock can take seconds there, so a call that has a time limit is held to it after that.
+const app = async (act, by) => {${opt.host ? '\n  locked ||= !unlocked(); if (locked) throw new Error("this Mac is locked");\n  if (Date.now() > by) throw new Error("too_late");\n ' : ""} return act(); };
 const skydive = await app(() => cua.getApp(BUNDLE, { initialState: false }));
 const sky = {
   query: q => app(() => skydive.query(q)),
   setValue: (index, value) => app(() => skydive.setValue(index, value)),
-  pressKey: key => app(() => { returned = true; return skydive.pressKey(key); }),
+  pressKey: (key, by) => app(() => { returned = true; return skydive.pressKey(key); }, by),
 };
 // While a task runs, ocu's own choice of window is Skydive's empty full-screen overlay, so the bar
 // is found among the windows on screen: it is the one with a text field.
@@ -243,22 +244,25 @@ if (command === "submit") {
     const before = again ? null : await look();
     // Neither run, left waiting in the guest, is to bring the Return long after the look at the screen
     // that allowed it. The time is the guest's clock, less what the run before took.
-    const reason = again ? null : blocked(before) ?? (Date.now() > ${now + 30000 - (Date.now() - began)} ? "too_late" : null);
+    const by = ${now + 30000 - (Date.now() - began)}, reason = again ? null : blocked(before) ?? (Date.now() > by ? "too_late" : null);
     if (reason) emit({ reason, state: before });
     else {
       let pressing = null, reading = null, task = null, s = null;
       emit({ pressed: true, state: { bar: false, reason: "the run ended before the bar was read again" } });
       // Once and never again: a second Return could accept a prompt that has come up since.
-      if (!again) { mkdirSync(mark); try { await sky.pressKey("Return"); } catch (e) { pressing = why(e); } }
-      // The record can come seconds after the field has emptied. Without records the field is all there is.
-      const end = Date.now() + (after === null ? 5000 : 20000);
-      for (;;) {
-        await sleep(500);
-        if (after === null) s = await look();
-        else try { task = await recordOf(after); } catch (e) { reading = why(e); }
-        if (task || reading || (s?.bar && s.draft !== text) || Date.now() >= end) break;
+      if (!again) { mkdirSync(mark); try { await sky.pressKey("Return", by); } catch (e) { pressing = why(e); } }
+      if (!again && !returned) emit({ reason: pressing, state: before });
+      else {
+        // The record can come seconds after the field has emptied. Without records the field is all there is.
+        const end = Date.now() + (after === null ? 5000 : 20000);
+        for (;;) {
+          await sleep(500);
+          if (after === null) s = await look();
+          else try { task = await recordOf(after); } catch (e) { reading = why(e); }
+          if (task || reading || (s?.bar && s.draft !== text) || Date.now() >= end) break;
+        }
+        emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
       }
-      emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
   const failed = opt.host ? null : unread ?? value?.reading, unreadable = failed && `the records could not be read: ${failed}`;
   // Not answered at all, the run may still have pressed.

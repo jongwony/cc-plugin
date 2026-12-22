@@ -1,7 +1,7 @@
 #!/usr/bin/osascript -l JavaScript
 // What stands on this Mac's screen, by app, hiding and showing apps for a task on it, and a dialog that
-// tells the user something while the rest is hidden. Prints one
-// JSON object; its "exit" is the exit code. It closes and quits nothing and brings no app forward.
+// tells the user something while the rest is hidden. Prints one JSON object; its "exit" is the exit
+// code. It closes and quits nothing and brings no app forward.
 // Window titles are not read: they take a permission, and can hold what is not to be passed on.
 ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.import("stdlib");
 const SKYDIVE = "com.openai.sky.dive";
@@ -21,7 +21,7 @@ const running = () => {
     return { app, pid, id: ObjC.unwrap(app.bundleIdentifier) ?? "pid:" + pid, name: ObjC.unwrap(app.localizedName) ?? null, regular: Number(app.activationPolicy) === 0 };
   });
 };
-// An app that has two instances is two entries, so that show brings back only what hide hid.
+// An app that has two instances is two entries, so that one that was hidden before stays apart.
 const entry = a => a.id + ":" + a.pid;
 const hideable = a => a.regular && a.id !== SKYDIVE && !a.app.hidden;
 // What hide would hide, an app with no window here (0) included, since one can come up from it, and
@@ -62,10 +62,10 @@ function run([command, ...ids]) {
   if (command === "hide") {
     const not_running = ids.filter(id => !apps.some(a => a.id === id));
     if (not_running.length) return out({ exit: 2, status: "not_running", not_running });
-    const { done, left } = change(apps.filter(a => hideable(a) && !ids.includes(a.id)), true);
-    return out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", hid: done, not_hidden: left, visible: visible() });
+    const { left } = change(apps.filter(a => hideable(a) && !ids.includes(a.id)), true);
+    return out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", not_hidden: left });
   }
   const { done, left } = change(apps.filter(a => ids.includes(entry(a))), command === "rehide"), gone = ids.filter(e => !apps.some(a => entry(a) === e));
   const exit = left.length ? 8 : 0, status = left.length ? "incomplete" : command === "rehide" ? "hidden" : "shown";
-  out(command === "rehide" ? { exit, status, hid: done, not_hidden: left, gone } : { exit, status, showed: done, not_shown: left, gone });
+  out(command === "rehide" ? { exit, status, not_hidden: left, gone } : { exit, status, showed: done, not_shown: left, gone });
 }

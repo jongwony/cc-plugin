@@ -9,4 +9,4 @@
   - a single question sent to a person → no cross-model check;
   - prose cleanup, or drafting a message for a person → Gemini on `gemini-4-argon`;
   - video or other media understanding → Gemini: a local file (a URL Claude downloads first) → `agy` (agy-plus skill `skills/agy/references/vendor-boundary.md`); a URL without download, fps / clip control, or a timestamped transcript → the Gemini API (`google:video-understanding`), in the cloud.
-- **Where a session judges a second look at its work in progress useful, it asks the session that orchestrates it, by message.** Where none does, a consequential decision goes to `/delphi`, and the session may also call `codex-plus` or `agy-plus` directly.
+- **Where a session judges a second look at its work in progress useful, it asks the session that orchestrates it, by message.** Where none does, it may call `codex-plus` or `agy-plus` directly.

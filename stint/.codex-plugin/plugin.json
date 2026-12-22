@@ -1,6 +1,6 @@
 {
   "name": "stint",
-  "version": "1.4.5",
+  "version": "1.4.6",
   "description": "A bounded delegation that needs a session of its own, or one you ask for: spawn a regular, monitor or orchestrator Stint, or stand up a routine that wakes on an event or a clock",
   "author": {
     "name": "Jongwon Choi",

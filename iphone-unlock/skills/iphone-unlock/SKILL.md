@@ -38,7 +38,7 @@ description: >
 
   `( ${user_config.topic_command} ) | caffeinate -i iphone-unlock button --device '${user_config.button_device}'`
 
-  - `--minutes <1-720>` sets how long the button lives (30 by default).
+  - `--minutes` sets how long the button lives: 30 by default, at most 110 here. Set the Bash call's `timeout` 5 minutes longer than that; Claude Code stops a background command at its `timeout`, 30 minutes by default and 2 hours at most.
   - It prints nothing secret. Run it as written: the topic goes through the pipe, not into the transcript.
   - Ending the background Bash closes the button; the push stays on the phone and does nothing.
 - **To see whether an unlock would get as far as the passcode screen** → `iphone-unlock check`. It presses Home and types nothing. With Face ID still available, repeated runs use up its tries, and the iPhone then asks for the passcode.

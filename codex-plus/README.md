@@ -27,6 +27,7 @@ flowchart LR
 - The commands that the run starts get the daemon's environment, not the variables that are exported to the wrapper.
 - A request that needs your approval is refused, not held for you to answer, also when you have the run open. Only a request from a `prompt-user` rule goes to your open terminal.
 - A `--daemon` run always starts a new session. To continue one, Claude starts a new `--daemon` run, or resumes the session without `--daemon` about a minute after its last turn, when no terminal has it open.
+- Open a run only after Claude gives you its session id. If you open it from `codex agents` in the 0.1 seconds or so before the task starts, codex gives it your own settings: a read-only run can then write files, although its output still says read-only.
 - Computer-use work and goal-backed runs go without `--daemon`. Without it, a run works as before, and you can open its session only after it ends.
 
 ## Behavior change in 3.3.0: the default model is gpt-6.3-astra

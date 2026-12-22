@@ -12,7 +12,7 @@ The video shows one run in 47 seconds, from the version that had two advisors, b
 
 The seats run through `codex-plus`, `agy-plus` and `stint`, and the brief follows `stint`'s consult guidance. Install all three from this marketplace.
 
-The Claude seat starts in the folder that holds the evidence of the consult. This folder is outside any repository. The Claude account of the seat must trust this folder or a folder above it. To give this trust, run `claude` in that folder one time under that account.
+Each consult has a folder for its evidence, outside any repository, and the Claude seat starts in that folder. The Claude account of the seat must trust that folder or a folder above it. To give this trust one time for all consults, make one folder that will hold the evidence folders, and run `claude` in it under that account.
 
 ## Lifecycle
 

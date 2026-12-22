@@ -48,9 +48,10 @@ function settle($: EngineInterface, band: Band): void {
 }
 
 // Reads the conversation the session holds now, the newest rows one read gives, and takes the
-// rows held back since `arriving` began. One that cannot be read counts as empty, so no prompt
-// of another conversation stays.
-async function refresh($: EngineInterface, band: Band, arriving: Row[], isStopped = false): Promise<void> {
+// rows held back meanwhile. The latest reading stands. A conversation that cannot be read
+// counts as empty, so no prompt of another one stays.
+async function refresh($: EngineInterface, band: Band, isStopped = false): Promise<void> {
+  const arriving = (band.arriving = [...(band.arriving ?? [])])
   const messages = await $.session.messages({ last: READ_CAP }).catch(error => ({ deny: String(error) }))
   if (band.arriving !== arriving) return
   band.arriving = undefined
@@ -94,9 +95,9 @@ export const register: Register = on => {
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {
-    const arriving = (band.arriving = [...(band.arriving ?? [])])
+    band.arriving ??= []
     const r = await next(e)
-    await refresh($, band, arriving)
+    await refresh($, band)
     return r
   })
 
@@ -107,7 +108,7 @@ export const register: Register = on => {
     const arriving = (band.arriving = [...(band.arriving ?? [])])
     try {
       const r = await next(e)
-      if (r.skip === undefined || isReading) await refresh($, band, arriving)
+      if (r.skip === undefined || isReading) await refresh($, band)
       else if (band.arriving === arriving) {
         band.arriving = undefined
         for (const row of arriving) transcript.add(row)
@@ -115,15 +116,16 @@ export const register: Register = on => {
       }
       return r
     } catch (error) {
-      await refresh($, band, arriving)
+      await refresh($, band)
       throw error
     }
   })
 
-  // A prompt taken back with Esc leaves the conversation, and nothing else says so.
+  // A prompt taken back with Esc leaves the conversation, and nothing else says so. A swap or a
+  // reading under way reads it anyway.
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId === undefined && e.reason === 'aborted') await refresh($, band, (band.arriving = [...(band.arriving ?? [])]), true)
+    if (e.agentId === undefined && e.reason === 'aborted' && !band.arriving) await refresh($, band, true)
     return r
   })
 

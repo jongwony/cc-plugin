@@ -87,6 +87,19 @@ test('band: a skipped swap leaves the conversation as it was read', async ($, on
   expect(seen.reads).toBe(1)
 })
 
+test('band: a stopped turn reads the conversation again, an answered one does not', async ($, on) => {
+  const seen = engine(on, [said(1, 'one'), said(2, 'taken back')])
+  on('turn.complete', ((_: unknown, e: { text: string }) => ({ text: e.text })) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  await $.turn.complete({ turnId: 't', text: '', answer: '', reason: 'answer' } as never)
+  expect(seen.reads).toBe(1)
+  seen.answer = [said(1, 'one')]
+  await $.turn.complete({ turnId: 't', text: '', answer: '', reason: 'aborted' } as never)
+  expect(await head(ui)).toContain('1/1')
+  await ui.unmount()
+})
+
 test('band: a swap that rejects reads the conversation again and still rejects', async ($, on) => {
   const seen = engine(on, [said(1, 'one')])
   on('session.load', () => {

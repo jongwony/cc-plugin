@@ -307,8 +307,10 @@ export class Transcript {
     return this.isLive ? undefined : (this.#screen[0] ?? this.#top)
   }
 
-  // Where a key goes: null where there is nowhere to go.
+  // Where a key goes: null where there is nowhere to go. It goes from the screen as the rows
+  // have reported it by now, though they may not be quiet yet.
   step(direction: Direction): Step | null {
+    this.settle()
     const { prompts } = this
     if (prompts.length === 0) return null
     const to = (i: number): Step => (i < prompts.length ? { kind: 'prompt', prompt: prompts[Math.max(0, i)]! } : { kind: 'bottom' })

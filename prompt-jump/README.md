@@ -39,7 +39,8 @@ says as rows arrive, so in a resumed session:
   prompt it lists;
 - a message from a plugin or a scheduled trigger may be listed, and a prompt you
   began with one of Claude Code's own tags (`<channel>`) left out, until its row
-  has been on screen once;
+  has been on screen once (for good in a session so old that it does not record
+  who sent a message);
 - at most the newest 4096 messages are read.
 
 In any session, Claude Code does not say which rows a far scroll took off the

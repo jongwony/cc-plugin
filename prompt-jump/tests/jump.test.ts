@@ -249,6 +249,17 @@ test('a choice that left the screen stays over when its prompt comes back', () =
   expect(target(t, 'down')).toBe('two')
 })
 
+test('a key goes from the rows as reported, before the screen has settled', () => {
+  const t = scrolled()
+  t.land(t.choose(t.prompts[0]!))
+  t.look(true)
+  t.report('UserMessage', uuid(1), all)
+  t.settle()
+  t.report('UserMessage', uuid(1), null)
+  t.report('AssistantMessage', uuid(4), cutAbove)
+  expect(target(t, 'down')).toBe('three')
+})
+
 test('a choice holds until its own scroll has landed, and only its own refusal ends it', () => {
   const t = three()
   t.report('AssistantMessage', uuid(6), cutAbove)

@@ -663,8 +663,8 @@ diagnosis or the judgment and is a new judgment, the user's, open until they ans
 earlier answer or grant settling nothing of it. The one exception is a recurrence on a clause that
 settles a case Phase 3 leaves to the exchange, its returning failure such a case too: it is a
 judgment `Granted` reads like any other. Once such a clause has gone back to its principle, by
-whatever repair, the same defect's return is repaired once more on that reading, and a return after
-that is the user's. Each `Decided` record here carries the recurrence history. A recurrence that is the
+whatever repair, the same defect's return in such a case is repaired once more on that reading, and
+a return after that is the user's. Each `Decided` record here carries the recurrence history. A recurrence that is the
 user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
@@ -799,7 +799,7 @@ fresh.
 
 At every exit, present in this order: how the change and the grant were read; the `Decided`
 and `Answered` records, each `Decided` item on its own with the grant's words quoted, a choice
-that left no diff included; what was done — the rounds this invocation ran and, where a review ran,
+that left no diff included; each clause returned to its principle, by whatever repair; what was done — the rounds this invocation ran and, where a review ran,
 the reviewed head or working-tree state (for `withheld`, edits and changes to the conveyed
 direction since it, and settled repairs left unwritten), the final round's kind and the sources
 in force; the clearance `exitAs` gives and what ended the loop: its own end, the user's stop, a

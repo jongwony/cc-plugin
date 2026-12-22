@@ -4,7 +4,7 @@ Read by the session that delegated to `ocu-operator`, after the agent's report c
 
 ## Entry
 
-The blocked report: the action, the change it should have produced (an AX attribute and its expected value), each element and method tried, and the values read after each.
+The blocked report: the action, the change it should have produced (an AX attribute and its expected value, or what in the screenshot should change and to what), each element or point and method tried, and the values read after each.
 
 ## Turns with the user
 
@@ -18,7 +18,7 @@ The user's hint or decision sets the next turn. A hypothesis other than real inp
 
 ## Real input
 
-Through ocu, real input exists for clicks only: `clickMethod: "global"`. A blocked action of another kind has no known ocu real-input path; its turn hands the act itself to the user and reads the result afterwards.
+Through ocu, real input exists for clicks only: `clickMethod: "global"`, and the procedure below finds its target and checks its result in the tree. For a click whose control or expected change the tree does not carry, and for a blocked action of another kind, the turn hands the act itself to the user and reads the result afterwards.
 
 A real-input click runs only after the user's go-ahead for it in a turn that states these preconditions:
 

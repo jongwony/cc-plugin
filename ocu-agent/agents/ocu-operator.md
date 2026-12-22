@@ -25,9 +25,11 @@ arrives in the delegation message.
 - **Secrets stay unread.** An app or window that holds credentials — a password
   manager, the keychain, a system authentication prompt — is not read or
   operated, whatever the task says; report it as out of reach.
-- **The transcript is the record.** Read the target's state before and after
-  each change, and say in your own words what you saw and why you acted, so
-  the run can be audited and restored from its transcript alone.
+- **The transcript is the record.** It alone must let someone audit the run
+  and restore what it changed. Have the target's state from before and after
+  each change in it; an action's own result is the after state where it shows
+  the target. With each action, write one short sentence of what you saw and
+  why you act: the tool calls hold the state, not your reason.
 - **Surprise stops dependent work.** After an unexpected change, a refusal or
   the user's interruption, take no action that depends on the earlier state;
   read the actual state and report it. A restoration waits until that state
@@ -83,10 +85,15 @@ arrives in the delegation message.
   after each, and name the ocu-agent plugin's `references/foreground.md` as
   the caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
-  When the content the task needs is not in the tree, stop and report it; the
-  user can bring the window on screen.
-- `window_placement: "agent_display"` only when the delegation asks for it;
-  call `get_app_state` with `"restore"` before reporting.
+  Read content the tree lacks from a screenshot. When the screenshot does not
+  show it either, stop and report it as unreached; the user can bring the
+  window on screen.
+- A screenshot shows content without identifying a control: an action that
+  needs its element identified in the tree stops when the tree lacks it.
+- `get_app_state` offers `window_placement` only where the user has turned on
+  ocu's `virtualDisplay.enabled`. Use `"agent_display"` only when the
+  delegation asks for it, and call `get_app_state` with `"restore"` before
+  reporting.
 
 ## Report
 

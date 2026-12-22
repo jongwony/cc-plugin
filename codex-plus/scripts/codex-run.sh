@@ -59,8 +59,8 @@ Options:
                          additional_speed_tiers lists in `codex debug models`,
                          or default for the standard tier. codex has no tier
                          flag of its own, so this sets the service_tier config
-                         key, which a resumed turn re-reads exactly as it
-                         re-reads the model and effort keys. Omitted, the codex
+                         key. A resumed turn keeps the session's tier whatever
+                         -t says (codex 0.179.0). Omitted, the codex
                          config's service_tier applies. It is a request, not a
                          guarantee: where the model does not advertise the tier,
                          codex omits it and says so in a `warning:` line on
@@ -231,9 +231,6 @@ fi
 # Build codex argv. Resume iff a session id was given.
 CODEX_ARGS=(exec --skip-git-repo-check)
 [[ -n "$OUTPUT_FILE" ]] && CODEX_ARGS+=(--output-last-message "$OUTPUT_FILE")
-# Set before the branch because it belongs to both halves of it: the tier is a
-# config key rather than a flag, so a resumed turn has to be handed it again for
-# the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 # sandbox_mode goes in every mode: `codex exec resume` has no --sandbox. Among

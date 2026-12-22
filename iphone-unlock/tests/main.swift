@@ -133,6 +133,13 @@ do {
 }
 do {
     let phone = FakePhone(), attempts = fresh()
+    phone.darkAfterReads = 3        // the read right before the first digit
+    let message = stopped { _ = try unlock(phone, attempts) { code } }
+    expect("a screen that goes dark during the last read before the first digit gets no digit and stays counted",
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
     phone.onDigit = { if phone.typed == 2 { phone.isLit = false } }
     let message = stopped { _ = try unlock(phone, attempts) { code } }
     expect("a screen gone dark part-way gets no further digit and stays counted",

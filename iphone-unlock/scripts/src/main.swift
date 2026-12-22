@@ -33,6 +33,7 @@ func button(device: String, minutes: Double) async throws -> Int32 {
     let topic = (readLine() ?? "").trimmingCharacters(in: .whitespaces)
     guard topic.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil else { throw Stop("stdin으로 받은 ntfy 토픽이 올바르지 않습니다.") }
     let udid = try Secret.udid()
+    try USBPhone.attached(udid)
     guard let locked = try USBPhone.lockState(udid)["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다. 푸시를 보내지 않았습니다.") }
     guard locked else { throw Stop("iPhone이 이미 풀려 있어 푸시를 보내지 않았습니다.") }
     try attempts(udid).requireRoom()

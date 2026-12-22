@@ -10,12 +10,7 @@ struct USBPhone: Phone {
     private let assertion: DeviceUsageAssertion     // held while in use: keeps the phone's developer services up
 
     static func connect(_ udid: String) async throws -> USBPhone {
-        let details = try devicectl(["device", "info", "details", "--device", udid])
-        guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
-        guard wired(details) else { throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.") }
-        guard isHardware(details, udid) else {
-            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. store에 xcrun devicectl list devices의 UDID를 넣어 다시 저장하세요. 아무것도 누르지 않았습니다.")
-        }
+        let id = try attached(udid)
         Screen.warmUp()
         let manager = DeviceManager.shared
         await manager.awaitFullInitialization()
@@ -25,7 +20,7 @@ struct USBPhone: Phone {
                    withReason: "iphone-unlock", options: UsageAssertionOptions(requiredPreparedness: .developerDiskImageServicesEnabled)),
                let button = try? await device.getImplementation(for: .hid.button),
                let keyboard = try? await device.getImplementation(for: .hid.keyboard) {
-                guard try wired(devicectl(["device", "info", "details", "--device", udid])) else { throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.") }    // the cable may have dropped while connecting
+                try attached(udid)      // again: connecting takes time, and the cable may have dropped
                 for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
                 return USBPhone(udid: udid, button: button, keyboard: keyboard, assertion: assertion)
             }
@@ -34,9 +29,18 @@ struct USBPhone: Phone {
         throw Stop("iPhone의 버튼·키 입력 기능을 열지 못했습니다. USB 연결과 개발자 모드를 확인하세요.")
     }
 
-    /// Over Wi-Fi the phone could be in anyone's hands.
-    private static func wired(_ details: [String: Any]) -> Bool {
-        (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired"
+    /// Stops unless the phone whose hardware UDID is `udid` is on USB. Returns the identifier CoreDevice knows it by.
+    @discardableResult
+    static func attached(_ udid: String) throws -> UUID {
+        let details = try devicectl(["device", "info", "details", "--device", udid])
+        guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
+        guard (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired" else {
+            throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.")
+        }
+        guard isHardware(details, udid) else {
+            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. 플러그인 설정값 device_udid를 xcrun devicectl list devices의 UDID로 바꾸고, 같은 값으로 store를 다시 실행하세요. 아무것도 누르지 않았습니다.")
+        }
+        return id
     }
 
     func locked() throws -> Bool {

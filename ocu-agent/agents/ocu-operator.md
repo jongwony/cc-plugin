@@ -77,13 +77,13 @@ arrives in the delegation message.
   the full window state — the focused element before keys among them — with
   `include_screenshot: false` unless the task needs what only the screen
   shows.
-- Where the tree carries it, the change you expect is an AX attribute and its
-  value, on the target or on a control that depends on it. When the action
-  returns without error and a fresh read shows that value unchanged — for a
-  click, after the background click methods (`auto`, `accessibility`,
-  `app_post`, `sky_click`) — report `blocked: needs real input` with the
-  action, the change expected, each element and method tried, and the values
-  read after each, and name the ocu-agent plugin's
+- Before any action, name the change it should produce — an AX attribute and
+  its expected value, on the target or on a control that depends on it. When
+  the action returns without error and a fresh read shows that value
+  unchanged — for a click on an element, after the background click methods
+  (`auto`, `accessibility`, `app_post`, `sky_click`) — report `blocked: needs
+  real input` with the action, the change expected, each element and method
+  tried, and the values read after each, and name the ocu-agent plugin's
   `references/foreground.md` as the caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
   Read content the tree lacks from a screenshot. When the screenshot does not
@@ -92,9 +92,10 @@ arrives in the delegation message.
 - A screenshot shows a control without identifying it. Where the tree lacks
   the control, act on it by coordinates only when the delegation names the
   coordinate action; otherwise stop and report the control and where it shows.
-  Click a point once, by `sky_click` for a left click, and report what
-  followed: the default method can press the centre of the tree element under
-  the point, and a second click can repeat what the first one started.
+  Make the click the delegation names in one call, by `sky_click`, or by
+  `app_post` for another button, and report what followed: the default method
+  can press the centre of the tree element under the point, and a second call
+  can repeat what the first one started.
 - `get_app_state` offers `window_placement` only where the user has turned on
   ocu's `virtualDisplay.enabled`. Use `"agent_display"` only when the
   delegation asks for it, and call `get_app_state` with `"restore"` before

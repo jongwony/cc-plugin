@@ -499,8 +499,8 @@ in the round, frozen or not.
    recorded decision that fixes it; allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
    fix-status claims, dispositions, do-not-reflag instructions, shared-cause hypotheses,
    split-consult answers, the judgments made on the grant and the state file's contents out of
-   what the loop conveys to reviewers; a recorded answer enters only as
-   the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
+   what the loop conveys to reviewers; a recorded answer or intent enters
+   only as the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
    high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
    convention-explained wording preference is not a defect.

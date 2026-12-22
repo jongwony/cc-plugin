@@ -27,7 +27,7 @@ const said = (n: number, text: string) => ({ uuid: id(n), role: 'user', text, to
 
 // The engine beneath: a session holding `rows`, its reads counted.
 const engine = (on: On, rows: object[] = []) => {
-  const seen = { reads: 0 }
+  const seen = { reads: 0, answer: rows as unknown }
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -35,7 +35,7 @@ const engine = (on: On, rows: object[] = []) => {
   on('session.start', ((_: unknown, e: { cwd: string }) => ({ cwd: e.cwd })) as never)
   on('session.messages', (() => {
     seen.reads += 1
-    return { value: rows }
+    return { value: seen.answer }
   }) as never)
   return seen
 }
@@ -99,10 +99,24 @@ test('band: a swap that rejects reads the conversation again and still rejects',
   expect(seen.reads).toBe(2)
 })
 
-test('band: nothing of its own outside fullscreen, in an agent’s view, or under a survey', async ($, on) => {
+test('band: a conversation that cannot be read leaves none of the last one’s prompts', async ($, on) => {
+  const seen = engine(on, [said(1, 'one')])
+  on('session.load', () => {
+    throw new Error('refused beneath')
+  })
+  await start($)
+  const ui = await $.ui.mount(band())
+  expect(await head(ui)).toContain('1/1')
+  seen.answer = { deny: 'gone' }
+  await $.session.load({} as never).catch(() => undefined)
+  expect(await head(ui)).toBeUndefined()
+  await ui.unmount()
+})
+
+test('band: nothing of its own outside fullscreen, in an agent’s view, under a survey, or off the terminal', async ($, on) => {
   engine(on, [said(1, 'one')])
   await start($)
-  for (const at of [band({}, { isFullscreen: false }), band({ view: { agentId: 'a-1' } }), band({ hasSurvey: true })]) {
+  for (const at of [band({}, { isFullscreen: false }), band({ view: { agentId: 'a-1' } }), band({ hasSurvey: true }), { ...(band() as object), surface: 'desktop' } as never]) {
     const ui = await $.ui.mount(at)
     expect(await head(ui)).toBeUndefined()
     await ui.unmount()

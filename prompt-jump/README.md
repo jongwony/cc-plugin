@@ -11,8 +11,8 @@ opening the ctrl+o transcript view.
   lands. Anywhere else it is bold and points at the prompt you are reading:
   the one you jumped to while that is on screen, otherwise the one whose
   exchange stands at the top of the screen, however you scrolled there.
-- **▾** expands the band into a list of your recent prompts (up to eight, with
-  the prompt pointed at highlighted). Click a row to jump to it; **▴**
+- **▾** expands the band into a list of your recent prompts (up to eight; the
+  one the band is bold for is highlighted). Click a row to jump to it; **▴**
   collapses it.
 - **opt+{** jumps to the previous prompt; **opt+}** to the next one. Past the
   newest prompt, opt+} returns the transcript to the bottom; from the focused
@@ -30,12 +30,13 @@ and commands that never reach the model (`/cost`, `!ls`) are left out.
 
 ## Where it falls short
 
-What the session tells a mod when it is opened again is less than what it says
-as rows arrive, so in a resumed session:
+What the session tells a mod of rows that came before it is less than what it
+says as rows arrive, so in a resumed session:
 
 - a prompt you sent while Claude was working on the one before is not listed;
 - prompts from before the last compaction are not listed (compacting while the
-  session is open keeps them);
+  session is open keeps them): scrolled up there, the band stays on the first
+  prompt it lists;
 - a message from a plugin may be listed until its row has been on screen once;
 - at most the newest 4096 messages are read.
 

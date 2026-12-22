@@ -38,6 +38,7 @@ test('restart: the person’s prompts in the session’s order, the engine’s r
     user(5, '<command-name>/cost</command-name>'),
     user(6, '<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12 high</command-args>'),
     user(7, '[Request interrupted by user]'),
+    user(9, 'Another Claude session sent a message:\n<cross-session-message from="x">hi'),
     user(8, '<div> pasted markup is still a prompt'),
   ])
   expect(t.prompts.map(p => p.text)).toEqual(['typed', '/review 12 high', '<div> pasted markup is still a prompt'])
@@ -86,8 +87,8 @@ test('jumps step from the prompt chosen before any row has reported', () => {
 
 test('scrolled back with no jump: the exchange at the top of the screen decides', () => {
   const t = scrolled()
-  t.report(uuid(4), cutAbove)
-  t.report(uuid(5), cutBelow)
+  t.report('AssistantMessage', uuid(4), cutAbove)
+  t.report('UserMessage', uuid(5), cutBelow)
   expect(pointed(t)).toBe('two')
   expect(target(t, 'up')).toBe('two')
   expect(target(t, 'down')).toBe('three')
@@ -95,26 +96,26 @@ test('scrolled back with no jump: the exchange at the top of the screen decides'
 
 test('a prompt standing whole at the top is passed over by up, one cut at its top is returned to', () => {
   const t = scrolled()
-  t.report(uuid(3), all)
+  t.report('UserMessage', uuid(3), all)
   expect(target(t, 'up')).toBe('one')
-  t.report(uuid(3), cutAbove)
+  t.report('UserMessage', uuid(3), cutAbove)
   expect(target(t, 'up')).toBe('two')
 })
 
 test('a tool’s row stands at the reply that called it', () => {
   const t = scrolled()
-  t.report('toolu_a', cutAbove)
+  t.report('ToolResult', 'toolu_a', cutAbove)
   expect(pointed(t)).toBe('one')
   expect(target(t, 'down')).toBe('two')
 })
 
 test('rows left on screen by a far move are ruled out by a row cut at the screen’s edge', () => {
   const t = scrolled()
-  t.report(uuid(1), all)
-  t.report(uuid(2), all)
-  t.report(uuid(6), cutAbove)
+  t.report('UserMessage', uuid(1), all)
+  t.report('AssistantMessage', uuid(2), all)
+  t.report('AssistantMessage', uuid(6), cutAbove)
   expect(pointed(t)).toBe('three')
-  t.report(uuid(1), cutBelow)
+  t.report('UserMessage', uuid(1), cutBelow)
   expect(pointed(t)).toBe('one')
 })
 
@@ -122,25 +123,87 @@ test('a jump’s choice holds while its prompt is on screen and ends when it lea
   const t = scrolled()
   t.choose(t.prompts[1]!)
   // Mounting: not known, outside, then on screen.
-  t.report(uuid(3), undefined)
-  t.report(uuid(3), null)
-  t.report(uuid(3), all)
-  t.report(uuid(2), cutAbove)
+  t.report('UserMessage', uuid(3), undefined)
+  t.report('UserMessage', uuid(3), null)
+  t.report('UserMessage', uuid(3), all)
+  t.report('AssistantMessage', uuid(2), cutAbove)
   expect(pointed(t)).toBe('two')
-  t.report(uuid(3), null)
+  t.report('UserMessage', uuid(3), null)
   expect(pointed(t)).toBe('one')
+})
+
+test('a prompt shows by its text: the blank row above it alone does not count', () => {
+  const t = scrolled()
+  t.choose(t.prompts[1]!)
+  t.land(t.prompts[1]!)
+  t.report('UserMessage', uuid(3), all)
+  t.report('AssistantMessage', uuid(2), all)
+  t.report('UserMessage', uuid(3), { first: 0, last: 0, of: 2 })
+  expect(pointed(t)).toBe('one')
+})
+
+test('rows a far move left behind do not count past a prompt that is not on screen', () => {
+  const t = scrolled()
+  t.report('UserMessage', uuid(1), all)
+  t.report('AssistantMessage', uuid(2), all)
+  t.report('AssistantMessage', uuid(4), all)
+  expect(pointed(t)).toBe('two')
+  t.report('UserMessage', uuid(3), all)
+  expect(pointed(t)).toBe('one')
+})
+
+test('a call’s row leaving the screen leaves its result’s row on it', () => {
+  const t = scrolled()
+  t.report('ToolResult', 'toolu_a', all)
+  t.report('UserMessage', uuid(3), all)
+  t.report('ToolUse', 'toolu_a', null)
+  expect(pointed(t)).toBe('one')
+})
+
+test('up goes nowhere above the first prompt', () => {
+  const t = new Transcript()
+  t.restart([reply(1), reply(2), user(3, 'one'), reply(4)])
+  t.look(true)
+  t.report('AssistantMessage', uuid(1), cutAbove)
+  expect(t.step('up')).toBe(null)
+  expect(target(t, 'down')).toBe('one')
+})
+
+test('a new prompt ends the choice at the foot, not where the person reads back', () => {
+  const t = three()
+  t.choose(t.prompts[0]!)
+  t.add(uuid(7), 'four')
+  expect(pointed(t)).toBe('four')
+  t.look(true)
+  t.choose(t.prompts[0]!)
+  t.add(uuid(8), 'five')
+  expect(pointed(t)).toBe('one')
+})
+
+test('a rewind keeps what is known up to the last row it kept, and a swap what is known of senders', () => {
+  const t = three()
+  t.add(uuid(7), 'sent mid-turn')
+  t.add(uuid(8))
+  t.add(uuid(9), 'four')
+  t.add(uuid(10), undefined)
+  t.restart([user(5, 'three'), reply(6), user(8, 'a scheduled prompt')])
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three', 'sent mid-turn'])
+  t.restart([])
+  expect(t.prompts).toEqual([])
+  t.restart([user(8, 'a scheduled prompt'), user(9, '<channel> is what I typed')])
+  expect(t.prompts.map(p => p.text)).toEqual(['<channel> is what I typed'])
 })
 
 test('a choice whose row never reports ends when an edge row rules it out', () => {
   const t = scrolled()
   t.choose(t.prompts[0]!)
-  t.report(uuid(4), cutAbove)
+  t.report('AssistantMessage', uuid(4), cutAbove)
   expect(pointed(t)).toBe('two')
 })
 
 test('landing: rows on screen before the move no longer count once the choice ends', () => {
   const t = scrolled()
-  t.report(uuid(1), all)
+  t.report('UserMessage', uuid(1), all)
   t.choose(t.prompts[2]!)
   t.land(t.prompts[2]!)
   t.release()
@@ -164,8 +227,8 @@ test('drawn: a row’s sender settles what the snapshot could not say', () => {
   const t = three()
   t.drawn(uuid(3), 'plugin', 'two')
   expect(t.prompts.map(p => p.text)).toEqual(['one', 'three'])
-  t.drawn(uuid(3), 'composer', 'two, rewritten')
-  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two, rewritten', 'three'])
+  t.drawn(uuid(3), 'composer', 'two')
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three'])
   t.drawn(uuid(1), 'unclassified', 'one')
   t.drawn(uuid(9), 'composer', 'a row the session does not list')
   expect(t.prompts.length).toBe(3)

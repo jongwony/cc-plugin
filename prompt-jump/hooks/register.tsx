@@ -18,10 +18,7 @@ type Band = {
   drawn: string
 }
 
-const face = ({ transcript }: Band): string => {
-  const prompt = transcript.prompts[transcript.index]
-  return `${transcript.isAtPrompt} ${transcript.index} ${transcript.prompts.length} ${prompt?.text}`
-}
+const face = ({ transcript }: Band): string => `${transcript.isAtPrompt} ${transcript.index} ${transcript.revision}`
 
 // Drawing is pure (the host refuses a state write from a render hook), so a change seen while
 // a row draws asks for the band to be drawn again; every mounted row then reports itself again.
@@ -32,21 +29,18 @@ function redraw($: EngineInterface, band: Band): void {
   $.ui.invalidate('ui.render')
 }
 
-// Reads the conversation the session holds now. The newest 4096 rows are what one read gives.
+// Reads the conversation the session holds now: the newest 4096 rows are what one read gives.
+// One that cannot be read counts as empty, so no prompt of another conversation stays.
 async function refresh($: EngineInterface, band: Band): Promise<void> {
   const reading: NonNullable<Band['reading']> = { rows: [] }
   band.reading = reading
-  try {
-    const messages = await $.session.messages({ last: 4096 })
-    if (band.reading !== reading || !Array.isArray(messages)) return
-    band.transcript.restart(messages)
-    for (const row of reading.rows) band.transcript.add(...row)
-    $.ui.invalidate('ui.render')
-  } catch (error) {
-    $.ui.log(`the session's messages could not be read: ${String(error)}`, { to: 'debug' })
-  } finally {
-    if (band.reading === reading) band.reading = undefined
-  }
+  const messages = await $.session.messages({ last: 4096 }).catch(error => ({ deny: String(error) }))
+  if (band.reading !== reading) return
+  band.reading = undefined
+  if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
+  band.transcript.restart(Array.isArray(messages) ? messages : [])
+  for (const row of reading.rows) band.transcript.add(...row)
+  $.ui.invalidate('ui.render')
 }
 
 async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
@@ -114,7 +108,6 @@ export const register: Register = on => {
       const toolUses = e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : []))
       transcript.add(e.uuid, text, toolUses)
       band.reading?.rows.push([e.uuid, text, toolUses])
-      if (isPrompt) transcript.release()
       redraw($, band)
     }
     return next(e)
@@ -123,7 +116,7 @@ export const register: Register = on => {
   // The terminal's own rows only: another surface shows its own part of the transcript.
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup'], surface: 'terminal' }, ($, e, next) => {
     if (e.component === 'UserMessage') transcript.drawn(e.requestId, e.props.origin.kind, e.props.text)
-    transcript.report(e.requestId, e.props.onScreen)
+    transcript.report(e.component, e.requestId, e.props.onScreen)
     redraw($, band)
     return next(e)
   })
@@ -133,19 +126,16 @@ export const register: Register = on => {
   on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
   on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
     const isOpen = await read($, expanded)
     const { view, hasSurvey, maxRows, bodyColumns } = e.props
-    const isFullscreen = e.viewport?.isFullscreen === true
-    if (e.surface === 'terminal') {
-      band.isFullscreen = isFullscreen
-      if (view.agentId === undefined && transcript.look(view.isScrolledBack === true)) $.ui.invalidate('ui.render')
-      band.drawn = face(band)
-    }
+    band.isFullscreen = e.viewport?.isFullscreen === true
+    if (view.agentId === undefined && transcript.look(view.isScrolledBack === true)) $.ui.invalidate('ui.render')
+    band.drawn = face(band)
 
     const { prompts, index, isAtPrompt } = transcript
     const shown = prompts[index]
-    if (!isFullscreen || view.agentId !== undefined || hasSurvey || !shown) return next(e)
+    if (!band.isFullscreen || view.agentId !== undefined || hasSurvey || !shown) return next(e)
 
     const { Box, Button, Text } = $.ui.resolve(e)
     if (!isOpen) {

@@ -83,8 +83,10 @@ arrives in the delegation message.
   after each, and name the ocu-agent plugin's `references/foreground.md` as
   the caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
-  When the content the task needs is not in the tree, stop and report it; the
-  user can bring the window on screen.
+  When the content or the control the task needs is not in the tree, go on
+  from the screenshot. Click a point with `click_method: "sky_click"`, which
+  lands on the point given; `auto` can press the centre of the tree element
+  under it.
 - `window_placement: "agent_display"` only when the delegation asks for it;
   call `get_app_state` with `"restore"` before reporting.
 

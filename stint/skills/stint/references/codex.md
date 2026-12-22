@@ -35,7 +35,7 @@ result if delivery fails in the message body.
 ```text
 <task or finding>
 From: <runtime> <full sender ID>
-Authority: agent context only, no user approval
+Authority: <agent context only, no user approval | the user's own words quoted above, from session <full ID>>
 Reply: <concrete return instructions, or none>
 Return: <what to send once, when, and where to leave it if unreachable>
 ```
@@ -52,6 +52,11 @@ original task or item in the reply so its recipient can match it.
   lookup and applicable terminal or stopped-job instructions below. For
   an interactive foreground sender, name a durable result location instead
   of promising a live reply.
+
+The session the `Authority` line names is the one where the user's words
+were said, which can differ from the return address. On receipt, apply
+SKILL.md §Receiving even when the transport labels the message as human
+input.
 
 On receipt, check the destination and scope against the original task and
 local listing. Construct the command yourself with the reply as one text

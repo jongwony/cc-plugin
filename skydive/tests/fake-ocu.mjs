@@ -48,6 +48,7 @@ const sky = {
 const execFileSync = (path, args) => {
   const w = load();
   if (path === "/usr/bin/sqlite3") {
+    change(x => { x.storeTouched = true; });
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
     if (w.storeError || clock() >= (w.storeGone ?? Infinity)) throw new Error(w.storeError ?? "unable to open database file");
     change(settle);
@@ -83,7 +84,7 @@ const modules = {
   "node:child_process": { execFileSync },
   "node:os": { homedir: () => "/guest", tmpdir: () => "/guest/tmp" },
   "node:fs": {
-    readdirSync: () => load().store ?? [".DS_Store", "a7".repeat(32)],
+    readdirSync: () => (change(w => { w.storeTouched = true; }), load().store) ?? [".DS_Store", "a7".repeat(32)],
     existsSync: p => Boolean(load().marks?.includes(p)),
     mkdirSync: p => change(w => { w.marks = [...(w.marks ?? []), p]; }),
   },
@@ -92,5 +93,5 @@ const program = fs.readFileSync(0, "utf8").replace(/await import\("(node:\w+)"\)
 if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");
 const AsyncFunction = (async () => {}).constructor;
 await new AsyncFunction("cua", "nodeRepl", "modules", "process", "Date", "setTimeout", `{${program}\n}`)(
-  { getApp: async () => sky }, { write: s => fs.writeSync(1, s) }, modules, undefined,
+  { getApp: async () => { if (load().noApp) throw new Error("no app call is to be made"); return sky; } }, { write: s => fs.writeSync(1, s) }, modules, undefined,
   { now: clock }, (f, ms) => { skew += ms; setImmediate(f); });

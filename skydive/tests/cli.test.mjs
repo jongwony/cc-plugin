@@ -224,6 +224,38 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
 });
 
+test("quit makes no ocu app call, which could open a locked Mac", () => {
+  world({ noApp: true });
+  assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
+});
+
+test("with --no-records the store is not touched, and submit goes by the field, pressing once", () => {
+  const reason = /not read, as --no-records asks/;
+  for (const w of [{ off: true }, { deaf: true }]) {
+    world(w);
+    for (const command of ["open", "state"]) {
+      const { records, records_reason } = call([command, "--no-records"]).state;
+      assert.equal(records, false);
+      assert.match(records_reason, reason);
+    }
+    assert.equal(call(["fill", "--no-records", "--text-file", "-"], ASK).status, "ready");
+    const r = call(["submit", "--text-file", "-", "--no-records"], ASK);
+    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], ["unconfirmed", w.deaf ? ASK : "", undefined, 1]);
+    assert.match(r.reason, reason);
+    assert.equal(call(["quit", "--no-records"]).status, "quit");
+    assert.equal(now().storeTouched, undefined);
+  }
+  assert.equal(call(["state"]).state.records, true);
+  assert.equal(now().storeTouched, true); // the mark works
+});
+
+test("screen refuses to hide or show without a bundle id", { skip: process.platform !== "darwin" }, () => {
+  for (const args of [[], ["hide"], ["show"], ["list", "x"], ["quit", "x"]]) {
+    const p = spawnSync(path.join(here, "../scripts/screen"), args, { encoding: "utf8" });
+    assert.deepEqual([p.status, JSON.parse(p.stdout).status], [2, "usage"], args.join(" "));
+  }
+});
+
 test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", () => {
   const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
   fs.writeFileSync(long, "a".repeat(1000));
@@ -235,6 +267,7 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
     [["submit", "--text-file", short, "--return", "x"], /unexpected --return/], [["submit"], /--text-file is required/],
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
     [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
+    [["task", "--text-file", short, "--after", "1", "--no-records"], /takes no --no-records/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));

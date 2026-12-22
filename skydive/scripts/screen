@@ -1,0 +1,57 @@
+#!/usr/bin/osascript -l JavaScript
+// What stands on this Mac's screen, by app, and hiding and showing apps for a task on it. Prints one
+// JSON object; its "exit" is the exit code. It closes and quits nothing and brings no app forward.
+// Window titles are not read: they take a permission, and can hold what is not to be passed on.
+ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.import("stdlib");
+const SKYDIVE = "com.openai.sky.dive";
+const USAGE = "usage: screen list | screen hide <bundle id to keep>... | screen show <bundle id>...";
+
+const out = obj => {
+  $.NSFileHandle.fileHandleWithStandardOutput.writeData($(JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n").dataUsingEncoding($.NSUTF8StringEncoding));
+  $.exit(obj.exit);
+};
+// An app's own values are renewed only while the run loop turns.
+const turn = seconds => $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(seconds));
+const nameOf = app => ({ id: ObjC.unwrap(app.bundleIdentifier) ?? "pid:" + app.processIdentifier, name: ObjC.unwrap(app.localizedName) ?? null });
+const regular = () => {
+  const all = $.NSWorkspace.sharedWorkspace.runningApplications, found = [];
+  for (let i = 0; i < all.count; i++) {
+    const app = all.objectAtIndex(i);
+    if (Number(app.activationPolicy) === 0) found.push({ app, ...nameOf(app) });
+  }
+  return found;
+};
+// Every app with an ordinary window on screen, one that is no regular app (`regular` false) included:
+// hide leaves that one, and it is seen all the same.
+const onScreen = () => {
+  const windows = {};
+  for (const w of ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0))))
+    if (w.kCGWindowLayer === 0 && w.kCGWindowAlpha !== 0) (windows[w.kCGWindowOwnerPID] ??= []).push(w.kCGWindowOwnerName);
+  return Object.entries(windows).map(([pid, owners]) => {
+    const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)), known = !app.isNil();
+    return { ...(known ? nameOf(app) : { id: "pid:" + pid, name: owners[0] ?? null }), windows: owners.length, hidden: known && Boolean(app.hidden), regular: known && Number(app.activationPolicy) === 0 };
+  });
+};
+const locked = () => {
+  const session = $.CGSessionCopyCurrentDictionary();
+  if (!session) return null; // no session with a screen
+  return Boolean(ObjC.deepUnwrap(ObjC.castRefToObject(session)).CGSSessionScreenIsLocked);
+};
+const change = (apps, hide) => {
+  for (const { app } of apps) hide ? app.hide : app.unhide;
+  let left = apps;
+  for (let i = 0; i < 25 && left.length; i++) { turn(0.2); left = left.filter(({ app }) => !app.terminated && Boolean(app.hidden) !== hide); }
+  const ids = list => [...new Set(list.map(a => a.id))];
+  return { done: ids(apps.filter(a => !left.includes(a))), left: ids(left) };
+};
+
+function run([command, ...ids]) {
+  if (command === "list" ? ids.length : !["hide", "show"].includes(command) || !ids.length) out({ exit: 2, status: "usage", usage: USAGE });
+  if (command === "list") out({ exit: 0, status: "read", locked: locked(), skydive_running: $.NSRunningApplication.runningApplicationsWithBundleIdentifier(SKYDIVE).count > 0, apps: onScreen() });
+  if (command === "hide") {
+    const { done, left } = change(regular().filter(a => !ids.includes(a.id) && a.id !== SKYDIVE && !a.app.hidden), true);
+    out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", hid: done, not_hidden: left, on_screen: onScreen() });
+  }
+  const { done, left } = change(regular().filter(a => ids.includes(a.id) && a.app.hidden), false);
+  out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "shown", showed: done, not_shown: left });
+}

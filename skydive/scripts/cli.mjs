@@ -7,14 +7,15 @@ import fs from "node:fs";
 
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
-const USAGE = `usage: skydive state  --ocu <command>
-       skydive open   --ocu <command>
+const USAGE = `usage: skydive state  --ocu <command> [--no-records]
+       skydive open   --ocu <command> [--no-records]
        skydive fill   --ocu <command> --text-file <path|-> [--over <path>]
-       skydive submit --ocu <command> --text-file <path|->
+       skydive submit --ocu <command> --text-file <path|-> [--no-records]
        skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
        skydive quit   --ocu <command>
---ocu <command>     runs ocu JavaScript from stdin in the guest Skydive runs in; a run takes up to
-                    120 s
+--ocu <command>     runs ocu JavaScript from stdin on the Mac Skydive runs on, a guest or the user's
+                    own ("ocu js --timeout 120000 -"); a run takes up to 120 s
+--no-records        reads none of the records Skydive keeps; every command but task takes it
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    returns when the record of that text has ended, or after so many seconds, at most 90`;
@@ -31,6 +32,10 @@ const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["te
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
+  if (rest[i] === "--no-records") {
+    if (command === "task") usage("task reads the records, so it takes no --no-records");
+    opt["no-records"] = true; i--; continue;
+  }
   const name = rest[i].replace(/^--/, "");
   if (!rest[i].startsWith("--") || ![...ALLOWED[command], "ocu"].includes(name)) usage(`unexpected ${rest[i]}`);
   if (!rest[i + 1]) usage(`${rest[i]} needs a value`);
@@ -59,7 +64,7 @@ if (command === "task") {
 
 if (!opt.ocu) usage("--ocu is required");
 
-// Both parts run in the guest, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
+// All three parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
 // its tasks, which OpenAI documents nowhere. Of the records there, the content is looked at only in those
 // that came after a given one, and returned only of those whose request is exactly `text`.
 const RECORDS = `
@@ -67,7 +72,7 @@ const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 let store = null;
-const rows = async sql => {
+const rows = async sql => {${opt["no-records"] ? '\n  throw new Error("not read, as --no-records asks");' : ""}
   const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
   if (!store) {
     const root = (await import("node:os")).homedir() + "/Library/Application Support/com.openai.sky.dive/Tasks";
@@ -92,9 +97,14 @@ const recordOf = async after => {
 const why = e => e.message.trim().slice(-200);
 const readable = async () => { try { await last(); return { records: true }; } catch (e) { return { records: false, records_reason: why(e) }; } };
 `;
-const BAR = `
-const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
+// The app from outside its windows. Nothing here goes through ocu's app calls, one of which can open a
+// locked Mac.
+const APP = `
+const BUNDLE = "com.openai.sky.dive";
 const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
+`;
+const BAR = `
+const PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
 const sky = await cua.getApp(BUNDLE, { initialState: false });
 // While a task runs, ocu's own choice of window is Skydive's empty full-screen overlay, so the bar
 // is found among the windows on screen: it is the one with a text field.
@@ -134,7 +144,7 @@ const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs
 `;
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
-function remote(body, budget = 45, prelude = RECORDS + BAR) {
+function remote(body, budget = 45, prelude = RECORDS + APP + BAR) {
   const run = spawnSync("/bin/sh", ["-c", opt.ocu], { input: prelude + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
   if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
@@ -259,7 +269,7 @@ if (command === "quit") {
       if (left === 0 || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ ran, left });`);
+    emit({ ran, left });`, 45, RECORDS + APP);
   if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

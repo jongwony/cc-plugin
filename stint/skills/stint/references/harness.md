@@ -202,10 +202,11 @@ when this moves.
 **The `own-options` branch reaches background jobs only.** It sits behind a test
 for saved background-job state, so a session started any other way — a headless
 `claude -p` run, for one — has none, and its resume continues whatever flags
-accompany it, `--fork-session` aside. At 2.1.355 a headless session resumed with
-`--bg` while it ran started a copy too, its `note:` line saying it `is open in
-another Claude Code process`. SKILL.md's rule against other flags is written for the
-background case, which is what a Stint is.
+accompany it, `--fork-session` aside, until a `--bg` resume makes it a background
+job: at 2.1.355 the second `--bg --effort low` resume of one, after a stop, started
+a copy. At 2.1.355 a headless session resumed with `--bg` while it ran started a copy
+too, its `note:` line saying it `is open in another Claude Code process`. SKILL.md's
+rule against other flags is written for the background case, which is what a Stint is.
 
 **`claude rm` takes the worktree only from the job that created it.** Two jobs
 shared one worktree — one created it, the other was spawned into it. Retiring

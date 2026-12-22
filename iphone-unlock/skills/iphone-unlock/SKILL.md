@@ -19,7 +19,10 @@ description: >
 - macOS with Xcode, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
 - The iPhone paired, on USB, Developer Mode on, StandBy off (Settings → StandBy), a passcode of 4 or 6 digits, its language Korean or English.
 - Plugin options: `device_udid` always, `button_device` and `topic_command` for the button. Where a command below shows one empty or as literal `${user_config.…}` text, have the user set it (`/plugin configure iphone-unlock@cc-plugin` in Claude Code, or the README's `--values-stdin` line) before running that command.
-- The tool, `~/.local/bin/iphone-unlock`, built from the installed plugin version: where the file is missing, or `find "${CLAUDE_PLUGIN_ROOT}/scripts" -newer "$HOME/.local/bin/iphone-unlock"` prints anything, run `"${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"`.
+- The tool, `~/.local/bin/iphone-unlock`, built from the installed plugin version. This line rebuilds it where the two versions differ or the tool is missing:
+
+  `[ "$("$HOME/.local/bin/iphone-unlock" version)" = "$(plutil -extract version raw "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json")" ] || "${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"`
+
 - The passcode, stored once by the user in a terminal window of their own (a `!` line has no terminal to type into): `iphone-unlock store ${user_config.device_udid}`.
 - For the button only: the tailnet-inbound plugin on, the user's phone on that tailnet with the ntfy app, and that tailnet's ACL letting the phone reach this Mac on TCP 8791.
   - `button_device` is that phone's `ID` in `~/.local/tailnet-inbound/bin/tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`.

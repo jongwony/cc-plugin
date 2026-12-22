@@ -7,6 +7,7 @@ iphone-unlock store <UDID>                            비밀번호를 키체인�
 iphone-unlock check                                   비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
 iphone-unlock unlock                                  비밀번호를 한 번 넣음
 iphone-unlock button --device <StableID> [--minutes N]  푸시 버튼을 보내고, 그 기기가 누르면 한 번 넣음 (ntfy 토픽은 stdin)
+iphone-unlock version                                 이 도구를 빌드한 플러그인의 버전
 """
 
 let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/iphone-unlock")
@@ -82,6 +83,8 @@ do {
         let minutes = words.count == 5 ? (words[3] == "--minutes" ? Double(words[4]) : nil) : 30
         guard words[1] == "--device", let minutes, (1...720).contains(minutes) else { fallthrough }
         exit(try await button(device: words[2], minutes: minutes))
+    case ("version", 1):
+        print(pluginVersion)
     default:
         print(usage)
         exit(2)

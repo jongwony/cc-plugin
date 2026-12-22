@@ -129,14 +129,21 @@ do {
     let phone = FakePhone(), attempts = fresh()
     let message = stopped { _ = try unlock(phone, attempts) { phone.isLit = false; return code } }
     expect("a screen gone dark before the first digit gets no digit and stays counted",
-           message?.contains("아무 숫자도 넣지 않았습니다") == true && phone.typed == 0 && attempts.count == 1)
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.onDigit = { if phone.typed == 2 { phone.isLit = false } }
+    let message = stopped { _ = try unlock(phone, attempts) { code } }
+    expect("a screen gone dark part-way gets no further digit and stays counted",
+           message?.contains("6개 중 3개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 3 && phone.down.isEmpty && attempts.count == 1)
 }
 do {
     let phone = FakePhone(), attempts = fresh()
     let call = Screen(words: ["휴대전화", "밀어서 응답하기"], corner: [], sideways: false)
     let message = stopped { _ = try unlock(phone, attempts) { phone.screens = [call]; return code } }
     expect("a lit screen that is no longer the keypad before the first digit gets no digit and stays counted",
-           message?.contains("빈 비밀번호 화면이 아니어서") == true && phone.typed == 0 && phone.isLit && attempts.count == 1)
+           message?.contains("6개 중 0개") == true && message?.contains("빈 비밀번호 화면이 아닙니다") == true && phone.typed == 0 && phone.isLit && attempts.count == 1)
 }
 do {
     let phone = FakePhone(), attempts = fresh()

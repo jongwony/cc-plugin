@@ -30,7 +30,6 @@ When the delegated task is to define, create, or refine a Codex goal — a goal-
 
 - Include `$define-goal` in the prompt so codex shapes the objective with the `define-goal` skill and sets it through its own goal tools (`get_goal`, `create_goal`), which `codex exec` exposes while the `goals` feature is on (`codex features list`).
 - Keep the local prompt here minimal: the intention, the artifact or system it touches, and any validator or scope bound the caller already named. Leave the objective's wording and its quality bar to the skill.
-- The run goes without `--daemon`, under which the wrapper returns after the goal's first turn while the goal goes on.
 - `define-goal` is a curated skill, not bundled: when it is absent from `$CODEX_HOME/skills`, install it once with codex's bundled `skill-installer` — `$CODEX_HOME/skills/.system/skill-installer/scripts/install-skill-from-github.py --repo openai/skills --path skills/.curated/define-goal` — and it is available from the next run.
 - Read the Codex Goals cookbook — https://developers.openai.com/cookbook/examples/codex/using_goals_in_codex — for what a strong goal carries: outcome, verification surface, constraints, boundaries, iteration policy, and the blocked condition.
 
@@ -65,7 +64,7 @@ Modifiers, added to any base pattern above:
 - Model and effort — `-m MODEL`, `-r EFFORT`
 - Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads; it omits one whose feature is off in `codex features list` without a word
 - No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`)
-- Open to the user while it runs — `--daemon`, on a new session only: `references/tui-handoff.md`, which also says where its options differ. Computer-use work and goal-backed runs go without it. It needs codex's daemon running and `python3` (macOS: `xcode-select --install`; elsewhere the system's package manager)
+- Open to the user while it runs — `--daemon`, on a new session only: `references/tui-handoff.md`, which also says where its options differ. Computer-use work goes without it, and so does a goal-backed run, where the wrapper would return after the goal's first turn. It needs codex's daemon running and `python3` (macOS: `xcode-select --install`; elsewhere the system's package manager)
 
 ## Error Handling
 - Stop and report failures whenever a run exits non-zero, with the lines that say why; request direction before retrying.

@@ -2,10 +2,8 @@
 
 ## A run the user asks to see or join
 
-- **A run that SKILL.md does not keep off `--daemon` starts with it.** The wrapper sets a
-  new session up on codex's shared daemon and hands the turn to `codex exec --remote`,
-  which waits for it as for any other run. A run started without `--daemon` cannot be
-  opened until it ends.
+- **Start the run with `--daemon`**, unless SKILL.md keeps it off. A run started without
+  it cannot be opened until it ends.
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
 - **The user can also pick it from the list in `codex agents`.** Closing the terminal
@@ -14,16 +12,18 @@
   That shuts the session down with everything in it: its turn, its commands, its
   sub-agents and what the user had running there. The session can be resumed afterwards.
   An open terminal reloads it with the user's own codex settings and keeps a queued
-  message in the input box, unsent; one open on a read-only run cannot reload it. SIGKILL
-  to the wrapper stops nothing.
+  message in the input box, unsent; one open on a read-only run cannot reload it.
+- **A stop that did not go through leaves the line `Error: the stop failed` in the `.err`
+  file**: the session goes on, and `codex archive <SESSION_ID>` stops it. SIGKILL to the
+  wrapper stops nothing and leaves no line.
 - **When the run ends by itself, on a failure too, nothing is interrupted**: a message the
   user queued in the terminal runs next. Where `codex exec` failed while its turn was
   still going, that turn goes on in the session.
 
 ### Where `--daemon` options differ from a run without it
 
-- **A request for a person's approval is refused, with a terminal open too**:
-  `codex exec --remote` answers it at once.
+- **A request for a person's approval is refused, with a terminal open too**, except one
+  from a `prompt-user` rule, which goes to the open terminal.
 - **Under codex's default features the session runs multi-agent v1**, where a run without
   `--daemon` gets v2.
 - **The run's commands get the daemon's environment**, not what is exported to the

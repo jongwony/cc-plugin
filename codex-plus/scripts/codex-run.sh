@@ -206,11 +206,15 @@ if [[ -n "$DAEMON" ]]; then
   # A turn outlives its client. Archiving shuts the session and its sub-agents
   # down; unarchiving makes it resumable again.
   stop() {
+    trap '' TERM HUP INT
     if [[ -n "${!:-}" ]]; then
       kill -TERM $! 2>/dev/null || true
       wait $! || true
-      "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2 &&
+      if "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2; then
         "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 || true
+      else
+        echo "Error: the stop failed: session $THREAD may still be running on codex's daemon" >&2
+      fi
     fi
     exit "$1"
   }
@@ -261,8 +265,11 @@ if [[ -n "$SESSION_ID" ]]; then
   # -C below; this script keeps no memory of a session it did not start.
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
   # The same holds for the directory: without -C, codex runs the turn in the one
-  # the session was recorded with.
-  CODEX_ARGS+=(-C "${CWD:-$PWD}")
+  # the session was recorded with. The physical path is the one passed on.
+  if [[ -n "$CWD" ]]; then
+    cd -P -- "$CWD"
+  fi
+  CODEX_ARGS+=(-C "$PWD")
   CODEX_ARGS+=(resume "$SESSION_ID")
 else
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")

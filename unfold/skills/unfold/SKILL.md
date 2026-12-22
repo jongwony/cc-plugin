@@ -115,18 +115,15 @@ Resolution finds the chart's current owner and writes nothing; never hardcode
 project IDs. Which candidate comes first is the host's promise-unit rule's
 lookup (a `[project]` argument is a name the work gives). The reads:
 
-1. A named project: `get_project` with `query` (name, ID or slug; a project URL is reduced
-   to its slug first).
-2. A named issue (like `FD-123`; an issue URL is reduced to its identifier,
-   a title found with `list_issues` and `query`): `get_issue` — its project, or, where it has
+1. A named project (its name, identifier or URL): that project.
+2. A named issue (its identifier, URL or title): its project, or, where it has
    no project and its own description holds the chart, that issue.
-3. **Catalog match**: the workspace's projects (`list_projects` with
-   `includeArchived: true` and `fields` including `name`, `description` and
-   `status`, every page, whose descriptions come back cut short, so each
-   plausible one is read whole with `get_project`) — for a plausible one whose description holds no chart, the issues
-   carrying it — and the issues an intent query finds carrying a chart, or
-   leading to their project's (`references/moments.md` §Shared names both
-   reads). Match the intent
+3. **Catalog match**: every project of the workspace, closed and archived ones
+   included, by its name, status and description (the field that holds it:
+   `references/moments.md` §Shared) — for a plausible one whose description
+   holds no chart, the issues carrying it — and the issues outside any project
+   that carry a chart, with those an intent search finds carrying one or
+   leading to their project's (§Shared names both reads). Match the intent
    against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
    the session say the unit has no chart yet. Never open a neighbour's chart
@@ -144,38 +141,34 @@ never create or move an issue. Attaching takes every issue the host's rule
 names for the case, one or more; an issue already in another project is asked
 about, never moved. Where the host's rule gives the promise a shape other
 than a project, filing and the close and reopen writes follow that rule. A new project is created with its first issue, as a structure write,
-draft first: `save_project` with `name` (the promise's outcome in a few
-words), `addTeams` (the teams of the issues it files or attaches; where no issue
+draft first. Its name is the promise's outcome in a few
+words. Its teams are those of the issues it files or attaches; where no issue
 exists yet, the default team the host's rule names for the workspace, else
-ask), `labels` carrying the existing project label for the work's
-area (`list_project_labels` with `team` set to each team `addTeams` takes,
-every page; the case with none is the host rule's),
-`description` carrying the chart — a successor's Problem linking its
+ask; where they are more than one, the first issue's team leads it. Its label
+is the existing project label for the work's
+area, looked for among all the labels each of those teams can use (the case
+with none is the host rule's). Its description carries the chart
+(`references/moments.md` §Shared) — a successor's Problem linking its
 predecessor's 종료 comment — or, where an attached issue already carries it,
 one line naming that issue (`Chart: <issue identifier>`) while the chart stays
-there (`references/moments.md` §Shared) —
-`state: "started"`, `leadTeam` (the first issue's team) where `addTeams`
-holds more than one team, and `lead` as the host names the promise's lead, or
-`"me"` where it names none. Then the issues, into that project or the
+there. Its status is a started one, and its lead is
+whoever the host names the promise's lead, or the user where it names none.
+Then the issues, into that project or the
 existing one an attach names — before a new one is filed, the open issue
-already tracking the work is looked for (`list_issues` with `project`, every
-page before concluding none matches, a
-candidate read whole where its title leaves it open), as the host's rule asks:
-`save_issue` with `id` and `project` for each existing one, or `team` (one of the project's teams — `addTeams` for a new project, `get_project` for an existing one), `title`, `project` and `description` (its completion criteria) for a new one,
-with what §Core rule sets at its creation (a backfill's `state`, a post-merge
-sibling's `blockedBy`).
+already tracking the work is looked for among all the project's issues, as the
+host's rule asks. An existing issue has its project set; a new one has the
+project, one of the project's teams, a title, and its completion criteria as
+its description,
+with what §Core rule sets at its creation (a backfill's state, a post-merge
+sibling's `blockedBy` edge).
 
 ## Tool loading
 
-Linear's MCP tools are deferred in most sessions, and their names carry a
-server prefix (`mcp__<server>__<tool>`) that differs by host and by how the
-server was added. Before the first call, load by name with a ToolSearch
-`select:` query the tools the moment needs, among `list_projects`,
-`get_project`, `save_project`, `list_project_labels`, `list_issues`,
-`get_issue`, `list_comments`, `list_documents`, `get_document`,
-`save_comment`, `save_issue`,
-`save_document`, `get_status_updates`, `save_status_update`; where the prefix
-is not yet known, a keyword search on "linear" shows it. Where a session has more than one
+Linear's MCP tools are deferred in most sessions, and their names and
+arguments differ by server and change over time. This skill therefore says
+what a step reads or writes and what must hold of it; which tool does it, with
+which arguments, comes from the schemas the session loads before its first
+call. Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's
 instructions name it; a write moment needs a server that exposes the write
 tools.

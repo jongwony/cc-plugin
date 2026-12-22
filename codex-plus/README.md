@@ -6,6 +6,30 @@ Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, each model's effort ladder and its service tiers. The ladder is codex's listing of a model's efforts; codex reports an effort the model rejects when the run starts.
 
+## New in 3.6.12: open a run while it is going
+
+`codex-run.sh --daemon` sets a new session up on codex's shared daemon and runs the task there through `codex exec --remote`. You can then open the run in any terminal with `codex resume <SESSION_ID>`, or pick it from the list in `codex agents`. When you close that terminal, the run continues. Ask Claude for a run that you can join.
+
+The parts with a thick border are new:
+
+```mermaid
+flowchart LR
+  C["Claude"] --> W["codex-run.sh"]
+  W -->|"without --daemon"| X["codex exec"] --> A["answer"]
+  W ==>|"--daemon"| S["new session<br>on codex's daemon"]:::new
+  S ==> E["codex exec --remote"]:::new --> A
+  U["You"] ==>|"codex resume, codex agents"| S
+  classDef new stroke-width:3px
+```
+
+- This option needs `python3` and codex's daemon. If the daemon is not running, start it in your terminal with `codex app-server daemon start`.
+- When Claude stops the run, codex shuts the session down: the task, its commands and its sub-agents. A message that you queued in the terminal stays in the input box. When the run ends by itself, nothing is stopped, and codex goes on with your queued message.
+- The commands that the run starts get the daemon's environment, not the variables that are exported to the wrapper.
+- A request that needs your approval is refused, not held for you to answer, also when you have the run open. Only a request from a `prompt-user` rule goes to your open terminal.
+- A `--daemon` run always starts a new session. To continue one, Claude starts a new `--daemon` run, or resumes the session without `--daemon` about a minute after its last turn, when no terminal has it open.
+- Open a run only after Claude gives you its session id. If you open it from `codex agents` in the 0.1 seconds or so before the task starts, codex gives it your own settings: a read-only run can then write files, although its output still says read-only.
+- Computer-use work and goal-backed runs go without `--daemon`. Without it, a run works as before, and you can open its session only after it ends.
+
 ## Behavior change in 3.3.0: the default model is gpt-6.3-astra
 
 `codex-run.sh` without `-m` now runs on `gpt-6.3-astra`. Before 3.3.0, it ran on `gpt-6.2-astra`.
@@ -24,4 +48,4 @@ codex prints `sandbox: read-only (network access enabled)` on stderr for such a 
 
 Use `-t fast` to request the fast tier. `-t` (`--service-tier`) takes any tier that the model lists in `additional_speed_tiers` in `codex debug models`, for example `-t ultrafast` on `gpt-6.2-sol`. `-t default` requests the standard tier. Without `-t`, the `service_tier` in your codex config applies.
 
-A tier is a request. When the model does not list the tier, codex drops it and prints a `warning:` line on stderr. When the tier's feature (`fast_mode`, `ultrafast_mode`) is off in `codex features list`, codex drops the tier with no warning.
+A tier is a request. When the model does not list the tier, codex drops it and prints a `warning:` line on stderr, except under `--daemon`. When the tier's feature (`fast_mode`, `ultrafast_mode`) is off in `codex features list`, codex drops the tier with no warning. A resumed run keeps the tier of its session, also when you give another `-t` (codex 0.179.0).

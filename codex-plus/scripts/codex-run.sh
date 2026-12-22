@@ -40,6 +40,7 @@ CWD=""
 OUTPUT_FILE=""
 TIER=""
 NO_SUBAGENTS=""
+DAEMON=""
 
 usage() {
   LC_ALL=C sed -e "s/@DEFAULT_MODEL@/$DEFAULT_MODEL/g" -e "s/@DEFAULT_EFFORT@/$DEFAULT_EFFORT/g" <<'USAGE'
@@ -58,12 +59,12 @@ Options:
                          additional_speed_tiers lists in `codex debug models`,
                          or default for the standard tier. codex has no tier
                          flag of its own, so this sets the service_tier config
-                         key, which a resumed turn re-reads exactly as it
-                         re-reads the model and effort keys. Omitted, the codex
+                         key. A resumed turn keeps the session's tier whatever
+                         -t says (codex 0.179.0). Omitted, the codex
                          config's service_tier applies. It is a request, not a
                          guarantee: where the model does not advertise the tier,
                          codex omits it and says so in a `warning:` line on
-                         stderr; where the tier's feature is off in
+                         stderr (not under --daemon); where the tier's feature is off in
                          `codex features list` (fast_mode, ultrafast_mode),
                          codex omits it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
@@ -73,9 +74,8 @@ Options:
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network
                          access enabled)` shows it
-  -C, --cwd DIR          Working directory for codex. Pass it again when
-                         resuming: `codex exec resume` has no --cd of its own,
-                         so this script cd's there before handing off
+  -C, --cwd DIR          Working directory for codex (default: the caller's; on
+                         a resume, the session's own, as of codex 0.179.0)
   -S, --session-id ID    Resume a specific session by UUID (deterministic;
                          the only resume path — there is no --last fallback).
                          A resumed turn does not inherit the session's model or
@@ -91,6 +91,12 @@ Options:
                          on resume where the session started with it. The
                          codex CLI check it needs: the codex skill's Quick
                          Reference, "No self-spawned sub-agents"
+      --daemon           Set a new session up on codex's shared app-server
+                         daemon and run it there through `codex exec --remote`,
+                         so it can be opened in a terminal while it runs. Not
+                         with -S, and not for a goal-backed run. Where it differs from a run without it: the
+                         codex skill's references/tui-handoff.md. Needs python3
+                         and a running codex daemon
   -h, --help             Show this help
 
 codex prints "session id: <uuid>" to stderr on every run. stderr is not
@@ -130,11 +136,17 @@ while [[ $# -gt 0 ]]; do
     -S|--session-id) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; SESSION_ID="$2"; shift 2 ;;
     -o|--output-last-message) [[ $# -ge 2 && -n "$2" ]] || { echo "Error: $1 requires a non-empty value" >&2; usage 1; }; OUTPUT_FILE="$2"; shift 2 ;;
     --no-subagents) NO_SUBAGENTS=1; shift ;;
+    --daemon) DAEMON=1; shift ;;
     -h|--help) usage 0 ;;
     -*) echo "Unknown option: $1" >&2; usage 1 ;;
     *) [[ -z "${PROMPT_FILE:-}" ]] || { echo "Error: only one prompt file is accepted, got \"$PROMPT_FILE\" and \"$1\"" >&2; usage 1; }; PROMPT_FILE="$1"; shift ;;
   esac
 done
+
+if [[ -n "$DAEMON" && -n "$SESSION_ID" ]]; then
+  echo "Error: --daemon starts a new session and does not take -S: start a new --daemon run, or resume the session without --daemon once the daemon has let it go (about a minute after its last turn, with no terminal open on it)" >&2
+  exit 1
+fi
 
 # Validate prompt file
 if [[ -z "${PROMPT_FILE:-}" ]]; then
@@ -176,12 +188,49 @@ CODEX_BIN="$(command -v codex)" || {
 }
 [[ "$CODEX_BIN" == /* ]] || CODEX_BIN="$PWD/$CODEX_BIN"
 
+if [[ -n "$DAEMON" ]]; then
+  HELPER="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)/codex-daemon-run.py"
+  # The trailing x keeps a newline that ends the directory's name.
+  RUN_DIR="$(cd -P -- "${CWD:-.}" && pwd -P && echo x)" || exit 1
+  RUN_DIR="${RUN_DIR%$'\n'x}"
+  DAEMON_ARGS=(--codex "$CODEX_BIN" --model="$MODEL" --effort="$EFFORT" --sandbox="$SANDBOX" --cwd "$RUN_DIR")
+  [[ -n "$TIER" ]] && DAEMON_ARGS+=(--tier "$TIER")
+  [[ -n "$NO_SUBAGENTS" ]] && DAEMON_ARGS+=(--no-subagents)
+  # The helper prints the daemon's socket path, then the session id.
+  SETUP="$(python3 "$HELPER" "${DAEMON_ARGS[@]}")" || exit 1
+  SOCKET="${SETUP%$'\n'*}"
+  THREAD="${SETUP##*$'\n'}"
+  EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
+  [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
+  # A turn outlives its client. Archiving shuts the session and its sub-agents
+  # down; unarchiving makes it resumable again.
+  stop() {
+    trap '' TERM HUP INT
+    if [[ -n "${!:-}" ]]; then
+      kill -TERM $! 2>/dev/null || true
+      wait $! || true
+      if "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2; then
+        "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 ||
+          echo "Error: session $THREAD is stopped but archived; to resume it, first run: codex unarchive $THREAD" >&2
+      else
+        echo "Error: the stop failed; to stop session $THREAD, run: codex archive $THREAD" >&2
+      fi
+    fi
+    exit "$1"
+  }
+  trap 'stop 143' TERM
+  trap 'stop 129' HUP
+  trap 'stop 130' INT
+  "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
+  STATUS=0
+  wait $! || STATUS=$?
+  trap - TERM HUP INT
+  exit $STATUS
+fi
+
 # Build codex argv. Resume iff a session id was given.
 CODEX_ARGS=(exec --skip-git-repo-check)
 [[ -n "$OUTPUT_FILE" ]] && CODEX_ARGS+=(--output-last-message "$OUTPUT_FILE")
-# Set before the branch because it belongs to both halves of it: the tier is a
-# config key rather than a flag, so a resumed turn has to be handed it again for
-# the same reason -m and the effort key are re-passed below.
 [[ -n "$TIER" ]] && CODEX_ARGS+=(--config "service_tier=\"$TIER\"")
 [[ -n "$NO_SUBAGENTS" ]] && CODEX_ARGS+=(--config "agents.enabled=false")
 # sandbox_mode goes in every mode: `codex exec resume` has no --sandbox. Among
@@ -212,12 +261,11 @@ if [[ -n "$SESSION_ID" ]]; then
   # The caller must pass -m/-r again to stay on the same model, exactly as with
   # -C below; this script keeps no memory of a session it did not start.
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
-  # -C is ignored for a different reason: `codex exec resume` has no --cd, so a
-  # resumed turn runs in whatever cwd it inherits — not the session's original
-  # directory. Restore the scope here; otherwise every pointer in the prompt
-  # silently re-resolves against the caller's tree.
+  # The directory goes to codex by its physical path; without -C, codex runs the
+  # turn in the one the session was recorded with.
   if [[ -n "$CWD" ]]; then
     cd -P -- "$CWD"
+    CODEX_ARGS+=(-C "$PWD")
   fi
   CODEX_ARGS+=(resume "$SESSION_ID")
 else

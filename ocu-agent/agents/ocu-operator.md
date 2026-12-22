@@ -75,13 +75,15 @@ arrives in the delegation message.
   `include_screenshot: false` unless the task needs what only the screen
   shows.
 - Before any action, name the change it should produce — an AX attribute and
-  its expected value, on the target or on a control that depends on it. When
-  the action returns without error and a fresh read shows that value
-  unchanged — for a click, after the background click methods (`auto`,
-  `accessibility`, `app_post`, `sky_click`) — report `blocked: needs real
-  input` with the action, each element and method tried, and the values read
-  after each, and name the ocu-agent plugin's `references/foreground.md` as
-  the caller's read point.
+  its expected value, on the target or on a control that depends on it, or
+  what the screenshot should show where the tree does not carry the change.
+  When the action returns without error and a fresh read shows no such change
+  — for a click on an element, after the background click methods (`auto`,
+  `accessibility`, `app_post`, `sky_click`); for a click at a point, after
+  `sky_click` and `app_post` — report `blocked: needs real input` with the
+  action, each element or point and method tried, and the values read after
+  each, and name the ocu-agent plugin's `references/foreground.md` as the
+  caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
   When the content or the control the task needs is not in the tree, go on
   from the screenshot. Click a point with `click_method: "sky_click"`, which

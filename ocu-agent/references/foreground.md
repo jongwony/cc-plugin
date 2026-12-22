@@ -4,7 +4,7 @@ Read by the session that delegated to `ocu-operator`, after the agent's report c
 
 ## Entry
 
-The blocked report: the action, the change it should have produced (an AX attribute and its expected value), each element and method tried, and the values read after each.
+The blocked report: the action, the change it should have produced (an AX attribute and its expected value, or what the screenshot should show), each element or point and method tried, and the values read after each.
 
 ## Turns with the user
 

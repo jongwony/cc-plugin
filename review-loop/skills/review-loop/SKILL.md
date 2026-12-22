@@ -475,8 +475,8 @@ in the round, frozen or not.
 3. For PR repairs, settle the landing as [PR scope](references/pr-scope.md) §Landing says.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
    the intent that governs it; its collection is this harvest. The intent is read at the turns
-   the user stated it in: where the brief does not lead there, the driving session asks the
-   starting session for them, and for each later correction or change of direction, with its
+   the user stated it in. The driving session asks the starting session for any the brief does
+   not lead to, and always to pass on each later correction or change of direction, with its
    source, as it comes. The loop takes from it the
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; for a PR, the state file as

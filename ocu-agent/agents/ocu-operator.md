@@ -81,20 +81,21 @@ arrives in the delegation message.
 - The change you expect of an action is an AX attribute and its value, on the
   target or on a control that depends on it, or what the screenshot should
   show where the tree carries neither. When the action returns without error
-  and a fresh read shows it unchanged — for a click, after the background
-  click methods (`auto`, `accessibility`, `app_post`, `sky_click`) — report
-  `blocked: needs real input` with the action, each element and method tried,
-  and the values read after each, and name the ocu-agent plugin's
+  and a fresh read shows it unchanged — for a click, after each background
+  method its target takes — report `blocked: needs real input` with the
+  action, the change expected, each element or point and method tried, and
+  the values read after each, and name the ocu-agent plugin's
   `references/foreground.md` as the caller's read point.
+- A click on an element takes `auto`, `accessibility`, `app_post` and
+  `sky_click`. A click at a point takes `sky_click`, then `app_post`: `auto`
+  can press the centre of the tree element under the point instead.
 - Text absent from the accessibility tree is not absent from the document.
   Read content the tree lacks from a screenshot. When the screenshot does not
   show it either, stop and report it as unreached; the user can bring the
   window on screen.
 - A screenshot shows a control without identifying it. Where the tree lacks
   the control, act on it by coordinates only when the delegation names the
-  coordinate action, a click with `click_method: "sky_click"`: ocu's default
-  click presses the centre of the tree element under the point. Otherwise stop
-  and report the control and where it shows.
+  coordinate action; otherwise stop and report the control and where it shows.
 - `get_app_state` offers `window_placement` only where the user has turned on
   ocu's `virtualDisplay.enabled`. Use `"agent_display"` only when the
   delegation asks for it, and call `get_app_state` with `"restore"` before

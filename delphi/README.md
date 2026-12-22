@@ -18,7 +18,8 @@ The seats run through `codex-plus`, `agy-plus` and `stint`, and the brief follow
 flowchart LR
   B[One read-only brief, numbered] --> P{{Codex, Antigravity and Claude, in parallel}}
   P --> R[Read each answer whole]
-  R --> V[Verify objection and endorsement premises against primary sources]
+  R -->|skips a changed wording| P
+  R -->|complete answers| V[Verify objection and endorsement premises against primary sources]
   V --> D{Dispose}
   D -->|holds, no user value left| A[Apply to the draft]
   D -->|refuted| X[Drop]
@@ -68,7 +69,7 @@ The split into independent perspectives has an earlier form in this author's wor
 
 ## The Claude seat
 
-The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it sees neither the facilitator's conversation nor the user's own Claude Code instructions. It has only tools that read files.
+The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it sees neither the facilitator's conversation nor the user's own instruction files and rules. It has only tools that read files.
 
 - **What it adds.** It gives an answer that was formed outside the facilitator's context.
 - **What it does not add.** The facilitator is also a Claude model when the skill runs on Claude Code, and models from the same provider make more correlated errors (see the next section). Agreement between this seat and the facilitator is therefore not a check. The facilitator still verifies each premise at its source.

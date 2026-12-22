@@ -55,8 +55,8 @@ takes decisions recorded elsewhere that bear on this unit: on an issue the
 work or the chart names (its whole description as well as all its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
-names (looked for among all of them, closed and archived ones included; all the
-comments of the project and of each such issue, each with the time it was written) — an issue carrying another unit's chart only where the work or the
+names (looked for among all of them, closed and archived ones included; the whole
+description of each such issue, and all the comments of the project and of each such issue, each with the time it was written) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host

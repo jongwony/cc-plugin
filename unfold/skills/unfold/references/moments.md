@@ -16,7 +16,7 @@ with the time it was written, ordered by that time, oldest
 to newest; for an issue that carries the chart, as below. Linear's tools hold
 the project description in the project's `content`: the project field they call
 `description` is a short summary, and it can be empty on a project whose chart
-is whole. An issue's description is its `description`. A decision line is a
+is whole. A decision line is a
 comment that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled — a reply
 included (an integration's sync can thread a posted comment); an inline
@@ -51,7 +51,7 @@ chart-description writes go to it; its
 chart read is its description — a decision it records counts as a decision
 line — and its own decision lines, read as a project's are. On such a chart the read also
 takes decisions recorded elsewhere that bear on this unit: on an issue the
-work or the chart names (its whole description as well as its comments),
+work or the chart names (its whole description as well as all its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
 names (looked for among all of them, closed and archived ones included; all the
@@ -177,8 +177,8 @@ culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, all the project's issues, archived ones included, each with its
-title, status type and description, a candidate read whole where its kind
-stays open:
+title, status type and as much of its description as shows its kind, a
+candidate read whole where its kind stays open:
 this read is the input to the rule's close condition, and the writes
 below go out where that condition holds. Then the 종료 line:
 
@@ -210,7 +210,7 @@ Where the host's instructions call for one, they also say what it reports
 and over which period. All the project's prior updates show what was already
 reported; the
 latest prior update is the one created last. All the project's
-closed issues, archived ones included, each with when it was completed or canceled,
+closed issues, archived ones included, each with its title, status type and when it was completed or canceled,
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
 same project — a candidate read whole where that judgment

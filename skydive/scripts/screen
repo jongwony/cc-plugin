@@ -1,10 +1,12 @@
 #!/usr/bin/osascript -l JavaScript
-// What stands on this Mac's screen, by app, and hiding and showing apps for a task on it. Prints one
+// What stands on this Mac's screen, by app, hiding and showing apps for a task on it, and a dialog that
+// tells the user something while the rest is hidden. Prints one
 // JSON object; its "exit" is the exit code. It closes and quits nothing and brings no app forward.
 // Window titles are not read: they take a permission, and can hold what is not to be passed on.
 ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.import("stdlib");
 const SKYDIVE = "com.openai.sky.dive";
-const USAGE = "usage: screen list | screen hide <bundle id to keep>... | screen show [<entry of hid>...]";
+const USAGE = "usage: screen list | screen hide <bundle id to keep>... | screen rehide <entry>... | screen show [<entry>...] | screen tell <text>";
+const MINUTES = 5; // a dialog nobody closes goes by itself
 
 const out = obj => {
   $.NSFileHandle.fileHandleWithStandardOutput.writeData($(JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n").dataUsingEncoding($.NSUTF8StringEncoding));
@@ -28,7 +30,7 @@ const visible = () => {
   const windows = {};
   for (const w of ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0))))
     if (w.kCGWindowLayer === 0 && w.kCGWindowAlpha !== 0) windows[w.kCGWindowOwnerPID] = (windows[w.kCGWindowOwnerPID] ?? 0) + 1;
-  return running().filter(a => hideable(a) || (!a.regular && windows[a.pid])).map(({ id, name, pid, regular }) => ({ id, name, windows: windows[pid] ?? 0, regular }));
+  return running().filter(a => hideable(a) || (!a.regular && windows[a.pid])).map(a => ({ id: a.id, entry: entry(a), name: a.name, windows: windows[a.pid] ?? 0, regular: a.regular }));
 };
 const locked = () => {
   const session = $.CGSessionCopyCurrentDictionary();
@@ -43,8 +45,18 @@ const change = (apps, hide) => {
 };
 
 function run([command, ...ids]) {
-  const malformed = { list: ids.length > 0, hide: !ids.length, show: !ids.every(e => /.:\d+$/.test(e)) }[command] ?? true;
+  const entries = ids.every(e => /.:\d+$/.test(e));
+  const malformed = { list: ids.length > 0, hide: !ids.length, rehide: !ids.length || !entries, show: !entries, tell: ids.length !== 1 || !ids[0].trim() }[command] ?? true;
   if (malformed) return out({ exit: 2, status: "usage", usage: USAGE });
+  if (command === "tell") {
+    // No default button: a Return meant for another window does not close it.
+    const me = Application.currentApplication();
+    me.includeStandardAdditions = true;
+    try {
+      const { gaveUp } = me.displayDialog(ids[0], { withTitle: "Claude", buttons: ["OK"], givingUpAfter: MINUTES * 60 });
+      return out({ exit: 0, status: gaveUp ? "gave_up" : "closed" });
+    } catch (e) { return out({ exit: 8, status: "not_told", reason: e.message }); }
+  }
   const apps = running();
   if (command === "list") return out({ exit: 0, status: "read", locked: locked(), skydive_running: apps.some(a => a.id === SKYDIVE), apps: visible() });
   if (command === "hide") {
@@ -53,6 +65,7 @@ function run([command, ...ids]) {
     const { done, left } = change(apps.filter(a => hideable(a) && !ids.includes(a.id)), true);
     return out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", hid: done, not_hidden: left, visible: visible() });
   }
-  const { done, left } = change(apps.filter(a => ids.includes(entry(a))), false);
-  out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "shown", showed: done, not_shown: left, gone: ids.filter(e => !apps.some(a => entry(a) === e)) });
+  const { done, left } = change(apps.filter(a => ids.includes(entry(a))), command === "rehide"), gone = ids.filter(e => !apps.some(a => entry(a) === e));
+  const exit = left.length ? 8 : 0, status = left.length ? "incomplete" : command === "rehide" ? "hidden" : "shown";
+  out(command === "rehide" ? { exit, status, hid: done, not_hidden: left, gone } : { exit, status, showed: done, not_shown: left, gone });
 }

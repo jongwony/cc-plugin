@@ -235,13 +235,15 @@ test("on the user's own Mac the store is not touched, and submit goes by the fie
     }
     assert.equal(call(["fill", "--host", "--text-file", "-"], ASK).status, "ready");
     const r = call(["submit", "--text-file", "-", "--host"], ASK);
-    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], ["unconfirmed", w.deaf ? ASK : "", undefined, 1]);
-    assert.match(r.reason, reason);
+    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], w.deaf ? ["not_taken", ASK, undefined, 1] : ["unconfirmed", "", undefined, 1]);
+    if (!w.deaf) assert.match(r.reason, /the field changed/);
     assert.equal(call(["quit", "--host"]).status, "quit");
     assert.equal(now().storeTouched, undefined);
   }
   assert.equal(call(["state"]).state.records, true);
   assert.equal(now().storeTouched, true); // the mark works
+  world({ front: SKYDIVE, draft: ASK, deaf: true, keyError: "no permission" });
+  assert.deepEqual([call(["submit", "--text-file", "-", "--host"], ASK)].map(r => [r.status, r.reason])[0], ["not_taken", "no permission"]);
 });
 
 test("on the user's own Mac, locked, nothing calls the app, which could open the lock, and quit still quits", () => {
@@ -255,17 +257,50 @@ test("on the user's own Mac, locked, nothing calls the app, which could open the
   assert.equal(call(["open"]).status, "open");
 });
 
-test("--host alone runs ocu on this Mac, with time for the longest run", () => {
-  world({});
-  const bin = path.join(dir, "host-bin"), args = path.join(dir, "args");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\necho "$*" > "${args}"\nexec ${fake}\n`, { mode: 0o755 });
-  const p = spawnSync(cli, ["state", "--host"], { encoding: "utf8", env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH } });
-  assert.deepEqual([JSON.parse(p.stdout).status, fs.readFileSync(args, "utf8")], ["read", "js --timeout 120000 -\n"]);
+test("on the user's own Mac, no app call follows a lock that falls during a command", () => {
+  // The app is called once to bind it, three times to look at the bar, and twice more to find the field.
+  for (const [args, w, pressed, said] of [
+    [["open"], { off: true, slow: 9000, lockAt: Date.now() + 5000 }, undefined, /no Return was sent/],
+    [["fill", "--text-file", "-"], { front: SKYDIVE, lockAfter: 6 }, undefined, /no Return was sent/],
+    [["submit", "--text-file", "-"], { front: SKYDIVE, draft: ASK, lockAfter: 4 }, undefined, /no Return was sent/],
+    [["submit", "--text-file", "-"], { front: SKYDIVE, draft: ASK, lockAfter: 5 }, 1, /the Return had been sent/],
+  ]) {
+    world(w);
+    const r = call([...args, "--host"], ASK);
+    assert.deepEqual([r.exit, r.status, now().calledLocked, now().pressed], [9, "locked", undefined, pressed], args[0]);
+    assert.match(r.reason, said);
+    if (args[0] === "fill") assert.equal(now().draft, "");
+  }
+  world({ front: SKYDIVE, busy: 1 }); // one lock read that fails is read again
+  assert.equal(call(["state", "--host"]).state.bar, true);
+  world({ front: SKYDIVE, busy: 2, noApp: true });
+  assert.equal(call(["state", "--host"]).status, "locked");
+});
+
+test("on the user's own Mac, open does not bring back a Skydive the user quits meanwhile", () => {
+  const w = () => ({ launching: true, quitAt: Date.now() + 1000 });
+  world(w());
+  const r = call(["open", "--host"]);
+  assert.deepEqual([r.exit, r.status, now().off, now().opens], [6, "not_ready", true, 1]);
+  assert.match(r.reason, /^quit_by_user/);
+  world(w());
+  assert.equal(call(["open"]).status, "open");
+  world({ off: true });
+  assert.equal(call(["open", "--host"]).status, "open");
+});
+
+test("what needs no bar runs in plain node too, as --host runs it", () => {
+  // In a home without a store, so that nothing of this Mac's is read. `quit` is not run this way here:
+  // it would reach the Skydive of the Mac the tests run on.
+  const p = spawnSync(cli, ["task", "--text-file", "-", "--after", "0", "--ocu", `"${process.execPath}" --input-type=module -`], { input: ASK, encoding: "utf8", env: { ...process.env, HOME: dir } });
+  const r = JSON.parse(p.stdout);
+  assert.deepEqual([r.exit, r.status], [9, "records_unreadable"]);
+  assert.match(r.reason, /ENOENT/);
 });
 
 // scripts/screen itself, its macOS calls answered by a made-up Mac: no app here is hidden or shown.
-const screen = (apps, ...args) => {
+const screen = (apps, ...args) => screenOn(apps, () => assert.fail("no dialog"), ...args);
+const screenOn = (apps, displayDialog, ...args) => {
   const wrap = a => ({
     processIdentifier: a.pid, bundleIdentifier: a.id, localizedName: a.id, activationPolicy: a.accessory ? 1 : 0, terminated: false,
     get hidden() { return Boolean(a.hidden); }, get hide() { a.hidden = !a.stuck; return true; }, get unhide() { a.hidden = Boolean(a.stuck); return true; },
@@ -280,7 +315,7 @@ const screen = (apps, ...args) => {
   });
   const ObjC = { import() {}, unwrap: v => v, deepUnwrap: v => v, castRefToObject: v => v };
   const source = fs.readFileSync(path.join(here, "../scripts/screen"), "utf8").replace(/^#!.*/, "");
-  new Function("ObjC", "$", source + "\nreturn run;")(ObjC, $)(args);
+  new Function("ObjC", "$", "Application", source + "\nreturn run;")(ObjC, $, { currentApplication: () => ({ displayDialog }) })(args);
   return printed;
 };
 
@@ -290,14 +325,18 @@ test("screen hides what list names, and shows again only what it hid", () => {
     { id: "windowless", pid: 5 }, { id: "panel", pid: 6, window: true, accessory: true }, { id: "agent", pid: 7, accessory: true }, { id: SKYDIVE, pid: 8, window: true },
   ];
   const listed = screen(apps, "list");
-  assert.deepEqual([listed.skydive_running, listed.locked, listed.apps.map(a => [a.id, a.windows, a.regular])],
-    [true, false, [["task", 1, true], ["chat", 1, true], ["twice", 1, true], ["windowless", 0, true], ["panel", 1, false]]]);
+  assert.deepEqual([listed.skydive_running, listed.locked, listed.apps.map(a => [a.entry, a.windows, a.regular])],
+    [true, false, [["task:1", 1, true], ["chat:2", 1, true], ["twice:4", 1, true], ["windowless:5", 0, true], ["panel:6", 1, false]]]);
   const refused = screen(apps, "hide", "task", "Chat");
   assert.deepEqual([refused.exit, refused.status, refused.not_running, apps.filter(a => a.hidden).length], [2, "not_running", ["Chat"], 1]);
   const { hid, not_hidden, visible } = screen(apps, "hide", "task");
   assert.deepEqual([hid, not_hidden, visible.map(a => a.id)], [["chat:2", "twice:4", "windowless:5"], [], ["task", "panel"]]);
   assert.deepEqual(screen(apps, "hide", "task").hid, []);
   assert.deepEqual([screen(apps, "show").exit, apps.filter(a => a.hidden).length], [0, 4]);
+  apps[1].hidden = false; // one comes up again, beside an app the task opened
+  apps.push({ id: "opened", pid: 9, window: true });
+  const again = screen(apps, "rehide", "chat:2", "over:10");
+  assert.deepEqual([again.exit, again.hid, again.gone, apps[8].hidden], [0, ["chat:2"], ["over:10"], undefined]);
   const left = apps.filter(a => a.id !== "windowless"), shown = screen(left, "show", ...hid);
   assert.deepEqual([shown.exit, shown.showed, shown.gone, left.filter(a => a.hidden).map(a => a.pid)], [0, ["chat:2", "twice:4"], ["windowless:5"], [3]]);
 });
@@ -306,10 +345,19 @@ test("screen says which apps did not hide or show, and refuses what it cannot re
   const apps = [{ id: "task", pid: 1 }, { id: "chat", pid: 2, stuck: true }];
   const hide = screen(apps, "hide", "task");
   assert.deepEqual([hide.exit, hide.status, hide.hid, hide.not_hidden], [8, "incomplete", [], ["chat:2"]]);
+  assert.deepEqual([screen(apps, "rehide", "chat:2").exit, screen(apps, "rehide", "chat:2").not_hidden], [8, ["chat:2"]]);
   apps[1].hidden = true;
   const show = screen(apps, "show", "chat:2");
   assert.deepEqual([show.exit, show.status, show.not_shown], [8, "incomplete", ["chat:2"]]);
-  for (const args of [[], ["hide"], ["show", "chat"], ["list", "x"], ["quit", "x"]]) assert.deepEqual([screen(apps, ...args).exit, screen(apps, ...args).status], [2, "usage"], args.join(" "));
+  for (const args of [[], ["hide"], ["show", "chat"], ["rehide"], ["rehide", "chat"], ["tell"], ["tell", " "], ["tell", "a", "b"], ["list", "x"], ["quit", "x"]]) assert.deepEqual([screen(apps, ...args).exit, screen(apps, ...args).status], [2, "usage"], args.join(" "));
+});
+
+test("screen tell shows the text alone, and says how the dialog ended", () => {
+  const shown = [], dialog = gaveUp => (text, options) => { shown.push([text, options]); return { gaveUp }; };
+  assert.deepEqual([screenOn([], dialog(false), "tell", "Press Return.").status, screenOn([], dialog(true), "tell", "Press Return.").status], ["closed", "gave_up"]);
+  assert.deepEqual(shown[0], ["Press Return.", { withTitle: "Claude", buttons: ["OK"], givingUpAfter: 300 }]);
+  const failed = screenOn([], () => { throw new Error("no window server"); }, "tell", "x");
+  assert.deepEqual([failed.exit, failed.status, failed.reason], [8, "not_told", "no window server"]);
 });
 
 test("bad arguments exit 2 before ocu is reached, neither --ocu nor --host among them", () => {

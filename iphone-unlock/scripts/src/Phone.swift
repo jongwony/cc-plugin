@@ -38,7 +38,7 @@ struct USBPhone: Phone {
             throw Stop("iPhone이 USB로 연결되어 있지 않습니다. 아무것도 누르지 않았습니다.")
         }
         guard isHardware(details, udid) else {
-            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. 플러그인 설정값 device_udid를 xcrun devicectl list devices의 UDID로 바꾸고, 같은 값으로 store를 다시 실행하세요. 아무것도 누르지 않았습니다.")
+            throw Stop("저장된 UDID가 연결된 iPhone의 하드웨어 UDID와 다릅니다. 플러그인 설정값 device_udid를 xcrun devicectl list devices가 (UDID)로 표시하는 값으로 바꾸고, 같은 값으로 store를 다시 실행하세요. 아무것도 누르지 않았습니다.")
         }
         return id
     }

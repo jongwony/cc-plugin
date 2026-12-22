@@ -212,6 +212,7 @@ do {
     expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("404 Not Found") } == [true, true, true, false] && answers[3].contains("200 OK"))
     expect("a stuck client is dropped after about 3 s", (2.5...8).contains(Date().timeIntervalSince(start)))
     expect("nothing listens after the press", ask(listener.port, good).isEmpty)
+    expect("a listener given a port listens on it", try Listener(port: listener.port).port == listener.port)
 }
 do {
     let listener = try Listener()

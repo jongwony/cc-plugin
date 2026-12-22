@@ -72,6 +72,8 @@ claude plugin install iphone-unlock@cc-plugin
      | claude plugin configure iphone-unlock@cc-plugin --values-stdin
    ```
 
+   `device_udid`는 시험 iPhone의 하드웨어 UDID로, `xcrun devicectl list devices`가 `(UDID)`라고 표시하는 값입니다. 이 표시는 Xcode 27부터 나오므로 Xcode 27 이상이 필요합니다.
+
    `button_device`는 버튼을 누를 iPhone의 StableID입니다. `~/.local/tailnet-inbound/bin/tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`의 `Peer`에서 그 iPhone의 `ID`입니다. 그 iPhone의 ntfy 앱은 `topic_command`가 출력하는 토픽을 구독하고 있어야 푸시가 옵니다.
 
    버튼을 쓰려면 `tailnet-inbound`가 쓰는 개인 tailnet의 ACL에서 버튼을 누를 iPhone이 이 Mac의 TCP 8791 포트에 닿게 허용합니다. `tailnet-inbound`는 필요한 포트만 열도록 ACL을 좁히라고 권합니다.
@@ -84,7 +86,7 @@ claude plugin install iphone-unlock@cc-plugin
 
    아래 명령을 이름만으로 부르려면 `~/.local/bin`이 PATH에 있어야 합니다. 빌드할 때 플러그인의 버전이 도구에 새겨지고, `iphone-unlock version`이 그 버전을 출력합니다. 플러그인을 올려 설치된 버전과 달라지면 다시 빌드합니다. Claude는 도구를 쓰기 전에 두 버전을 비교합니다.
 
-4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다. `<UDID>`는 `device_udid`에 넣은 값, 곧 `xcrun devicectl list devices`의 UDID 열에 나오는 하드웨어 UDID입니다. 도구는 이때 적은 iPhone에만 입력하고, 연결된 iPhone의 하드웨어 UDID가 이 값과 다르면 아무것도 누르지 않습니다. 설정값의 iPhone을 바꾸면 다시 저장합니다.
+4. **터미널 창에서** 비밀번호를 저장합니다. 두 번 묻고, 치는 글자는 보이지 않습니다. 세션의 `!` 줄에는 입력할 터미널이 없어 여기서는 쓸 수 없습니다. `<UDID>`는 `device_udid`에 넣은 값입니다. 도구는 이때 적은 iPhone에만 입력하고, 연결된 iPhone의 하드웨어 UDID가 이 값과 다르면 아무것도 누르지 않습니다. 설정값의 iPhone을 바꾸면 다시 저장합니다.
 
    ```bash
    iphone-unlock store <UDID>

@@ -16,7 +16,7 @@ description: >
 
 ## Prerequisites
 
-- macOS with Xcode, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
+- macOS with Xcode 27 or later, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
 - The iPhone paired, on USB, Developer Mode on, StandBy off (Settings → StandBy), a passcode of 4 or 6 digits, its language Korean or English.
 - Plugin options: `device_udid` always, `button_device` and `topic_command` for the button. Where a command below shows one empty or as literal `${user_config.…}` text, have the user set it (`/plugin configure iphone-unlock@cc-plugin` in Claude Code, or the README's `--values-stdin` line) before running that command.
 - The tool, `~/.local/bin/iphone-unlock`, built from the installed plugin version. This line rebuilds it where the two versions differ or the tool is missing:
@@ -38,7 +38,7 @@ description: >
 
   `( ${user_config.topic_command} ) | caffeinate -i iphone-unlock button --device '${user_config.button_device}'`
 
-  - `--minutes` sets how long the button lives: 30 by default, at most 110 here. Set the Bash call's `timeout` 5 minutes longer than that; Claude Code stops a background command at its `timeout`, 30 minutes by default and 2 hours at most.
+  - `--minutes <1-720>` sets how long the button lives (30 by default).
   - It prints nothing secret. Run it as written: the topic goes through the pipe, not into the transcript.
   - Ending the background Bash closes the button; the push stays on the phone and does nothing.
 - **To see whether an unlock would get as far as the passcode screen** → `iphone-unlock check`. It presses Home and types nothing. With Face ID still available, repeated runs use up its tries, and the iPhone then asks for the passcode.

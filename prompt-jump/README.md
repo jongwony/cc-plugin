@@ -37,14 +37,14 @@ says as rows arrive, so in a resumed session:
 - prompts from before the last compaction are not listed (compacting while the
   session is open keeps them): scrolled up there, the band stays on the first
   prompt it lists;
-- a message from a plugin may be listed, and a prompt you began with one of
-  Claude Code's own tags (`<channel>`) left out, until its row has been on
-  screen once;
+- a message from a plugin or a scheduled trigger may be listed, and a prompt you
+  began with one of Claude Code's own tags (`<channel>`) left out, until its row
+  has been on screen once;
 - at most the newest 4096 messages are read.
 
 In any session, Claude Code does not say which rows a far scroll took off the
-screen. Where whole rows stand at both edges after one, the band can name
-another prompt until you scroll one more line.
+screen. Where whole rows stand at the edges after one, the band can name
+another prompt until you scroll on a line or two.
 
 ## Requirements
 

@@ -36,12 +36,13 @@ const isSkillCommand = (text: string): boolean => /^\s*<command-message>/.test(t
 
 // A prompt's one-line label: its first line, `/name args` for a skill's command, and the
 // person's own words for a prompt delivered into a running turn, without the tags of a paste.
+// A Text refuses control characters, a tab included.
 export const label = (text: string, max = 120): string => {
   const command = isSkillCommand(text) ? tag(text, 'command-name') : undefined
   const own = command !== undefined
     ? `${command} ${tag(text, 'command-args') ?? ''}`
     : text.replace(/^<system-reminder>\nThe user sent a new message while you were working:\n/, '').replace(/<\/?pasted_content\b[^>]*>/g, '')
-  const line = (own.split('\n').find(l => l.trim() !== '') ?? '').trim()
+  const line = (own.split('\n').find(l => l.trim() !== '') ?? '').replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ').trim()
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
@@ -64,8 +65,13 @@ export type OnScreen = { first: number; last: number; of: number }
 
 export type Step = { kind: 'prompt'; prompt: Prompt } | { kind: 'bottom' }
 
-// One row of the conversation; `text` is given for a prompt of the person's.
-export type Row = { uuid: string; text?: string | undefined; toolUses: readonly string[] }
+// One row of the conversation; `text` is given for a prompt of the person's, and `isDelivery`
+// for one sent into a running turn, which no snapshot lists.
+export type Row = { uuid: string; text?: string | undefined; toolUses: readonly string[]; isDelivery?: boolean }
+
+// One jump: the prompt it chose. `move` until the band has been drawn after the scroll, since
+// the scroll itself may reach the foot; `isSeen` once the prompt's row has reported on screen.
+export type Jump = { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean }
 
 // A drawn row's last report: its message's place, how much of its top is cut, whether its
 // bottom is, and when it came among the reports.
@@ -94,16 +100,16 @@ export class Transcript {
   #top: { at: number; first: number } | undefined
   // An agent's transcript is in view: the rows that report are its own.
   #isAway = false
-  // The prompt a jump chose. `move` until the band has been drawn after the scroll, since the
-  // scroll itself may reach the foot; `isSeen` once its row has reported on screen.
-  #choice: { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean } | undefined
+  // The jump whose choice stands.
+  #choice: Jump | undefined
   // The prompts still in the frame the model reads them in, until their row is drawn.
   #framed = new Set<number>()
 
   // Takes the conversation as the session now holds it, and the rows that arrived while it was
   // read. A snapshot lists no prompt sent into a running turn and none from before a
-  // compaction, so what was known up to a row it still lists stays in its place.
-  restart(messages: readonly Message[], arrived: readonly Row[] = []): void {
+  // compaction, so what was known up to a row it still lists stays in its place. After a turn
+  // was stopped, so do the prompts sent into it: only a row the snapshot would list is gone.
+  restart(messages: readonly Message[], arrived: readonly Row[] = [], isStopped = false): void {
     for (const row of arrived) this.#senders.set(messageKey(row.uuid), row.text !== undefined)
     const known = this.#rows
     const rows: Row[] = []
@@ -120,6 +126,7 @@ export class Transcript {
         taken = at + 1
       }
     }
+    if (isStopped && taken > 0) rows.push(...known.slice(taken).filter(r => r.isDelivery))
     const isSameStart = rows[0] !== undefined && rows[0] === known[0]
     this.#hasEarlier = isSameStart ? this.#hasEarlier : messages.length >= READ_CAP || SUMMARY.test(messages[0]?.text ?? '')
     this.prompts = []
@@ -130,7 +137,8 @@ export class Transcript {
     for (const row of [...rows, ...arrived]) this.#place(row)
     this.#leaveScreen()
     const chosen = this.prompts.find(p => p.id === this.#choice?.prompt.id)
-    this.#choice = this.#choice && chosen ? { ...this.#choice, prompt: chosen } : undefined
+    if (this.#choice && chosen) this.#choice.prompt = chosen
+    else this.#choice = undefined
   }
 
   // Takes the next row of the conversation as it arrives. At the foot the view goes to a new
@@ -261,22 +269,23 @@ export class Transcript {
   }
 
   // A jump to a prompt, chosen before the scroll is asked: a second key steps on from it.
-  choose(prompt: Prompt): void {
+  choose(prompt: Prompt): Jump {
     this.#choice = { prompt, move: 'asked', isSeen: false }
+    return this.#choice
   }
 
-  // The scroll moved the view there. A later jump's choice stands over an earlier one's end.
-  land(prompt: Prompt): void {
-    if (this.#choice?.prompt !== prompt) return
+  // The jump's scroll moved the view. A later jump's choice stands over an earlier one's end.
+  land(jump: Jump): void {
+    if (this.#choice !== jump) return
     this.#leaveScreen()
-    this.#top = { at: prompt.at, first: 0 }
-    this.#choice.move = 'landed'
+    this.#top = { at: jump.prompt.at, first: 0 }
+    jump.move = 'landed'
   }
 
   // The choice is over: its scroll was refused, or the person went on to the bottom. False
   // where a later jump has replaced it.
-  release(prompt = this.#choice?.prompt): boolean {
-    if (this.#choice?.prompt !== prompt) return false
+  release(jump = this.#choice): boolean {
+    if (this.#choice !== jump) return false
     this.#choice = undefined
     return true
   }

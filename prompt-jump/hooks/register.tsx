@@ -50,20 +50,20 @@ function settle($: EngineInterface, band: Band): void {
 // Reads the conversation the session holds now, the newest rows one read gives, and takes the
 // rows held back since `arriving` began. One that cannot be read counts as empty, so no prompt
 // of another conversation stays.
-async function refresh($: EngineInterface, band: Band, arriving: Row[]): Promise<void> {
+async function refresh($: EngineInterface, band: Band, arriving: Row[], isStopped = false): Promise<void> {
   const messages = await $.session.messages({ last: READ_CAP }).catch(error => ({ deny: String(error) }))
   if (band.arriving !== arriving) return
   band.arriving = undefined
   if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
-  band.transcript.restart(Array.isArray(messages) ? messages : [], arriving)
+  band.transcript.restart(Array.isArray(messages) ? messages : [], arriving, isStopped)
   $.ui.invalidate('ui.render')
 }
 
 async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
-  band.transcript.choose(prompt)
+  const jump = band.transcript.choose(prompt)
   const { deny } = await $.ui.scroll({ to: { requestId: prompt.id }, block: 'start' }).catch(error => ({ deny: String(error) }))
-  if (deny === undefined) band.transcript.land(prompt)
-  else if (band.transcript.release(prompt)) $.ui.toast(`prompt-jump: ${deny}`)
+  if (deny === undefined) band.transcript.land(jump)
+  else if (band.transcript.release(jump)) $.ui.toast(`prompt-jump: ${deny}`)
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
 }
@@ -123,19 +123,20 @@ export const register: Register = on => {
   // A prompt taken back with Esc leaves the conversation, and nothing else says so.
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId === undefined && e.reason === 'aborted') await refresh($, band, (band.arriving = [...(band.arriving ?? [])]))
+    if (e.agentId === undefined && e.reason === 'aborted') await refresh($, band, (band.arriving = [...(band.arriving ?? [])]), true)
     return r
   })
 
   // The rows of the main conversation that a prompt or a drawn row is found by, in order, with
   // who sent them. A hook at the `tool-result` door would mark every result as screened.
-  on('session.append', { door: ['prompt', 'command', 'delivery', 'response'] }, ($, e, next) => {
+  on('session.append', { door: ['prompt', 'command', 'delivery', 'response', 'compaction'] }, ($, e, next) => {
     if (e.agentId === undefined) {
       const isPrompt = isPerson(e.origin.kind) === true && e.message.isMeta !== true
       const row = {
         uuid: e.uuid,
         text: isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
         toolUses: e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : [])),
+        isDelivery: e.door === 'delivery',
       }
       if (band.arriving) band.arriving.push(row)
       else {

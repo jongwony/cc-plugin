@@ -27,10 +27,10 @@ and sets no direction; any other comment is discussion. The sections are rewritt
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
 names the read. Finding the issue that carries a chart: the candidates are
-all the issues of the project, or, for a unit with no project, all the issues
-outside any project, closed and archived ones included, together with those a
+all the issues of the project, or, for a unit with no project, those a
 search built from
-the work's intent finds, in the terms the work itself uses; an issue that search finds
+the work's intent finds, in the terms the work itself uses, closed and archived
+ones included in both; an issue that search finds
 inside a project leads to that project's chart home (its owner, below) and is
 judged there. Each
 plausible candidate is judged, on its whole description, for whether that
@@ -54,7 +54,7 @@ takes decisions recorded elsewhere that bear on this unit: on an issue the
 work or the chart names (its whole description as well as its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
-names (looked for among all of them, closed and archived ones included; the
+names (looked for among all of them, closed and archived ones included; all the
 comments of the project and of each such issue, and each plausible issue's
 whole description) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
@@ -206,9 +206,9 @@ records the reopen there — then set the project's status to a started one.
 ## Status update (Pulse)
 
 Where the host's instructions call for one, they also say what it reports
-and over which period. The project's prior updates show what was already
+and over which period. All the project's prior updates show what was already
 reported; the
-latest prior update is the one created last. The project's
+latest prior update is the one created last. All the project's
 closed issues, archived ones included, each with when it was completed or canceled,
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the

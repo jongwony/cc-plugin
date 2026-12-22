@@ -121,8 +121,8 @@ lookup (a `[project]` argument is a name the work gives). The reads:
 3. **Catalog match**: every project of the workspace, closed and archived ones
    included, by its name, status and description (the field that holds it:
    `references/moments.md` §Shared) — for a plausible one whose description
-   holds no chart, the issues carrying it — and the issues outside any project
-   that carry a chart, with those an intent search finds carrying one or
+   holds no chart, the issues carrying it — and the issues an intent search
+   finds carrying a chart, or
    leading to their project's (§Shared names both reads). Match the intent
    against that catalog; one match opens that
    chart, a closed one's included. Only after that lookup finds nothing does
@@ -155,7 +155,8 @@ there. Its status is a started one, and its lead is
 whoever the host names the promise's lead, or the user where it names none.
 Then the issues, into that project or the
 existing one an attach names — before a new one is filed, the open issue
-already tracking the work is looked for among all the project's issues, as the
+already tracking the work is looked for among all the project's issues, a
+candidate read whole where its title leaves it open, as the
 host's rule asks. An existing issue has its project set; a new one has the
 project, one of the project's teams, a title, and its completion criteria as
 its description,

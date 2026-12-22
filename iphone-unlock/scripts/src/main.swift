@@ -80,12 +80,12 @@ do {
         }
     case ("unlock", 1):
         print(try await unlockOnce())
+    case ("version", 1):
+        print(pluginVersion)
     case ("button", 3), ("button", 5):
         let minutes = words.count == 5 ? (words[3] == "--minutes" ? Double(words[4]) : nil) : 30
         guard words[1] == "--device", let minutes, (1...720).contains(minutes) else { fallthrough }
         exit(try await button(device: words[2], minutes: minutes))
-    case ("version", 1):
-        print(pluginVersion)
     default:
         print(usage)
         exit(2)

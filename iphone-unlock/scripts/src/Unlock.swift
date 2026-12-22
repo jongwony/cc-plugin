@@ -80,8 +80,9 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     var typed = 0
     do {
         for digit in digits {
+            let ready = try typed > 0 || phone.screen().isEmptyPasscodeScreen()     // slow: the lock and the light are read after it, right before the key
             guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
-            if typed == 0, try !phone.screen().isEmptyPasscodeScreen() { throw Stop("빈 비밀번호 화면이 아닙니다.") }
+            guard ready else { throw Stop("빈 비밀번호 화면이 아닙니다.") }
             guard try phone.lit() else { throw Stop("iPhone 화면이 꺼졌습니다.") }
             try tap(phone, digit)
             typed += 1

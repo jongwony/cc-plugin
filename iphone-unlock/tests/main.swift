@@ -16,6 +16,7 @@ let standBy = Screen(words: ["오후 5시", "3개의 이벤트"], corner: [], si
 final class FakePhone: Phone {
     var isLocked = true, isLit = false, screens = [lockScreen, empty], log: [String] = []
     var darkAfterReads = Int.max        // the screen goes dark once, after this many reads
+    var opensAfterReads = Int.max       // the phone opens after this many reads
     var down: Set<UInt16> = []
     var unlocksAfter = Int.max          // digits typed until the phone opens
     var failsAtDigit = Int.max          // the key-up of this digit fails once
@@ -32,6 +33,8 @@ final class FakePhone: Phone {
     func screen() -> Screen {
         darkAfterReads -= 1
         if darkAfterReads == 0 { isLit = false }
+        opensAfterReads -= 1
+        if opensAfterReads == 0 { isLocked = false }
         return screens.count > 1 ? screens.removeFirst() : screens[0]
     }
     func key(_ usage: UInt16, down isDown: Bool) throws {
@@ -137,6 +140,13 @@ do {
     let message = stopped { _ = try unlock(phone, attempts) { code } }
     expect("a screen that goes dark during the last read before the first digit gets no digit and stays counted",
            message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.opensAfterReads = 3
+    let said = try unlock(phone, attempts) { code }
+    expect("a phone that opens during the last read before the first digit gets no digit and clears the count",
+           said.contains("숫자 0개") && phone.typed == 0 && attempts.count == 0)
 }
 do {
     let phone = FakePhone(), attempts = fresh()

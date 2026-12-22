@@ -26,14 +26,15 @@ it serves, with no 이유 or 배제 slot, whatever its lead — is a lifecycle l
 and sets no direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
-names the read. Finding the issue that carries a chart: the candidates are
+names the read. Wherever a read here or in SKILL.md picks among several projects or issues,
+each is read by its title and as much of its description as shows whether it
+may fit, and each that may is read whole before it is judged. Finding the issue that carries a chart: the candidates are
 all the issues of the project, or those a
 search built from
 the work's intent finds, in the terms the work itself uses, closed and archived
 ones included in both; an issue that search finds
 inside a project leads to that project's chart home (its owner, below) and is
-judged there. Each
-plausible candidate is judged, on its whole description, for whether that
+judged there. Each is judged for whether its
 description carries this unit's chart. The restriction is on
 charts: a body a write is about to change is read in that write's own step.
 
@@ -55,8 +56,7 @@ work or the chart names (its whole description as well as all its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
 names (looked for among all of them, closed and archived ones included; all the
-comments of the project and of each such issue, and each plausible issue's
-whole description) — an issue carrying another unit's chart only where the work or the
+comments of the project and of each such issue) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host
@@ -174,8 +174,7 @@ culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, all the project's issues, archived ones included, each with its
-title, status type and as much of its description as shows its kind, a
-candidate read whole where its kind stays open:
+title, status type and kind, the kind judged from its description (§Shared):
 this read is the input to the rule's close condition, and the writes
 below go out where that condition holds. Then the 종료 line:
 
@@ -210,8 +209,7 @@ latest prior update is the one created last. All the project's
 closed issues, archived ones included, each with its title, status type and when it was completed or canceled,
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
-same project — a candidate read whole where that judgment
-needs it —, the PRs that merged for this unit's work (linked to its issues or not, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
+same project, the PRs that merged for this unit's work (linked to its issues or not, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then publish the update on the project, with its health set to the latest prior update's value, read immediately before

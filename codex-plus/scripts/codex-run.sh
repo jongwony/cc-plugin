@@ -203,27 +203,23 @@ if [[ -n "$DAEMON" ]]; then
   THREAD="${SETUP##*$'\n'}"
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
-  CHILD=""
-  stop_turn() {
-    [[ -n "${THREAD:-}" ]] && python3 "$HELPER" --codex "$CODEX_BIN" --interrupt "$THREAD"
-  }
+  # `codex exec --remote` that dies on SIGTERM leaves its turn running, so the
+  # turn that --interrupt finds is this run's own.
   interrupt() {
-    if [[ -n "$CHILD" ]]; then
-      kill -INT "$CHILD" 2>/dev/null
-      wait "$CHILD" || true
+    if [[ -n "${!:-}" ]]; then
+      kill -TERM $! 2>/dev/null || true
+      wait $! || true
+      python3 "$HELPER" --codex "$CODEX_BIN" --interrupt "$THREAD" || true
     fi
-    stop_turn || true
     exit "$1"
   }
   trap 'interrupt 143' TERM
   trap 'interrupt 129' HUP
   trap 'interrupt 130' INT
   "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
-  CHILD=$!
   STATUS=0
-  wait "$CHILD" || STATUS=$?
-  CHILD=""
-  [[ $STATUS -eq 0 ]] || stop_turn || true
+  wait $! || STATUS=$?
+  trap - TERM HUP INT
   exit $STATUS
 fi
 

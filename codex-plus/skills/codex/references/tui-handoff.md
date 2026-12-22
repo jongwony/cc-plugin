@@ -14,7 +14,13 @@
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
   terminal leaves the run going.
-- **SIGTERM, SIGINT or SIGHUP to the wrapper interrupts the run**; SIGKILL does not.
+- **Only a stop interrupts the run's turn**: SIGTERM (TaskStop), SIGINT or SIGHUP to the
+  wrapper interrupts it and stops the commands the session left running. A message the
+  user had queued in the terminal goes back to its input box, unsent. SIGKILL to the
+  wrapper leaves the turn running.
+- **When the run ends by itself, on a failure too, nothing is interrupted**: a message the
+  user queued in the terminal runs next. Where `codex exec` failed while its turn was
+  still going, that turn goes on in the session.
 - **The session keeps the settings the wrapper gave it as soon as it is set up**, even when
   no turn runs. After a read-only run, once the daemon unloads the session (about a minute
   after its last run), a bare `codex resume <SESSION_ID>` fails with

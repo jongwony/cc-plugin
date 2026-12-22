@@ -6,7 +6,7 @@ codex-run.sh --daemon runs this with its resolved options, then hands the turn t
 directory, tier and sub-agent setting, names it, and prints the daemon's socket
 path and the session id on stdout. The banner and diagnostics go to stderr; exit 1
 on a failure. With --interrupt, it interrupts the session's running turn, if any,
-and exits 0.
+stops the commands the session left running, and exits 0.
 """
 
 import argparse
@@ -88,7 +88,10 @@ class AppServer:
         self.last_id = 0
         self.call(
             "initialize",
-            {"clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"}},
+            {
+                "clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"},
+                "capabilities": {"experimentalApi": True},
+            },
         )
         self.send("initialized", want_reply=False)
 
@@ -202,9 +205,8 @@ def prepare(args, path):
     )
     thread = started["thread"]["id"]
     server.call("thread/name/set", {"threadId": thread, "name": f"codex-plus {os.path.basename(args.cwd)}"})
-    server.close()
-
-    server = AppServer(path)
+    # The daemon applies a resume's settings only to a session with no subscriber.
+    server.call("thread/unsubscribe", {"threadId": thread})
     applied = server.call("thread/resume", {**settings(args), "threadId": thread})
     server.close()
     check(args, thread, applied)
@@ -220,15 +222,13 @@ def prepare(args, path):
 def interrupt(path, thread):
     server = AppServer(path)
     try:
-        status = (server.call("thread/read", {"threadId": thread}).get("thread") or {}).get("status")
-        if (status or {}).get("type") != "active":
-            return
         turns = server.call("thread/turns/list", {"threadId": thread, "limit": 5}).get("data") or []
         for turn in turns:
             if turn.get("status") == "inProgress":
                 server.call("turn/interrupt", {"threadId": thread, "turnId": turn["id"]})
                 log(f"interrupted the turn left running in session {thread}")
-                return
+                break
+        server.call("thread/backgroundTerminals/clean", {"threadId": thread})
     finally:
         server.close()
 

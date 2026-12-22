@@ -196,7 +196,7 @@ expect("another device is refused", !gate.accepts(good) { "mac" })
 expect("the phone is accepted after all those", gate.accepts(good) { "phone" })
 expect("a replay is refused", !gate.accepts(good) { "phone" })
 
-func ask(_ port: UInt16, _ text: String) -> String {       // a client on this Mac
+func ask(_ port: UInt16, _ text: String, from: (UInt16) -> Void = { _ in }) -> String {       // a client on this Mac; `from` gets its own port
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     defer { close(fd) }
     var on: Int32 = 1
@@ -204,6 +204,9 @@ func ask(_ port: UInt16, _ text: String) -> String {       // a client on this M
     var to = sockaddr_in()
     (to.sin_family, to.sin_port, to.sin_addr.s_addr) = (sa_family_t(AF_INET), port.bigEndian, inet_addr("127.0.0.1"))
     _ = withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+    var own = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &own) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &size) } }
+    from(UInt16(bigEndian: own.sin_port))
     _ = write(fd, text, text.utf8.count)
     var answer = [UInt8](repeating: 0, count: 256)
     let n = read(fd, &answer, answer.count)
@@ -211,13 +214,13 @@ func ask(_ port: UInt16, _ text: String) -> String {       // a client on this M
 }
 do {
     let listener = try Listener(), done = DispatchSemaphore(value: 0)
-    var gate = Gate(nonce: nonce, device: "phone"), answers: [String] = [], peers = ["mac", "phone"]
+    var gate = Gate(nonce: nonce, device: "phone"), answers: [String] = [], peers = ["mac", "phone"], client: UInt16 = 0
     let start = Date()
     DispatchQueue.global().async {
-        answers = ["half a request", good.replacingOccurrences(of: "POST", with: "GET"), good, good].map { ask(listener.port, $0) }
+        answers = ["half a request", good.replacingOccurrences(of: "POST", with: "GET"), good, good].map { ask(listener.port, $0) { client = $0 } }
         done.signal()
     }
-    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { source in source.hasPrefix("127.0.0.1:") ? peers.removeFirst() : "elsewhere" }
+    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { source in source == "127.0.0.1:\(client)" ? peers.removeFirst() : "elsewhere" }
     done.wait()
     expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("404 Not Found") } == [true, true, true, false] && answers[3].contains("200 OK"))
     expect("a stuck client is dropped after about 3 s", (2.5...8).contains(Date().timeIntervalSince(start)))
@@ -227,6 +230,7 @@ do {
 do {
     let listener = try Listener()
     var gate = Gate(nonce: nonce, device: "phone")
+    expect("a second button on the same port is refused and says why", stopped { _ = try Listener(port: listener.port) }?.contains("다른 버튼") == true)
     expect("the wait ends on time", !listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.3)) { _ in "phone" })
 }
 do {

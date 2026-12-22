@@ -43,7 +43,11 @@ struct Listener {
                 bind(fd, $0, size) == 0 && listen(fd, 8) == 0 && getsockname(fd, $0, &size) == 0
             }
         }
-        guard fd >= 0, listening else { throw Stop("누름을 받을 자리를 열지 못했습니다.") }
+        guard fd >= 0, listening else {
+            let taken = errno == EADDRINUSE
+            close(fd)
+            throw Stop(taken ? "이미 다른 버튼이 \(port) 포트에서 누름을 기다리고 있어 푸시를 보내지 않았습니다. 그 버튼을 누르거나, 만료되거나, 그 버튼을 띄운 명령을 끝낸 뒤 다시 하세요." : "누름을 받을 자리를 열지 못했습니다.")
+        }
         (self.socket, self.port) = (fd, UInt16(bigEndian: address.sin_port))
     }
 

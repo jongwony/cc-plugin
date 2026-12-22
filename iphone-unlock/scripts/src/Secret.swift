@@ -11,8 +11,9 @@ enum Secret {
         defer { SecKeychainSetUserInteractionAllowed(true) }
         var found: CFTypeRef?
         let status = SecItemCopyMatching(service.merging([kSecReturnAttributes: true, kSecMatchLimit: kSecMatchLimitAll]) { $1 } as CFDictionary, &found)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Stop("키체인을 읽지 못했습니다(코드 \(status)). 아무것도 누르지 않았습니다.") }
         let accounts = (found as? [[CFString: Any]] ?? []).compactMap { $0[kSecAttrAccount] as? String }
-        guard status == errSecSuccess, accounts.count == 1 else {
+        guard accounts.count == 1 else {
             throw Stop("저장된 비밀번호가 없거나 하나가 아닙니다. 터미널에서 iphone-unlock store <UDID>를 실행하세요.")
         }
         return accounts[0]

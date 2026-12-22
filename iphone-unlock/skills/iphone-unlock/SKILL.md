@@ -47,5 +47,5 @@ description: >
 
 - Exit 0: the iPhone is unlocked (`check`: an empty passcode screen is up, or the iPhone was unlocked already). The last line says which.
 - Exit 1: stopped; the line printed says why and whether digits were typed. Relay it. After "아직 잠겨 있습니다", the stored passcode may be wrong: ask the user before offering another entry.
-- Exit 2: wrong arguments. Exit 3: the button expired unpressed.
+- Exit 2: wrong arguments. Exit 3: no press reached this Mac before the button expired; where the user did press, check that tailnet's ACL for TCP 8791.
 - After 3 failed entries in a row the tool refuses until it sees the iPhone unlocked (`check` after the user unlocks it by hand). Leave the count file as it is.

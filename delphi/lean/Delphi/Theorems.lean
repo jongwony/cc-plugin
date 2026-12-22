@@ -28,13 +28,14 @@ theorem stop_on_current {s : Session} {cur : Nat} {r : Round} (h : stop s cur r 
   simp [stop, Round.view] at h
   exact h.1.1.1.1
 
-/-- The consult stops only on a round where both seats answered the current brief. -/
-theorem stop_needs_both {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
-    answered cur (r.answers .first) = true ∧ answered cur (r.answers .second) = true := by
+/-- The consult stops only on a round where every seat answered the current brief. -/
+theorem stop_needs_all {s : Session} {cur : Nat} {r : Round} (h : stop s cur r = true) :
+    answered cur (r.answers .first) = true ∧ answered cur (r.answers .second) = true ∧
+      answered cur (r.answers .third) = true := by
   have hd := stop_on_current h
   simp [stop, Round.view, Round.complete] at h
   subst hd
-  exact h.1.1.1.2
+  exact ⟨h.1.1.1.2.1.1, h.1.1.1.2.1.2, h.1.1.1.2.2⟩
 
 /-- A round in which a seat has not answered its brief never stops the consult. -/
 theorem unanswered_never_stops {s : Session} {cur : Nat} {r : Round} (h : r.complete = false) :
@@ -121,10 +122,11 @@ theorem unclear_no_claim {s : Session} {cur : Nat} {r : Round} {items : List (Po
 theorem exit_hands_over {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
     {rawAt : Seat → String} : (exit s cur r items rawAt).toUser = items := rfl
 
-/-- Where open items remain, the exit gives both seats' raw-answer pointers. -/
+/-- Where open items remain, the exit gives every seat's raw-answer pointer. -/
 theorem exit_raw_when_open {s : Session} {cur : Nat} {r : Round} {items : List (Point × Reason)}
     {rawAt : Seat → String} (h : items ≠ []) :
-    (exit s cur r items rawAt).raw = [(.first, rawAt .first), (.second, rawAt .second)] := by
+    (exit s cur r items rawAt).raw =
+      [(.first, rawAt .first), (.second, rawAt .second), (.third, rawAt .third)] := by
   simp [exit, h]
 
 /-- Where no open item remains, the exit gives no raw-answer pointer. -/

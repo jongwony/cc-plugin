@@ -8,6 +8,8 @@ const reply = (n: number, ...tools: string[]): Message => ({
   uuid: uuid(n), role: 'assistant', text: 'reply', toolUses: tools.map(tool_use_id => ({ tool_use_id })),
 })
 
+const row = (n: number, text?: string) => ({ uuid: uuid(n), text, toolUses: [] })
+
 // Prompts 1, 3 and 5, each followed by its reply.
 const three = () => {
   const t = new Transcript()
@@ -48,6 +50,7 @@ test('label: the first line, and the person’s own words of a prompt sent into 
   expect(label('\n  first \nsecond')).toBe('first')
   expect(label('<system-reminder>\nThe user sent a new message while you were working:\nstop there\n\nmore')).toBe('stop there')
   expect(label('x'.repeat(200)).length).toBe(120)
+  expect(label('<pasted_content id="3f2a">\nTypeError: x\n</pasted_content id="3f2a">\nwhy?')).toBe('TypeError: x')
   expect(isEngineRow('<channel source="x">')).toBe(true)
   expect(isEngineRow('<channels> are a topic')).toBe(false)
 })
@@ -172,26 +175,85 @@ test('up goes nowhere above the first prompt', () => {
 test('a new prompt ends the choice at the foot, not where the person reads back', () => {
   const t = three()
   t.choose(t.prompts[0]!)
-  t.add(uuid(7), 'four')
+  t.add(row(7, 'four'))
   expect(pointed(t)).toBe('four')
   t.look(true)
   t.choose(t.prompts[0]!)
-  t.add(uuid(8), 'five')
+  t.add(row(8, 'five'))
   expect(pointed(t)).toBe('one')
 })
 
 test('a rewind keeps what is known up to the last row it kept, and a swap what is known of senders', () => {
   const t = three()
-  t.add(uuid(7), 'sent mid-turn')
-  t.add(uuid(8))
-  t.add(uuid(9), 'four')
-  t.add(uuid(10), undefined)
+  t.add(row(7, 'sent mid-turn'))
+  t.add(row(8))
+  t.add(row(9, 'four'))
+  t.add(row(10, undefined))
   t.restart([user(5, 'three'), reply(6), user(8, 'a scheduled prompt')])
   expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three', 'sent mid-turn'])
   t.restart([])
   expect(t.prompts).toEqual([])
   t.restart([user(8, 'a scheduled prompt'), user(9, '<channel> is what I typed')])
   expect(t.prompts.map(p => p.text)).toEqual(['<channel> is what I typed'])
+})
+
+test('a swap that shares one late row keeps nothing of the last conversation', () => {
+  const t = three()
+  t.restart([user(20, 'other'), user(21, 'late')], [row(21, 'late')])
+  expect(t.prompts.map(p => p.text)).toEqual(['other', 'late'])
+})
+
+test('a rewind that makes older rows readable lists them ahead of what was known', () => {
+  const t = three()
+  t.restart([user(30, 'older'), user(1, 'one'), reply(2)])
+  expect(t.prompts.map(p => p.text)).toEqual(['older', 'one'])
+})
+
+test('above a compaction the band stands before the first listed prompt', () => {
+  const t = new Transcript()
+  t.restart([user(1, 'This session is being continued from a previous conversation that ran out.'), user(2, 'one'), reply(3), user(4, 'two')])
+  t.look(true)
+  t.report('AssistantMessage', uuid(90), all)
+  expect(pointed(t)).toBe('one')
+  expect(t.step('up')).toBe(null)
+  expect(target(t, 'down')).toBe('one')
+})
+
+test('a choice that left the screen stays over when its prompt comes back', () => {
+  const t = scrolled()
+  t.choose(t.prompts[1]!)
+  t.land(t.prompts[1]!)
+  t.look(true)
+  t.report('UserMessage', uuid(3), all)
+  t.report('AssistantMessage', uuid(2), cutAbove)
+  t.report('UserMessage', uuid(3), null)
+  t.look(true)
+  t.report('UserMessage', uuid(3), all)
+  expect(pointed(t)).toBe('one')
+  expect(target(t, 'down')).toBe('two')
+})
+
+test('a jump whose scroll ends at the foot keeps its choice, until the person comes back to the foot', () => {
+  const t = scrolled()
+  t.choose(t.prompts[1]!)
+  t.land(t.prompts[1]!)
+  expect(t.look(false)).toBe(true)
+  expect(pointed(t)).toBe('two')
+  expect(target(t, 'down')).toBe('three')
+  t.look(true)
+  t.look(false)
+  expect(pointed(t)).toBe('three')
+  expect(t.isAtPrompt).toBe(false)
+})
+
+test('a prompt found when drawn scrolls by its message’s id, and a framed one takes its drawn words', () => {
+  const t = new Transcript()
+  t.restart([user(1, '<channel> typed by hand'), user(2, 'two')])
+  t.drawn(uuid(1, '000000000000'), 'composer', '<channel> typed by hand')
+  expect(t.prompts[0]!.id).toBe(uuid(1))
+  t.add(row(3, '<system-reminder>\nThe user sent their latest message while you were working, before they stopped you.\nstop'))
+  t.drawn(uuid(3), 'composer', 'stop')
+  expect(t.prompts[2]!.text).toBe('stop')
 })
 
 test('a choice whose row never reports ends when an edge row rules it out', () => {
@@ -216,6 +278,7 @@ test('landing: rows on screen before the move no longer count once the choice en
 test('reaching the foot ends the choice, and only then asks for fresh reports', () => {
   const t = scrolled()
   t.choose(t.prompts[0]!)
+  t.land(t.prompts[0]!)
   expect(t.look(true)).toBe(false)
   expect(t.look(false)).toBe(true)
   expect(t.look(false)).toBe(false)
@@ -236,8 +299,8 @@ test('drawn: a row’s sender settles what the snapshot could not say', () => {
 
 test('add: a row the transcript already holds is not taken twice', () => {
   const t = three()
-  t.add(uuid(5), 'three')
-  t.add(uuid(7), 'four')
+  t.add(row(5, 'three'))
+  t.add(row(7, 'four'))
   expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three', 'four'])
 })
 

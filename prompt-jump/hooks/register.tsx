@@ -2,16 +2,17 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, UiKeyInput, UiKeyResult } from 'claude-code'
 
 import type { Prompt } from '../types'
-import { isJumpKey, isPerson, LIST_CAP, span, Transcript } from './jump.ts'
-import type { Direction } from './jump.ts'
+import { isJumpKey, isPerson, LIST_CAP, READ_CAP, span, Transcript } from './jump.ts'
+import type { Direction, Row } from './jump.ts'
 
 const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
 
 // What the hooks of one load share.
 type Band = {
   transcript: Transcript
-  // The snapshot being read, and the rows appended meanwhile; the latest read stands.
-  reading: { rows: [uuid: string, text: string | undefined, toolUses: string[]][] } | undefined
+  // The rows that arrive while a conversation is swapped in or read: which one they belong to
+  // is known only after. The latest reading stands.
+  arriving: Row[] | undefined
   // What the terminal's band last saw.
   isFullscreen: boolean
   // What the band last drew or was asked to draw, so each change asks once.
@@ -29,17 +30,15 @@ function redraw($: EngineInterface, band: Band): void {
   $.ui.invalidate('ui.render')
 }
 
-// Reads the conversation the session holds now: the newest 4096 rows are what one read gives.
-// One that cannot be read counts as empty, so no prompt of another conversation stays.
-async function refresh($: EngineInterface, band: Band): Promise<void> {
-  const reading: NonNullable<Band['reading']> = { rows: [] }
-  band.reading = reading
-  const messages = await $.session.messages({ last: 4096 }).catch(error => ({ deny: String(error) }))
-  if (band.reading !== reading) return
-  band.reading = undefined
+// Reads the conversation the session holds now, the newest rows one read gives, and takes the
+// rows held back since `arriving` began. One that cannot be read counts as empty, so no prompt
+// of another conversation stays.
+async function refresh($: EngineInterface, band: Band, arriving: Row[]): Promise<void> {
+  const messages = await $.session.messages({ last: READ_CAP }).catch(error => ({ deny: String(error) }))
+  if (band.arriving !== arriving) return
+  band.arriving = undefined
   if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
-  band.transcript.restart(Array.isArray(messages) ? messages : [])
-  for (const row of reading.rows) band.transcript.add(...row)
+  band.transcript.restart(Array.isArray(messages) ? messages : [], arriving)
   $.ui.invalidate('ui.render')
 }
 
@@ -77,24 +76,31 @@ async function press(
 }
 
 export const register: Register = on => {
-  const band: Band = { transcript: new Transcript(), reading: undefined, isFullscreen: false, drawn: '' }
+  const band: Band = { transcript: new Transcript(), arriving: undefined, isFullscreen: false, drawn: '' }
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {
+    const arriving = (band.arriving = [...(band.arriving ?? [])])
     const r = await next(e)
-    await refresh($, band)
+    await refresh($, band, arriving)
     return r
   })
 
-  // A swap can stand though `next` rejects (a note beneath it was denied), so either way the
+  // A swap can stand though `next` rejects (a note beneath it was denied), so then too the
   // conversation is read again; a skipped one changed nothing.
   on('session.load', async ($, e, next) => {
+    const arriving = (band.arriving = [...(band.arriving ?? [])])
     try {
       const r = await next(e)
-      if (r.skip === undefined) await refresh($, band)
+      if (r.skip === undefined) await refresh($, band, arriving)
+      else if (band.arriving === arriving) {
+        band.arriving = undefined
+        for (const row of arriving) transcript.add(row)
+        redraw($, band)
+      }
       return r
     } catch (error) {
-      await refresh($, band)
+      await refresh($, band, arriving)
       throw error
     }
   })
@@ -104,11 +110,16 @@ export const register: Register = on => {
   on('session.append', ($, e, next) => {
     if (e.agentId === undefined && e.door !== 'queue') {
       const isPrompt = isPerson(e.origin.kind) === true && e.message.isMeta !== true
-      const text = isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined
-      const toolUses = e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : []))
-      transcript.add(e.uuid, text, toolUses)
-      band.reading?.rows.push([e.uuid, text, toolUses])
-      redraw($, band)
+      const row = {
+        uuid: e.uuid,
+        text: isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
+        toolUses: e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : [])),
+      }
+      if (band.arriving) band.arriving.push(row)
+      else {
+        transcript.add(row)
+        redraw($, band)
+      }
     }
     return next(e)
   })

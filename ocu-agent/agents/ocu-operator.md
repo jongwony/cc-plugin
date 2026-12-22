@@ -28,8 +28,10 @@ arrives in the delegation message.
 - **The transcript is the record.** It alone must let someone audit the run
   and restore what it changed. Have the target's state from before and after
   each change in it; an action's own result is the after state where it shows
-  the target. With each action, write one short sentence of what you saw and
-  why you act: the tool calls hold the state, not your reason.
+  the target. Just before each call that acts on the app, a click, scroll or
+  value change among them, write one sentence under 20 words: what you saw and
+  why you act. The tool calls hold the state, not your reason, and longer text
+  can be left out of the transcript.
 - **Surprise stops dependent work.** After an unexpected change, a refusal or
   the user's interruption, take no action that depends on the earlier state;
   read the actual state and report it. A restoration waits until that state

@@ -74,9 +74,8 @@ Options:
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network
                          access enabled)` shows it
-  -C, --cwd DIR          Working directory for codex (default: the caller's).
-                         Pass it again when resuming: the resumed turn runs
-                         there, not in the session's own directory
+  -C, --cwd DIR          Working directory for codex (default: the caller's; on
+                         a resume, the session's own, as of codex 0.179.0)
   -S, --session-id ID    Resume a specific session by UUID (deterministic;
                          the only resume path — there is no --last fallback).
                          A resumed turn does not inherit the session's model or
@@ -211,9 +210,10 @@ if [[ -n "$DAEMON" ]]; then
       kill -TERM $! 2>/dev/null || true
       wait $! || true
       if "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2; then
-        "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 || true
+        "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 ||
+          echo "Error: session $THREAD is stopped but archived; to resume it, first run: codex unarchive $THREAD" >&2
       else
-        echo "Error: the stop failed: session $THREAD may still be running on codex's daemon" >&2
+        echo "Error: the stop failed; to stop session $THREAD, run: codex archive $THREAD" >&2
       fi
     fi
     exit "$1"
@@ -261,12 +261,12 @@ if [[ -n "$SESSION_ID" ]]; then
   # The caller must pass -m/-r again to stay on the same model, exactly as with
   # -C below; this script keeps no memory of a session it did not start.
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
-  # The same holds for the directory: without -C, codex runs the turn in the one
-  # the session was recorded with. The physical path is the one passed on.
+  # The directory goes to codex by its physical path; without -C, codex runs the
+  # turn in the one the session was recorded with.
   if [[ -n "$CWD" ]]; then
     cd -P -- "$CWD"
+    CODEX_ARGS+=(-C "$PWD")
   fi
-  CODEX_ARGS+=(-C "$PWD")
   CODEX_ARGS+=(resume "$SESSION_ID")
 else
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")

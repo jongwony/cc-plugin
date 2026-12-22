@@ -6,19 +6,19 @@
   it cannot be opened until it ends.
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
-- **The user can also pick it from the list in `codex agents`.** Closing the terminal
+- **The user can also open the run from the list in `codex agents`.** Closing the terminal
   leaves the run going.
-- **To stop the run, stop the wrapper** (TaskStop, or SIGTERM, SIGINT or SIGHUP to it).
-  That shuts the session down with everything in it: its turn, its commands, its
-  sub-agents and what the user had running there. The session can be resumed afterwards.
+- **To stop the run, stop the wrapper** (TaskStop, or SIGTERM to it). That shuts the
+  session down with everything in it: its turn, its commands, its sub-agents and what the
+  user had running there. The session can be resumed afterwards.
   An open terminal reloads it with the user's own codex settings and keeps a queued
   message in the input box, unsent; one open on a read-only run cannot reload it.
-- **A stop that did not go through leaves the line `Error: the stop failed` in the `.err`
-  file**: the session goes on, and `codex archive <SESSION_ID>` stops it. SIGKILL to the
-  wrapper stops nothing and leaves no line.
-- **When the run ends by itself, on a failure too, nothing is interrupted**: a message the
-  user queued in the terminal runs next. Where `codex exec` failed while its turn was
-  still going, that turn goes on in the session.
+- **After a stop, read the end of the `.err` file**: an `Error:` line there means the stop
+  did not finish, and names the command that finishes it. SIGKILL to the wrapper stops
+  nothing and leaves no line.
+- **When the run ends by itself, on a failure too, the wrapper stops nothing**: codex goes
+  on with a message the user queued in the terminal. Where `codex exec` failed while its
+  turn was still going, that turn goes on in the session.
 
 ### Where `--daemon` options differ from a run without it
 

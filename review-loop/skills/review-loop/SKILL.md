@@ -62,7 +62,9 @@ the order its parts roll out in, and running state the diff does not show; a sou
 the change, or running state it could not read. Ask equally what the artifact carries that its
 remaining text already recovers: which obligation fails on a clause's deletion, and which two
 places state one thing and would have to be kept in step — on an instruction surface, also
-which clause the [editing rule](references/editing-rule.md)'s reading would reshape. Where the
+which clause the [editing rule](references/editing-rule.md)'s reading would reshape, and, for a
+situation the text does not mention, which obligation governs it, what the reader would do
+there, and whether that was observed in a run or predicted from the text. Where the
 grant is conveyed (Phase 0 rule 5), ask a source to flag a choice that appears to exceed it.
 Ask each source for the reading `Full` requires, recovering before its verdict any span of it
 still unseen and naming in `exercised` any span it did not see.
@@ -153,7 +155,7 @@ axiom judgments : Session → List Judgment
     would reach a running service or its users through the merge, the merge act's own production
     check staying the merge rule's; an act that cannot be undone, which needs its own
     authorization, judged per act. A question the contract reserves for the user — an epistemic
-    risk they would bear (Phase 4 step 2), a recurrence (Recurrence) — is settled only by
+    risk they would bear (Phase 4 step 2), a recurrence that Recurrence makes theirs — is settled only by
     `Answered`, their own answer to that item; neither a general grant nor a specific entrustment
     settles it. Where a reviewer's unrefuted challenge or a fit sheet of this invocation says the grant's words do not cover `j`,
     this does not hold. Read over the session as it stands: a revised grant re-reads
@@ -481,8 +483,8 @@ in the round, frozen or not.
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
-   cites, from the epistemic-protocols premise layer its route plugin delivers, the citing
-   clause's own statement governing where that layer is absent; and the design-decision
+   cites, from the premise layer the epistemic-protocols `premise` plugin delivers, the citing
+   clause's own statement governing where that layer does not deliver what it cites; and the design-decision
    ledger, which only decisions holding independently of current code state enter, a revised
    decision superseding its predecessor with the retirement on the trace. A question it hands
    back as the user's enters `judgments`. Then invoke `/bound` — the skill call itself — once,
@@ -502,7 +504,9 @@ in the round, frozen or not.
    what the loop conveys to reviewers; a recorded answer or intent enters
    only as the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
-   high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
+   high, edge-condition failures medium, consistency-only discrepancies and, on an instruction
+   surface, a case `premise/specification-and-judgment.md` §Unobserved Failure Cases leaves to
+   the multi-turn exchange low/suggestion; a
    convention-explained wording preference is not a defect.
 6. Announce once that the user may end the loop at any time, receiving the trace and an
    optional offer to record what outlives it.
@@ -538,15 +542,19 @@ current artifact. Every other finding — one whose basis has moved, one bringin
 counterexample or a changed dependency, and every new one, however plain it looks — is
 verified against the current artifact before acting. A finding the artifact refutes — an
 existing rule that already prevents its failure included, that rule its basis — is dropped with
-that basis and takes no provenance. A survivor's provenance is read at the captured base,
+that basis and takes no provenance. A principle that already delivers the obligation is such a
+rule where the finding seeks only more handling of a case Phase 3 leaves to the exchange and the
+text carries none to remove. On an instruction surface, a false statement in the text is a defect
+whatever was observed, outside that drop and, unless it settles such a case, every reading of an
+unobserved failure case. A survivor's provenance is read at the captured base,
 following moves and renames: `preExisting` where the issue already held; `introduced` where the
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
 
 A finding whose failure needs a state or timing uncommon on the artifact's ordinary path, with
 no failure observed, is read by that failure condition, whatever severity its source gave it.
-Where Phase 3's drop already places this failure case outside the contract, it applies before
-anything is exercised. Otherwise
+Where Phase 3 already places this failure case outside the contract or leaves it to the exchange,
+that applies before anything is exercised. Otherwise
 the driving session exercises it here, reusing a reviewer's probe once verified, and stops
 where the evidence tells the alternatives apart or the next uncertainty needs runtime evidence
 it cannot reach. It records the trigger and the consequence apart, as one of: no producer on
@@ -593,7 +601,8 @@ stands as reaching a settled direction only once the artifact shows it delivers 
 
 Read each surviving finding as a drop, a carry or a repair: dropped where a
 settled decision (a declared standing premise of the repository included) that reaches it, or in PR scope the declared scope where its §Scope beyond the ask takes nothing in, places its ask outside the contract (citing that
-decision or scope), or it shows only something unstated, which grounds no repair; carried where a citable
+decision or scope), or it shows only something unstated, which grounds no repair (on an instruction surface,
+`premise/instruction-authoring.md` §Override Gate tells a gap in the text from this); carried where a citable
 ground hands it to successor work, with its reason; otherwise a repair,
 whose shape and scope a ground settling it fixes only where it says so. A finding that answers a problem an earlier addition created,
 rather than the original subject, where that addition computed what the contract leaves to
@@ -606,17 +615,19 @@ an existing carrier before a new one, a removal before an addition
 must hold on every path reaching the same end under the same cause, is instead that judgment
 placed once where every path passes, or the input domain narrowed. Unless a citable
 ground settles the root or where that judgment goes (in PR scope a verified root does, its
-removal the repair and no carrier withheld, except where Recurrence makes the judgment the
-user's), the choice between root and local is a judgment, for a shared-cause reading
-too, even when each isolated fix looks mechanical.
+removal the repair and no carrier withheld, except on a recurrence), the choice between root
+and local is a judgment, for a shared-cause reading too, even when each isolated fix looks mechanical.
 
-A failure case Phase 2 exercised and did not reproduce on the operating path is read under
+An unobserved failure case — one Phase 2 exercised and did not reproduce on the operating path,
+or on an instruction surface any with no failure observed — is read under
 `premise/specification-and-judgment.md` §Unobserved Failure Cases before a repair is shaped:
-the root-or-local judgment brought forward to its first case. Where the contract places the
-condition in the declared input domain of what the obligation governs, that domain settles
-where the judgment goes, and the repair is derived from the obligation across it. Where the
-contract does not settle it, a settled decision that reaches this finding applies, and
-otherwise it is a judgment: one per independently unresolved boundary, carrying the scenarios
+the root-or-local judgment brought forward to its first case. A settled decision on how the case is
+handled governs it. Otherwise, where on an instruction surface that section leaves the case
+to the multi-turn exchange that can correct it, a finding Phase 2 did not drop is repaired by
+stating the obligation as a principle in place of handling for the case, citing the section. For
+any other case, a declared input domain that includes the condition settles where the judgment
+goes, and the repair covers that domain; where the
+contract does not settle it, it is a judgment: one per independently unresolved boundary, carrying the scenarios
 its answer settles. A narrowing names
 the ordinary use it must preserve, and where it would cut an essential obligation the condition
 is covered instead; it may stay off the artifact, and a later drop citing it rechecks its basis
@@ -649,7 +660,12 @@ recurrence history in its hand-off. A recurrence — a return after that diagnos
 a repair resting on a `Decided` or `Answered` judgment that the diagnosis does not read as a
 still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
-earlier answer or grant settling nothing of it. It shows the landed repair and its consequence, no further fix written for
+earlier answer or grant settling nothing of it. The one exception is a recurrence on a clause that
+settles a case Phase 3 leaves to the exchange, its returning failure such a case too: it is a
+judgment `Granted` reads like any other. Once such a clause has gone back to its principle, by
+whatever repair, the same defect's return in such a case is repaired once more on that reading, and
+a return after that is the user's. Each `Decided` record here carries the recurrence history. A recurrence that is the
+user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface
 already carries, the premise layer included, named where the driving session found it), or
@@ -783,7 +799,7 @@ fresh.
 
 At every exit, present in this order: how the change and the grant were read; the `Decided`
 and `Answered` records, each `Decided` item on its own with the grant's words quoted, a choice
-that left no diff included; what was done — the rounds this invocation ran and, where a review ran,
+that left no diff included; each clause returned to its principle, by whatever repair; what was done — the rounds this invocation ran and, where a review ran,
 the reviewed head or working-tree state (for `withheld`, edits and changes to the conveyed
 direction since it, and settled repairs left unwritten), the final round's kind and the sources
 in force; the clearance `exitAs` gives and what ended the loop: its own end, the user's stop, a

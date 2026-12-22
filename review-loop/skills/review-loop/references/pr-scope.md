@@ -48,7 +48,7 @@ The loop-start harvest takes the state file at the path the host reference names
 outstanding repairs enter round 1 as findings Phase 2 verifies on the current artifact; its open
 judgments enter `judgments`, each re-judged on the current artifact for whether it still stands,
 its consequence and `Rests`, an answer of the user's that arrived after an earlier exit written
-there as `Answered`; its governing intent, its `Decided` and `Answered` records, and its diagnosed rewrites and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
+there as `Answered`; its governing intent, its `Decided` and `Answered` records, and its diagnosed rewrites, clauses returned to their principle and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
 open judgments.
 
 ## Provenance (Phase 2)
@@ -58,8 +58,8 @@ absent at the PR head before the first loop repair and a loop repair supplies it
 loop repair's commit, the invariant it promised and the counterexample, insertions and
 cross-file regressions included; a defect that would hold under any wording of loop-written
 text takes the base's provenance. A `loopIntroduced` survivor's repair re-derives the clause once
-from the obligation its invariant serves, with that history in the writer's hand, except where
-Recurrence makes the judgment the user's.
+from the obligation its invariant serves, with that history in the writer's hand, except on
+a recurrence.
 
 ## The state file
 
@@ -67,7 +67,7 @@ The driving session keeps the per-PR state file the host reference names: the ca
 the PR head before the first loop repair; the landing and the current head; the sources and the
 scope; the governing intent and the `Decided` and `Answered` records, the user's words in their
 own words with the session and turn they come from; each diagnosed
-rewrite and each recurrence, by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
+rewrite, each clause returned to its principle and each recurrence, by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
 and a pointer to each finding's evidence and provenance. Each round's trace is also appended to
 the trace beside the state file.
 
@@ -88,7 +88,7 @@ linked from the reviewed PR; the reviewed PR where no layer was cut): each verif
 once, with its verification ground and commit, as inferred unless the user's answer chose it; the `Decided` and, apart from them, the
 `Answered` records — each beyond-the-ask commit a scope judgment admitted under the one that chose it, with the defect it
 repairs — the `Decided` ones with the grant's words quoted, the `Answered` ones with the user's
-words; each beyond-the-ask commit written as in-scope work, with the defect it repairs and the
+words; each clause returned to its principle, by whatever repair; each beyond-the-ask commit written as in-scope work, with the defect it repairs and the
 ground §Scope beyond the ask wrote it on; and the
 judgments still open. Dispositions and the state file's other contents stay out of the
 PR body.

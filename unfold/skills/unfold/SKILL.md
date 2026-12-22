@@ -119,7 +119,7 @@ lookup (a `[project]` argument is a name the work gives). The reads:
 2. A named issue (its identifier, URL or title): its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: every project of the workspace, closed and archived ones
-   included, by its name, status and description (the field that holds it, and
+   included, by its name, status and the field that holds a chart (which field, and
    how much of it is read: `references/moments.md` §Shared) — for a plausible one whose description
    holds no chart, the issues carrying it — and the issues an intent search
    finds carrying a chart, or
@@ -147,8 +147,8 @@ exists yet, the default team the host's rule names for the workspace, else
 ask; where they are more than one, the first issue's team leads it. Its label
 is the existing project label for the work's
 area, looked for among all the labels each of those teams can use (the case
-with none is the host rule's). Its description carries the chart
-(`references/moments.md` §Shared) — a successor's Problem linking its
+with none is the host rule's). The field that holds a chart
+(`references/moments.md` §Shared) carries it — a successor's Problem linking its
 predecessor's 종료 comment — or, where an attached issue already carries it,
 one line naming that issue (`Chart: <issue identifier>`) while the chart stays
 there. Its status is a started one, and its lead is

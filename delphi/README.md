@@ -2,7 +2,7 @@
 
 `/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Three advisors answer the same brief: Codex (through `codex-plus`), Antigravity (through `agy-plus`) and Claude on Fable (a `stint` session). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same three advisor sessions with only what changed, until a round brings no new grounded objection.
 
-The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
+The skill is the procedure for one invocation.
 
 [![One /delphi run, from the draft to the user's decision (on-screen text in Korean)](media/intro-ko.gif)](media/intro-ko.mp4)
 
@@ -71,7 +71,7 @@ The split into independent perspectives has an earlier form in this author's wor
 
 ## The Claude seat
 
-The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it sees neither the facilitator's conversation nor the user's own instruction files and rules. It has only tools that read files.
+The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it does not see the facilitator's conversation. It can read files and send messages to sessions. It cannot write files or run commands. When its answer is complete, it tells the facilitator with a message.
 
 - **What it adds.** It gives an answer that was formed outside the facilitator's context.
 - **What it does not add.** The facilitator is also a Claude model when the skill runs on Claude Code, and models from the same provider make more correlated errors (see the next section). Agreement between this seat and the facilitator is therefore not a check. The facilitator still verifies each premise at its source.

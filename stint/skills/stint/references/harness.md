@@ -233,7 +233,10 @@ reading that `--bg` runs "without a PTY" was wrong on the worker's side.
 (2.1.280, a tool-less prompt), the job reached `state: done`, `status: idle`
 with its answer written, and its pid stayed alive until `claude stop`, after
 which the row read `state: done`, `status: null`. The process was a pre-warmed
-`claude bg-spare` the daemon handed over. `claude logs` gives TUI frames, not a
+`claude bg-spare` the daemon handed over. At 2.1.355 `claude stop` returned with the
+row's `pid` already gone and the process still alive for up to 1.5 s; one resume in
+that window started a copy that had lost the spawn's tool limits, and 10 of 10 after
+the exit woke the same session. `claude logs` gives TUI frames, not a
 stream-json result or an exit status, so the answer is read from the transcript.
 
 **`--worktree <surface>` cuts branch `worktree-<surface>` from

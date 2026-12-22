@@ -42,6 +42,10 @@ says as rows arrive, so in a resumed session:
   screen once;
 - at most the newest 4096 messages are read.
 
+In any session, Claude Code does not say which rows a far scroll took off the
+screen. Where whole rows stand at both edges after one, the band can name
+another prompt until you scroll one more line.
+
 ## Requirements
 
 - Claude Code with function hooks (mods).

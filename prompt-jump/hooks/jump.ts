@@ -68,7 +68,7 @@ export type Step = { kind: 'prompt'; prompt: Prompt } | { kind: 'bottom' }
 export type Row = { uuid: string; text?: string | undefined; toolUses: readonly string[] }
 
 // One drawn row on screen: its message's place, and the part of it that shows.
-type Shown = { at: number } & OnScreen
+type Shown = { at: number; order: number } & OnScreen
 
 // The transcript the band points into. Order and membership come from the session's messages
 // (a snapshot, then each row as it is appended); where the person is comes from the rows the
@@ -86,10 +86,10 @@ export class Transcript {
   // Whether the person sent a row, by its message, as its arrival or its drawing told: a
   // snapshot does not say, so this outlives one.
   #senders = new Map<string, boolean>()
-  // The last report of each row with text on screen, by component and drawn id, and the
-  // place of the latest.
+  // The last report of each row with text on screen, by component and drawn id, in the order
+  // the reports came.
   #shown = new Map<string, Shown>()
-  #latest = 0
+  #reports = 0
   // The topmost row last known on screen, for a screen that shows none the session lists.
   #top: { at: number; first: number } | undefined
   // The jump's choice. `isLanding` until its row has reported on screen; `move` until the band
@@ -182,34 +182,30 @@ export class Transcript {
 
   // Which part of a drawn row is on screen: null for none, undefined for not known yet. Row 0
   // is the blank one the engine draws above a message, so a message showing that alone shows
-  // nothing. A row cut at its top is the topmost on screen, and one cut at its bottom the last:
-  // either drops whatever it rules out. A call's row and its result's share an id, so the
-  // component tells them apart. The session lists every reply, so one it does not list stands
-  // above the first row it does.
+  // nothing. A call's row and its result's share an id, so the component tells them apart. The
+  // session lists every reply, so one it does not list stands above the first row it does.
   report(component: string, id: string, onScreen: OnScreen | null | undefined): void {
     const at = this.#places.get(messageKey(id)) ?? (this.#hasEarlier && component === 'AssistantMessage' ? -1 : undefined)
     if (at === undefined) return
     const row = `${component} ${id}`
     if (onScreen && (onScreen.last > 0 || onScreen.of === 1)) {
-      this.#shown.set(row, { at, ...onScreen })
-      this.#latest = at
+      this.#shown.set(row, { at, order: this.#reports++, ...onScreen })
       if (this.#choice?.prompt.at === at) this.#choice.isLanding = false
     } else this.#shown.delete(row)
-    if (!onScreen) return
-    const { first, last, of } = onScreen
-    for (const [other, { at: place }] of this.#shown) {
-      if ((first > 0 && place < at) || (last < of - 1 && place > at)) this.#shown.delete(other)
-    }
   }
 
-  // The rows on screen, top to bottom. Rows that leave by a far move say nothing, so a row
-  // counts only where no prompt that would have reported stands unseen between it and the latest.
+  // The rows on screen, top to bottom. A row that leaves by a far move says nothing, so its
+  // last report stands beside the new ones: the screen is what the latest report reaches
+  // without passing a cut edge, a row cut at its top having nothing above it and one cut at its
+  // bottom nothing below.
   get #screen(): Shown[] {
-    const rows = [...this.#shown.values()].sort((a, b) => a.at - b.at)
-    const seen = new Set(rows.map(r => r.at))
-    const gaps = this.prompts.filter(p => p.isReporting && !seen.has(p.at)).map(p => p.at)
-    const isBeside = (at: number) => !gaps.some(g => (g > at && g < this.#latest) || (g < at && g > this.#latest))
-    const screen = rows.filter(r => isBeside(r.at))
+    const rows = [...this.#shown.values()].sort((a, b) => a.at - b.at || a.order - b.order)
+    const latest = rows.reduce((l, r, i) => (r.order > rows[l]!.order ? i : l), 0)
+    const isEdge = (above: Shown, below: Shown) => above.at !== below.at && (above.last < above.of - 1 || below.first > 0)
+    let [from, to] = [latest, latest]
+    while (from > 0 && !isEdge(rows[from - 1]!, rows[from]!)) from -= 1
+    while (to < rows.length - 1 && !isEdge(rows[to]!, rows[to + 1]!)) to += 1
+    const screen = rows.slice(from, to + 1)
     if (screen[0]) this.#top = screen[0]
     return screen
   }

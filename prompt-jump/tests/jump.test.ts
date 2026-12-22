@@ -145,14 +145,25 @@ test('a prompt shows by its text: the blank row above it alone does not count', 
   expect(pointed(t)).toBe('one')
 })
 
-test('rows a far move left behind do not count past a prompt that is not on screen', () => {
+test('rows a far move left behind do not count past the edge that cut them', () => {
   const t = scrolled()
   t.report('UserMessage', uuid(1), all)
-  t.report('AssistantMessage', uuid(2), all)
-  t.report('AssistantMessage', uuid(4), all)
-  expect(pointed(t)).toBe('two')
+  t.report('AssistantMessage', uuid(2), cutBelow)
   t.report('UserMessage', uuid(3), all)
+  t.report('AssistantMessage', uuid(4), cutBelow)
+  expect(pointed(t)).toBe('two')
+  t.report('AssistantMessage', uuid(2), all)
   expect(pointed(t)).toBe('one')
+})
+
+test('the screen reads the same whichever of its rows reported last', () => {
+  const t = scrolled()
+  const rows = [['AssistantMessage', 2, cutAbove], ['AssistantMessage', 4, all], ['UserMessage', 5, cutBelow]] as const
+  for (const [component, n, on] of rows) t.report(component, uuid(n), on)
+  for (const [component, n, on] of rows) {
+    t.report(component, uuid(n), on)
+    expect(pointed(t)).toBe('one')
+  }
 })
 
 test('a call’s row leaving the screen leaves its result’s row on it', () => {

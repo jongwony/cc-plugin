@@ -9,4 +9,4 @@
   - a single question sent to a person → no cross-model check;
   - prose cleanup, or drafting a message for a person → Gemini on `gemini-4-argon`;
   - video or other media understanding → Gemini: a local file (a URL Claude downloads first) → `agy` (agy-plus skill `skills/agy/references/vendor-boundary.md`); a URL without download, fps / clip control, or a timestamped transcript → the Gemini API (`google:video-understanding`), in the cloud.
-- **A second look at work in progress comes from the session that orchestrates it, by message.** Where none does, it is `/review-loop` before a merge and `/delphi` on a consequential decision, or a direct `codex-plus` or `agy-plus` call where the session judges one useful.
+- **A session asks the session that orchestrates it, by message, for a second look at work in progress.** Where none does, it takes a consequential decision to `/delphi`, and may also call `codex-plus` or `agy-plus` directly. Either way, the review before a merge (`/review-loop`) runs as `preferences.md` sets it.

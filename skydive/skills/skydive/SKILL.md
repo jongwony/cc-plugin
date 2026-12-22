@@ -19,7 +19,7 @@ description: >
 ## Place
 
 - A guest VM: Skydive is handed its whole screen, pointer and front, and the user keeps their own. Make no other ocu, Accessibility or Chrome act on the Mac Skydive works on during a task.
-- The user gave Skydive their own Mac for this one task, or named Skydive for one that needs what only their Mac has → `references/host.md`, before anything else: it says what word a run there takes, what to offer without it, and what changes in the steps below. Otherwise, where the task needs what only the user's Mac has, or no skill here manages a guest, say so.
+- The user gave Skydive their own Mac for this one task, or named Skydive for one that needs what only their Mac has → `references/host.md`, before anything else. Otherwise, where the task needs what only the user's Mac has, or no skill here manages a guest, say so.
 - Skydive streams the whole desktop as live video: in a guest, close what the task does not need first. Work or customer data goes on that screen only where the user named that task for Skydive; tell them first what `references/usage-and-privacy.md` §Privacy says.
 - Where a file, a command, an API or an app's own tool reaches the same result, say so, and use that unless the user asked for Skydive.
 

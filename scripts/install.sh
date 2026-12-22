@@ -1,8 +1,8 @@
 #!/bin/bash
 # Install every plugin in the cc-plugin marketplace for Claude Code.
-# macOS-only plugins are opt-in — see SKIP_PLUGINS below.
-# The plugin list is derived from the marketplace manifest, so adding or
-# retiring a plugin needs no edit here beyond that list.
+# Opt-in plugins are left out: the marketplace manifest tags them "opt-in".
+# The plugin list and that tag both come from the manifest, so adding or
+# retiring a plugin needs no edit here.
 # Idempotent: a re-run adds new plugins and brings installed ones to the
 # marketplace's current version.
 #
@@ -13,18 +13,6 @@ set -eo pipefail
 
 REPO="jongwony/cc-plugin"
 MARKETPLACE="cc-plugin"
-MANIFEST_URL="https://raw.githubusercontent.com/$REPO/main/.claude-plugin/marketplace.json"
-
-# Opt-in plugins the default installer leaves out: each drives a macOS-only
-# facility (pmset, Apple Notes, the macOS uninstall surface, an iOS/Android
-# device attach, a whisper.cpp paste daemon, a second tailscaled, the Muse
-# app's window, an iPhone's lock screen) or needs a terminal not everyone runs (a Rex pane).
-# Install one deliberately:
-#   claude plugin install <name>@cc-plugin
-# The plugin list itself comes from the manifest; this is the one
-# hand-maintained exclusion, and every name here is checked against the
-# fetched manifest below so a retired plugin cannot linger in it.
-SKIP_PLUGINS="caffeinate safe-uninstall handwriting voice-dictation agent-device-preflight rex-pane findmy-location tailnet-inbound muse iphone-unlock"
 
 command -v claude >/dev/null 2>&1 || { echo "Error: claude CLI not found. Install Claude Code first." >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "Error: python3 not found." >&2; exit 1; }
@@ -33,26 +21,32 @@ echo "Adding marketplace..."
 claude plugin marketplace add "https://github.com/$REPO" < /dev/null 2>/dev/null || true
 # `add` leaves an existing clone at the commit it first fetched; `update`
 # brings it to the source's current head.
-claude plugin marketplace update "$MARKETPLACE" < /dev/null || true
+claude plugin marketplace update "$MARKETPLACE" < /dev/null \
+  || { echo "Error: could not update the '$MARKETPLACE' marketplace, so nothing was installed. Re-run once the cause above is fixed." >&2; exit 1; }
 
-echo "Fetching plugin list..."
-plugins=$(curl -fsSL "$MANIFEST_URL" \
-  | python3 -c "import json,sys; [print(p['name']) for p in json.load(sys.stdin)['plugins']]")
-
-for s in $SKIP_PLUGINS; do
-  [[ " ${plugins//$'\n'/ } " == *" $s "* ]] \
-    || { echo "Error: SKIP_PLUGINS names '$s', which is not in the marketplace manifest. Remove it from scripts/install.sh." >&2; exit 1; }
-done
+echo "Reading plugin list..."
+# Read once, from the clone Claude Code reports, the one `plugin install`
+# resolves from: the list and the opt-in tags must come from one copy.
+root=$(claude plugin marketplace list --json < /dev/null \
+  | python3 -c "import json,sys; print(next((m.get('installLocation', '') for m in json.load(sys.stdin) if m.get('name') == sys.argv[1]), ''))" "$MARKETPLACE") || root=""
+[[ -n "$root" ]] && manifest=$(cat "$root/.claude-plugin/marketplace.json") \
+  || { echo "Error: no marketplace manifest found for '$MARKETPLACE'. Check 'claude plugin marketplace list' and re-run." >&2; exit 1; }
+# An opt-in plugin drives a macOS-only facility or needs a particular app or
+# terminal. Install one deliberately:
+#   claude plugin install <name>@cc-plugin
+list() {
+  python3 -c "import json,sys; [print(p['name']) for p in json.loads(sys.argv[1])['plugins'] if ('opt-in' in p.get('tags', [])) == (sys.argv[2] == 'opt-in')]" "$manifest" "$1"
+}
+plugins=$(list default)
+opted_out=$(list opt-in)
+# A marketplace registered from an older branch or directory can update without
+# error and still carry no tag; every opt-in plugin would then be installed.
+[[ -n "$opted_out" ]] || { echo "Error: the '$MARKETPLACE' marketplace manifest marks no plugin opt-in, so nothing was installed. Check its source with 'claude plugin marketplace list' and re-run." >&2; exit 1; }
 
 installed=0
 skipped=0
-opted_out=""
 
 for p in $plugins; do
-  if [[ " $SKIP_PLUGINS " == *" $p "* ]]; then
-    opted_out="$opted_out $p"
-    continue
-  fi
   if claude plugin install "$p@$MARKETPLACE" < /dev/null 2>/dev/null; then
     installed=$((installed + 1))
     # Install leaves an already-installed plugin at its installed version.

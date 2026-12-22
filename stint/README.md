@@ -17,7 +17,7 @@ decides whether the work needs a session of its own:
 > Can the calling session discharge its responsibility **without receiving the completed
 > work**?
 
-**Yes → a Stint or a monitor**, which is what this plugin is for. Output and verification land
+**Yes → a Stint or a routine**, which is what this plugin is for. Output and verification land
 at the brief's durable destination; nobody in particular must receive them, and the creator is
 not a required recipient.
 
@@ -40,10 +40,41 @@ Independent work needs something to start it. Exactly one of these:
   its own rounds     ──▶  a Stint that drives itself to its completion condition
 ```
 
-The ordering matters. Where an event source exists, use it; reach for the clock only when
-nothing emits an event for the thing being watched. A recurrence is **one** routine with a
-schedule — not a series of single-moment routines standing in for an interval, which is how
-a hand-rolled poller accumulates.
+The ordering matters. Where an event source exists and a routine can carry the work, use it;
+reach for the clock only when nothing emits an event for the thing being watched. A recurrence is
+**one** routine with a schedule — not a series of single-moment routines standing in for an interval, which is how
+a hand-rolled poller accumulates. A watch takes its own rounds when only this machine has what it
+reads or the way to deliver its report, such as a message to another session here.
+
+## Three types of Stint
+
+What you hand over decides the type, and the type decides how the session is started and what its
+brief has to say.
+
+- **Regular** does a piece of work. Most Stints are this one, including a Stint that opens a pull
+  request and sees it through to its merge.
+- **Monitor** watches something and reports on it, and changes nothing. It keeps its place in a
+  scratch file and picks the watch up from there after a compaction.
+- **Orchestrator** divides work among other sessions and passes messages between them. It does none
+  of that work itself, stays on the repository's main branch, and ends only when you say so.
+
+The type also sets auto-compaction when the session starts, and your own setting does not change it.
+
+| Type | Auto-compaction | Window |
+|---|---|---|
+| Regular | off | — |
+| Monitor | on | 400k tokens |
+| Orchestrator | on | 800k tokens |
+
+The session compacts by itself a little before its context reaches the window. A session left idle for
+about an hour can compact earlier, from 200k.
+
+Work that also needs watching can be split. One Stint implements and opens the pull request, and a
+monitor watches the pull request and messages that Stint when a review comment arrives or a check
+fails.
+
+A monitor is named `stint::monitor-<topic>` and an orchestrator `stint::orchestrator-<topic>`, so
+the type shows in the session list. A regular Stint is `stint::<topic>`.
 
 ## Every brief names an observable completion condition
 
@@ -73,15 +104,11 @@ and no CLI subcommand creates a routine, a schedule, or a webhook — so from Co
 through a Claude session holding the tool, rather than through a CLI equivalent that does not
 exist.
 
-So a Codex-driven launch is fire-and-forget: the handshake clause leaves the brief, because the
-creator is not an addressable peer, and a check on the launch stands in its place:
-`claude agents --json` shows the spawned job's row. App reachability survives either way, since `--remote-control` is a CLI flag
-rather than a tool.
-
-From Codex, a Claude session is reached through the CLI — a `--bg` spawn for new work,
-`claude --resume <sessionId> -- "<msg>"` for a session that has stopped — so Codex has no
-reason to open a session's messaging socket; that socket belongs to the `SendMessage` tool.
-Reaching into a session that is still running is not built on: that path is guarded against injection and still moving, while the `--bg` spawn and `--resume` are the slow layer.
+A Codex creator checks the live job in `claude agents --json` to confirm launch.
+For a reply, the sender includes a return address in the brief. The
+[cross-runtime reference](skills/stint/references/codex.md) covers both directions
+and distinguishes a delivery receipt from the eventual result.
+`--remote-control` still provides app access.
 
 ## Who spawned whom: the band
 
@@ -187,6 +214,7 @@ claude agents --json
 command -v claude
 ```
 
-A spawn is confirmed when the row `claude agents --json` holds under the returned jobId is
-live and carries the expected name, and the worker's ACK arrives from that row's socket. A
-created session is not a confirmed one, and an ACK is not the work coming back.
+Match the returned job ID and expected name to a live row. A Claude peer creator
+also verifies the worker's ACK against that row's socket. For a Codex creator
+the live row confirms launch. Check the result at the brief's destination and
+any requested reply in the originating thread.

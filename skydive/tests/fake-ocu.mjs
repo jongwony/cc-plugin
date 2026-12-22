@@ -1,0 +1,97 @@
+// Stands in for ocu and for Skydive's bar, so that the program cli.mjs sends is itself run.
+// `node fake-ocu.mjs <world.json>` takes that program on stdin. It reaches no app; the one process it
+// starts is sqlite3, so that the program's own SQL runs, over an in-memory store made of `tasks`.
+import { execFileSync as start } from "node:child_process";
+import fs from "node:fs";
+
+const SKYDIVE = "com.openai.sky.dive";
+const [file] = process.argv.slice(2);
+const load = () => JSON.parse(fs.readFileSync(file, "utf8"));
+const change = f => { const w = load(); f(w); fs.writeFileSync(file, JSON.stringify(w)); };
+
+// Waiting moves this clock on and takes no time; the next run goes on from there.
+let skew = load().skew ?? 0;
+process.on("exit", () => change(w => { w.skew = skew; }));
+const clock = () => Date.now() + skew;
+
+// The key reaches Skydive whatever app is in front, and goes in only with the cursor in the field. The
+// record comes `late` ms after it. A text sent during a task is queued and ends once that task has it.
+const press = w => {
+  w.pressed = (w.pressed ?? 0) + 1;
+  if (!w.draft || w.refusesText || w.deaf) return;
+  const due = clock() + (w.late ?? 0), running = (w.tasks ?? []).some(t => t.state === "active");
+  const task = { id: 54 + (w.tasks ?? []).length, request: w.draft, due, state: running ? "queued" : "active", ends: running ? due + 1000 : w.runs ? due + w.runs : null };
+  if (!w.unrecorded) w.tasks = [...(w.tasks ?? []), task];
+  Object.assign(w, { took: w.draft, draft: "", front: "com.apple.TextEdit" });
+};
+const settle = w => w.tasks?.forEach(t => { if (t.ends && clock() >= t.ends) t.state = "done"; });
+
+const match = (index, value) => ({ index, value, bounds: { x: 0, y: 0, w: 24, h: 20 } });
+const sky = {
+  async query({ role, windowId }) {
+    // The user changes the field by themselves after so many looks at it.
+    if (role === "AXTextArea" && windowId === 313) change(w => {
+      if (w.userTypes && !--w.userTypes.after) { w.draft = w.userTypes.text; delete w.userTypes; }
+    });
+    const w = load();
+    if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
+    // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
+    if (windowId !== 313 || w.launching) return { matches: [] };
+    if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };
+    if (w.cutQuery) return { matches: [], truncated: true };
+    return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%"].map(v => match(4, v)) };
+  },
+  async pressKey(key) { if (key !== "Return") throw new Error("unexpected " + key); change(press); if (load().keyError) throw new Error(load().keyError); },
+  // ocu can report an error on a value that landed.
+  async setValue(_, value) { change(w => { w.draft = value; }); throw new Error("AXUIElementSetAttributeValue failed with -25204"); },
+};
+const execFileSync = (path, args) => {
+  const w = load();
+  if (clock() >= (w.quitAt ?? Infinity)) { change(x => { x.off = true; delete x.quitAt; }); w.off = true; }
+  if (path === "/usr/bin/sqlite3") {
+    if (!args.includes("-readonly")) throw new Error("the store is to be read only");
+    if (w.storeError || clock() >= (w.storeGone ?? Infinity)) throw new Error(w.storeError ?? "unable to open database file");
+    change(settle);
+    const rows = (load().tasks ?? []).filter(t => t.due <= clock()).map(({ id, due, ends, ...record }) =>
+      `INSERT INTO tasks VALUES (${id}, X'${Buffer.from(JSON.stringify({ id, title: "", ...record })).toString("hex")}');`);
+    return start("sqlite3", ["-json", ":memory:", `PRAGMA user_version=${w.version ?? 4}; CREATE TABLE tasks (id INTEGER PRIMARY KEY, ${w.column ?? "record"} BLOB); ${rows.join(" ")} ${args.at(-1)}`]).toString();
+  }
+  if (path === "/usr/bin/open") {
+    // A launch leaves the window behind, without its field; reopening brings both. Reopened before
+    // its window is there, `slow` ms after the launch, it goes down again.
+    change(x => {
+      const starting = clock() < (x.up ?? 0);
+      x.opens = (x.opens ?? 0) + 1;
+      if (x.off) Object.assign(x, { off: false, launching: true, up: clock() + (x.slow ?? 0) });
+      else if (starting) x.off = true;
+      else Object.assign(x, { front: SKYDIVE, launching: false, back: x.works ? clock() + 900 : undefined });
+    });
+    return "";
+  }
+  const script = args.at(-1);
+  if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
+  if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
+  if (script.includes("NSRunningApplication")) {
+    if (script.includes("true &&") && !w.refusesQuit) change(x => {
+      Object.assign(x, { off: true, draft: "" });
+      x.tasks?.forEach(t => { if (t.state === "active") Object.assign(t, { state: "done", reason: "appQuit" }); });
+    });
+    return w.off ? "0" : "1";
+  }
+  return script.includes("CGWindowList") ? (w.off || clock() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
+};
+const modules = {
+  "node:child_process": { execFileSync },
+  "node:os": { homedir: () => "/guest", tmpdir: () => "/guest/tmp" },
+  "node:fs": {
+    readdirSync: () => load().store ?? [".DS_Store", "a7".repeat(32)],
+    existsSync: p => Boolean(load().marks?.includes(p)),
+    mkdirSync: p => change(w => { w.marks = [...(w.marks ?? []), p]; }),
+  },
+};
+const program = fs.readFileSync(0, "utf8").replace(/await import\("(node:\w+)"\)/g, 'modules["$1"]');
+if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");
+const AsyncFunction = (async () => {}).constructor;
+await new AsyncFunction("cua", "nodeRepl", "modules", "process", "Date", "setTimeout", `{${program}\n}`)(
+  { getApp: async () => sky }, { write: s => fs.writeSync(1, s) }, modules, undefined,
+  { now: clock }, (f, ms) => { skew += ms; setImmediate(f); });

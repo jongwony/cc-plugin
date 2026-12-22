@@ -1,24 +1,27 @@
 # delphi
 
-`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Two advisors from other vendors answer the same brief: Codex (through `codex-plus`) and Antigravity (through `agy-plus`). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same two advisor sessions with only what changed, until a round brings no new grounded objection. Where the host offers a reviewer outside the panel, such as Claude Code's `advisor` tool, the facilitator may consult it within its own judgments; the reviewer is not a seat.
+`/delphi` is a consult that runs just before a consequential commitment, such as a direction, a design or a policy. Three advisors answer the same brief: Codex (through `codex-plus`), Antigravity (through `agy-plus`) and Claude on Fable (a `stint` session). The session that invokes the skill is the facilitator. It checks the facts that the answers lean on. It applies what that check settles. It gives the user the points that only the user can decide. Then it resumes the same three advisor sessions with only what changed, until a round brings no new grounded objection.
 
-The skill is the procedure for one invocation. The user invokes it. A rule about when to invoke it is not part of this plugin.
+The skill is the procedure for one invocation.
 
 [![One /delphi run, from the draft to the user's decision (on-screen text in Korean)](media/intro-ko.gif)](media/intro-ko.mp4)
 
-The video shows one run in 47 seconds. The on-screen text is in Korean. Click the preview to open the mp4. The page that draws each frame is [`media/intro-ko.html`](media/intro-ko.html).
+The video shows one run in 47 seconds, from the version that had two advisors, before the Claude seat. The on-screen text is in Korean. Click the preview to open the mp4. The page that draws each frame is [`media/intro-ko.html`](media/intro-ko.html).
 
 ## Prerequisites
 
-The two seats run through `codex-plus` and `agy-plus`, and the brief follows `stint`'s consult guidance. Install all three from this marketplace.
+The seats run through `codex-plus`, `agy-plus` and `stint`, and the brief follows `stint`'s consult guidance. Install all three from this marketplace.
+
+Each consult has a folder for its evidence, outside any repository, and the Claude seat starts in that folder. The Claude account of the seat must trust that folder or a folder above it. To give this trust one time for all consults, make one folder that will hold the evidence folders, and run `claude` in it under that account.
 
 ## Lifecycle
 
 ```mermaid
 flowchart LR
-  B[One read-only brief, numbered] --> P{{Codex and Antigravity, in parallel}}
+  B[One read-only brief, numbered] --> P{{Codex, Antigravity and Claude, in parallel}}
   P --> R[Read each answer whole]
-  R --> V[Verify objection and endorsement premises against primary sources]
+  R -->|a seat left out a change| N[Ask that seat again, same brief] --> R
+  R -->|every change taken up| V[Verify objection and endorsement premises against primary sources]
   V --> D{Dispose}
   D -->|holds, no user value left| A[Apply to the draft]
   D -->|refuted| X[Drop]
@@ -33,13 +36,14 @@ flowchart LR
   S -->|yes| E[Exit: open items, and the claim that this panel raised no new grounded objection to the current brief]
 ```
 
+
 ## What the contract fixes
 
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
-- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. An applied change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when both seats answered the current brief. A round on an earlier brief never stops it.
-- **A clear round.** A round stops the consult only when the facilitator judges it clear: both answers evaluate the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a seat-free view of the round: its brief, whether both seats answered, and its points.
-- **Agreement.** Agreement between the two advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the seats an objection lists. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed seats.
+- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. On a delta brief, the answer must also take up every change that the brief carries. If a seat leaves one out, the facilitator asks that seat again on the same brief, and reads the seat's runs on that brief together as one answer. A change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when all three seats answered the current brief. A round on an earlier brief never stops it.
+- **A clear round.** A round stops the consult only when the facilitator judges it clear: every answer evaluates the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a seat-free view of the round: its brief, whether every seat answered, and its points.
+- **Agreement.** Agreement between the advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the seats an objection lists. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed seats.
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.
 - **The exit.** The exit hands over the items that are still open, as the procedure carries them. Where such items remain, it also gives each advisor's raw-answer pointer, the answer files and the session id, so that the user can open the raw answers when they need them. The hand-over and the exit do not show the raw answers themselves. The consult claims that this panel raised no new grounded objection to the current brief in this material only when it stopped. When the user ends it earlier, the exit says that the consult ended before a stopping round.
 
@@ -61,13 +65,18 @@ The procedure is closest to the policy line of the Delphi method. It takes one p
 - **The decision-maker keeps the choice.** Turoff's *Policy Delphi* gives the decision-maker the options and the strongest opposing views. It is not a mechanism that makes the decision. This is cited through Turoff's own chapter in [Linstone & Turoff (eds.), 1975, pp. 80–81](https://www.foresight.pl/assets/downloads/publications/Turoff_Linstone.pdf).
 - **Verification.** The facilitator checks the factual premises of each advisor's objections and endorsements against primary sources. This step is the skill's own design.
 
-The procedure keeps three properties of the classical method: separate first answers, iteration and controlled feedback ([Dalkey & Helmer, 1963](https://ideas.repec.org/a/inm/ormnsc/v9y1963i3p458-467.html)). It does not keep the statistical group response or a sized expert panel ([RAND guide](https://www.rand.org/content/dam/rand/pubs/tools/TLA3000/TLA3082-1/RAND_TLA3082-1.pdf)). It keeps anonymity only in part. Remembering one's own answers is compatible with the classical method, which returns each participant's own answers ([RAND guide](https://www.rand.org/content/dam/rand/pubs/tools/TLA3000/TLA3082-1/RAND_TLA3082-1.pdf)). The limit is the two-seat panel: an advisor can often infer that a point it did not make came from the other seat. What the skill can promise is that no point in a brief is attributed to a seat.
+The procedure keeps three properties of the classical method: separate first answers, iteration and controlled feedback ([Dalkey & Helmer, 1963](https://ideas.repec.org/a/inm/ormnsc/v9y1963i3p458-467.html)). It does not keep the statistical group response or a sized expert panel ([RAND guide](https://www.rand.org/content/dam/rand/pubs/tools/TLA3000/TLA3082-1/RAND_TLA3082-1.pdf)). It keeps anonymity only in part. Remembering one's own answers is compatible with the classical method, which returns each participant's own answers ([RAND guide](https://www.rand.org/content/dam/rand/pubs/tools/TLA3000/TLA3082-1/RAND_TLA3082-1.pdf)). The limit is the small panel: an advisor can infer that a point it did not make came from one of the other two seats. What the skill can promise is that no point in a brief is attributed to a seat.
 
-The split into independent perspectives has an earlier form in this author's work. Prothesis, an epistemic-protocols protocol first released on 2025-12-26, split perspectives inside one model, ran one subagent per selected perspective, and synthesized their convergence and divergence. It was retired on 2026-09-26 (epistemic-protocols `d1471a9f`). `/delphi` carries that split across vendors. Prothesis's return-time reports of each perspective's horizon limits were rejected at its retirement, because the limits are known when the advisor is chosen, and they are not imported here.
+The split into independent perspectives has an earlier form in this author's work. Prothesis, an epistemic-protocols protocol first released on 2025-12-26, split perspectives inside one model, ran one subagent per selected perspective, and synthesized their convergence and divergence. It was retired on 2026-09-26 (epistemic-protocols `d1471a9f`). `/delphi` carries that split across vendors and sessions. Prothesis's return-time reports of each perspective's horizon limits were rejected at its retirement, because the limits are known when the advisor is chosen, and they are not imported here.
 
-## The reviewer outside the panel
+## The Claude seat
 
-The reviewer has no seat in the classical method, and it has none here. It is closest to what the ACCORD reporting guideline calls an advisory board: "an external group of people who act as consultants, offering advice" ([ACCORD explanation, Glossary](https://pmc.ncbi.nlm.nih.gov/articles/PMC11198995)). On Claude Code it reads the facilitator's own context, so it is not independent of the facilitator's work, and it approves nothing. CREDES advises an independent coordinator where the research team has a conflict of interest (item 5) and an external review of the final draft before dissemination (item 7) ([Jünger et al., 2017](https://journals.sagepub.com/doi/10.1177/0269216317690685)); consulting a reviewer within the facilitator's own judgments, rather than reviewing a final draft, is this skill's adaptation, not a requirement of the classical method.
+The skill was made to triangulate between models from three companies: Claude, Codex and Antigravity. The Claude seat is a session of its own on Fable. It gets the same brief as the other two seats, and it does not see the facilitator's conversation. It can read files and send messages to sessions. It cannot write files or run commands. When its answer is complete, it tells the facilitator with a message.
+
+- **What it adds.** It gives an answer that was formed outside the facilitator's context.
+- **What it does not add.** The facilitator is also a Claude model when the skill runs on Claude Code, and models from the same provider make more correlated errors (see the next section). Agreement between this seat and the facilitator is therefore not a check. The facilitator still verifies each premise at its source.
+
+No seat checks how the facilitator verified the premises or why it dropped an objection, because a seat sees only what the brief carries.
 
 ## Why the delta brief has this shape
 

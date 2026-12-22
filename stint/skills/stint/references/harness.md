@@ -1,7 +1,7 @@
 # What the harness actually does
 
 Read this when a dispatch did nothing and raised no error, when a command's
-argument appears to be ignored, when a monitor was created but receives nothing,
+argument appears to be ignored, when a routine was created but receives nothing,
 when a worktree lands somewhere unexpected, when reaching a cloud session, or
 when deciding whether a surface is safe to build on.
 
@@ -172,29 +172,32 @@ against a real repository. Fire it once before depending on it.
 
 ## Sessions, jobs and worktrees
 
-**A resume forks on either of two conditions, and flags are one of them.** The
+**The background resume classifier has two copy conditions.** The
 installed 2.1.278 classifier returns `copy` with reason
-`running` when any live process holds the session — so a running session forks
-however the command is written — and, for a *stopped* background job, `copy`
-with reason `own-options` when the command carries anything beyond the
-instruction. Its own message says why: `background session X keeps its own saved
+`running` when any live process holds the session
+and, for a *stopped* background job, `copy`
+with reason `own-options` when the command carries a flag of its own. Its own
+message says why: `background session X keeps its own saved
 options, so the flags you passed started a copy as Y. Without flags, the same
-command continues X.` The option filter drops `--resume` and its value and keeps
-everything else, so with a `--` separator any surviving flag forks, and without
-one, more than a single trailing token does.
+command continues X.` The option filter drops `--resume` and its value, and
+`--bg` as run at 2.1.351, and keeps everything else, so with a `--` separator any
+surviving flag forks, and without one, more than a single trailing token does.
+
+**`--resume <id> --bg` wakes a stopped background job under its own id.** It
+printed `woke session X with its saved options` and the flags it restored,
+`--settings` among them. An instruction after `--` was taken, and a background
+`sleep` it started woke the next turn. With `--effort low` added, the same
+command started a copy. Without `--bg`, from a shell with no terminal, the command
+answered once and left the job stopped; in the two such runs whose settings were
+read, the spawn's `--settings` did not apply. Exercised at 2.1.348, 2.1.351 and
+2.1.352, every run from a shell with no terminal. Read the classifier, not the help text,
+when this moves.
 
 **The `own-options` branch reaches background jobs only.** It sits behind a test
 for saved background-job state, so a session started any other way — a headless
 `claude -p` run, for one — has none, and its resume continues whatever flags
-accompany it. Only the running-session check reaches both. SKILL.md's
-pass-nothing rule is written for the background case, which is what a Stint is.
-
-This corrects two earlier readings. An earlier run had flags alongside
-`--resume` start a second job; the rule drawn from it — that any flag forks —
-was right for the stopped case and silent about the running one. The correction
-then drawn from `claude --help` — that only a running session forks — was wrong
-in the other direction, and re-passing `--bg` on a stopped job is exactly the
-`own-options` fork. Read the classifier, not the help text, when this moves.
+accompany it. Only the running-session check reaches both. SKILL.md's rule
+against other flags is written for the background case, which is what a Stint is.
 
 **`claude rm` takes the worktree only from the job that created it.** Two jobs
 shared one worktree — one created it, the other was spawned into it. Retiring
@@ -230,7 +233,10 @@ reading that `--bg` runs "without a PTY" was wrong on the worker's side.
 (2.1.280, a tool-less prompt), the job reached `state: done`, `status: idle`
 with its answer written, and its pid stayed alive until `claude stop`, after
 which the row read `state: done`, `status: null`. The process was a pre-warmed
-`claude bg-spare` the daemon handed over. `claude logs` gives TUI frames, not a
+`claude bg-spare` the daemon handed over. At 2.1.355 `claude stop` returned with the
+row's `pid` already gone and the process still alive for up to 1.5 s; one resume in
+that window started a copy that had lost the spawn's tool limits, and 10 of 10 after
+the exit woke the same session. `claude logs` gives TUI frames, not a
 stream-json result or an exit status, so the answer is read from the transcript.
 
 **`--worktree <surface>` cuts branch `worktree-<surface>` from
@@ -259,6 +265,28 @@ crashed worker on its own. The messaging socket is decided at launch, and the
 app bridge at launch or later as SKILL.md §Resuming says, so after a restart
 re-read `ListAgents` and re-check `bridgeSessionId` before relying on either.
 
+**`--settings` on the `--bg` spawn line sets auto-compaction for that session alone.**
+`autoCompactEnabled` turns it on or off, and `autoCompactWindow` is its window in tokens, at least
+100000 and capped at the model's own. Both override the user's settings, a window saved for the
+model under `modelSettings` included. A spawn that only turns compaction on takes that saved window,
+else a top-level `autoCompactWindow` (documented, not probed), else the model's `auto`, which the
+documentation puts at 400k on a 1M model. Read from `/context` at 2.1.352, with 800k saved for Opus
+5.5 and 1M for Fable 5.2: turned on with no window, 800k and 1M; with 400000, 400k on both; with
+800000, 800k on both; turned off, 1M with no auto-compaction on Opus 5.5. A stopped job woken with
+`--resume --bg` kept these settings. A copy made with `-p --fork-session`, `--bg --fork-session`, or
+`--bg` and another flag took the user's window instead, 800k on Opus 5.5; `--settings` passed again
+held, on with 400000 for `-p --fork-session` and a `--bg` copy, off for `-p --fork-session`.
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` is documented to override the window, but 300000 set in the shell
+that ran the spawn did not reach the session. With compaction on, idle compaction also runs where
+`idleCompaction` is on, its default, and the session has the one-hour prompt cache; the
+documentation places it at about an hour idle from 200k, below either window. A live session
+compacting by itself near its window has not been observed, and neither has a running session
+switching the setting.
+
+**A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
+hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing
+typed by the user.
+
 ## The peer socket, and what to stand on instead
 
 **A session publishes its own messaging surface.** The registry entry at
@@ -279,23 +307,8 @@ non-Claude process — which is what a client written against it would couple to
 Codex has no need to: the CLI covers what it does (below), and
 `references/codex.md` routes it there.
 
-**Claude → Codex already works on one.** `codex queue --thread <id> --message
-<text>` reaches the app-server daemon from a plain shell — no token, no
-`--remote` — and the message persists against a thread that is not running,
-delivered when that thread resumes. Addressing a thread that does not exist
-returns a JSON-RPC error naming the lookup, which is how to tell an unreachable
-daemon from an unknown thread.
-
-**The reverse direction goes through the `--bg` spawn and `--resume`.** The
-`claude` CLI carries no `queue`, `send` or `message` subcommand. New work starts
-with a `--bg` spawn, and a stopped session takes a message through
-`claude --resume <sessionId> -- "<msg>"`. Those are the slow layer. A running
-session's inbound path is the fast one: a resume of it starts a copy (the
-classifier above), and every peer-origin message is forced to
-`skipSlashCommands` and `isMeta` (per the 2.1.280 binary) —
-guarded against injection and still moving. That, not the socket's framing, is
-why a Codex-driven launch is fire-and-forget and is confirmed by a launch check
-rather than an ACK; `references/codex.md` carries which check fits which route.
+**Cross-runtime delivery.** See `codex.md` for session lookup, queueing and
+interactive handoff to a live background job.
 
 ## Reaching a cloud session
 

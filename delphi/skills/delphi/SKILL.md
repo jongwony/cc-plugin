@@ -1,6 +1,6 @@
 ---
 name: delphi
-description: "User-invoked via /delphi. A Delphi-style consult on a draft decision: two advisors from other vendors answer one read-only brief, the facilitator verifies the premises their answers lean on and applies what verification settles, the user decides user-held values and open splits, and the same advisor sessions are resumed with only what changed until a round on the current brief brings no new grounded objection."
+description: "A Delphi-style consult on a draft decision: three advisors — Codex, Antigravity and Claude — answer one read-only brief, the facilitator verifies the premises their answers lean on and applies what verification settles, the user decides user-held values and open splits, and the same advisor sessions are resumed with only what changed until a round on the current brief brings no new grounded objection."
 ---
 
 # Delphi
@@ -11,32 +11,35 @@ description: "User-invoked via /delphi. A Delphi-style consult on a draft decisi
 /delphi [decision?]
 
 decision : what is about to be committed, and the current draft — read from the session when not given
-panel    : two advisors, by default Codex (codex-plus) and Antigravity (agy-plus)
-reviewer : where the host offers one, a model outside the panel — on Claude Code, the `advisor` tool
+panel    : three advisors, by default Codex (codex-plus), Antigravity (agy-plus) and Claude (a Stint on Fable)
 ```
 
-Each advisor runs through its own plugin; that plugin and the delegation rule in force choose its model within the bound below, its effort and flags, keep its session resumable, and say how it reaches files outside its working directory; the procedure below, not the plugin, sets each seat's working directory and where its outputs are kept. Each seat is one session on one model from its own vendor — a Gemini model for Antigravity — resumed every round, where its plugin would otherwise run several models in parallel.
+Each advisor runs through its own plugin; that plugin and the delegation rule in force choose its model within the bound below, its effort and flags, keep its session resumable, and say how it reaches files outside its working directory; the procedure below, not the plugin, sets each seat's working directory, where its outputs are kept, and the model and the flags the Claude seat step names. Each seat is one session on one model from its own vendor — a Gemini model for Antigravity — resumed every round, where its plugin would otherwise run several models in parallel.
 
 ## Prerequisites
 
-The two seats run through the `codex-plus` (3.2.8 or later) and `agy-plus` plugins, and the brief follows the `stint` plugin's `references/prompting.md`.
+The seats run through the `codex-plus` (3.2.8 or later), `agy-plus` and `stint` (2.8.7 or later) plugins.
 
 ## Procedure
 
-- **Brief.** One brief, identical for both seats, written as a consult per stint `references/prompting.md`: the reviewing role and that it changes no file, the decision, the settled constraints, the current draft, entry points to the evidence, and what would change the answer. Every path the brief names is a plain file each advisor can read without running a command; content reached only through a command, such as `git show`, is saved to a file first. The consult declares one evidence folder, outside any repository, where neither it nor any directory above it holds a file whose name a seat's runtime reads as its own instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), and the brief tells each seat to read only that folder and the files the brief names — a file outside the folder by its absolute path — and to run no context-gathering procedure of its own that reads elsewhere. Before every dispatch and before `stop` is read, the facilitator checks every copy in the evidence folder or named by the brief against its source as it now stands — matching the whole file or the section it claims to copy; a copy that changed after a brief that supplied it was dispatched, repaired or refreshed, is named in the next brief, which asks the seats to read it again. The first brief is number 1, and every brief sent after it, a delta brief included, takes the next number.
-- **Dispatch.** Both seats run in parallel, each with the evidence folder as its working directory, passed again on every resume; the Codex seat runs in its read-only sandbox, and the Antigravity seat is held to reading by the brief's reviewing role. Record each seat's session id. Keep each run's full returned answer verbatim as its own raw file, one file per run (round and attempt): Codex's answer file, Antigravity's `response` field — never a summary of either — and beside it, where the seat's runtime emits one, the output that records that run's commands or tool calls as its own file, both outside the evidence folder. A working directory does not bound what a seat reads: after each run, read that kept output for reads beyond the files the brief allows. Every later round resumes the same session.
-- **Read.** Read each answer whole, in its own words. An answer that evaluates the current brief is recorded as the seat's `Answer`.
-- **Verify.** Check the factual premises each answer leans on — those of its objections and those of its endorsement — against their primary sources, one premise at a time: two answers agreeing are two claims, not a check.
+- **Brief.** One brief, identical for every seat, written as a consult per stint `references/prompting.md` §What the prompt carries: the reviewing role and that it changes no file, the decision, the settled constraints, the current draft, entry points to the evidence, and what would change the answer. Every path the brief names is a plain file each advisor can read without running a command; content reached only through a command, such as `git show`, is saved to a file first. The consult declares one evidence folder, outside any repository, where neither it nor any directory above it holds a file whose name a seat's runtime reads as its own instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`), and the brief tells each seat to read only that folder and the files the brief names — a file outside the folder by its absolute path — and to run no context-gathering procedure of its own that reads elsewhere. Before every dispatch and before `stop` is read, the facilitator checks every copy in the evidence folder or named by the brief against its source as it now stands — matching the whole file or the section it claims to copy; a copy that changed after a brief that supplied it was dispatched, repaired or refreshed, is named in the next brief, which asks the seats to read it again. The first brief is number 1, and every brief sent after it, a delta brief included, takes the next number.
+- **Dispatch.** The seats run in parallel, each with the evidence folder as its working directory, passed again on every resume; the Codex seat runs in its read-only sandbox, the Antigravity seat is held to reading by the brief's reviewing role, and the Claude seat as **Claude seat** below says. Record each seat's session id. Keep each run's full returned answer verbatim as its own raw file, one file per run (round and attempt): Codex's answer file, Antigravity's `response` field, all the Claude seat's assistant text in that run up to its completion message, from its transcript — never a summary of any — and beside it, where the seat's runtime emits one, the output that records that run's commands or tool calls as its own file, both outside the evidence folder. A working directory does not bound what a seat reads: after each run, read that kept output for reads beyond the files the brief allows.
+- **Claude seat.** A Stint per the stint skill, on the user's account for this work, with these differences:
+  - **Spawn (§Spawning).** With no `--worktree`, on `--model fable`, with `--safe-mode --tools "Read,Grep,Glob,SendMessage,ListAgents" --allowedTools "Read,Grep,Glob" --disallowedTools "mcp__*"`, so that it reads files and messages sessions, and holds no tool that writes a file or runs a command. Its account has to trust the evidence folder, itself or through a directory above it; where it trusts neither, trust is given as §Under another account says.
+  - **Brief.** Beside the handshake clause, the prompt names the brief's file by absolute path, for the seat to read whole and answer in its own conversation, and asks it to tell the facilitator with one message when the answer is complete. A later brief, or on a re-ask a file that says what was left out, goes to the same session in the same way, reached as §Talking to it and §Resuming say. These files are for this seat alone, so they are kept outside the evidence folder, and the read of the one named is an allowed one. The seat's reads are the tool calls in its transcript.
+  - **Retire (§Retiring)** once the exit is handed over, its raw files kept.
+- **Read.** Read each answer whole, in its own words. An answer that evaluates the current brief is recorded as the seat's `Answer`. On a delta brief, that is an answer that takes up every change the brief carries: a seat that left one out is asked again on the same brief, told which, and its runs on that brief are read together as one answer.
+- **Verify.** Check the factual premises each answer leans on — those of its objections and those of its endorsement — against their primary sources, one premise at a time: answers agreeing are so many claims, not a check.
 - **Dispose.** Each objection's point, and each premise verification refutes, takes one route. Judge a point on its grounds, not on which seat raised it or how many did; the seats that raised it are recorded beside it.
   - a point that turns only on a value the user holds goes to the user without verification;
   - a point resting on factual premises drops each premise verification refutes; what remains goes to the user where it turns on a value the user holds, and is applied where it holds and no such value is left;
   - a point raised and disposed of before, coming with no new evidence or failure condition, keeps its earlier disposition — an unanswered referral stays open, and this is not a refuted drop;
   - a refuted premise, whichever answers lean on it and however many, is routed by what it changes: where it changes only an assessment — an endorsement's reason is refuted while the draft is right — the assessment is corrected; where the draft is wrong and the fix is factual, the draft is repaired; where the fix turns on the user's choice, it goes to the user as a choice that blocks closing, and the round is not `roundClear`;
   - a premise that cannot be verified goes to the user with the choice it bears on, without blocking closing;
-  - a split that survives verification — two grounded positions recommending opposite options — gives the user the alternatives and the trade-off; the facilitator picks neither.
+  - a split that survives verification — grounded positions that recommend different options — gives the user every alternative and the trade-off; the facilitator picks none.
 - **Hand over.** Present the revised draft, what was applied and on what ground, and each item routed to the user with its reason and what verification found of its premises — the items, not the seats' raw answers; and any read a seat made beyond the files the brief allows, with what it reached and the kept output file that shows it; where a seat's runtime keeps no record of its reads, say so once for that seat in each hand over; and where the copy check finds that a copy which matched its source at dispatch no longer does, though neither the source nor the facilitator changed it, say that a seat changed it. Where an item is routed to the user, stop for their answer. The user's decisions become the next brief's `Decision`s.
-- **Stop.** End where `stop` holds on the current brief, or where the user ends it, and hand over the `exit`. Each of these makes a new current brief at the moment it is decided, before `stop` is read, so the round that produced it does not stop on the old brief: an applied disposition that changes the draft's text, a factual repair, a copy changed after a brief that supplied it was dispatched, a user decision at Hand over, and new context bearing on the decision. The advisors then answer the draft as it now stands. Where the exit leaves items the user has not decided, it also gives each seat's raw-answer pointer — its raw files and its session id — for the user to open on demand.
-- **Delta round.** Where `stop` does not hold, resume the same two sessions with a `DeltaBrief`. Its free text names no seat and counts no agreement either — no "you both", no tally, no repeated verdict.
+- **Stop.** End where `stop` holds on the current brief, or where the user ends it, and hand over the `exit`. Each of these makes a new current brief at the moment it is decided, before `stop` is read, so the round that produced it does not stop on the old brief: a change to the draft's text, a factual repair, a copy changed after a brief that supplied it was dispatched, a user decision at Hand over, and new context bearing on the decision. The advisors then answer the draft as it now stands. Where the exit leaves items the user has not decided, it also gives each seat's raw-answer pointer — its raw files and its session id — for the user to open on demand.
+- **Delta round.** Where `stop` does not hold, write a `DeltaBrief` as the Brief step's next brief and resume the same sessions with it. It carries every change that some seat has not yet taken up, and asks each seat to take up each one. Its free text names no seat and counts no agreement either — no "you all", no tally, no repeated verdict.
 
 The Lean block holds within one round; what spans rounds reaches it as parameters and judgments. Across rounds the prose holds, and each item's latest disposition governs: an item routed to the user is carried into every later hand over, into each `DeltaBrief`'s open points and into the `exit` until the user settles it or a later verification refutes it — a refuted referral is retired, not carried; a decided point goes to the seats as a `Decision`, not again as an open point.
 
@@ -58,17 +61,18 @@ steps and where the run holds for the user are the procedure above.
 
 namespace Delphi
 
-/-- The session as it stands: the decision, the briefs, every advisor answer, the reviewer's
-    returns, the user's turns, and what verification found. -/
+/-- The session as it stands: the decision, the briefs, every advisor answer, the user's turns,
+    and what verification found. -/
 axiom Session : Type
 
-/-- The two seats of the panel. A seat is who answered; it travels with an objection only in its
+/-- The three seats of the panel. A seat is who answered; it travels with an objection only in its
     `sources`. -/
 inductive Seat
   | first
   | second
+  | third
 
-/-- What an advisor returned for one run: the number of the brief it answered, and its text.
+/-- What an advisor returned on one brief: the number of the brief it answered, and its text.
     An answer the Read step judges to evaluate the brief is recorded as `some`. -/
 structure Answer where
   brief : Nat
@@ -133,10 +137,11 @@ structure Round where
   objections : List Objection
 
 def Round.complete (r : Round) : Bool :=
-  answered r.brief (r.answers .first) && answered r.brief (r.answers .second)
+  answered r.brief (r.answers .first) && answered r.brief (r.answers .second) &&
+    answered r.brief (r.answers .third)
 
-/-- What the closing judgments read of a round: its brief, whether both seats answered it, and
-    its points — no seat and no `sources`. -/
+/-- What the closing judgments read of a round: its brief, whether every seat answered it,
+    and its points — no seat and no `sources`. -/
 structure RoundView where
   brief    : Nat
   complete : Bool
@@ -145,7 +150,7 @@ structure RoundView where
 def Round.view (r : Round) : RoundView :=
   { brief := r.brief, complete := r.complete, points := r.objections.map (·.point) }
 
-/-- **Your judgment**, made after Read and Verify: both answers evaluate the brief, every premise
+/-- **Your judgment**, made after Read and Verify: every answer evaluates the brief, every premise
     of the objections and endorsements has been checked, and no choice that blocks closing is
     pending — the user's choice that a refuted premise's fix turns on. A premise that could not
     be verified, handed to the user, does not block it. -/
@@ -187,7 +192,8 @@ structure Exit where
 noncomputable def exit (s : Session) (current : Nat) (r : Round) (openItems : List (Point × Reason))
     (rawAt : Seat → String) : Exit :=
   { toUser := openItems,
-    raw := if openItems.isEmpty then [] else [(.first, rawAt .first), (.second, rawAt .second)],
+    raw := if openItems.isEmpty then [] else
+      [(.first, rawAt .first), (.second, rawAt .second), (.third, rawAt .third)],
     claim := if stop s current r
       then "this panel raised no new grounded objection to the current brief in this material"
       else "the consult ended before a round on the current brief stopped it" }

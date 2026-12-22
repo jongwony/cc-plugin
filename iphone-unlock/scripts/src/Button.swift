@@ -26,24 +26,34 @@ struct Gate {
 
 /// Listens on 127.0.0.1 only. tailnet-inbound's tailscaled hands it the tailnet's connections.
 struct Listener {
+    static let buttonPort: UInt16 = 8791        // the ACL lets the pressing phone reach this port (README)
     let socket: Int32, port: UInt16
 
-    init() throws {
+    /// `port` 0 takes any free port.
+    init(port: UInt16 = 0) throws {
         let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+        var reuse: Int32 = 1        // a fixed port is free again at once; a second listener is still refused
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
         address.sin_family = sa_family_t(AF_INET)
         address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = port.bigEndian
         let listening = withUnsafeMutablePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                 bind(fd, $0, size) == 0 && listen(fd, 8) == 0 && getsockname(fd, $0, &size) == 0
             }
         }
-        guard fd >= 0, listening else { throw Stop("누름을 받을 자리를 열지 못했습니다.") }
-        (socket, port) = (fd, UInt16(bigEndian: address.sin_port))
+        guard fd >= 0, listening else {
+            let taken = errno == EADDRINUSE
+            close(fd)
+            throw Stop(taken ? "이미 다른 버튼이 \(port) 포트에서 누름을 기다리고 있어 푸시를 보내지 않았습니다. 그 버튼을 누르거나, 만료되거나, 그 버튼을 띄운 명령을 끝낸 뒤 다시 하세요." : "누름을 받을 자리를 열지 못했습니다.")
+        }
+        (self.socket, self.port) = (fd, UInt16(bigEndian: address.sin_port))
     }
 
     /// Waits for the press and stops listening. False: the time ran out.
-    func waitForPress(_ gate: inout Gate, until end: Date, peer: (UInt16) -> String?) -> Bool {
+    /// `peer` is asked about the connection's own source, "127.0.0.1:<port>"; a connection from any other address is refused.
+    func waitForPress(_ gate: inout Gate, until end: Date, peer: (String) -> String?) -> Bool {
         defer { close(socket) }
         while Self.readable(socket, until: end) {
             var address = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
@@ -54,7 +64,8 @@ struct Listener {
             defer { close(client) }
             var on: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-            let pressed = gate.accepts(Self.head(client)) { peer(UInt16(bigEndian: address.sin_port)) } && end.timeIntervalSinceNow > 0
+            let from = address.sin_addr.s_addr == inet_addr("127.0.0.1") ? "127.0.0.1:\(UInt16(bigEndian: address.sin_port))" : nil
+            let pressed = gate.accepts(Self.head(client)) { from.flatMap(peer) } && end.timeIntervalSinceNow > 0
             let answer = Array("HTTP/1.1 \(pressed ? "200 OK" : "404 Not Found")\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
             _ = write(client, answer, answer.count)
             if pressed { return true }
@@ -93,7 +104,7 @@ struct Tailnet {
     init(presser device: String) throws {
         guard FileManager.default.isExecutableFile(atPath: Self.cli) else { throw Stop("tailnet-inbound가 설치되어 있지 않습니다(\(Self.cli) 없음).") }
         let status = try? Self.ask(["status", "--json"])
-        guard let address = ((status?["Self"] as? [String: Any])?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
+        guard status?["BackendState"] as? String == "Running", let address = ((status?["Self"] as? [String: Any])?["TailscaleIPs"] as? [String])?.first(where: { $0.contains(".") }) else {
             throw Stop("개인 tailnet에 연결되어 있지 않습니다. tailnet-inbound를 켜세요.")
         }
         guard (status?["Peer"] as? [String: [String: Any]] ?? [:]).values.contains(where: { $0["ID"] as? String == device }) else {
@@ -102,9 +113,9 @@ struct Tailnet {
         self.address = address
     }
 
-    /// The StableID of the device behind a connection that reached this Mac from 127.0.0.1:`port`; nil for a local one.
-    static func device(atPort port: UInt16) -> String? {
-        ((try? ask(["whois", "--json", "--proto", "tcp", "127.0.0.1:\(port)"]))?["Node"] as? [String: Any])?["StableID"] as? String
+    /// The StableID of the device behind a connection that reached this Mac from `source`; nil for a local one.
+    static func device(from source: String) -> String? {
+        ((try? ask(["whois", "--json", "--proto", "tcp", source]))?["Node"] as? [String: Any])?["StableID"] as? String
     }
 
     private static func ask(_ arguments: [String]) throws -> [String: Any]? {

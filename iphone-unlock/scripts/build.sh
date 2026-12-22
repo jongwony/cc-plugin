@@ -32,12 +32,15 @@ private=/Library/Developer/PrivateFrameworks
 nested="$private/CoreDevice.framework/Versions/A/Frameworks"
 [ -e "$private/CoreDevice.framework" ] || { echo "build.sh: CoreDevice.framework not found; install Xcode and open it once" >&2; exit 1; }
 
+version="$(plutil -extract version raw "$here/../.claude-plugin/plugin.json")" || { echo "build.sh: cannot read the plugin's version" >&2; exit 1; }
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+printf 'let pluginVersion = "%s"\n' "$version" > "$work/Version.swift"
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -suppress-warnings \
   -module-cache-path "$work/modules" -I "$here/Interfaces" -F "$private" -F "$nested" -framework CoreDevice \
   -Xlinker -rpath -Xlinker "$private" -Xlinker -rpath -Xlinker "$nested" \
-  -o "$work/iphone-unlock" "$here"/src/*.swift
+  -o "$work/iphone-unlock" "$here"/src/*.swift "$work/Version.swift"
 codesign --force --options runtime --identifier io.github.jongwony.iphone-unlock --sign "$identity" "$work/iphone-unlock"
 mkdir -p "$out"
 mv -f "$work/iphone-unlock" "$out/iphone-unlock"

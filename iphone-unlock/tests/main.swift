@@ -16,6 +16,7 @@ let standBy = Screen(words: ["오후 5시", "3개의 이벤트"], corner: [], si
 final class FakePhone: Phone {
     var isLocked = true, isLit = false, screens = [lockScreen, empty], log: [String] = []
     var darkAfterReads = Int.max        // the screen goes dark once, after this many reads
+    var opensAfterReads = Int.max       // the phone opens after this many reads
     var down: Set<UInt16> = []
     var unlocksAfter = Int.max          // digits typed until the phone opens
     var failsAtDigit = Int.max          // the key-up of this digit fails once
@@ -32,6 +33,8 @@ final class FakePhone: Phone {
     func screen() -> Screen {
         darkAfterReads -= 1
         if darkAfterReads == 0 { isLit = false }
+        opensAfterReads -= 1
+        if opensAfterReads == 0 { isLocked = false }
         return screens.count > 1 ? screens.removeFirst() : screens[0]
     }
     func key(_ usage: UInt16, down isDown: Bool) throws {
@@ -61,6 +64,10 @@ let notification = Screen(words: ["11:13", "업로드 실패, 다시 시도하�
 expect("StandBy stops it", stopped { _ = try standBy.isEmptyPasscodeScreen() }?.contains("StandBy") == true)
 
 // The sequence
+do {
+    let details: [String: Any] = ["identifier": "AAAA", "hardwareProperties": ["udid": "0000-TEST"]]
+    expect("the stored value must be the hardware UDID", isHardware(details, "0000-TEST") && !isHardware(details, "AAAA") && !isHardware([:], "0000-TEST"))
+}
 do {
     let phone = FakePhone(), attempts = fresh()
     var countAtFirstDigit = -1
@@ -118,7 +125,42 @@ do {
     let phone = FakePhone(), attempts = fresh()
     phone.failsAtDigit = 3
     let message = stopped { _ = try unlock(phone, attempts) { code } }
-    expect("a failed send lifts the key, stops and stays counted", message?.contains("6개 중 2개") == true && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+    expect("a failed key release lifts the key, stops, stays counted and says the digit is uncertain",
+           message?.contains("6개 중 2개를 넣었고") == true && message?.contains("들어갔는지 모릅니다") == true && phone.down.isEmpty && phone.typed == 3 && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    let message = stopped { _ = try unlock(phone, attempts) { phone.isLit = false; return code } }
+    expect("a screen gone dark before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 0)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.darkAfterReads = 3        // the read right before the first digit
+    let message = stopped { _ = try unlock(phone, attempts) { code } }
+    expect("a screen that goes dark during the last read before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 0)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.opensAfterReads = 3
+    let said = try unlock(phone, attempts) { code }
+    expect("a phone that opens during the last read before the first digit gets no digit and clears the count",
+           said.contains("숫자 0개") && phone.typed == 0 && attempts.count == 0)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    phone.onDigit = { if phone.typed == 2 { phone.isLit = false } }
+    let message = stopped { _ = try unlock(phone, attempts) { code } }
+    expect("a screen gone dark part-way gets no further digit and stays counted",
+           message?.contains("6개 중 3개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 3 && phone.down.isEmpty && attempts.count == 1)
+}
+do {
+    let phone = FakePhone(), attempts = fresh()
+    let call = Screen(words: ["휴대전화", "밀어서 응답하기"], corner: [], sideways: false)
+    let message = stopped { _ = try unlock(phone, attempts) { phone.screens = [call]; return code } }
+    expect("a lit screen that is no longer the keypad before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("빈 비밀번호 화면이 아닙니다") == true && phone.typed == 0 && phone.isLit && attempts.count == 0)
 }
 do {
     let phone = FakePhone(), attempts = fresh()
@@ -154,7 +196,7 @@ expect("another device is refused", !gate.accepts(good) { "mac" })
 expect("the phone is accepted after all those", gate.accepts(good) { "phone" })
 expect("a replay is refused", !gate.accepts(good) { "phone" })
 
-func ask(_ port: UInt16, _ text: String) -> String {       // a client on this Mac
+func ask(_ port: UInt16, _ text: String, from: (UInt16) -> Void = { _ in }) -> String {       // a client on this Mac; `from` gets its own port
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     defer { close(fd) }
     var on: Int32 = 1
@@ -162,6 +204,9 @@ func ask(_ port: UInt16, _ text: String) -> String {       // a client on this M
     var to = sockaddr_in()
     (to.sin_family, to.sin_port, to.sin_addr.s_addr) = (sa_family_t(AF_INET), port.bigEndian, inet_addr("127.0.0.1"))
     _ = withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+    var own = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
+    _ = withUnsafeMutablePointer(to: &own) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &size) } }
+    from(UInt16(bigEndian: own.sin_port))
     _ = write(fd, text, text.utf8.count)
     var answer = [UInt8](repeating: 0, count: 256)
     let n = read(fd, &answer, answer.count)
@@ -169,21 +214,23 @@ func ask(_ port: UInt16, _ text: String) -> String {       // a client on this M
 }
 do {
     let listener = try Listener(), done = DispatchSemaphore(value: 0)
-    var gate = Gate(nonce: nonce, device: "phone"), answers: [String] = [], peers = ["mac", "phone"]
+    var gate = Gate(nonce: nonce, device: "phone"), answers: [String] = [], peers = ["mac", "phone"], client: UInt16 = 0
     let start = Date()
     DispatchQueue.global().async {
-        answers = ["half a request", good.replacingOccurrences(of: "POST", with: "GET"), good, good].map { ask(listener.port, $0) }
+        answers = ["half a request", good.replacingOccurrences(of: "POST", with: "GET"), good, good].map { ask(listener.port, $0) { client = $0 } }
         done.signal()
     }
-    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { _ in peers.removeFirst() }
+    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { source in source == "127.0.0.1:\(client)" ? peers.removeFirst() : "elsewhere" }
     done.wait()
-    expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("200 OK") } == [false, false, false, true])
+    expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("404 Not Found") } == [true, true, true, false] && answers[3].contains("200 OK"))
     expect("a stuck client is dropped after about 3 s", (2.5...8).contains(Date().timeIntervalSince(start)))
     expect("nothing listens after the press", ask(listener.port, good).isEmpty)
+    expect("a listener given a port listens on it", try Listener(port: listener.port).port == listener.port)
 }
 do {
     let listener = try Listener()
     var gate = Gate(nonce: nonce, device: "phone")
+    expect("a second button on the same port is refused and says why", stopped { _ = try Listener(port: listener.port) }?.contains("다른 버튼") == true)
     expect("the wait ends on time", !listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.3)) { _ in "phone" })
 }
 do {

@@ -17,10 +17,9 @@ description: >
 - Muse's UI language is Korean: the helper reads Muse's Korean labels.
 - On a locked Mac the run opens the session through ocu Locked Use and leaves it unlocked until the Mac's own auto-lock.
 
-## Which path reaches Muse
+## Direct messages to Muse
 
-- A message sent here posts in Muse as choi (`나:`) and starts a Muse turn at once: Muse reads it as choi's own words. Send it only where choi directed this message to Muse, or a contract he set up for the work covers it (`consent-tiers.md`).
-- A handoff that can wait for Muse's scheduled run, or that Muse should read as data under its standing rules, goes through aiward's `~/agent-relay/to-muse/` path instead (aiward README §"외부 에이전트의 길 (agent-relay)"): ask aiward to leave it with `leave_for_agent`.
+- Muse shows the message as choi's own words (`나:`) and starts a turn immediately. Send only when choi asked to post this message directly to Muse or a contract he set up for the work covers that direct post (`consent-tiers.md`).
 - Do not drive Muse with other ocu input while the helper runs.
 
 ## Running
@@ -41,7 +40,7 @@ description: >
 ## Exit codes
 
 - 0 — `sent` (send): after Return the selected chat's composer no longer held the draft, and either Muse started answering (`중지`) or the first line's count in the chat rose, both counts from complete queries under the cap. The typed text is not read back, so a doubled or dropped keystroke is not caught; `landed` is best-effort and may be null after a real send. `selected` (check): the chat is open; `composer_state` says what its composer holds.
-- 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines, one of `--text` / `--text-file`, within ocu's 300 s cap.
+- 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines and not starting with `/` (put words before it; ask choi where choi gave the exact wording or meant a Muse command), one of `--text` / `--text-file`, within ocu's 300 s cap.
 - 4 — `selection_failed`: nothing typed; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
 - 5 — nothing typed. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), the target composer's text would not clear, or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (Muse started answering while typing included), `typing_failed`, `budget_exhausted` (the time left would not cover a line break, the rest and the confirmation, or the confirmation before Return): no line break and no Return was pressed; the composer may hold the typed text, so look before retrying.

@@ -2,7 +2,7 @@
 
 - **A delegate's model and effort are judged at each delegation from the accumulated context and choi's words.** Effort stays `high` unless the work's complexity is plainly visible and that reading is held with high confidence; only then is it raised or lowered, and never below `medium`. A review loop runs each source at an effort judged from the change's size and risk — `high` where that cannot be told or is ambiguous. A Claude delegate runs on Fable or Opus. An agent whose definition pins its own model keeps it.
 - **These cases show the pattern so far, drawn from the calls choi made; they do not fix it:**
-  - gathering context, reading session history, or editing an artifact in a fresh context → Opus 5.5; a rehearsal → Opus 5.5 at `high`;
+  - gathering context, reading session history, or editing an artifact in a fresh context → Opus 5.6; a rehearsal → Opus 5.6 at `high`;
   - verifying a research result, or an advisor review before a merge → Fable 5.2;
   - a consult, a review, or a check that a proposal, a status quo or a result converges with an independent reading → Codex, its model taken from codex-plus `skills/codex/references/run-brief.md` §Choosing the model, effort and tier; a review loop runs it beside Claude's code review;
   - a run that drives a native app or a browser through computer use — a UI verified on the web or in an app → Codex, with its model, service tier and effort all taken from codex-plus `skills/codex/references/run-brief.md` §Choosing the model, effort and tier; the `high` effort default of the first bullet does not govern this case;

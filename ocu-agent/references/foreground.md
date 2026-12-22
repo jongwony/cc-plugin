@@ -18,7 +18,7 @@ The user's hint or decision sets the next turn. A hypothesis other than real inp
 
 ## Real input
 
-Through ocu, real input exists for clicks only: `clickMethod: "global"`. A blocked action of another kind has no known ocu real-input path; its turn hands the act itself to the user and reads the result afterwards.
+Through ocu, real input exists for clicks only: `clickMethod: "global"`, and the procedure below finds its target in the tree. For a click on a control the tree does not carry, and for a blocked action of another kind, the turn hands the act itself to the user and reads the result afterwards.
 
 A real-input click runs only after the user's go-ahead for it in a turn that states these preconditions:
 

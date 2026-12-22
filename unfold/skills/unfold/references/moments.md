@@ -20,7 +20,7 @@ is whole. An issue's description is its `description`. A decision line is a
 comment that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled — a reply
 included (an integration's sync can thread a posted comment); an inline
-comment (one that quotes a passage of the text) is discussion. A comment that records a close or a
+comment (one anchored to a passage of the text) is discussion. A comment that records a close or a
 reopen — a reopen record names an issue and the part of the Proposed outcome
 it serves, with no 이유 or 배제 slot, whatever its lead — is a lifecycle line
 and sets no direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
@@ -94,7 +94,7 @@ basis):
    issue that carries the chart.
 
 A decision that changes the dependency topology also writes the edge change
-on the issue
+on the issue, its other edges left as they were,
 alongside its comment, the existing edges read immediately before it.
 
 ## group — collapse the open set into axes (write, open-set regroup)
@@ -177,7 +177,8 @@ culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
 the writes, all the project's issues, archived ones included, each with its
-title, status type and whole description:
+title, status type and description, a candidate read whole where its kind
+stays open:
 this read is the input to the rule's close condition, and the writes
 below go out where that condition holds. Then the 종료 line:
 

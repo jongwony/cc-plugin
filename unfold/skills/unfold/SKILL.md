@@ -119,8 +119,9 @@ lookup (a `[project]` argument is a name the work gives). The reads:
 2. A named issue (its identifier, URL or title): its project, or, where it has
    no project and its own description holds the chart, that issue.
 3. **Catalog match**: every project of the workspace, closed and archived ones
-   included, by its name, status and description (the field that holds it:
-   `references/moments.md` §Shared) — for a plausible one whose description
+   included, by its name, status and as much of its description (the field that holds it:
+   `references/moments.md` §Shared) as shows whether it is plausible, each
+   plausible one read whole — for a plausible one whose description
    holds no chart, the issues carrying it — and the issues an intent search
    finds carrying a chart, or
    leading to their project's (§Shared names both reads). Match the intent

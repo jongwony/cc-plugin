@@ -48,4 +48,4 @@ codex prints `sandbox: read-only (network access enabled)` on stderr for such a 
 
 Use `-t fast` to request the fast tier. `-t` (`--service-tier`) takes any tier that the model lists in `additional_speed_tiers` in `codex debug models`, for example `-t ultrafast` on `gpt-6.2-sol`. `-t default` requests the standard tier. Without `-t`, the `service_tier` in your codex config applies.
 
-A tier is a request. When the model does not list the tier, codex drops it and prints a `warning:` line on stderr, except under `--daemon`. When the tier's feature (`fast_mode`, `ultrafast_mode`) is off in `codex features list`, codex drops the tier with no warning. A resumed run keeps the tier of its session, also when you give another `-t` (codex 0.179.0).
+A tier is a request. When the model does not list the tier, codex drops it and prints a `warning:` line on stderr. When the tier's feature (`fast_mode`, `ultrafast_mode`) is off in `codex features list`, codex drops the tier with no warning. A resumed run keeps the tier of its session, also when you give another `-t` (codex 0.179.0).

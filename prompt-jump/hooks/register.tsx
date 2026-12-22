@@ -1,158 +1,159 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, UiKeyInput, UiKeyResult } from 'claude-code'
 
 import type { Prompt } from '../types'
-import { firstLine, isPerson, jumpFor, keeps, KEYS, LIST_CAP, span, within } from './jump.ts'
+import { isJumpKey, isPerson, LIST_CAP, span, Transcript } from './jump.ts'
+import type { Direction } from './jump.ts'
 
-const cursor = atom({ plugin: 'prompt-jump', key: 'cursor' } as const, null as number | null)
 const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
 
-// What the hooks of one load share. The list is filled as the transcript draws each row:
-// a reload or a swap empties it, and the rows, drawn again in transcript order, fill it again.
+// What the hooks of one load share.
 type Band = {
-  prompts: Prompt[]
-  // Rows a subagent's conversation keeps, by uuid: never the main transcript's prompts.
-  agentRows: Set<string>
-  // The key path reads the cursor from here, so `$.ui.scroll` is its first `$` call
-  // (`ui.key`: unanswered in 50 ms, `$` calls included, the key goes on). The atom
-  // follows it, for the band's drawing and across a reload; undefined until seeded.
-  mirror: number | null | undefined
+  transcript: Transcript
+  // The snapshot being read, and the rows appended meanwhile; the latest read stands.
+  reading: { rows: [uuid: string, text: string | undefined, toolUses: string[]][] } | undefined
   // What the terminal's band last saw.
   isFullscreen: boolean
-  isAgentView: boolean
-  wasScrolledBack: boolean | undefined
+  // What the band last drew or was asked to draw, so each change asks once.
+  drawn: string
 }
 
-async function setCursor($: EngineInterface, band: Band, at: number | null): Promise<void> {
-  band.mirror = at
-  await update($, cursor, () => at)
+const face = ({ transcript }: Band): string => {
+  const prompt = transcript.prompts[transcript.index]
+  return `${transcript.isAtPrompt} ${transcript.index} ${transcript.prompts.length} ${prompt?.text}`
 }
 
-// Drawing is pure (the host refuses a state write from a render hook), so a new row, or a
-// row drawn again with other text (a rewrite after its first drawing), asks for the band
-// to be drawn again instead.
-function record($: EngineInterface, band: Band, id: string, text: string): void {
-  const known = band.prompts.find(p => p.id === id)
-  if (known) {
-    if (known.text === text) return
-    known.text = text
-  } else {
-    band.prompts.push({ id, text })
-  }
+// Drawing is pure (the host refuses a state write from a render hook), so a change seen while
+// a row draws asks for the band to be drawn again; every mounted row then reports itself again.
+function redraw($: EngineInterface, band: Band): void {
+  const now = face(band)
+  if (now === band.drawn) return
+  band.drawn = now
   $.ui.invalidate('ui.render')
 }
 
-async function reset($: EngineInterface, band: Band): Promise<void> {
-  band.prompts.length = 0
-  await setCursor($, band, null)
+// Reads the conversation the session holds now. The newest 4096 rows are what one read gives.
+async function refresh($: EngineInterface, band: Band): Promise<void> {
+  const reading: NonNullable<Band['reading']> = { rows: [] }
+  band.reading = reading
+  try {
+    const messages = await $.session.messages({ last: 4096 })
+    if (band.reading !== reading || !Array.isArray(messages)) return
+    band.transcript.restart(messages)
+    for (const row of reading.rows) band.transcript.add(...row)
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`the session's messages could not be read: ${String(error)}`, { to: 'debug' })
+  } finally {
+    if (band.reading === reading) band.reading = undefined
+  }
+}
+
+async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
+  band.transcript.choose(prompt)
+  const { deny } = await $.ui.scroll({ to: { requestId: prompt.id }, block: 'start' }).catch(error => ({ deny: String(error) }))
+  if (deny === undefined) band.transcript.land(prompt)
+  else {
+    band.transcript.release()
+    $.ui.toast(`prompt-jump: ${deny}`)
+  }
+  // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
 }
 
-async function reveal($: EngineInterface, band: Band, at: number): Promise<void> {
-  const target = band.prompts[at]
-  if (!target) return
-  const r = await $.ui.scroll({ to: { requestId: target.id }, block: 'start' })
-  if (r.deny) {
-    $.ui.toast(`prompt-jump: ${r.deny}`)
-    return
+async function press(
+  $: EngineInterface,
+  band: Band,
+  direction: Direction,
+  e: UiKeyInput,
+  next: (e: UiKeyInput) => Promise<UiKeyResult>,
+): Promise<UiKeyResult> {
+  const step = band.isFullscreen && isJumpKey(e) ? band.transcript.step(direction) : null
+  if (step === null) return next(e)
+  // Unanswered in 50 ms, `$` calls included, the key goes on: the scroll is the first of them.
+  if (step.kind === 'prompt') {
+    await reveal($, band, step.prompt)
+    return {}
   }
-  await setCursor($, band, at)
+  // `scroll:bottom` is an action of the prompt's alone.
+  if (e.component !== 'Prompt') return next(e)
+  band.transcript.release()
+  redraw($, band)
+  return next({ ...e, action: 'scroll:bottom' })
 }
 
 export const register: Register = on => {
-  const band: Band = {
-    prompts: [],
-    agentRows: new Set(),
-    mirror: undefined,
-    isFullscreen: false,
-    isAgentView: false,
-    wasScrolledBack: undefined,
-  }
+  const band: Band = { transcript: new Transcript(), reading: undefined, isFullscreen: false, drawn: '' }
+  const { transcript } = band
 
-  on('session.append', { door: ['prompt', 'queue', 'delivery'] }, ($, e, next) => {
-    if (e.agentId !== undefined) band.agentRows.add(e.uuid)
-    return next(e)
+  on('session.start', async ($, e, next) => {
+    const r = await next(e)
+    await refresh($, band)
+    return r
   })
 
-  // The terminal's own rows only: a remote surface draws the same rows in its own order.
-  on('ui.render', { component: 'UserMessage', surface: 'terminal' }, async ($, e, next) => {
-    if (keeps(e.requestId, e.props.origin.kind) && !band.isAgentView && !band.agentRows.has(e.requestId)) {
-      record($, band, e.requestId, firstLine(e.props.text))
-    }
-    return next(e)
-  })
-
-  // A swap empties the list. `next` can reject after the swap stood (a note a hook beneath
-  // denies), and a rewind keeps the session's id, so the catch path cannot tell a swap that
-  // stood from one that did not: it empties the list either way, and the rows still drawn
-  // fill it again on the redraw the reset asks for.
+  // A swap can stand though `next` rejects (a note beneath it was denied), so either way the
+  // conversation is read again; a skipped one changed nothing.
   on('session.load', async ($, e, next) => {
-    const r = await next(e)
-    if (r.id !== undefined) await reset($, band)
-    return r
-  }).catch(async ($, e, next) => {
     try {
-      return await next(e)
-    } finally {
-      await reset($, band).catch(() => undefined)
+      const r = await next(e)
+      if (r.skip === undefined) await refresh($, band)
+      return r
+    } catch (error) {
+      await refresh($, band)
+      throw error
     }
   })
 
-  // Live again once the person's own prompt has entered; a refused one leaves the cursor.
-  on('prompt.submit', async ($, e, next) => {
-    const r = await next(e)
-    if (isPerson(e.origin?.kind) && r.drop === undefined) await setCursor($, band, null).catch(() => undefined)
-    return r
+  // Every row of the main conversation, in order, with who sent it. The `queue` door is no row
+  // of the conversation: a prompt sent into a running turn comes in as its delivery.
+  on('session.append', ($, e, next) => {
+    if (e.agentId === undefined && e.door !== 'queue') {
+      const isPrompt = isPerson(e.origin.kind) === true && e.message.isMeta !== true
+      const text = isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined
+      const toolUses = e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : []))
+      transcript.add(e.uuid, text, toolUses)
+      band.reading?.rows.push([e.uuid, text, toolUses])
+      if (isPrompt) transcript.release()
+      redraw($, band)
+    }
+    return next(e)
   })
 
-  for (const key of KEYS) {
-    // Only a key held with Meta raises the hook, so a bracket typed alone waits on nothing.
-    // The band holds the keys once the person clicks ▾ or a row: hear them there too.
-    on('ui.key', { component: ['Prompt', 'AbovePrompt'], key, meta: true }, async ($, e, next) => {
-      const s = jumpFor(e, band.isFullscreen, band.mirror, band.prompts.length)
-      if (!s) return next(e)
-      if (s.kind === 'bottom') {
-        const r = await next({ ...e, action: 'scroll:bottom' })
-        await setCursor($, band, null)
-        return r
-      }
-      await reveal($, band, s.cursor)
-      return {}
-    })
-  }
+  // The terminal's own rows only: another surface shows its own part of the transcript.
+  on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup'], surface: 'terminal' }, ($, e, next) => {
+    if (e.component === 'UserMessage') transcript.drawn(e.requestId, e.props.origin.kind, e.props.text)
+    transcript.report(e.requestId, e.props.onScreen)
+    redraw($, band)
+    return next(e)
+  })
+
+  // Only a key held with Meta raises these, so a bracket typed alone waits on nothing. The band
+  // holds the keys once the person clicks ▾ or a row: they are heard there too.
+  on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
+  on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    // Read before any early return, so the band is drawn again when the cursor moves.
-    const stored = await read($, cursor)
     const isOpen = await read($, expanded)
-    const view = e.props.view
-    // A view at its foot is live, whatever the atom kept from before a reload.
-    if (band.mirror === undefined) band.mirror = e.surface === 'terminal' && view.isScrolledBack === false ? null : stored
-
+    const { view, hasSurvey, maxRows, bodyColumns } = e.props
+    const isFullscreen = e.viewport?.isFullscreen === true
     if (e.surface === 'terminal') {
-      band.isFullscreen = e.viewport?.isFullscreen === true
-      band.isAgentView = view.agentId !== undefined
-      // Back at the foot by the wheel or a key of the engine's: the band returns to live.
-      // Drawing is pure, so only the mirror moves here; the atom follows at the next write.
-      if (band.wasScrolledBack === true && view.isScrolledBack === false) band.mirror = null
-      if (view.isScrolledBack !== undefined) band.wasScrolledBack = view.isScrolledBack
+      band.isFullscreen = isFullscreen
+      if (view.agentId === undefined && transcript.look(view.isScrolledBack === true)) $.ui.invalidate('ui.render')
+      band.drawn = face(band)
     }
 
-    const n = band.prompts.length
-    if (e.viewport?.isFullscreen !== true || view.agentId !== undefined || e.props.hasSurvey || n === 0) {
-      return next(e)
-    }
+    const { prompts, index, isAtPrompt } = transcript
+    const shown = prompts[index]
+    if (!isFullscreen || view.agentId !== undefined || hasSurvey || !shown) return next(e)
 
-    const at = within(band.mirror, n)
     const { Box, Button, Text } = $.ui.resolve(e)
-
     if (!isOpen) {
-      const shown = at ?? n - 1
       return (
         <Box flexDirection="row">
-          <Text dimColor={at === null}>⇡ {shown + 1}/{n} · </Text>
+          <Text dimColor={!isAtPrompt}>⇡ {index + 1}/{prompts.length} · </Text>
           <Box flexGrow={1} flexShrink={1}>
-            <Text wrap="truncate-end" bold={at !== null}>{band.prompts[shown]!.text}</Text>
+            <Text wrap="truncate-end" bold={isAtPrompt}>{shown.text}</Text>
           </Box>
           <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
           <Button key="expand" plain label="▾" onPress={() => update($, expanded, () => true)} />
@@ -160,23 +161,24 @@ export const register: Register = on => {
       )
     }
 
-    // The header takes one row; the rest of the band's rows hold the list, so the cursor row shows.
-    const { start, end } = span(n, at, Math.max(1, Math.min(LIST_CAP, e.props.maxRows - 1)))
+    // The header takes one row; the rest of the band's rows hold the list, so the prompt pointed at shows.
+    const { start, end } = span(prompts.length, index, Math.max(1, Math.min(LIST_CAP, maxRows - 1)))
     return (
       <Box flexDirection="column">
         <Box flexDirection="row">
-          <Text dimColor>prompts {start + 1}–{end} of {n} · ⌥{'{'} ⌥{'}'} </Text>
+          <Text dimColor>prompts {start + 1}–{end} of {prompts.length} · ⌥{'{'} ⌥{'}'} </Text>
           <Button key="collapse" plain label="▴" onPress={() => update($, expanded, () => false)} />
         </Box>
-        {band.prompts.slice(start, end).map((p, k) => {
-          const i = start + k
-          const isAt = i === at
+        {prompts.slice(start, end).map((p, k) => {
+          const isAt = isAtPrompt && start + k === index
           return (
-            <Button key={`p:${p.id}`} onPress={() => reveal($, band, i)}>
-              <Text inverse={isAt} bold={isAt} wrap="truncate-end">
-                {i + 1}. {p.text}
-              </Text>
-            </Button>
+            <Box key={`row:${p.id}`} width={bodyColumns} height={1} overflow="hidden">
+              <Button key={`p:${p.id}`} plain onPress={() => reveal($, band, p)}>
+                <Text inverse={isAt} bold={isAt} wrap="truncate-end">
+                  {start + k + 1}. {p.text}
+                </Text>
+              </Button>
+            </Box>
           )
         })}
       </Box>

@@ -1,97 +1,186 @@
 import { expect, test } from 'claude-code/testing'
-import { direction, firstLine, isPerson, jumpFor, KEYS, keeps, span, step, within } from '../hooks/jump.ts'
+import { isEngineRow, isJumpKey, label, messageKey, span, Transcript } from '../hooks/jump.ts'
+import type { Message } from '../hooks/jump.ts'
 
-test('direction: opt+{ and opt+} as Rex sends them, and as meta+{ / }', () => {
-  expect(direction({ key: '[', meta: true, shift: true })).toBe('up')
-  expect(direction({ key: ']', meta: true, shift: true })).toBe('down')
-  expect(direction({ key: '{', meta: true })).toBe('up')
-  expect(direction({ key: '}', meta: true })).toBe('down')
+const uuid = (n: number, tail = '87a0b4a134bf') => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-${tail}`
+const user = (n: number, text: string): Message => ({ uuid: uuid(n), role: 'user', text })
+const reply = (n: number, ...tools: string[]): Message => ({
+  uuid: uuid(n), role: 'assistant', text: 'reply', toolUses: tools.map(tool_use_id => ({ tool_use_id })),
 })
 
-test('direction: any other key is not a jump', () => {
-  expect(direction({ key: '[' })).toBe(null)
-  expect(direction({ key: '[', meta: true })).toBe(null)
-  expect(direction({ key: '{' })).toBe(null)
-  expect(direction({ key: '[', meta: true, shift: true, ctrl: true })).toBe(null)
-  expect(direction({ key: 'a', meta: true })).toBe(null)
+// Prompts 1, 3 and 5, each followed by its reply.
+const three = () => {
+  const t = new Transcript()
+  t.restart([user(1, 'one'), reply(2, 'toolu_a'), user(3, 'two'), reply(4), user(5, 'three'), reply(6)])
+  return t
+}
+const scrolled = () => {
+  const t = three()
+  t.look(true)
+  return t
+}
+const all = { first: 0, last: 4, of: 5 }
+const cutAbove = { first: 2, last: 4, of: 5 }
+const cutBelow = { first: 0, last: 2, of: 5 }
+const target = (t: Transcript, dir: 'up' | 'down') => {
+  const s = t.step(dir)
+  return s?.kind === 'prompt' ? s.prompt.text : s?.kind
+}
+const pointed = (t: Transcript) => t.prompts[t.index]?.text
+
+test('restart: the person’s prompts in the session’s order, the engine’s rows and tool results left out', () => {
+  const t = new Transcript()
+  t.restart([
+    user(1, 'This session is being continued from a previous conversation that ran out of context.'),
+    user(2, 'typed'),
+    { ...user(3, ''), toolResults: [{}] },
+    user(4, '<task-notification>\n<task-id>x</task-id>'),
+    user(5, '<command-name>/cost</command-name>'),
+    user(6, '<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12 high</command-args>'),
+    user(7, '[Request interrupted by user]'),
+    user(8, '<div> pasted markup is still a prompt'),
+  ])
+  expect(t.prompts.map(p => p.text)).toEqual(['typed', '/review 12 high', '<div> pasted markup is still a prompt'])
 })
 
-test('step: up from live lands on the newest prompt, then clamps at the oldest', () => {
-  expect(step(null, 3, 'up')).toEqual({ kind: 'row', cursor: 2 })
-  expect(step(2, 3, 'up')).toEqual({ kind: 'row', cursor: 1 })
-  expect(step(0, 3, 'up')).toEqual({ kind: 'row', cursor: 0 })
+test('label: the first line, and the person’s own words of a prompt sent into a running turn', () => {
+  expect(label('\n  first \nsecond')).toBe('first')
+  expect(label('<system-reminder>\nThe user sent a new message while you were working:\nstop there\n\nmore')).toBe('stop there')
+  expect(label('x'.repeat(200)).length).toBe(120)
+  expect(isEngineRow('<channel source="x">')).toBe(true)
+  expect(isEngineRow('<channels> are a topic')).toBe(false)
 })
 
-test('step: down moves forward, and past the newest returns to the bottom', () => {
-  expect(step(0, 3, 'down')).toEqual({ kind: 'row', cursor: 1 })
-  expect(step(2, 3, 'down')).toEqual({ kind: 'bottom' })
-  expect(step(null, 3, 'down')).toEqual({ kind: 'none' })
+test('isJumpKey: opt+{ by either spelling, not opt+[ nor a key held with Ctrl', () => {
+  expect([{ key: '{' }, { key: '}', shift: true as const }, { key: '[', shift: true as const }].map(isJumpKey)).toEqual([true, true, true])
+  expect([{ key: '[' }, { key: ']' }, { key: '{', ctrl: true as const }].map(isJumpKey)).toEqual([false, false, false])
 })
 
-test('step: no prompts, no move', () => {
-  expect(step(null, 0, 'up')).toEqual({ kind: 'none' })
+test('messageKey: a block’s row and a tool group’s row are their message’s', () => {
+  expect(messageKey(uuid(1, '000000000002'))).toBe(messageKey(uuid(1)))
+  expect(messageKey(`collapsed-${uuid(1, '000000000000')}`)).toBe(messageKey(uuid(1)))
+  expect(messageKey('toolu_01')).toBe('toolu_01')
 })
 
-test('keeps: the person’s own prompts only, never the transient placeholder row', () => {
-  for (const kind of ['composer', 'bridge', 'sdk']) expect(keeps('u-1', kind)).toBe(true)
-  for (const kind of ['task-notification', 'scheduled-trigger', 'peer', 'peer-send-message', 'channel', 'plugin', 'unclassified'])
-    expect(keeps('u-1', kind)).toBe(false)
-  expect(keeps('placeholder', 'composer')).toBe(false)
+test('at the foot: up goes to the newest prompt, down goes nowhere', () => {
+  const t = three()
+  expect(t.isAtPrompt).toBe(false)
+  expect(pointed(t)).toBe('three')
+  expect(target(t, 'up')).toBe('three')
+  expect(t.step('down')).toBe(null)
+  expect(new Transcript().step('up')).toBe(null)
 })
 
-test('firstLine: first non-empty line, truncated', () => {
-  expect(firstLine('\n  hello\nworld')).toBe('hello')
-  expect(firstLine('x'.repeat(10), 5)).toBe('xxxx…')
+test('jumps step from the prompt chosen before any row has reported', () => {
+  const t = three()
+  for (const text of ['three', 'two', 'one', 'one']) {
+    const s = t.step('up')
+    if (s?.kind !== 'prompt') throw new Error('no prompt')
+    expect(s.prompt.text).toBe(text)
+    t.choose(s.prompt)
+    expect(pointed(t)).toBe(text)
+  }
+  t.choose(t.prompts[2]!)
+  expect(target(t, 'down')).toBe('bottom')
 })
 
-test('span: newest eight, or a window that holds the cursor', () => {
-  expect(span(3, null)).toEqual({ start: 0, end: 3 })
-  expect(span(20, null)).toEqual({ start: 12, end: 20 })
-  expect(span(20, 15)).toEqual({ start: 12, end: 20 })
-  expect(span(20, 2)).toEqual({ start: 0, end: 8 })
+test('scrolled back with no jump: the exchange at the top of the screen decides', () => {
+  const t = scrolled()
+  t.report(uuid(4), cutAbove)
+  t.report(uuid(5), cutBelow)
+  expect(pointed(t)).toBe('two')
+  expect(target(t, 'up')).toBe('two')
+  expect(target(t, 'down')).toBe('three')
 })
 
-test('span: a short band shows fewer rows, the cursor row among them', () => {
-  expect(span(12, null, 4)).toEqual({ start: 8, end: 12 })
-  expect(span(12, 3, 4)).toEqual({ start: 1, end: 5 })
-  expect(span(12, 11, 1)).toEqual({ start: 11, end: 12 })
+test('a prompt standing whole at the top is passed over by up, one cut at its top is returned to', () => {
+  const t = scrolled()
+  t.report(uuid(3), all)
+  expect(target(t, 'up')).toBe('one')
+  t.report(uuid(3), cutAbove)
+  expect(target(t, 'up')).toBe('two')
 })
 
-test('jumpFor: off the fullscreen layout, or not a jump key, the key goes on', () => {
-  const up = { key: '[', meta: true, shift: true } as const
-  expect(jumpFor(up, false, null, 3)).toBe(null)
-  expect(jumpFor({ key: 'a', meta: true }, true, null, 3)).toBe(null)
-  expect(jumpFor({ key: ']', meta: true, shift: true }, true, null, 3)).toBe(null)
-  expect(jumpFor(up, true, null, 0)).toBe(null)
+test('a tool’s row stands at the reply that called it', () => {
+  const t = scrolled()
+  t.report('toolu_a', cutAbove)
+  expect(pointed(t)).toBe('one')
+  expect(target(t, 'down')).toBe('two')
 })
 
-test('jumpFor: in fullscreen it steps from the cursor; a stale cursor reads as live', () => {
-  const up = { key: '[', meta: true, shift: true } as const
-  const down = { key: ']', meta: true, shift: true } as const
-  expect(jumpFor(up, true, undefined, 3)).toEqual({ kind: 'row', cursor: 2 })
-  expect(jumpFor(up, true, 7, 3)).toEqual({ kind: 'row', cursor: 2 })
-  expect(jumpFor({ ...down, component: 'Prompt' }, true, 2, 3)).toEqual({ kind: 'bottom' })
+test('rows left on screen by a far move are ruled out by a row cut at the screen’s edge', () => {
+  const t = scrolled()
+  t.report(uuid(1), all)
+  t.report(uuid(2), all)
+  t.report(uuid(6), cutAbove)
+  expect(pointed(t)).toBe('three')
+  t.report(uuid(1), cutBelow)
+  expect(pointed(t)).toBe('one')
 })
 
-test('jumpFor: from the focused band, opt+} stops at the newest prompt and the key goes on', () => {
-  const down = { key: ']', meta: true, shift: true } as const
-  // `scroll:bottom` is an action `ui.key` takes at the prompt alone.
-  expect(jumpFor({ ...down, component: 'AbovePrompt' }, true, 2, 3)).toBe(null)
-  expect(jumpFor({ ...down, component: 'AbovePrompt' }, true, 0, 3)).toEqual({ kind: 'row', cursor: 1 })
-  expect(jumpFor({ key: '[', meta: true, shift: true, component: 'AbovePrompt' }, true, 2, 3)).toEqual({ kind: 'row', cursor: 1 })
+test('a jump’s choice holds while its prompt is on screen and ends when it leaves', () => {
+  const t = scrolled()
+  t.choose(t.prompts[1]!)
+  // Mounting: not known, outside, then on screen.
+  t.report(uuid(3), undefined)
+  t.report(uuid(3), null)
+  t.report(uuid(3), all)
+  t.report(uuid(2), cutAbove)
+  expect(pointed(t)).toBe('two')
+  t.report(uuid(3), null)
+  expect(pointed(t)).toBe('one')
 })
 
-test('KEYS: every spelling direction() reads is registered', () => {
-  for (const key of ['[', ']']) expect(KEYS).toContain(key)
-  for (const key of ['{', '}']) expect(KEYS).toContain(key)
-  expect(KEYS.every(key => direction({ key, meta: true, shift: true }) !== null)).toBe(true)
+test('a choice whose row never reports ends when an edge row rules it out', () => {
+  const t = scrolled()
+  t.choose(t.prompts[0]!)
+  t.report(uuid(4), cutAbove)
+  expect(pointed(t)).toBe('two')
 })
 
-test('isPerson and within', () => {
-  expect(isPerson('composer')).toBe(true)
-  expect(isPerson('task-notification')).toBe(false)
-  expect(isPerson(undefined)).toBe(false)
-  expect(within(2, 3)).toBe(2)
-  expect(within(3, 3)).toBe(null)
-  expect(within(undefined, 3)).toBe(null)
+test('landing: rows on screen before the move no longer count once the choice ends', () => {
+  const t = scrolled()
+  t.report(uuid(1), all)
+  t.choose(t.prompts[2]!)
+  t.land(t.prompts[2]!)
+  t.release()
+  expect(pointed(t)).toBe('three')
+  t.choose(t.prompts[0]!)
+  t.release()
+  expect(pointed(t)).toBe('three')
+})
+
+test('reaching the foot ends the choice, and only then asks for fresh reports', () => {
+  const t = scrolled()
+  t.choose(t.prompts[0]!)
+  expect(t.look(true)).toBe(false)
+  expect(t.look(false)).toBe(true)
+  expect(t.look(false)).toBe(false)
+  expect(pointed(t)).toBe('three')
+  expect(t.isAtPrompt).toBe(false)
+})
+
+test('drawn: a row’s sender settles what the snapshot could not say', () => {
+  const t = three()
+  t.drawn(uuid(3), 'plugin', 'two')
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'three'])
+  t.drawn(uuid(3), 'composer', 'two, rewritten')
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two, rewritten', 'three'])
+  t.drawn(uuid(1), 'unclassified', 'one')
+  t.drawn(uuid(9), 'composer', 'a row the session does not list')
+  expect(t.prompts.length).toBe(3)
+})
+
+test('add: a row the transcript already holds is not taken twice', () => {
+  const t = three()
+  t.add(uuid(5), 'three')
+  t.add(uuid(7), 'four')
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three', 'four'])
+})
+
+test('span: the newest rows, or a window holding the prompt pointed at', () => {
+  expect(span(3, 2)).toEqual({ start: 0, end: 3 })
+  expect(span(20, 19)).toEqual({ start: 12, end: 20 })
+  expect(span(20, 3)).toEqual({ start: 0, end: 8 })
+  expect(span(20, 8, 4)).toEqual({ start: 6, end: 10 })
 })

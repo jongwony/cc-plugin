@@ -6,23 +6,38 @@ opening the ctrl+o transcript view.
 
 ## What it does
 
-- **The band** shows `⇡ n/N · <first line of the prompt>`. While the view is
-  live at the bottom it is dim and points at your newest prompt — where the
-  first jump lands. After a jump it is bold and points at the prompt it
-  jumped to; scrolling back to the bottom returns it to live.
-- **▾** expands the band into a list of your recent prompts (up to eight; the
-  cursor row highlighted). Click a row to jump to it; **▴** collapses it.
+- **The band** shows `⇡ n/N · <first line of the prompt>`. At the bottom of the
+  transcript it is dim and points at your newest prompt, where the first jump
+  lands. Anywhere else it is bold and points at the prompt you are reading:
+  the one you jumped to while that is on screen, otherwise the one whose
+  exchange stands at the top of the screen, however you scrolled there.
+- **▾** expands the band into a list of your recent prompts (up to eight, with
+  the prompt pointed at highlighted). Click a row to jump to it; **▴**
+  collapses it.
 - **opt+{** jumps to the previous prompt; **opt+}** to the next one. Past the
   newest prompt, opt+} returns the transcript to the bottom; from the focused
   band (after a click on ▾ or a row) it stops at the newest prompt.
-- Submitting a new prompt returns the band to live. So does a new
-  conversation (`/clear`, `/resume`, `/branch`, `/rewind`), which also starts
-  the list again.
 - In an agent's transcript (opened from the tasks list) the band steps aside.
 
-Only your own prompts count — the ones typed at the terminal, sent through
-Remote Control or by an SDK host. Task notifications, messages from other
-agents or sessions, channels, plugins and scheduled triggers are left out.
+The list comes from the session itself, so in a resumed session the keys reach
+the prompts from before it was closed. `/clear`, `/resume`, `/branch` and
+`/rewind` read it again.
+
+Only your own prompts count: typed at the terminal, sent through Remote
+Control or by an SDK host, a skill's `/command` included. Task notifications,
+messages from other agents or sessions, channels, plugins, scheduled triggers
+and commands that never reach the model (`/cost`, `!ls`) are left out.
+
+## Where it falls short
+
+What the session tells a mod when it is opened again is less than what it says
+as rows arrive, so in a resumed session:
+
+- a prompt you sent while Claude was working on the one before is not listed;
+- prompts from before the last compaction are not listed (compacting while the
+  session is open keeps them);
+- a message from a plugin may be listed until its row has been on screen once;
+- at most the newest 4096 messages are read.
 
 ## Requirements
 

@@ -1,7 +1,7 @@
 {
   "name": "prompt-jump",
   "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts.",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Jongwon Choi",

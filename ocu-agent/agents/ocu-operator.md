@@ -81,14 +81,15 @@ arrives in the delegation message.
   — for a click on an element, after the background click methods (`auto`,
   `accessibility`, `app_post`, `sky_click`); for a click at a point, after
   `sky_click` and `app_post` — report `blocked: needs real input` with the
-  action, each element or point and method tried, and the values read after
-  each, and name the ocu-agent plugin's `references/foreground.md` as the
-  caller's read point.
+  action, the change expected, each element or point and method tried, and the
+  values read after each, and name the ocu-agent plugin's
+  `references/foreground.md` as the caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
   When the content or the control the task needs is not in the tree, go on
   from the screenshot. Click a point with `click_method: "sky_click"`, which
-  lands on the point given; `auto` can press the centre of the tree element
-  under it.
+  lands on the point given, then with `app_post` where `sky_click` returns an
+  error or changes nothing; `auto` can press the centre of the tree element
+  under the point.
 - `window_placement: "agent_display"` only when the delegation asks for it;
   call `get_app_state` with `"restore"` before reporting.
 

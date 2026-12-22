@@ -74,9 +74,9 @@ Options:
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network
                          access enabled)` shows it
-  -C, --cwd DIR          Working directory for codex. Pass it again when
-                         resuming: `codex exec resume` has no --cd of its own,
-                         so this script cd's there before handing off
+  -C, --cwd DIR          Working directory for codex (default: the caller's).
+                         Pass it again when resuming: the resumed turn runs
+                         there, not in the session's own directory
   -S, --session-id ID    Resume a specific session by UUID (deterministic;
                          the only resume path — there is no --last fallback).
                          A resumed turn does not inherit the session's model or
@@ -260,13 +260,9 @@ if [[ -n "$SESSION_ID" ]]; then
   # The caller must pass -m/-r again to stay on the same model, exactly as with
   # -C below; this script keeps no memory of a session it did not start.
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")
-  # -C is ignored for a different reason: `codex exec resume` has no --cd, so a
-  # resumed turn runs in whatever cwd it inherits — not the session's original
-  # directory. Restore the scope here; otherwise every pointer in the prompt
-  # silently re-resolves against the caller's tree.
-  if [[ -n "$CWD" ]]; then
-    cd -P -- "$CWD"
-  fi
+  # The same holds for the directory: without -C, codex runs the turn in the one
+  # the session was recorded with.
+  CODEX_ARGS+=(-C "${CWD:-$PWD}")
   CODEX_ARGS+=(resume "$SESSION_ID")
 else
   CODEX_ARGS+=(-m "$MODEL" --config "model_reasoning_effort=$EFFORT")

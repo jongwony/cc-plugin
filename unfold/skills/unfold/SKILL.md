@@ -166,11 +166,9 @@ sibling's `blockedBy` edge).
 
 ## Tool loading
 
-Linear's MCP tools are deferred in most sessions, and their names and
-arguments differ by server and change over time. This skill therefore says
-what a step reads or writes and what must hold of it; which tool does it, with
-which arguments, comes from the schemas the session loads before its first
-call. Where a session has more than one
+Linear's MCP tools are deferred in most sessions. Load their schemas before
+the first call: which tool does a step, with which arguments, comes from them.
+Where a session has more than one
 Linear server, use the one for the unit's workspace, as the host's
 instructions name it; a write moment needs a server that exposes the write
 tools.

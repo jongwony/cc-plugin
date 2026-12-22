@@ -27,7 +27,7 @@ and sets no direction; any other comment is discussion. The sections are rewritt
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
 names the read. Finding the issue that carries a chart: the candidates are
-all the issues of the project, or, for a unit with no project, those a
+all the issues of the project, or those a
 search built from
 the work's intent finds, in the terms the work itself uses, closed and archived
 ones included in both; an issue that search finds
@@ -90,8 +90,7 @@ basis):
    switch loses what was not yet on the chart.
 4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
-   write, post the comment on the chart's owner (§Shared): the project, or the
-   issue that carries the chart.
+   write, post the comment on the chart's owner (§Shared).
 
 A decision that changes the dependency topology also writes the edge change
 on the issue, its other edges left as they were,
@@ -147,9 +146,7 @@ section, and it changes no direction.
    lists and who settles each, projections as values of the axis that determines them, departures
    with their per-item destinations — together with the content each
    relocation write will carry, not just where it goes. Cull it under
-   SKILL.md §Output discipline. The chart's owner is resolved once: the project,
-   or the issue that carries the chart under
-   §Shared. On confirmation, or directly where
+   SKILL.md §Output discipline. The chart's owner (§Shared) is resolved once. On confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
@@ -185,7 +182,7 @@ below go out where that condition holds. Then the 종료 line:
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
 > asks of the closing note>.
-> PR: <the PRs that merged for this unit's work, merge state read from their source (SKILL.md §Core rule)>. 남는 것:
+> PR: <the PRs that merged for this unit's work, linked to its issues or not, merge state read from their source (SKILL.md §Core rule)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
@@ -214,7 +211,7 @@ closed issues, archived ones included, each with its title, status type and when
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
 same project — a candidate read whole where that judgment
-needs it —, the PRs that merged for this unit's work (merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
+needs it —, the PRs that merged for this unit's work (linked to its issues or not, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
 discipline. Then publish the update on the project, with its health set to the latest prior update's value, read immediately before

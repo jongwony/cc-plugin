@@ -5,8 +5,7 @@ codex-run.sh --daemon runs this with its resolved options, then hands the turn t
 `codex exec --remote`. This starts the session, sets its model, effort, sandbox,
 directory, tier and sub-agent setting, names it, and prints the daemon's socket
 path and the session id on stdout. The banner and diagnostics go to stderr; exit 1
-on a failure. With --interrupt, if the run's turn is still going, it interrupts it,
-stops the commands and sub-agents it started, and exits 0.
+on a failure.
 """
 
 import argparse
@@ -90,10 +89,7 @@ class AppServer:
         self.last_id = 0
         self.call(
             "initialize",
-            {
-                "clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"},
-                "capabilities": {"experimentalApi": True},
-            },
+            {"clientInfo": {"name": "codex_plus", "title": "codex-plus", "version": "1"}},
         )
         self.send("initialized", want_reply=False)
 
@@ -221,55 +217,16 @@ def prepare(args, path):
     return thread
 
 
-def stop_session(server, thread, turns):
-    for turn in turns:
-        if turn.get("status") == "inProgress":
-            try:
-                server.call("turn/interrupt", {"threadId": thread, "turnId": turn["id"]})
-            except Failure as error:  # the turn can end first
-                log(f"warning: session {thread}: {error}")
-    server.call("thread/backgroundTerminals/clean", {"threadId": thread})
-
-
-def interrupt(path, thread):
-    server = AppServer(path)
-    try:
-        # The session was new, so its first turn is the run's; a later one is the user's.
-        listing = {"threadId": thread, "limit": 1, "sortDirection": "asc"}
-        turns = server.call("thread/turns/list", listing).get("data") or []
-        if not turns or turns[0].get("status") != "inProgress":
-            return
-        stop_session(server, thread, turns)
-        spawned = server.call("thread/list", {"ancestorThreadId": thread}).get("data") or []
-        for child in spawned:
-            if (child.get("status") or {}).get("type") == "notLoaded":
-                continue
-            turns = server.call("thread/turns/list", {"threadId": child["id"], "limit": 1})
-            stop_session(server, child["id"], turns.get("data") or [])
-        log(f"interrupted the turn left running in session {thread}")
-    finally:
-        server.close()
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--codex")
-    parser.add_argument("--interrupt", nargs=2, metavar=("SOCKET", "SESSION"))
-    parser.add_argument("--model")
-    parser.add_argument("--effort")
-    parser.add_argument("--sandbox", choices=sorted(POLICY_TYPES))
-    parser.add_argument("--cwd")
+    parser.add_argument("--codex", required=True)
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--effort", required=True)
+    parser.add_argument("--sandbox", choices=sorted(POLICY_TYPES), required=True)
+    parser.add_argument("--cwd", required=True)
     parser.add_argument("--tier")
     parser.add_argument("--no-subagents", action="store_true")
     args = parser.parse_args()
-    if args.interrupt:
-        try:
-            interrupt(*args.interrupt)
-        except (Failure, OSError, ValueError, KeyError, TypeError) as error:
-            log(f"warning: session {args.interrupt[1]} may still be running: {error}")
-        return 0
-    if not (args.codex and args.model and args.effort and args.sandbox and args.cwd):
-        parser.error("--codex, --model, --effort, --sandbox and --cwd are required")
     try:
         path = daemon_socket(args.codex)
         thread = prepare(args, path)

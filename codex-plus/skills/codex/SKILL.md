@@ -63,7 +63,7 @@ Base patterns:
 
 Modifiers, added to any base pattern above:
 - Model and effort — `-m MODEL`, `-r EFFORT`
-- Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads (not under `--daemon`); it omits one whose feature is off in `codex features list` without a word
+- Service tier — `-t TIER`; omitted, the codex config's `service_tier` applies, and `-t default` asks for the standard tier. A request rather than a guarantee: codex omits a tier the model does not advertise and says so in a `warning:` line on stderr, which step 4 reads; it omits one whose feature is off in `codex features list` without a word
 - No self-spawned sub-agents — `--no-subagents` keeps the run to one codex session, on a new session or a resumed one (resume: step 6). It needs a codex CLI whose config accepts `agents.enabled` — `codex -c agents.enabled=false features list` exits 0 on one that does; update the CLI the way it was installed (npm: `npm install -g @openai/codex@latest`)
 - Open to the user while it runs — `--daemon`, on a new session only: `references/tui-handoff.md`, which also says where its options differ. Computer-use work and goal-backed runs go without it. It needs codex's daemon running and `python3` (macOS: `xcode-select --install`; elsewhere the system's package manager)
 

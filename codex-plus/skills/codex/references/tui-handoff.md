@@ -2,26 +2,28 @@
 
 ## A run the user asks to see or join
 
-- **Start it as SKILL.md says, with `--daemon`.** The wrapper sets a new session up on
-  codex's shared daemon and hands the turn to `codex exec --remote`, which waits for it as
-  for any other run. A run started without `--daemon` cannot be opened until it ends.
+- **A run that SKILL.md does not keep off `--daemon` starts with it.** The wrapper sets a
+  new session up on codex's shared daemon and hands the turn to `codex exec --remote`,
+  which waits for it as for any other run. A run started without `--daemon` cannot be
+  opened until it ends.
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
-- **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
-  in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
-  terminal leaves the run going.
-- **To stop the run, stop the wrapper** (TaskStop, or SIGTERM, SIGINT or SIGHUP to it):
-  while the run's turn is going, that interrupts it and stops the commands and sub-agents
-  it started. A message the user had queued in the terminal goes back to its input box,
-  unsent. SIGKILL to the wrapper stops nothing.
+- **The user can also pick it from the list in `codex agents`.** Closing the terminal
+  leaves the run going.
+- **To stop the run, stop the wrapper** (TaskStop, or SIGTERM, SIGINT or SIGHUP to it).
+  That shuts the session down with everything in it: its turn, its commands, its
+  sub-agents and what the user had running there. The session can be resumed afterwards.
+  An open terminal reloads it with the user's own codex settings and keeps a queued
+  message in the input box, unsent; one open on a read-only run cannot reload it. SIGKILL
+  to the wrapper stops nothing.
 - **When the run ends by itself, on a failure too, nothing is interrupted**: a message the
   user queued in the terminal runs next. Where `codex exec` failed while its turn was
   still going, that turn goes on in the session.
 
 ### Where `--daemon` options differ from a run without it
 
-- **With no terminal attached, a request that needs a person's approval is refused**:
-  `codex exec --remote` does not wait for an answer.
+- **A request for a person's approval is refused, with a terminal open too**:
+  `codex exec --remote` answers it at once.
 - **Under codex's default features the session runs multi-agent v1**, where a run without
   `--daemon` gets v2.
 - **The run's commands get the daemon's environment**, not what is exported to the

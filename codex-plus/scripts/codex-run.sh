@@ -203,18 +203,20 @@ if [[ -n "$DAEMON" ]]; then
   THREAD="${SETUP##*$'\n'}"
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
-  # `codex exec --remote` that dies on SIGTERM leaves its turn running.
-  interrupt() {
+  # A turn outlives its client. Archiving shuts the session and its sub-agents
+  # down; unarchiving makes it resumable again.
+  stop() {
     if [[ -n "${!:-}" ]]; then
       kill -TERM $! 2>/dev/null || true
       wait $! || true
-      python3 "$HELPER" --interrupt "$SOCKET" "$THREAD" || true
+      "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2 &&
+        "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 || true
     fi
     exit "$1"
   }
-  trap 'interrupt 143' TERM
-  trap 'interrupt 129' HUP
-  trap 'interrupt 130' INT
+  trap 'stop 143' TERM
+  trap 'stop 129' HUP
+  trap 'stop 130' INT
   "$CODEX_BIN" "${EXEC_ARGS[@]}" resume "$THREAD" - < "$PROMPT_FILE" &
   STATUS=0
   wait $! || STATUS=$?

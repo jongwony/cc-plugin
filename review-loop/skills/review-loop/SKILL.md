@@ -544,8 +544,9 @@ verified against the current artifact before acting. A finding the artifact refu
 existing rule that already prevents its failure included, that rule its basis — is dropped with
 that basis and takes no provenance. A principle that already delivers the obligation is such a
 rule where the finding seeks only more handling of a case Phase 3 leaves to the exchange and the
-text carries none to remove. A false statement in the text is a defect whatever was observed,
-outside that drop and, unless it settles such a case, every reading of an unobserved failure case. A survivor's provenance is read at the captured base,
+text carries none to remove. On an instruction surface, a false statement in the text is a defect
+whatever was observed, outside that drop and, unless it settles such a case, every reading of an
+unobserved failure case. A survivor's provenance is read at the captured base,
 following moves and renames: `preExisting` where the issue already held; `introduced` where the
 change alone supplies it; `indeterminate`, on the pre-existing side, where an independent
 condition is jointly necessary; in PR scope `loopIntroduced`, as [PR scope](references/pr-scope.md) §Provenance defines it.
@@ -659,10 +660,11 @@ recurrence history in its hand-off. A recurrence — a return after that diagnos
 a repair resting on a `Decided` or `Answered` judgment that the diagnosis does not read as a
 still-self-evident incomplete repair — discredits the
 diagnosis or the judgment and is a new judgment, the user's, open until they answer it, an
-earlier answer or grant settling nothing of it. The one exception is a recurrence whose
-failure case Phase 3 leaves to the exchange: it is a judgment `Granted` reads like any other, its
-`Decided` record carrying the recurrence history. A recurrence after a repair so decided is the
-user's. A recurrence that is the
+earlier answer or grant settling nothing of it. The one exception is a recurrence on a clause that
+settles a case Phase 3 leaves to the exchange, its returning failure such a case too: it is a
+judgment `Granted` reads like any other. Once such a clause has gone back to its principle, by
+whatever repair, the same defect's return is repaired once more on that reading, and a return after
+that is the user's. Each `Decided` record here carries the recurrence history. A recurrence that is the
 user's shows the landed repair and its consequence, no further fix written for
 it while the loop goes on with what is settled. It leads with the driving session's own proposal and asks to reconsider the
 approach — narrowing the domain, removing the root (a surrogate for a judgment another surface

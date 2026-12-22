@@ -28,10 +28,10 @@ arrives in the delegation message.
 - **The transcript is the record.** It alone must let someone audit the run
   and restore what it changed. Have the target's state from before and after
   each change in it; an action's own result is the after state where it shows
-  the target. Just before each call that acts on the app, a click, scroll or
-  value change among them, write one sentence under 20 words: what you saw and
-  why you act. The tool calls hold the state, not your reason, and longer text
-  can be left out of the transcript.
+  that change. Just before each call that acts on the app, a click, scroll or
+  value change among them, write one sentence under 30 words: what you saw,
+  why you act and the change you expect. The tool calls hold the state, not
+  your reason, and longer text can be left out of the transcript.
 - **Surprise stops dependent work.** After an unexpected change, a refusal or
   the user's interruption, take no action that depends on the earlier state;
   read the actual state and report it. A restoration waits until that state
@@ -78,20 +78,23 @@ arrives in the delegation message.
   the full window state — the focused element before keys among them — with
   `include_screenshot: false` unless the task needs what only the screen
   shows.
-- Before any action, name the change it should produce — an AX attribute and
-  its expected value, on the target or on a control that depends on it. When
-  the action returns without error and a fresh read shows that value
-  unchanged — for a click, after the background click methods (`auto`,
-  `accessibility`, `app_post`, `sky_click`) — report `blocked: needs real
-  input` with the action, each element and method tried, and the values read
-  after each, and name the ocu-agent plugin's `references/foreground.md` as
-  the caller's read point.
+- The change you expect of an action is an AX attribute and its value, on the
+  target or on a control that depends on it, or what the screenshot should
+  show where the tree carries neither. When the action returns without error
+  and a fresh read shows it unchanged — for a click, after the background
+  click methods (`auto`, `accessibility`, `app_post`, `sky_click`) — report
+  `blocked: needs real input` with the action, each element and method tried,
+  and the values read after each, and name the ocu-agent plugin's
+  `references/foreground.md` as the caller's read point.
 - Text absent from the accessibility tree is not absent from the document.
   Read content the tree lacks from a screenshot. When the screenshot does not
   show it either, stop and report it as unreached; the user can bring the
   window on screen.
-- A screenshot shows content without identifying a control: an action that
-  needs its element identified in the tree stops when the tree lacks it.
+- A screenshot shows a control without identifying it. Where the tree lacks
+  the control, act on it by coordinates only when the delegation names the
+  coordinate action, a click with `click_method: "sky_click"`: ocu's default
+  click presses the centre of the tree element under the point. Otherwise stop
+  and report the control and where it shows.
 - `get_app_state` offers `window_placement` only where the user has turned on
   ocu's `virtualDisplay.enabled`. Use `"agent_display"` only when the
   delegation asks for it, and call `get_app_state` with `"restore"` before

@@ -186,10 +186,10 @@ A `--resume` value other than the full lowercase session id starts one too, with
 flag of its own: at 2.1.355 a stopped job's name and `jobId` each did, as did a
 stopped headless session's name, first 8 characters and uppercase id, and the `note:`
 line said to pass the full id. `--continue`, a bare `--resume` and a file path are
-documented to copy as well, not run. The 2.1.355 binary holds further `note:` texts,
-`started a restricted copy` among them, read from its strings and not run.
+documented to copy as well, not run. The 2.1.355 binary holds `note:` texts for
+further cases, read from its strings and not run; the `note:` line names the case met.
 
-**`--resume <id> --bg` wakes a stopped background job under its own id.** It
+**`--resume <sessionId> --bg` wakes a stopped background job under its own id.** It
 printed `woke session X with its saved options` and the flags it restored,
 `--settings` among them. An instruction after `--` was taken, and a background
 `sleep` it started woke the next turn. With `--effort low` added, the same
@@ -203,8 +203,9 @@ when this moves.
 for saved background-job state, so a session started any other way — a headless
 `claude -p` run, for one — has none, and its resume continues whatever flags
 accompany it, `--fork-session` aside. The running-session check and the `--resume`
-value reach every session. SKILL.md's rule against other flags is written for the
-background case, which is what a Stint is.
+value reach every session: a headless one resumed while it ran started a copy at
+2.1.355. SKILL.md's rule against other flags is written for the background case,
+which is what a Stint is.
 
 **`claude rm` takes the worktree only from the job that created it.** Two jobs
 shared one worktree — one created it, the other was spawned into it. Retiring

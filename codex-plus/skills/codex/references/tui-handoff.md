@@ -5,40 +5,29 @@
 - **Start it as SKILL.md says, with `--daemon`.** The wrapper sets a new session up on
   codex's shared daemon and hands the turn to `codex exec --remote`, which waits for it as
   for any other run. A run started without `--daemon` cannot be opened until it ends.
-  Computer-use work runs without `--daemon` (the next section).
-- **`--daemon` with `-S` exits 1.** To continue a `--daemon` session's work, start a new
-  `--daemon` run, or resume the session without `--daemon` once the daemon has let it go,
-  about a minute after its last run.
 - **The daemon must already be running**; otherwise the wrapper exits 1 and names
   `codex app-server daemon start`, which the user runs in their own terminal.
 - **The user opens it with `codex resume <SESSION_ID>`, or from the list in `codex agents`**,
   in any terminal; the id is in the `.err` file as soon as the session exists. Closing that
   terminal leaves the run going.
-- **Only a stop interrupts the run's turn**: SIGTERM (TaskStop), SIGINT or SIGHUP to the
-  wrapper interrupts it and stops the commands the session left running. A message the
-  user had queued in the terminal goes back to its input box, unsent. SIGKILL to the
-  wrapper leaves the turn running.
+- **To stop the run, stop the wrapper** (TaskStop, or SIGTERM, SIGINT or SIGHUP to it):
+  while the run's turn is going, that interrupts it and stops the commands and sub-agents
+  it started. A message the user had queued in the terminal goes back to its input box,
+  unsent. SIGKILL to the wrapper stops nothing.
 - **When the run ends by itself, on a failure too, nothing is interrupted**: a message the
   user queued in the terminal runs next. Where `codex exec` failed while its turn was
   still going, that turn goes on in the session.
-- **The session keeps the settings the wrapper gave it as soon as it is set up**, even when
-  no turn runs. After a read-only run, once the daemon unloads the session (about a minute
-  after its last run), a bare `codex resume <SESSION_ID>` fails with
-  `Could not load saved permission profile codex_plus_read_only`; `codex-run.sh -S` without
-  `--daemon` still resumes it.
-- **The wrapper exits 1 when the daemon reports a sandbox, approval, model, directory or
-  effort other than the ones it asked for.**
 
 ### Where `--daemon` options differ from a run without it
 
 - **With no terminal attached, a request that needs a person's approval is refused**:
   `codex exec --remote` does not wait for an answer.
-- **The session runs codex's multi-agent v1**, where a run without `--daemon` gets v2.
+- **Under codex's default features the session runs multi-agent v1**, where a run without
+  `--daemon` gets v2.
 - **The run's commands get the daemon's environment**, not what is exported to the
   wrapper.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
-  reported when the session was set up**; codex prints no `warning:` line for a service
-  tier it drops.
+  reported when the session was set up**.
 
 ## Computer Use app approval — a `codex exec` run that needs the TUI
 

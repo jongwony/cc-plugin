@@ -64,7 +64,7 @@ Options:
                          config's service_tier applies. It is a request, not a
                          guarantee: where the model does not advertise the tier,
                          codex omits it and says so in a `warning:` line on
-                         stderr; where the tier's feature is off in
+                         stderr (not under --daemon); where the tier's feature is off in
                          `codex features list` (fast_mode, ultrafast_mode),
                          codex omits it without a word
   -s, --sandbox SANDBOX  Sandbox: read-only|workspace-write|danger-full-access
@@ -95,7 +95,7 @@ Options:
       --daemon           Set a new session up on codex's shared app-server
                          daemon and run it there through `codex exec --remote`,
                          so it can be opened in a terminal while it runs. Not
-                         with -S. Where it differs from a run without it: the
+                         with -S, and not for a goal-backed run. Where it differs from a run without it: the
                          codex skill's references/tui-handoff.md. Needs python3
                          and a running codex daemon
   -h, --help             Show this help
@@ -145,7 +145,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n "$DAEMON" && -n "$SESSION_ID" ]]; then
-  echo "Error: --daemon starts a new session and does not take -S: start a new --daemon run, or resume the session without --daemon once the daemon has let it go (about a minute after its last run)" >&2
+  echo "Error: --daemon starts a new session and does not take -S: start a new --daemon run, or resume the session without --daemon once the daemon has let it go (about a minute after its last turn, with no terminal open on it)" >&2
   exit 1
 fi
 
@@ -203,13 +203,12 @@ if [[ -n "$DAEMON" ]]; then
   THREAD="${SETUP##*$'\n'}"
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
-  # `codex exec --remote` that dies on SIGTERM leaves its turn running, so the
-  # turn that --interrupt finds is this run's own.
+  # `codex exec --remote` that dies on SIGTERM leaves its turn running.
   interrupt() {
     if [[ -n "${!:-}" ]]; then
       kill -TERM $! 2>/dev/null || true
       wait $! || true
-      python3 "$HELPER" --codex "$CODEX_BIN" --interrupt "$THREAD" || true
+      python3 "$HELPER" --interrupt "$SOCKET" "$THREAD" || true
     fi
     exit "$1"
   }

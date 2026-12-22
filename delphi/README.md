@@ -74,7 +74,7 @@ The skill was made to triangulate between models from three companies: Claude, C
 - **What it adds.** It gives an answer that was formed outside the facilitator's context.
 - **What it does not add.** The facilitator is also a Claude model when the skill runs on Claude Code, and models from the same provider make more correlated errors (see the next section). Agreement between this seat and the facilitator is therefore not a check. The facilitator still verifies each premise at its source.
 
-No seat checks the facilitator's own work, because a seat sees only what the brief carries.
+No seat checks how the facilitator verified the premises or why it dropped an objection, because a seat sees only what the brief carries.
 
 ## Why the delta brief has this shape
 

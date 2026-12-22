@@ -337,7 +337,9 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   hit. `--fork-session` forks on purpose. Without `--bg`, from a shell with no terminal, the
   command answers once and leaves the job stopped. A copy and a run without `--bg` do not keep the
   spawn's `--settings`: pass the type's line again.
-- **The `--bg` command above forks a running session.** Use `claude attach <jobId>` to join it.
+- **The `--bg` command above forks a running session**, and a session just stopped still runs:
+  `claude stop` returns before the process exits, so read the `pid` from its row first, stop it,
+  and resume once that process has exited. For one that is to go on running, use `claude attach <jobId>` to join it.
   For delivery from Codex to a live idle job, see `references/codex.md` §Claude Code session.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
   machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;

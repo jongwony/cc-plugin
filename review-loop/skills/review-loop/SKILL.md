@@ -474,7 +474,10 @@ in the round, frozen or not.
    This invocation's own designation, base and landing govern, and its rounds start afresh.
 3. For PR repairs, settle the landing as [PR scope](references/pr-scope.md) §Landing says.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
-   the intent that governs it; its collection is this harvest. The loop takes from it the
+   the intent that governs it; its collection is this harvest. The intent is read at the turns
+   the user stated it in. The driving session asks the starting session for any the brief does
+   not lead to, and always to pass on each later correction or change of direction, with its
+   source, as it comes. The loop takes from it the
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
@@ -496,8 +499,8 @@ in the round, frozen or not.
    recorded decision that fixes it; allowing the reviewer to challenge defects that intent causes and choices that exceed it. Keep
    fix-status claims, dispositions, do-not-reflag instructions, shared-cause hypotheses,
    split-consult answers, the judgments made on the grant and the state file's contents out of
-   what the loop conveys to reviewers; a recorded answer enters only as
-   the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
+   what the loop conveys to reviewers; a recorded answer or intent enters
+   only as the direction it settles. What a reviewer reads with its own tools is outside this rule. Calibrate source severity by actual
    consequence against the mission: silent wrong results critical, broken runtime behavior
    high, edge-condition failures medium, consistency-only discrepancies low/suggestion; a
    convention-explained wording preference is not a defect.
@@ -635,7 +638,10 @@ stands, its consequence — who would act on the wrong answer, how soon, and wha
 back — and its `Rests` reading go with it to the starting session or the user when it is
 recorded, and the loop goes on with what is settled.
 
-**Recurrence:** identify the same defect by clause/invariant, not phrasing or line. Settled
+**Recurrence:** identify the same defect by clause or invariant across changes of
+wording and file. Before another repair on that ground, compare the failure case
+with what the earlier repair promised. Cite that repair and why the defect
+returned or differs in the finding's existing trace entry. Settled
 policy absorbs an initial uninformed return. A return after a fix was visible or a constituted decision conveyed
 requires diagnosis before the loop ends. A still-self-evident incomplete repair, a site a sweep
 missed included, keeps its classification and is rewritten once in the next apply pass with the
@@ -725,8 +731,12 @@ reported beside the clearance and never as reviewed: they force no round and set
 ### The exit's fit pass
 
 At each arrival at `ready` the driving session invokes `/contextualize` — the skill call
-itself — on the artifact the latest round reviewed and every `Decided` item, against the grant,
-the design-decision ledger and touched-surface conventions, before the exit is reported. The call
+itself — on the artifact the latest round reviewed and every `Decided` item, against what the
+user wanted, the grant, the design-decision ledger and touched-surface conventions, before the
+exit is reported. What the user wanted is read from the accumulated context and their own words,
+across the originating conversation, the rounds and earlier invocations; a reviewer's proposal or a surviving edit alone
+establishes none of it. The sheet connects each intention to the turn it comes from and the
+behavior the codebase shows at the reviewed head or working-tree state. The call
 states that nothing outside the conversation is within what this run may write. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
 runs the pass to report only. A pass's open judgments that still stand carry into each later pass. The sheet folds into the exit, one that defeats the verdict ending it

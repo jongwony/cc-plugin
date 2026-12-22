@@ -7,14 +7,17 @@ import fs from "node:fs";
 
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
-const USAGE = `usage: skydive state  --ocu <command>
-       skydive open   --ocu <command>
-       skydive fill   --ocu <command> --text-file <path|-> [--over <path>]
-       skydive submit --ocu <command> --text-file <path|->
+const HOST = "ocu js --timeout 120000 -";
+const USAGE = `usage: skydive state  <where>
+       skydive open   <where>
+       skydive fill   <where> --text-file <path|-> [--over <path>]
+       skydive submit <where> --text-file <path|->
        skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
-       skydive quit   --ocu <command>
---ocu <command>     runs ocu JavaScript from stdin in the guest Skydive runs in; a run takes up to
-                    120 s
+       skydive quit   <where>
+<where> is one of
+  --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
+  --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, and
+                    reads none of the records Skydive keeps
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    returns when the record of that text has ended, or after so many seconds, at most 90`;
@@ -31,6 +34,10 @@ const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["te
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
+  if (rest[i] === "--host") {
+    if (command === "task") usage("task reads the records, so it takes no --host");
+    opt.host = true; i--; continue;
+  }
   const name = rest[i].replace(/^--/, "");
   if (!rest[i].startsWith("--") || ![...ALLOWED[command], "ocu"].includes(name)) usage(`unexpected ${rest[i]}`);
   if (!rest[i + 1]) usage(`${rest[i]} needs a value`);
@@ -57,17 +64,17 @@ if (command === "task") {
   if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 90) usage("--wait takes 0 to 90 seconds");
 }
 
-if (!opt.ocu) usage("--ocu is required");
+if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
 
-// Both parts run in the guest, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
-// its tasks, which OpenAI documents nowhere. Of the records there, the content is looked at only in those
-// that came after a given one, and returned only of those whose request is exactly `text`.
+// Both parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store
+// Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is looked
+// at only in those that came after a given one, and returned only of those whose request is exactly `text`.
 const RECORDS = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 let store = null;
-const rows = async sql => {
+const rows = async sql => {${opt.host ? '\n  throw new Error("not read on the user\'s own Mac");' : ""}
   const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
   if (!store) {
     const root = (await import("node:os")).homedir() + "/Library/Application Support/com.openai.sky.dive/Tasks";
@@ -135,7 +142,7 @@ const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
 function remote(body, budget = 45, prelude = RECORDS + BAR) {
-  const run = spawnSync("/bin/sh", ["-c", opt.ocu], { input: prelude + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
+  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? HOST], { input: prelude + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
   if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
   return { reason: ([run.error?.message, run.stderr].filter(Boolean).join(": ") || run.stdout || "ocu returned nothing").trim().slice(-400) };
@@ -153,7 +160,7 @@ if (command === "open") {
   // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
   // comes after some 10 s, behind, and it is reopened once more. While a task works, the app it works in
   // is in front again a second or two later, the cursor staying in the field: having been in front since
-  // the last launch is enough.
+  // the last launch is enough. On the user's own Mac it is launched once, since the user can have quit it.
   const { s: state, fronted } = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
     const end = Date.now() + 60000; let sent = launch(), shown = null, fronted = false, s;
@@ -165,7 +172,7 @@ if (command === "open") {
       try { shown = windows().length ? shown ?? now : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; fronted = false; }
+      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { ${opt.host ? "break; " : ""}sent = launch(); shown = null; fronted = false; }
     }
     emit({ s, fronted });`, 105);
   // In a run of its own, since the one above may take all the time a run has.
@@ -219,7 +226,7 @@ if (command === "submit") {
       }
       emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
-  const failed = unread ?? value?.reading, unreadable = failed && `the records could not be read: ${failed}`;
+  const failed = opt.host ? null : unread ?? value?.reading, unreadable = failed && `the records could not be read: ${failed}`;
   // Not answered at all, the run may still have pressed.
   if (!value) out({ exit: 7, status: "unconfirmed", reason: unreadable ?? reason, ...known });
   const { pressed, task, pressing, state } = value;
@@ -228,7 +235,7 @@ if (command === "submit") {
   if (task) out({ exit: 0, status: "taken", ...known, task, state });
   if (unreadable) out({ exit: 7, status: "unconfirmed", reason: unreadable, ...known, state });
   if (state.draft === text) out({ exit: 7, status: "not_taken", reason: pressing ?? undefined, ...known, state });
-  out({ exit: 7, status: "unconfirmed", reason: pressing ?? state.reason ?? "the field changed and no record of the text came", ...known, state });
+  out({ exit: 7, status: "unconfirmed", reason: pressing ?? state.reason ?? (opt.host ? "the field changed; no record is read on the user's own Mac" : "the field changed and no record of the text came"), ...known, state });
 }
 
 if (command === "task") {

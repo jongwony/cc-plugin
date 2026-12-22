@@ -112,7 +112,7 @@
     {
       "name": "delphi",
       "source": "./delphi",
-      "description": "User-invoked via /delphi. Delphi-style consult on a draft decision: two other-vendor advisors (Codex, Antigravity) answer one brief, the facilitator verifies their grounds, splits and user-held values go to the user, and the same sessions are resumed with only what changed"
+      "description": "Delphi-style consult on a draft decision: three advisors (Codex, Antigravity, Claude) answer one brief, the facilitator verifies their grounds, splits and user-held values go to the user, and the same sessions are resumed with only what changed"
     },
     {
       "name": "goal-research",
@@ -186,7 +186,7 @@
       "name": "skydive",
       "source": "./skydive",
       "tags": ["opt-in"],
-      "description": "Hand a GUI task in a guest Mac (VM) to ChatGPT's Skydive as an agent is called: Claude turns it on, submits the request, follows it by its task record and by screenshots, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
+      "description": "Hand a GUI task to ChatGPT's Skydive as an agent is called, in a guest Mac (VM), or on the user's own Mac where they ask for that: Claude turns it on, submits the request, follows it by screenshots, and in a guest by its task record too, compares the screen before and after, and turns it off. OpenAI documents no interface for this; it drives Skydive's window through ocu"
     },
     {
       "name": "bee",

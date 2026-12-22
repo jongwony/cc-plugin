@@ -47,6 +47,7 @@ const sky = {
 };
 const execFileSync = (path, args) => {
   const w = load();
+  if (clock() >= (w.quitAt ?? Infinity)) { change(x => { x.off = true; delete x.quitAt; }); w.off = true; }
   if (path === "/usr/bin/sqlite3") {
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
     if (w.storeError || clock() >= (w.storeGone ?? Infinity)) throw new Error(w.storeError ?? "unable to open database file");

@@ -40,9 +40,9 @@ counts the CLI reported, and the session id. `-h` carries the flags and the exit
    record the directory with the session and pass the same `-C` on resume.
 5. **Prompt.** Write it to a file named for this invocation in a temporary directory the host
    permits. The script feeds the file to the CLI on stdin.
-6. **Run** inside a subagent that has shell access, where the host offers one, so the CLI's
-   output stays out of the main context; otherwise run it directly. The return contract: the
-   answer (or the error), the `TOKENS` lines verbatim, and the `SESSION_ID:` line verbatim.
+6. **Run** the script from this session, in the background where the host offers that, with stderr
+   redirected to a file named for this invocation. On a failure the CLI's own output is in that
+   file; read from it only the lines that say why.
 7. **Record** each `SESSION_ID` against its purpose, model and directory; it is the only resume
    handle, and only a successful run prints one.
 8. **Resume** by writing a new prompt file and running the same command with `-S <SESSION_ID>`,

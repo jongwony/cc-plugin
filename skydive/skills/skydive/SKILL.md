@@ -1,13 +1,13 @@
 ---
 name: skydive
 description: >
-  Hand a GUI task in a guest Mac (VM) to Skydive, the ChatGPT desktop app's Mac
-  control feature, as an agent is called: turn it on, give it the request,
-  follow it by its task record and by screenshots, compare the start and the
-  end, turn it off. Use for a GUI task in a guest that spans apps or reads a
-  picture or a canvas, and when the user names Skydive ("Skydive로",
-  "스카이다이브"): to give it a task, set it up, steer or stop it, or ask why it
-  paused or is missing.
+  Hand a GUI task to Skydive, the ChatGPT desktop app's Mac control feature, as
+  an agent is called, in a guest Mac (VM), or on the user's own Mac where they
+  ask for that: turn it on, give it the request, follow it by screenshots, and
+  in a guest by its task record too, compare the start and the end, turn it off.
+  Use for a GUI task in a guest that spans apps or reads a picture or a canvas,
+  and when the user names Skydive ("Skydive로", "스카이다이브"): to give it a
+  task, set it up, steer or stop it, or ask why it paused or is missing.
 ---
 
 # skydive
@@ -18,8 +18,9 @@ description: >
 
 ## Place
 
-- A guest VM only: Skydive is handed its whole screen, pointer and front, and the user keeps their own. Make no other ocu, Accessibility or Chrome act in the guest during a task. Where no skill here manages a guest, or the task needs what only the user's Mac has, say so.
-- Skydive streams the guest's whole desktop as live video: close what the task does not need first. Work or customer data goes on that screen only where the user named that task for Skydive; tell them first what `references/usage-and-privacy.md` §Privacy says.
+- A guest VM: Skydive is handed its whole screen, pointer and front, and the user keeps their own. Make no other ocu, Accessibility or Chrome act on the Mac Skydive works on during a task.
+- The user gave Skydive their own Mac for this one task, or named Skydive for one that needs what only their Mac has → `references/host.md`, before anything else. Otherwise, where the task needs what only the user's Mac has, or no skill here manages a guest, say so.
+- Skydive streams the whole desktop as live video: in a guest, close what the task does not need first. Work or customer data goes on that screen only where the user named that task for Skydive; tell them first what `references/usage-and-privacy.md` §Privacy says.
 - Where a file, a command, an API or an app's own tool reaches the same result, say so, and use that unless the user asked for Skydive.
 
 ## Commands

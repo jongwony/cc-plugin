@@ -215,6 +215,38 @@ test("open leaves a Skydive that starts slowly alone until its window is there",
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
 });
 
+test("--host reads no record, and submit goes by the field, with ocu's or the key's own error", () => {
+  const host = (args, input, ocu) => call([...args, "--host"], input, ocu);
+  for (const [w, status, reason, draft] of [
+    [{}, "unconfirmed", /no record is read/, ""],
+    [{ deaf: true }, "not_taken", undefined, ASK],
+    [{ deaf: true, keyError: "no key" }, "not_taken", /^no key$/, ASK],
+  ]) {
+    world({ front: SKYDIVE, storeError: "the store was reached", ...w });
+    for (const command of ["open", "state"]) assert.match(host([command]).state.records_reason, /^not read on the user's own Mac$/);
+    assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
+    const r = host(["submit", "--text-file", "-"], ASK);
+    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], [status, draft, undefined, 1]);
+    if (reason) assert.match(r.reason, reason);
+    else assert.equal(r.reason, undefined);
+    assert.equal(host(["quit"]).status, "quit");
+  }
+  world({ front: SKYDIVE, draft: ASK });
+  const pressing = `p=$(cat); case "$p" in *pressKey*Return*) echo "ocu broke" >&2; exit 1;; esac; printf '%s' "$p" | ${fake}`;
+  assert.match(host(["submit", "--text-file", "-"], ASK, pressing).reason, /ocu broke$/);
+});
+
+test("open --host launches Skydive once, and leaves another try to the caller", () => {
+  const open = () => call(["open", "--host"]);
+  world({ off: true });
+  assert.deepEqual([open().status, now().opens], ["not_ready", 1]);
+  assert.deepEqual([open().status, now().opens], ["open", 2]);
+  for (const off of [true, false]) { // the user quits it while open waits
+    world({ off, quitAt: Date.now() + 1000 });
+    assert.deepEqual([open().status, now().opens, now().off], ["not_ready", 1, true]);
+  }
+});
+
 test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
   world({ refusesQuit: true });
   assert.equal(call(["quit"]).reason, "Skydive ran when last seen");
@@ -224,7 +256,7 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
 });
 
-test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", () => {
+test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {
   const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(short, ASK);
@@ -235,6 +267,7 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
     [["submit", "--text-file", short, "--return", "x"], /unexpected --return/], [["submit"], /--text-file is required/],
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
     [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
+    [["task", "--text-file", short, "--after", "1", "--host"], /takes no --host/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
@@ -245,6 +278,6 @@ test("bad arguments exit 2 before ocu is reached, a missing --ocu among them", (
   fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short], ["task", "--text-file", short, "--after", "1"]])
-    assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu is required");
+    assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu or --host is required");
   assert.equal(fs.existsSync(reached), false);
 });

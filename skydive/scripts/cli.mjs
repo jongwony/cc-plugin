@@ -8,7 +8,6 @@ import fs from "node:fs";
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
 const HOST = "ocu js --timeout 120000 -";
-const PLAIN = `"${process.execPath}" --input-type=module -`; // for what needs no ocu: a stuck one must not hold it up
 const USAGE = `usage: skydive state  <where>
        skydive open   <where>
        skydive fill   <where> --text-file <path|-> [--over <path>]
@@ -17,9 +16,8 @@ const USAGE = `usage: skydive state  <where>
        skydive quit   <where>
 <where> is one of
   --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
-  --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise (quit
-                    without ocu), reads none of the records Skydive keeps, and but for quit stops
-                    once the Mac is locked
+  --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, and
+                    reads none of the records Skydive keeps
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    returns when the record of that text has ended, or after so many seconds, at most 90`;
@@ -68,14 +66,13 @@ if (command === "task") {
 
 if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
 
-// All three parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the
-// store Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is
-// looked at only in those that came after a given one, and returned only of those whose request is
-// exactly `text`.
+// Both parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store
+// Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is looked
+// at only in those that came after a given one, and returned only of those whose request is exactly `text`.
 const RECORDS = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const emit = v => (typeof nodeRepl === "undefined" ? process.stdout : nodeRepl).write("\\n${MARK}" + JSON.stringify(v) + "\\n");
+const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 let store = null;
 const rows = async sql => {${opt.host ? '\n  throw new Error("not read on the user\'s own Mac");' : ""}
   const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
@@ -102,31 +99,10 @@ const recordOf = async after => {
 const why = e => e.message.trim().slice(-200);
 const readable = async () => { try { await last(); return { records: true }; } catch (e) { return { records: false, records_reason: why(e) }; } };
 `;
-// The app from outside its windows. Nothing here goes through ocu's app calls, one of which can open a
-// locked Mac.
-const APP = `
-const BUNDLE = "com.openai.sky.dive";
-const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
-// How many Skydives run, asked to quit first where \`act\`; null where the Mac did not say.
-const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
-  const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
-  for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
-  String(all.count)\`)); } catch { return null; } };
-// Without a session that has a screen it reads "null", and that, or no answer twice, is no unlocked Mac.
-const unlocked = () => { for (let i = 0; i < 2; i++) try { return jxa(\`ObjC.import("CoreGraphics"); (session => session ? Boolean(ObjC.deepUnwrap(ObjC.castRefToObject(session)).CGSSessionScreenIsLocked) : "null")($.CGSessionCopyCurrentDictionary())\`) === "false"; } catch {} return false; };
-let locked = false, returned = false;
-`;
 const BAR = `
-const PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
-// Every call of the app goes through here: on the user's own Mac, none once it is locked. Reading the
-// lock can take seconds there, so a call that has a time limit is held to it after that.
-const app = async (act, by) => {${opt.host ? '\n  locked ||= !unlocked(); if (locked) throw new Error("this Mac is locked");\n  if (Date.now() > by) throw new Error("too_late");\n ' : ""} return act(); };
-const skydive = await app(() => cua.getApp(BUNDLE, { initialState: false }));
-const sky = {
-  query: q => app(() => skydive.query(q)),
-  setValue: (index, value) => app(() => skydive.setValue(index, value)),
-  pressKey: (key, by) => app(() => { returned = true; return skydive.pressKey(key); }, by),
-};
+const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
+const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
+const sky = await cua.getApp(BUNDLE, { initialState: false });
 // While a task runs, ocu's own choice of window is Skydive's empty full-screen overlay, so the bar
 // is found among the windows on screen: it is the one with a text field.
 const windows = () => JSON.parse(jxa(\`ObjC.import("CoreGraphics");
@@ -154,7 +130,6 @@ const look = async () => {
     // value reads as the text: the cursor was not in the field when the text came.
     return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting };
   } catch (e) {
-    if (locked) throw e;
     let front = null;
     try { front = frontmost(); } catch {}
     return { bar: false, front, reason: e.message };
@@ -166,16 +141,10 @@ const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs
 `;
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
-// With \`bar\` it can use the bar, for which the app is called. Whatever such a run emitted, a lock it met
-// is its last answer.
-function remote(body, budget = 45, bar = true) {
-  const guarded = `try {${BAR + body}\n} catch (e) { if (!locked) throw e; }\nif (locked) emit({ locked, returned });`;
-  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? (bar ? HOST : PLAIN)], { input: RECORDS + APP + (bar ? guarded : body), encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
+function remote(body, budget = 45, prelude = RECORDS + BAR) {
+  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? HOST], { input: prelude + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
-  let value;
-  if (line) try { value = JSON.parse(line.slice(MARK.length)); } catch {} // cut off on its way
-  if (value?.locked) out({ exit: 9, status: "locked", reason: "this Mac is locked, or did not say that it is not; Skydive was not called after that, " + (value.returned ? "but the Return had been sent" : "and no Return was sent") });
-  if (value) return { value };
+  if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
   return { reason: ([run.error?.message, run.stderr].filter(Boolean).join(": ") || run.stdout || "ocu returned nothing").trim().slice(-400) };
 }
 // For a command that has touched nothing yet, or whose only answer is the reading.
@@ -191,28 +160,24 @@ if (command === "open") {
   // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
   // comes after some 10 s, behind, and it is reopened once more. While a task works, the app it works in
   // is in front again a second or two later, the cursor staying in the field: having been in front since
-  // the last launch is enough.
-  const { s: state, fronted, gone } = need(`
+  // the last launch is enough. On the user's own Mac it is launched once, since the user can have quit it.
+  const { s: state, fronted } = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
-    // On the user's own Mac one that ran and is gone was quit by the user, and stays so.
-    const ran = ${Boolean(opt.host)} && apps(false) > 0; let gone = false;
     const end = Date.now() + 60000; let sent = launch(), shown = null, fronted = false, s;
     for (;;) {
       for (const till = Date.now() + 1500; Date.now() < till; await sleep(100)) try { fronted ||= frontmost() === BUNDLE; } catch {}
       s = await look(); fronted ||= Boolean(s.frontmost);
       const now = Date.now();
-      gone = ran && apps(false) === 0;
-      if (gone || (s.bar && fronted) || now >= end) break;
+      if ((s.bar && fronted) || now >= end) break;
       try { shown = windows().length ? shown ?? now : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { sent = launch(); shown = null; fronted = false; }
+      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { ${opt.host ? "break; " : ""}sent = launch(); shown = null; fronted = false; }
     }
-    emit({ s, fronted, gone });`, 105);
+    emit({ s, fronted });`, 105);
   // In a run of its own, since the one above may take all the time a run has.
-  const { value: records, reason: records_reason } = remote("emit(await readable());", 45, false);
+  const { value: records, reason: records_reason } = remote("emit(await readable());", 45, RECORDS);
   Object.assign(state, records ?? { records: false, records_reason });
-  if (gone) out({ exit: 6, status: "not_ready", reason: "quit_by_user: Skydive ran when this began and no longer does", state });
   out(state.bar && fronted ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
 }
 
@@ -235,7 +200,7 @@ if (command === "submit") {
   // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
   // the number is there to follow the text by even where the run that presses gives no answer.
   const began = Date.now();
-  const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, false);
+  const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, RECORDS);
   const { value, reason } = remote(`
     const after = ${known.after ?? null}, { existsSync, mkdirSync } = await import("node:fs");
     // The --ocu command may send a run again whose result it took for a failure: the mark tells that run
@@ -244,25 +209,22 @@ if (command === "submit") {
     const before = again ? null : await look();
     // Neither run, left waiting in the guest, is to bring the Return long after the look at the screen
     // that allowed it. The time is the guest's clock, less what the run before took.
-    const by = ${now + 30000 - (Date.now() - began)}, reason = again ? null : blocked(before) ?? (Date.now() > by ? "too_late" : null);
+    const reason = again ? null : blocked(before) ?? (Date.now() > ${now + 30000 - (Date.now() - began)} ? "too_late" : null);
     if (reason) emit({ reason, state: before });
     else {
       let pressing = null, reading = null, task = null, s = null;
       emit({ pressed: true, state: { bar: false, reason: "the run ended before the bar was read again" } });
       // Once and never again: a second Return could accept a prompt that has come up since.
-      if (!again) { mkdirSync(mark); try { await sky.pressKey("Return", by); } catch (e) { pressing = why(e); } }
-      if (!again && !returned) emit({ reason: pressing, state: before });
-      else {
-        // The record can come seconds after the field has emptied. Without records the field is all there is.
-        const end = Date.now() + (after === null ? 5000 : 20000);
-        for (;;) {
-          await sleep(500);
-          if (after === null) s = await look();
-          else try { task = await recordOf(after); } catch (e) { reading = why(e); }
-          if (task || reading || (s?.bar && s.draft !== text) || Date.now() >= end) break;
-        }
-        emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
+      if (!again) { mkdirSync(mark); try { await sky.pressKey("Return"); } catch (e) { pressing = why(e); } }
+      // The record can come seconds after the field has emptied. Without records the field is all there is.
+      const end = Date.now() + (after === null ? 5000 : 20000);
+      for (;;) {
+        await sleep(500);
+        if (after === null) s = await look();
+        else try { task = await recordOf(after); } catch (e) { reading = why(e); }
+        if (task || reading || (s?.bar && s.draft !== text) || Date.now() >= end) break;
       }
+      emit({ pressed: true, task, reading, pressing, state: s ?? await look() });
     }`, 75);
   const failed = opt.host ? null : unread ?? value?.reading, unreadable = failed && `the records could not be read: ${failed}`;
   // Not answered at all, the run may still have pressed.
@@ -285,7 +247,7 @@ if (command === "task") {
       if (unread || task?.ended || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ task, unread });`, wait + 20, false);
+    emit({ task, unread });`, wait + 20, RECORDS);
   if (unread) out({ exit: 9, status: "records_unreadable", reason: unread });
   out(task ? { exit: 0, status: "read", task } : { exit: 4, status: "no_record" });
 }
@@ -294,13 +256,17 @@ if (command === "quit") {
   // The ordinary quit, which the app may refuse or ask about; it is never forced.
   const { value, reason } = remote(`
     // A busy Mac can leave a call unanswered, so the app is asked again until one call has reached it.
+    const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
+      const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
+      for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
+      String(all.count)\`)); } catch { return null; } };
     const end = Date.now() + 20000; let ran = null, left = null;
     for (;;) {
       left = apps(ran === null) ?? left; ran ??= left;
       if (left === 0 || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ ran, left });`, 45, false);
+    emit({ ran, left });`);
   if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

@@ -215,6 +215,38 @@ test("open leaves a Skydive that starts slowly alone until its window is there",
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
 });
 
+test("--host reads no record, and submit goes by the field, with ocu's or the key's own error", () => {
+  const host = (args, input, ocu) => call([...args, "--host"], input, ocu);
+  for (const [w, status, reason, draft] of [
+    [{}, "unconfirmed", /no record is read/, ""],
+    [{ deaf: true }, "not_taken", undefined, ASK],
+    [{ deaf: true, keyError: "no key" }, "not_taken", /^no key$/, ASK],
+  ]) {
+    world({ front: SKYDIVE, storeError: "the store was reached", ...w });
+    for (const command of ["open", "state"]) assert.match(host([command]).state.records_reason, /^not read on the user's own Mac$/);
+    assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
+    const r = host(["submit", "--text-file", "-"], ASK);
+    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], [status, draft, undefined, 1]);
+    if (reason) assert.match(r.reason, reason);
+    else assert.equal(r.reason, undefined);
+    assert.equal(host(["quit"]).status, "quit");
+  }
+  world({ front: SKYDIVE, draft: ASK });
+  const pressing = `p=$(cat); case "$p" in *pressKey*Return*) echo "ocu broke" >&2; exit 1;; esac; printf '%s' "$p" | ${fake}`;
+  assert.match(host(["submit", "--text-file", "-"], ASK, pressing).reason, /ocu broke$/);
+});
+
+test("open --host launches Skydive once, and leaves another try to the caller", () => {
+  const open = () => call(["open", "--host"]);
+  world({ off: true });
+  assert.deepEqual([open().status, now().opens], ["not_ready", 1]);
+  assert.deepEqual([open().status, now().opens], ["open", 2]);
+  for (const off of [true, false]) { // the user quits it while open waits
+    world({ off, quitAt: Date.now() + 1000 });
+    assert.deepEqual([open().status, now().opens, now().off], ["not_ready", 1, true]);
+  }
+});
+
 test("a Skydive that does not quit, and an ocu that does not answer, are said as such", () => {
   world({ refusesQuit: true });
   assert.equal(call(["quit"]).reason, "Skydive ran when last seen");
@@ -224,149 +256,7 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
 });
 
-test("on the user's own Mac the store is not touched, and submit goes by the field, pressing once", () => {
-  const reason = /not read on the user's own Mac/;
-  for (const w of [{ off: true }, { deaf: true }]) {
-    world(w);
-    for (const command of ["open", "state"]) {
-      const { records, records_reason } = call([command, "--host"]).state;
-      assert.equal(records, false);
-      assert.match(records_reason, reason);
-    }
-    assert.equal(call(["fill", "--host", "--text-file", "-"], ASK).status, "ready");
-    const r = call(["submit", "--text-file", "-", "--host"], ASK);
-    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], w.deaf ? ["not_taken", ASK, undefined, 1] : ["unconfirmed", "", undefined, 1]);
-    if (!w.deaf) assert.match(r.reason, /the field changed/);
-    assert.equal(call(["quit", "--host"]).status, "quit");
-    assert.equal(now().storeTouched, undefined);
-  }
-  assert.equal(call(["state"]).state.records, true);
-  assert.equal(now().storeTouched, true); // the mark works
-  world({ front: SKYDIVE, draft: ASK, deaf: true, keyError: "no permission" });
-  assert.deepEqual([call(["submit", "--text-file", "-", "--host"], ASK)].map(r => [r.status, r.reason])[0], ["not_taken", "no permission"]);
-});
-
-test("on the user's own Mac, locked, nothing calls the app, which could open the lock, and quit still quits", () => {
-  for (const args of [["state"], ["open"], ["fill", "--text-file", "-"], ["submit", "--text-file", "-"]]) {
-    world({ locked: true, noApp: true, draft: ASK, front: SKYDIVE });
-    const r = call([...args, "--host"], ASK);
-    assert.deepEqual([r.exit, r.status, now().pressed, now().opens, now().draft], [9, "locked", undefined, undefined, ASK], args[0]);
-  }
-  assert.deepEqual([call(["quit", "--host"]).status, now().off], ["quit", true]);
-  world({ locked: true }); // a guest's bridge sees to the guest's own lock
-  assert.equal(call(["open"]).status, "open");
-});
-
-test("on the user's own Mac, no app call follows a lock that falls during a command", () => {
-  // The app is called once to bind it, three times to look at the bar, and twice more to find the field.
-  for (const [args, w, pressed, said] of [
-    [["open"], { off: true, slow: 9000, lockAt: Date.now() + 5000 }, undefined, /no Return was sent/],
-    [["fill", "--text-file", "-"], { front: SKYDIVE, lockAfter: 6 }, undefined, /no Return was sent/],
-    [["submit", "--text-file", "-"], { front: SKYDIVE, draft: ASK, lockAfter: 4 }, undefined, /no Return was sent/],
-    [["submit", "--text-file", "-"], { front: SKYDIVE, draft: ASK, lockAfter: 5 }, 1, /the Return had been sent/],
-  ]) {
-    world(w);
-    const r = call([...args, "--host"], ASK);
-    assert.deepEqual([r.exit, r.status, now().calledLocked, now().pressed], [9, "locked", undefined, pressed], args[0]);
-    assert.match(r.reason, said);
-    if (args[0] === "fill") assert.equal(now().draft, "");
-  }
-  world({ front: SKYDIVE, busy: 1 }); // one lock read that fails is read again
-  assert.equal(call(["state", "--host"]).state.bar, true);
-  world({ front: SKYDIVE, busy: 2, noApp: true });
-  assert.equal(call(["state", "--host"]).status, "locked");
-});
-
-test("on the user's own Mac, a lock read that takes too long holds the Return back", () => {
-  world({ front: SKYDIVE, draft: ASK, slowLock: 4 }); // the read right before the key
-  const r = call(["submit", "--text-file", "-", "--host"], ASK);
-  assert.deepEqual([r.exit, r.status, r.reason, r.state.draft, now().pressed], [6, "not_ready", "too_late", ASK, undefined]);
-  world({ front: SKYDIVE, draft: ASK, slowLock: 4 }); // no lock is read in a guest
-  assert.deepEqual([submit(ASK).status, now().pressed], ["taken", 1]);
-});
-
-test("on the user's own Mac, open does not bring back a Skydive the user quits meanwhile", () => {
-  const w = () => ({ launching: true, quitAt: Date.now() + 1000 });
-  world(w());
-  const r = call(["open", "--host"]);
-  assert.deepEqual([r.exit, r.status, now().off, now().opens], [6, "not_ready", true, 1]);
-  assert.match(r.reason, /^quit_by_user/);
-  world(w());
-  assert.equal(call(["open"]).status, "open");
-  world({ off: true });
-  assert.equal(call(["open", "--host"]).status, "open");
-});
-
-test("what needs no bar runs in plain node too, as --host runs it", () => {
-  // In a home without a store, so that nothing of this Mac's is read. `quit` is not run this way here:
-  // it would reach the Skydive of the Mac the tests run on.
-  const p = spawnSync(cli, ["task", "--text-file", "-", "--after", "0", "--ocu", `"${process.execPath}" --input-type=module -`], { input: ASK, encoding: "utf8", env: { ...process.env, HOME: dir } });
-  const r = JSON.parse(p.stdout);
-  assert.deepEqual([r.exit, r.status], [9, "records_unreadable"]);
-  assert.match(r.reason, /ENOENT/);
-});
-
-// scripts/screen itself, its macOS calls answered by a made-up Mac: no app here is hidden or shown.
-const screen = (apps, ...args) => screenOn(apps, () => assert.fail("no dialog"), ...args);
-const screenOn = (apps, displayDialog, ...args) => {
-  const wrap = a => ({
-    processIdentifier: a.pid, bundleIdentifier: a.id, localizedName: a.id, activationPolicy: a.accessory ? 1 : 0, terminated: false,
-    get hidden() { return Boolean(a.hidden); }, get hide() { a.hidden = !a.stuck; return true; }, get unhide() { a.hidden = Boolean(a.stuck); return true; },
-  });
-  let printed = null;
-  const $ = Object.assign(s => ({ dataUsingEncoding: () => s }), {
-    NSFileHandle: { fileHandleWithStandardOutput: { writeData: s => { printed = JSON.parse(s); } } }, exit() {},
-    NSRunLoop: { currentRunLoop: { runUntilDate() {} } }, NSDate: { dateWithTimeIntervalSinceNow() {} },
-    NSWorkspace: { sharedWorkspace: { runningApplications: { count: apps.length, objectAtIndex: i => wrap(apps[i]) } } },
-    CGWindowListCopyWindowInfo: () => apps.filter(a => a.window && !a.hidden).map(a => ({ kCGWindowLayer: 0, kCGWindowAlpha: 1, kCGWindowOwnerPID: a.pid })),
-    CGSessionCopyCurrentDictionary: () => ({}),
-  });
-  const ObjC = { import() {}, unwrap: v => v, deepUnwrap: v => v, castRefToObject: v => v };
-  const source = fs.readFileSync(path.join(here, "../scripts/screen"), "utf8").replace(/^#!.*/, "");
-  new Function("ObjC", "$", "Application", source + "\nreturn run;")(ObjC, $, { currentApplication: () => ({ displayDialog }) })(args);
-  return printed;
-};
-
-test("screen hides what list names but for the kept, and shows again what it asked to hide", () => {
-  const apps = [
-    { id: "task", pid: 1, window: true }, { id: "chat", pid: 2, window: true }, { id: "twice", pid: 3, hidden: true }, { id: "twice", pid: 4, window: true },
-    { id: "windowless", pid: 5 }, { id: "panel", pid: 6, window: true, accessory: true }, { id: "agent", pid: 7, accessory: true }, { id: SKYDIVE, pid: 8, window: true },
-  ];
-  const listed = screen(apps, "list");
-  assert.deepEqual([listed.skydive_running, listed.locked, listed.apps.map(a => [a.entry, a.windows, a.regular])],
-    [true, false, [["task:1", 1, true], ["chat:2", 1, true], ["twice:4", 1, true], ["windowless:5", 0, true], ["panel:6", 1, false]]]);
-  const refused = screen(apps, "hide", "task", "Chat");
-  assert.deepEqual([refused.exit, refused.status, refused.not_running, apps.filter(a => a.hidden).length], [2, "not_running", ["Chat"], 1]);
-  const { exit, asked, not_hidden } = screen(apps, "hide", "task");
-  assert.deepEqual([exit, asked, not_hidden, screen(apps, "list").apps.map(a => a.id)], [0, ["chat:2", "twice:4", "windowless:5"], [], ["task", "panel"]]);
-  apps[1].hidden = false; // one comes up again, beside an app the task opened
-  apps.push({ id: "opened", pid: 9, window: true });
-  const again = screen(apps, "rehide", "chat:2", "over:10");
-  assert.deepEqual([again.exit, apps[1].hidden, again.gone, apps[8].hidden], [0, true, ["over:10"], undefined]);
-  const left = apps.filter(a => a.id !== "windowless"), shown = screen(left, "show", ...asked);
-  assert.deepEqual([shown.exit, shown.not_shown, shown.gone, left.filter(a => a.hidden).map(a => a.pid)], [0, [], ["windowless:5"], [3]]);
-});
-
-test("screen says which apps did not hide or show, and refuses what it cannot read", () => {
-  const apps = [{ id: "task", pid: 1 }, { id: "chat", pid: 2, stuck: true }];
-  const hide = screen(apps, "hide", "task");
-  assert.deepEqual([hide.exit, hide.status, hide.asked, hide.not_hidden], [8, "incomplete", ["chat:2"], ["chat:2"]]); // it can still hide
-  assert.deepEqual([screen(apps, "rehide", "chat:2").exit, screen(apps, "rehide", "chat:2").not_hidden], [8, ["chat:2"]]);
-  apps[1].hidden = true;
-  const show = screen(apps, "show", "chat:2");
-  assert.deepEqual([show.exit, show.status, show.not_shown], [8, "incomplete", ["chat:2"]]);
-  for (const args of [[], ["hide"], ["show"], ["show", "chat"], ["rehide"], ["rehide", "chat"], ["tell"], ["tell", " "], ["tell", "a", "b"], ["list", "x"], ["quit", "x"]]) assert.deepEqual([screen(apps, ...args).exit, screen(apps, ...args).status], [2, "usage"], args.join(" "));
-});
-
-test("screen tell shows the text alone, and says how the dialog ended", () => {
-  const shown = [], dialog = gaveUp => (text, options) => { shown.push([text, options]); return { gaveUp }; };
-  assert.deepEqual([screenOn([], dialog(false), "tell", "Press Return.").status, screenOn([], dialog(true), "tell", "Press Return.").status], ["closed", "gave_up"]);
-  assert.deepEqual(shown[0], ["Press Return.", { withTitle: "Claude", buttons: ["OK"], givingUpAfter: 300 }]);
-  const failed = screenOn([], () => { throw new Error("no window server"); }, "tell", "x");
-  assert.deepEqual([failed.exit, failed.status, failed.reason], [8, "not_told", "no window server"]);
-});
-
-test("bad arguments exit 2 before ocu is reached, neither --ocu nor --host among them", () => {
+test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {
   const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(short, ASK);

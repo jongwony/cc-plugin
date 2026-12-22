@@ -26,14 +26,9 @@ const press = w => {
 };
 const settle = w => w.tasks?.forEach(t => { if (t.ends && clock() >= t.ends) t.state = "done"; });
 
-// Locked from the start, from a time on, or once the app was called so often. A call made then is marked.
-const isLocked = w => Boolean(w.locked) || clock() >= (w.lockAt ?? Infinity) || (w.calls ?? 0) >= (w.lockAfter ?? Infinity);
-const called = () => change(w => { if (isLocked(w)) w.calledLocked = true; w.calls = (w.calls ?? 0) + 1; });
-
 const match = (index, value) => ({ index, value, bounds: { x: 0, y: 0, w: 24, h: 20 } });
 const sky = {
   async query({ role, windowId }) {
-    called();
     // The user changes the field by themselves after so many looks at it.
     if (role === "AXTextArea" && windowId === 313) change(w => {
       if (w.userTypes && !--w.userTypes.after) { w.draft = w.userTypes.text; delete w.userTypes; }
@@ -46,15 +41,14 @@ const sky = {
     if (w.cutQuery) return { matches: [], truncated: true };
     return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%"].map(v => match(4, v)) };
   },
-  async pressKey(key) { called(); if (key !== "Return") throw new Error("unexpected " + key); change(press); if (load().keyError) throw new Error(load().keyError); },
+  async pressKey(key) { if (key !== "Return") throw new Error("unexpected " + key); change(press); if (load().keyError) throw new Error(load().keyError); },
   // ocu can report an error on a value that landed.
-  async setValue(_, value) { called(); change(w => { w.draft = value; }); throw new Error("AXUIElementSetAttributeValue failed with -25204"); },
+  async setValue(_, value) { change(w => { w.draft = value; }); throw new Error("AXUIElementSetAttributeValue failed with -25204"); },
 };
 const execFileSync = (path, args) => {
-  if (clock() >= (load().quitAt ?? Infinity)) change(x => { x.off = true; x.draft = ""; delete x.quitAt; }); // the user quits it
   const w = load();
+  if (clock() >= (w.quitAt ?? Infinity)) { change(x => { x.off = true; delete x.quitAt; }); w.off = true; }
   if (path === "/usr/bin/sqlite3") {
-    change(x => { x.storeTouched = true; });
     if (!args.includes("-readonly")) throw new Error("the store is to be read only");
     if (w.storeError || clock() >= (w.storeGone ?? Infinity)) throw new Error(w.storeError ?? "unable to open database file");
     change(settle);
@@ -77,10 +71,6 @@ const execFileSync = (path, args) => {
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
-  if (script.includes("CGSessionCopyCurrentDictionary")) {
-    if ((w.calls ?? 0) >= (w.slowLock ?? Infinity)) skew += 31000; // the Mac is slow to say, from that call of the app on
-    return String(isLocked(w));
-  }
   if (script.includes("NSRunningApplication")) {
     if (script.includes("true &&") && !w.refusesQuit) change(x => {
       Object.assign(x, { off: true, draft: "" });
@@ -94,7 +84,7 @@ const modules = {
   "node:child_process": { execFileSync },
   "node:os": { homedir: () => "/guest", tmpdir: () => "/guest/tmp" },
   "node:fs": {
-    readdirSync: () => (change(w => { w.storeTouched = true; }), load().store) ?? [".DS_Store", "a7".repeat(32)],
+    readdirSync: () => load().store ?? [".DS_Store", "a7".repeat(32)],
     existsSync: p => Boolean(load().marks?.includes(p)),
     mkdirSync: p => change(w => { w.marks = [...(w.marks ?? []), p]; }),
   },
@@ -103,5 +93,5 @@ const program = fs.readFileSync(0, "utf8").replace(/await import\("(node:\w+)"\)
 if (/(?<!ObjC\.)import\(|require\(/.test(program)) throw new Error("the program reaches for more than this stub stands in for");
 const AsyncFunction = (async () => {}).constructor;
 await new AsyncFunction("cua", "nodeRepl", "modules", "process", "Date", "setTimeout", `{${program}\n}`)(
-  { getApp: async () => { called(); if (load().noApp) throw new Error("no app call is to be made"); return sky; } }, { write: s => fs.writeSync(1, s) }, modules, undefined,
+  { getApp: async () => sky }, { write: s => fs.writeSync(1, s) }, modules, undefined,
   { now: clock }, (f, ms) => { skew += ms; setImmediate(f); });

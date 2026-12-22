@@ -5,7 +5,7 @@
 // Window titles are not read: they take a permission, and can hold what is not to be passed on.
 ObjC.import("AppKit"); ObjC.import("CoreGraphics"); ObjC.import("stdlib");
 const SKYDIVE = "com.openai.sky.dive";
-const USAGE = "usage: screen list | screen hide <bundle id to keep>... | screen rehide <entry>... | screen show [<entry>...] | screen tell <text>";
+const USAGE = "usage: screen list | screen hide <bundle id to keep>... | screen rehide <entry>... | screen show <entry>... | screen tell <text>";
 const MINUTES = 5; // a dialog nobody closes goes by itself
 
 const out = obj => {
@@ -46,7 +46,7 @@ const change = (apps, hide) => {
 
 function run([command, ...ids]) {
   const entries = ids.every(e => /.:\d+$/.test(e));
-  const malformed = { list: ids.length > 0, hide: !ids.length, rehide: !ids.length || !entries, show: !entries, tell: ids.length !== 1 || !ids[0].trim() }[command] ?? true;
+  const malformed = { list: ids.length > 0, hide: !ids.length, rehide: !ids.length || !entries, show: !ids.length || !entries, tell: ids.length !== 1 || !ids[0].trim() }[command] ?? true;
   if (malformed) return out({ exit: 2, status: "usage", usage: USAGE });
   if (command === "tell") {
     // No default button: a Return meant for another window does not close it.
@@ -62,8 +62,9 @@ function run([command, ...ids]) {
   if (command === "hide") {
     const not_running = ids.filter(id => !apps.some(a => a.id === id));
     if (not_running.length) return out({ exit: 2, status: "not_running", not_running });
-    const { left } = change(apps.filter(a => hideable(a) && !ids.includes(a.id)), true);
-    return out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", not_hidden: left });
+    const asking = apps.filter(a => hideable(a) && !ids.includes(a.id)), asked = asking.map(entry);
+    const { left } = change(asking, true);
+    return out({ exit: left.length ? 8 : 0, status: left.length ? "incomplete" : "hidden", asked, not_hidden: left });
   }
   const { done, left } = change(apps.filter(a => ids.includes(entry(a))), command === "rehide"), gone = ids.filter(e => !apps.some(a => entry(a) === e));
   const exit = left.length ? 8 : 0, status = left.length ? "incomplete" : command === "rehide" ? "hidden" : "shown";

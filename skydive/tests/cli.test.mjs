@@ -327,7 +327,7 @@ const screenOn = (apps, displayDialog, ...args) => {
   return printed;
 };
 
-test("screen hides what list names, and shows that again", () => {
+test("screen hides what list names but for the kept, and shows again what it asked to hide", () => {
   const apps = [
     { id: "task", pid: 1, window: true }, { id: "chat", pid: 2, window: true }, { id: "twice", pid: 3, hidden: true }, { id: "twice", pid: 4, window: true },
     { id: "windowless", pid: 5 }, { id: "panel", pid: 6, window: true, accessory: true }, { id: "agent", pid: 7, accessory: true }, { id: SKYDIVE, pid: 8, window: true },
@@ -337,27 +337,25 @@ test("screen hides what list names, and shows that again", () => {
     [true, false, [["task:1", 1, true], ["chat:2", 1, true], ["twice:4", 1, true], ["windowless:5", 0, true], ["panel:6", 1, false]]]);
   const refused = screen(apps, "hide", "task", "Chat");
   assert.deepEqual([refused.exit, refused.status, refused.not_running, apps.filter(a => a.hidden).length], [2, "not_running", ["Chat"], 1]);
-  const { exit, not_hidden } = screen(apps, "hide", "task");
-  assert.deepEqual([exit, not_hidden, screen(apps, "list").apps.map(a => a.id)], [0, [], ["task", "panel"]]);
-  assert.deepEqual([screen(apps, "show").exit, apps.filter(a => a.hidden).length], [0, 4]);
+  const { exit, asked, not_hidden } = screen(apps, "hide", "task");
+  assert.deepEqual([exit, asked, not_hidden, screen(apps, "list").apps.map(a => a.id)], [0, ["chat:2", "twice:4", "windowless:5"], [], ["task", "panel"]]);
   apps[1].hidden = false; // one comes up again, beside an app the task opened
   apps.push({ id: "opened", pid: 9, window: true });
   const again = screen(apps, "rehide", "chat:2", "over:10");
   assert.deepEqual([again.exit, apps[1].hidden, again.gone, apps[8].hidden], [0, true, ["over:10"], undefined]);
-  // Everything the list named, the app that stayed and the one hide leaves included.
-  const left = apps.filter(a => a.id !== "windowless"), shown = screen(left, "show", ...listed.apps.map(a => a.entry));
+  const left = apps.filter(a => a.id !== "windowless"), shown = screen(left, "show", ...asked);
   assert.deepEqual([shown.exit, shown.not_shown, shown.gone, left.filter(a => a.hidden).map(a => a.pid)], [0, [], ["windowless:5"], [3]]);
 });
 
 test("screen says which apps did not hide or show, and refuses what it cannot read", () => {
   const apps = [{ id: "task", pid: 1 }, { id: "chat", pid: 2, stuck: true }];
   const hide = screen(apps, "hide", "task");
-  assert.deepEqual([hide.exit, hide.status, hide.not_hidden], [8, "incomplete", ["chat:2"]]);
+  assert.deepEqual([hide.exit, hide.status, hide.asked, hide.not_hidden], [8, "incomplete", ["chat:2"], ["chat:2"]]); // it can still hide
   assert.deepEqual([screen(apps, "rehide", "chat:2").exit, screen(apps, "rehide", "chat:2").not_hidden], [8, ["chat:2"]]);
   apps[1].hidden = true;
   const show = screen(apps, "show", "chat:2");
   assert.deepEqual([show.exit, show.status, show.not_shown], [8, "incomplete", ["chat:2"]]);
-  for (const args of [[], ["hide"], ["show", "chat"], ["rehide"], ["rehide", "chat"], ["tell"], ["tell", " "], ["tell", "a", "b"], ["list", "x"], ["quit", "x"]]) assert.deepEqual([screen(apps, ...args).exit, screen(apps, ...args).status], [2, "usage"], args.join(" "));
+  for (const args of [[], ["hide"], ["show"], ["show", "chat"], ["rehide"], ["rehide", "chat"], ["tell"], ["tell", " "], ["tell", "a", "b"], ["list", "x"], ["quit", "x"]]) assert.deepEqual([screen(apps, ...args).exit, screen(apps, ...args).status], [2, "usage"], args.join(" "));
 });
 
 test("screen tell shows the text alone, and says how the dialog ended", () => {

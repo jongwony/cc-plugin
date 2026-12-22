@@ -75,9 +75,9 @@ claude plugin update skydive@cc-plugin
 | `skydive task --text-file <path\|-> --after <번호> [--wait <초>]` | `after` 뒤에 생긴 기록 가운데 요청이 그 글과 똑같은 것을 읽어 끝났는지와 함께 보여 줌. 여럿이면 모두 끝나야 끝난 것이고, 일시정지(`paused`)는 끝난 것이 아님. `--wait`를 주면 기록이 생기고 끝날 때까지 기다림. 최대 90초. Skydive가 꺼져 있어도 됨 |
 | `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed`. ocu로 앱을 부르지 않아, 잠긴 Mac을 열지 않음 |
 | `screen list` | 쓰던 Mac에서 할 때 씀. `screen hide`가 숨길 앱과 숨길 수 없는 앱(`regular`가 `false`), Skydive가 켜져 있는지, 화면이 잠겼는지를 읽음. 창 제목은 읽지 않음 |
-| `screen hide <번들 ID>...` | 적은 앱과 Skydive만 남기고 나머지 앱을 숨김. 숨지 않은 앱은 `not_hidden`으로 알려 줌. 적은 앱 가운데 켜져 있지 않은 것이 있으면 아무것도 숨기지 않음. 닫거나 끄지는 않음 |
+| `screen hide <번들 ID>...` | 적은 앱과 Skydive만 남기고 나머지 앱을 숨김. 숨기려 한 앱은 `asked`로, 그 가운데 숨지 않은 앱은 `not_hidden`으로 알려 줌. 적은 앱 가운데 켜져 있지 않은 것이 있으면 아무것도 숨기지 않음. 닫거나 끄지는 않음 |
 | `screen rehide <항목>...` | 도는 중에 다시 나온 앱을 숨김. `screen list`가 앱마다 알려 주는 `entry`를 적으며, 적은 앱만 숨김 |
-| `screen show [<항목>...]` | 적은 앱을 되돌림. 숨기기 직전의 `screen list`에 나온 `entry`를 적음. 숨어 있지 않은 앱은 그대로 둠 |
+| `screen show <항목>...` | 적은 앱을 되돌림. `screen hide`가 `asked`로 알려 준 것을 적음. 숨어 있지 않은 앱은 그대로 둠 |
 | `screen tell <글>` | 제목이 Claude인 창으로 글을 보여 줌. OK를 누르거나 5분이 지나면 닫힘. 누가 눌렀는지는 알 수 없음 |
 
 모두 JSON 한 줄을 출력합니다. 기록은 작업이 끝났다는 것만 알려 주고 결과가 맞는지는 알려 주지 않습니다. 질문을 띄우고 기다리는 작업도 도는 작업과 똑같이 읽힙니다. 그래서 질문과 승인 요청과 결과는 Claude가 화면 캡처로 봅니다.

@@ -7,15 +7,17 @@ import fs from "node:fs";
 
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
-const USAGE = `usage: skydive state  --ocu <command> [--no-records]
-       skydive open   --ocu <command> [--no-records]
-       skydive fill   --ocu <command> --text-file <path|-> [--over <path>]
-       skydive submit --ocu <command> --text-file <path|-> [--no-records]
+const HOST = "ocu js --timeout 120000 -";
+const USAGE = `usage: skydive state  <where>
+       skydive open   <where>
+       skydive fill   <where> --text-file <path|-> [--over <path>]
+       skydive submit <where> --text-file <path|->
        skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
-       skydive quit   --ocu <command>
---ocu <command>     runs ocu JavaScript from stdin on the Mac Skydive runs on, a guest or the user's
-                    own ("ocu js --timeout 120000 -"); a run takes up to 120 s
---no-records        reads none of the records Skydive keeps; every command but task takes it
+       skydive quit   <where>
+<where> is one of
+  --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
+  --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, reads
+                    none of the records Skydive keeps, and but for quit does nothing on a locked Mac
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    returns when the record of that text has ended, or after so many seconds, at most 90`;
@@ -32,9 +34,9 @@ const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["te
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
-  if (rest[i] === "--no-records") {
-    if (command === "task") usage("task reads the records, so it takes no --no-records");
-    opt["no-records"] = true; i--; continue;
+  if (rest[i] === "--host") {
+    if (command === "task") usage("task reads the records, so it takes no --host");
+    opt.host = true; i--; continue;
   }
   const name = rest[i].replace(/^--/, "");
   if (!rest[i].startsWith("--") || ![...ALLOWED[command], "ocu"].includes(name)) usage(`unexpected ${rest[i]}`);
@@ -62,17 +64,18 @@ if (command === "task") {
   if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 90) usage("--wait takes 0 to 90 seconds");
 }
 
-if (!opt.ocu) usage("--ocu is required");
+if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
 
-// All three parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store Skydive keeps of
-// its tasks, which OpenAI documents nowhere. Of the records there, the content is looked at only in those
-// that came after a given one, and returned only of those whose request is exactly `text`.
+// All three parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the
+// store Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is
+// looked at only in those that came after a given one, and returned only of those whose request is
+// exactly `text`.
 const RECORDS = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
 let store = null;
-const rows = async sql => {${opt["no-records"] ? '\n  throw new Error("not read, as --no-records asks");' : ""}
+const rows = async sql => {${opt.host ? '\n  throw new Error("not read on the user\'s own Mac");' : ""}
   const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
   if (!store) {
     const root = (await import("node:os")).homedir() + "/Library/Application Support/com.openai.sky.dive/Tasks";
@@ -102,6 +105,8 @@ const readable = async () => { try { await last(); return { records: true }; } c
 const APP = `
 const BUNDLE = "com.openai.sky.dive";
 const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
+// Without a session that has a screen it reads "null", which is no unlocked Mac either.
+const unlocked = () => jxa(\`ObjC.import("CoreGraphics"); (session => session ? Boolean(ObjC.deepUnwrap(ObjC.castRefToObject(session)).CGSSessionScreenIsLocked) : "null")($.CGSessionCopyCurrentDictionary())\`) === "false";
 `;
 const BAR = `
 const PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
@@ -144,10 +149,15 @@ const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs
 `;
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
-function remote(body, budget = 45, prelude = RECORDS + APP + BAR) {
-  const run = spawnSync("/bin/sh", ["-c", opt.ocu], { input: prelude + body, encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
+// With \`bar\` it can use the bar, for which the app is called: not on the user's own Mac while locked.
+function remote(body, budget = 45, bar = true) {
+  const guarded = opt.host ? `if (!unlocked()) emit({ locked: true }); else {${BAR + body}\n}` : BAR + body;
+  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? HOST], { input: RECORDS + APP + (bar ? guarded : body), encoding: "utf8", timeout: (budget + 15) * 1000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
-  if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
+  let value;
+  if (line) try { value = JSON.parse(line.slice(MARK.length)); } catch {} // cut off on its way
+  if (value?.locked) out({ exit: 9, status: "locked", reason: "this Mac is locked; nothing was done" });
+  if (value) return { value };
   return { reason: ([run.error?.message, run.stderr].filter(Boolean).join(": ") || run.stdout || "ocu returned nothing").trim().slice(-400) };
 }
 // For a command that has touched nothing yet, or whose only answer is the reading.
@@ -179,7 +189,7 @@ if (command === "open") {
     }
     emit({ s, fronted });`, 105);
   // In a run of its own, since the one above may take all the time a run has.
-  const { value: records, reason: records_reason } = remote("emit(await readable());", 45, RECORDS);
+  const { value: records, reason: records_reason } = remote("emit(await readable());", 45, false);
   Object.assign(state, records ?? { records: false, records_reason });
   out(state.bar && fronted ? { exit: 0, status: "open", state } : { exit: 6, status: "not_ready", reason: state.bar ? "not_frontmost" : "bar_not_open", state });
 }
@@ -203,7 +213,7 @@ if (command === "submit") {
   // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
   // the number is there to follow the text by even where the run that presses gives no answer.
   const began = Date.now();
-  const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, RECORDS);
+  const { now, unread, ...known } = need("try { emit({ after: await last(), now: Date.now() }); } catch (e) { emit({ unread: why(e), now: Date.now() }); }", 45, false);
   const { value, reason } = remote(`
     const after = ${known.after ?? null}, { existsSync, mkdirSync } = await import("node:fs");
     // The --ocu command may send a run again whose result it took for a failure: the mark tells that run
@@ -250,7 +260,7 @@ if (command === "task") {
       if (unread || task?.ended || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ task, unread });`, wait + 20, RECORDS);
+    emit({ task, unread });`, wait + 20, false);
   if (unread) out({ exit: 9, status: "records_unreadable", reason: unread });
   out(task ? { exit: 0, status: "read", task } : { exit: 4, status: "no_record" });
 }
@@ -269,7 +279,7 @@ if (command === "quit") {
       if (left === 0 || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ ran, left });`, 45, RECORDS + APP);
+    emit({ ran, left });`, 45, false);
   if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

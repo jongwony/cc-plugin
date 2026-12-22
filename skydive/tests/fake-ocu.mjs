@@ -71,6 +71,7 @@ const execFileSync = (path, args) => {
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
+  if (script.includes("CGSessionCopyCurrentDictionary")) return String(Boolean(w.locked));
   if (script.includes("NSRunningApplication")) {
     if (script.includes("true &&") && !w.refusesQuit) change(x => {
       Object.assign(x, { off: true, draft: "" });

@@ -172,7 +172,7 @@ against a real repository. Fire it once before depending on it.
 
 ## Sessions, jobs and worktrees
 
-**A `--bg` resume starts a copy in three cases.** The
+**A `--bg` resume can start a copy under a new id.** The
 installed 2.1.278 classifier returns `copy` with reason
 `running` when any live process holds the session
 and, for a *stopped* background job, `copy`
@@ -182,10 +182,12 @@ options, so the flags you passed started a copy as Y. Without flags, the same
 command continues X.` The option filter drops `--resume` and its value, and
 `--bg` as run at 2.1.351, and keeps everything else, so with a `--` separator any
 surviving flag forks, and without one, more than a single trailing token does.
-The third case is a `--resume` value other than the full session id: at 2.1.355 a
-stopped job's name and its `jobId` each started a copy with no flag of its own, and
-the `note:` line said to pass the full id. `--continue`, a bare `--resume` and a file
-path are documented to copy as well, not run.
+A `--resume` value other than the full lowercase session id starts one too, with no
+flag of its own: at 2.1.355 a stopped job's name and `jobId` each did, as did a
+stopped headless session's name, first 8 characters and uppercase id, and the `note:`
+line said to pass the full id. `--continue`, a bare `--resume` and a file path are
+documented to copy as well, not run. The 2.1.355 binary holds further `note:` texts,
+`started a restricted copy` among them, read from its strings and not run.
 
 **`--resume <id> --bg` wakes a stopped background job under its own id.** It
 printed `woke session X with its saved options` and the flags it restored,
@@ -200,8 +202,9 @@ when this moves.
 **The `own-options` branch reaches background jobs only.** It sits behind a test
 for saved background-job state, so a session started any other way — a headless
 `claude -p` run, for one — has none, and its resume continues whatever flags
-accompany it. Only the running-session check reaches both. SKILL.md's rule
-against other flags is written for the background case, which is what a Stint is.
+accompany it, `--fork-session` aside. The running-session check and the `--resume`
+value reach every session. SKILL.md's rule against other flags is written for the
+background case, which is what a Stint is.
 
 **`claude rm` takes the worktree only from the job that created it.** Two jobs
 shared one worktree — one created it, the other was spawned into it. Retiring

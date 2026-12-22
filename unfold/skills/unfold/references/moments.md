@@ -9,28 +9,32 @@ are never read from Linear — go to their source.
 
 A line cannot be laid on a chart whose contents are unknown. Before any write,
 a moment's or a procedure's, resolve the chart's owner (below), then read it:
-for a project, its description (`get_project` with `query`; the five
+for a project, its description (the five
 sections: Problem, Proposed outcome, Affected, Constraints, Open questions) and
-its decision lines — `list_comments` with `projectId` and
-`orderBy: createdAt`, every page, the whole collected set then ordered oldest
-to newest; for an issue that carries the chart, as below. A decision line is a
+its decision lines — all the project's own comments and their replies, each
+with the time it was written, ordered by that time, oldest
+to newest; for an issue that carries the chart, as below. Linear's tools hold
+the project description in the project's `content`: the project field they call
+`description` is a short summary, and it can be empty on a project whose chart
+is whole. A decision line is a
 comment that records a direction chosen — the `decide` template's line in
 whatever emphasis, or an earlier comment recording what was settled — a reply
 included (an integration's sync can thread a posted comment); an inline
-comment (`quotedText` set) is discussion. A comment that records a close or a
+comment (one anchored to a passage of the text) is discussion. A comment that records a close or a
 reopen — a reopen record names an issue and the part of the Proposed outcome
 it serves, with no 이유 or 배제 slot, whatever its lead — is a lifecycle line
 and sets no direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
-names the read. Finding the issue that carries a chart: `list_issues`, every
-page, with `includeArchived: true` and `fields` including `project` and
-`description`, lists candidates —
-scoped by `project` for an issue of the project, or by a `query` built from
-the work's intent in the terms the work itself uses; an issue that query finds
+names the read. Wherever a step here or in SKILL.md judges a project or an issue — whether it is
+the one sought, or what it is — it is read by its title and as much of its description as
+settles that, and whole where that leaves it open. Finding the issue that carries a chart: the candidates are
+all the issues of the project, or those a
+search built from
+the work's intent finds, in the terms the work itself uses, closed and archived
+ones included in both; an issue that search finds
 inside a project leads to that project's chart home (its owner, below) and is
-judged there. A listed description is cut short, so each
-plausible candidate is read whole with `get_issue` and judged for whether its
+judged there. Each is judged for whether its
 description carries this unit's chart. The restriction is on
 charts: a body a write is about to change is read in that write's own step.
 
@@ -46,15 +50,13 @@ project-less issue, whose chart is this unit's. Where more than one issue
 could carry this unit's chart, the session asks. That issue is the owner, and its decision comments and
 chart-description writes go to it; its
 chart read is its description — a decision it records counts as a decision
-line — and its own decision lines (`list_comments` with `issueId`,
-`orderBy: createdAt`, every page). On such a chart the read also
+line — and its own decision lines, read as a project's are. On such a chart the read also
 takes decisions recorded elsewhere that bear on this unit: on an issue the
-work or the chart names (read whole with `get_issue`, as well as its comments),
+work or the chart names (its whole description as well as all its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
-names (`list_issues` with `project` and `includeArchived: true`, every page,
-then `list_comments` with `projectId` or `issueId`, `orderBy: createdAt`, every
-page, and each plausible issue read whole with `get_issue`) — an issue carrying another unit's chart only where the work or the
+names (looked for among all of them, closed and archived ones included; the whole
+description of each such issue, and all the comments of the project and of each such issue, each with the time it was written) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host
@@ -88,13 +90,11 @@ basis):
    switch loses what was not yet on the chart.
 4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
-   write, `save_comment` on the chart's owner (§Shared) — `projectId` and
-   `body`, or `issueId` and `body` on a chart an issue carries.
+   write, post the comment on the chart's owner (§Shared).
 
 A decision that changes the dependency topology also writes the edge change
-(`save_issue` with the issue's `id` and `blockedBy` / `removeBlockedBy`)
-alongside its comment, the existing edges read immediately before it
-(`get_issue` with `id` and `includeRelations: true`).
+on the issue, its other edges left as they were,
+alongside its comment, the existing edges read immediately before it.
 
 ## group — collapse the open set into axes (write, open-set regroup)
 
@@ -146,18 +146,15 @@ section, and it changes no direction.
    lists and who settles each, projections as values of the axis that determines them, departures
    with their per-item destinations — together with the content each
    relocation write will carry, not just where it goes. Cull it under
-   SKILL.md §Output discipline. The chart's owner is resolved once: the project
-   (`save_project` with `id`), or the issue that carries the chart under
-   §Shared (`save_issue` with `id`). On confirmation, or directly where
+   SKILL.md §Output discipline. The chart's owner (§Shared) is resolved once. On confirmation, or directly where
    standing authorization covers the writes, they land in this order:
    - a departure to another section of the same chart rides in the owner's
      write that carries the rewritten Open questions;
-   - a departure to another issue or document is its own `save_issue`
-     (`id`, `patch`) / `save_document` (`id`, `patch`; a new document with
-     `title`, `content` and `project`, or `issue` where the chart has no
-     project), its body read whole (`get_issue` /
-     `get_document`) immediately before it is changed, and it lands **before** the chart rewrite removes the item;
-   - the owner's write last, as a `patch` on the sections it changes, against
+   - a departure to another issue or document is its own write — a patch
+     that adds the item, or a new document on the project, or on the issue
+     where the chart has no
+     project — the body it changes read whole immediately before it, and it lands **before** the chart rewrite removes the item;
+   - the owner's write last, as a patch on the sections it changes, against
      the chart read immediately before it. Nothing leaves the chart before it
      has landed somewhere.
 
@@ -176,21 +173,20 @@ The writes for a close or reopen (SKILL.md §Core rule), each drafted and
 culled under SKILL.md §Output discipline.
 
 **Close.** Read the chart wherever §Shared finds it and, immediately before
-the writes, the project's issues (`list_issues` with `project`,
-`includeArchived: true`, `fields` including `title`, `statusType` and
-`description`, every page, a candidate read whole where its kind stays open):
+the writes, all the project's issues, archived ones included, each with its
+title, status type and kind, the kind judged from its description (§Shared):
 this read is the input to the rule's close condition, and the writes
 below go out where that condition holds. Then the 종료 line:
 
 > 종료: <what landed — or, where the rule's terminal state is canceled, why —
 > and any step a refusal left canceled, with whatever else the host's rule
 > asks of the closing note>.
-> PR: <the PRs that merged for this unit's work — among its issues' attachments (`get_issue`), merge state read from their source (SKILL.md §Core rule)>. 남는 것:
+> PR: <the PRs that merged for this unit's work, linked to its issues or not, merge state read from their source (SKILL.md §Core rule)>. 남는 것:
 > <Open questions still standing that the outcome does not wait on, and
 > follow-up work with where it lives outside this project — or none>.
 
-`save_comment` with `projectId` and the 종료 `body`,
-then `save_project` with `id` and `state` set to the terminal state the rule
+Post the 종료 line as a comment on the project,
+then set the project's status to the terminal state the rule
 selects.
 
 **Reopen.** The reopen is recorded as the host's rule says: where it names
@@ -200,36 +196,27 @@ the reopen (재개) comment, or names no form, the 재개 line —
 
 — and where it names a decision comment naming the issue,
 `결정: 재개 — <the issue> — <the part of the Proposed outcome it serves>.`, with
-no 이유 or 배제 slot. `save_comment` with
-`projectId` and that `body` — or `issueId` where the host's rule records the
-reopen on the issue carrying the chart (§Shared) — then `save_project` with
-`id` and `state: "started"`.
+no 이유 or 배제 slot. Post it as a comment on the
+project — or on the issue carrying the chart (§Shared) where the host's rule
+records the reopen there — then set the project's status to a started one.
 
 ## Status update (Pulse)
 
 Where the host's instructions call for one, they also say what it reports
-and over which period. The prior updates (`get_status_updates` with
-`type: project` and `project`, every page) show what was already reported; the
-latest prior update is the one with the greatest `createdAt`. The project's
-closed issues (`list_issues` with `project`, `includeArchived: true`, `fields`
-including `title`, `statusType`, `completedAt` and `canceledAt`, every page),
+and over which period. All the project's prior updates show what was already
+reported; the
+latest prior update is the one created last. All the project's
+closed issues, archived ones included, each with its title, status type and when it was completed or canceled,
 leaving out the issue carrying this unit's chart (§Shared), whose own Done is
 not evidence, and one the chart judges to serve another unit's chart in the
-same project — a candidate read whole with `get_issue` where that judgment
-needs it —, the PRs that merged for this unit's work (its issues' attachments, `get_issue`, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
+same project, the PRs that merged for this unit's work (linked to its issues or not, merge state read from their source), and the decision lines of the chart read (§Shared) are what got settled,
 the body's inputs; anything else the host's report needs is read from its source
 (SKILL.md §Core rule). The body is drafted and culled under SKILL.md §Output
-discipline. Then `save_status_update` with `type: project`, `project`, `body`
-and `health` set to the latest prior update's value, read immediately before
-the write; where none exists, `health` is omitted.
+discipline. Then publish the update on the project, with its health set to the latest prior update's value, read immediately before
+the write; where none exists, health is left out.
 
 ## Caveats learned in the field
 
-- Milestones have no explicit sortOrder parameter on write; creation order
-  fixes display order. Plan gate creation order accordingly.
-- Project health (On track / At risk) is permanently manual in Linear,
-  never auto-derived state, and a status update written without `health`
-  sets it to On track, whether or not an earlier value exists.
 - The GitHub integration transitions issue status only when the team's Git
   automations mapping is configured (Team Settings → Workflow) and the PR
   references the issue (identifier in the branch name, identifier in the PR

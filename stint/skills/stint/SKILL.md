@@ -105,8 +105,7 @@ What each type is, and what its brief states:
     compaction;
   - how its recipient tells a quiet watch from a stopped one, told to that recipient when the
     watch starts;
-  - who may change or stop the watch, by their word given in its session or relayed as
-    §Receiving says.
+  - who may change or stop the watch.
 - **Orchestrator: it divides work among sessions and relays between them.** Its brief states:
   - that it does none of the divided work itself;
   - where it starts in a repository, that it stays in the main checkout on the main branch;
@@ -114,7 +113,6 @@ What each type is, and what its brief states:
     read again after a compaction;
   - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
     so, and again after a compaction, a plugin reload or a restart;
-  - that it relays the user's words as §Receiving says;
   - that it ends on the user's word and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.

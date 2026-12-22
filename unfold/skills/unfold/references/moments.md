@@ -26,9 +26,9 @@ it serves, with no 이유 or 배제 slot, whatever its lead — is a lifecycle l
 and sets no direction; any other comment is discussion. The sections are rewritten only by `group` and the decision lines
 are where the current direction lives, the latest standing over the earlier.
 This is the one chart loaded; an issue body is read only where a procedure
-names the read. Wherever a read here or in SKILL.md picks among several projects or issues,
-each is read by its title and as much of its description as shows whether it
-may fit, and each that may is read whole before it is judged. Finding the issue that carries a chart: the candidates are
+names the read. Wherever a step here or in SKILL.md judges a project or an issue — whether it is
+the one sought, or what it is — it is read by its title and as much of its description as
+settles that, and whole where that leaves it open. Finding the issue that carries a chart: the candidates are
 all the issues of the project, or those a
 search built from
 the work's intent finds, in the terms the work itself uses, closed and archived
@@ -56,7 +56,7 @@ work or the chart names (its whole description as well as all its comments),
 and, where the carrier belongs to a project, on that
 project and those of its issues that share the subject the work or the chart
 names (looked for among all of them, closed and archived ones included; all the
-comments of the project and of each such issue) — an issue carrying another unit's chart only where the work or the
+comments of the project and of each such issue, each with the time it was written) — an issue carrying another unit's chart only where the work or the
 chart names it. These stay apart from the chart's ordered history, and each is judged by what
 it settles for this unit. Where one conflicts with the chart, the conflict is
 shown before the write; where the write depends on a judgment the host

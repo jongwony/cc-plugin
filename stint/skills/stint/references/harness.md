@@ -172,7 +172,7 @@ against a real repository. Fire it once before depending on it.
 
 ## Sessions, jobs and worktrees
 
-**The background resume classifier has two copy conditions.** The
+**A `--bg` resume starts a copy in three cases.** The
 installed 2.1.278 classifier returns `copy` with reason
 `running` when any live process holds the session
 and, for a *stopped* background job, `copy`
@@ -182,6 +182,10 @@ options, so the flags you passed started a copy as Y. Without flags, the same
 command continues X.` The option filter drops `--resume` and its value, and
 `--bg` as run at 2.1.351, and keeps everything else, so with a `--` separator any
 surviving flag forks, and without one, more than a single trailing token does.
+The third case is a `--resume` value other than the full session id: at 2.1.355 a
+stopped job's name and its `jobId` each started a copy with no flag of its own, and
+the `note:` line said to pass the full id. `--continue`, a bare `--resume` and a file
+path are documented to copy as well, not run.
 
 **`--resume <id> --bg` wakes a stopped background job under its own id.** It
 printed `woke session X with its saved options` and the flags it restored,
@@ -254,7 +258,9 @@ the brief is parsed as options and consumed silently.
 conversation, a pid names the process and titles the registry file, and `[ref]`
 is a display token for one listing; look each up rather than deriving one from
 another. `jobId` is the first 8 hex characters of `sessionId`, and a resume
-keeps the original `sessionId` unless `--fork-session` asks for a new one.
+keeps the original `sessionId` unless `--fork-session` is passed or a `--bg`
+resume starts a copy without it; the `note:` line printed for such a copy gives
+its `jobId` (see §Sessions, jobs and worktrees).
 
 **`status` is a rough interruptibility signal.** `busy` covers generating and
 having a delegated task in flight alike; `waiting` means an unanswered dialog

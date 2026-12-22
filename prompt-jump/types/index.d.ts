@@ -6,8 +6,6 @@ export type Prompt = {
   text: string
   // Its row's place in the transcript.
   at: number
-  // Whether its row reports which part of it is on screen.
-  isReporting: boolean
 }
 
 declare module 'claude-code' {

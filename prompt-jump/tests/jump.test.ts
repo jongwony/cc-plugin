@@ -125,13 +125,16 @@ test('rows left on screen by a far move are ruled out by a row cut at the screen
 test('a jump’s choice holds while its prompt is on screen and ends when it leaves', () => {
   const t = scrolled()
   t.choose(t.prompts[1]!)
+  t.land(t.prompts[1]!)
   // Mounting: not known, outside, then on screen.
   t.report('UserMessage', uuid(3), undefined)
   t.report('UserMessage', uuid(3), null)
   t.report('UserMessage', uuid(3), all)
   t.report('AssistantMessage', uuid(2), cutAbove)
+  t.settle()
   expect(pointed(t)).toBe('two')
   t.report('UserMessage', uuid(3), null)
+  t.settle()
   expect(pointed(t)).toBe('one')
 })
 
@@ -141,7 +144,9 @@ test('a prompt shows by its text: the blank row above it alone does not count', 
   t.land(t.prompts[1]!)
   t.report('UserMessage', uuid(3), all)
   t.report('AssistantMessage', uuid(2), all)
+  t.settle()
   t.report('UserMessage', uuid(3), { first: 0, last: 0, of: 2 })
+  t.settle()
   expect(pointed(t)).toBe('one')
 })
 
@@ -234,14 +239,31 @@ test('a choice that left the screen stays over when its prompt comes back', () =
   const t = scrolled()
   t.choose(t.prompts[1]!)
   t.land(t.prompts[1]!)
-  t.look(true)
   t.report('UserMessage', uuid(3), all)
-  t.report('AssistantMessage', uuid(2), cutAbove)
+  t.report('AssistantMessage', uuid(4), cutBelow)
+  t.settle()
   t.report('UserMessage', uuid(3), null)
-  t.look(true)
+  t.settle()
+  t.report('AssistantMessage', uuid(2), cutAbove)
   t.report('UserMessage', uuid(3), all)
+  t.settle()
   expect(pointed(t)).toBe('one')
   expect(target(t, 'down')).toBe('two')
+})
+
+test('a choice holds until its own scroll has landed, and only its own refusal ends it', () => {
+  const t = three()
+  t.report('AssistantMessage', uuid(6), cutAbove)
+  const [one, two] = [t.prompts[0]!, t.prompts[1]!]
+  t.choose(two)
+  t.settle()
+  expect(target(t, 'up')).toBe('one')
+  t.choose(one)
+  expect(t.release(two)).toBe(false)
+  t.land(two)
+  expect(pointed(t)).toBe('one')
+  expect(t.release(one)).toBe(true)
+  expect(pointed(t)).toBe('three')
 })
 
 test('a jump whose scroll ends at the foot keeps its choice, until the person comes back to the foot', () => {
@@ -265,12 +287,20 @@ test('a prompt found when drawn scrolls by its message’s id, and a framed one 
   t.add(row(3, '<system-reminder>\nThe user sent their latest message while you were working, before they stopped you.\nstop'))
   t.drawn(uuid(3), 'composer', 'stop')
   expect(t.prompts[2]!.text).toBe('stop')
+  const { revision } = t
+  t.drawn(uuid(3), 'composer', 'another block')
+  t.drawn(uuid(2), 'composer', 'another block')
+  expect(t.revision).toBe(revision)
+  t.restart([user(2, 'two')])
+  expect(t.prompts.map(p => p.text)).toEqual(['<channel> typed by hand', 'two'])
 })
 
 test('a choice whose row never reports ends when an edge row rules it out', () => {
   const t = scrolled()
   t.choose(t.prompts[0]!)
+  t.land(t.prompts[0]!)
   t.report('AssistantMessage', uuid(4), cutAbove)
+  t.settle()
   expect(pointed(t)).toBe('two')
 })
 
@@ -284,6 +314,55 @@ test('landing: rows on screen before the move no longer count once the choice en
   t.choose(t.prompts[0]!)
   t.release()
   expect(pointed(t)).toBe('three')
+})
+
+test('settling: a row the screen left out does not come back when an edge falls between rows', () => {
+  const t = scrolled()
+  t.report('UserMessage', uuid(1), all)
+  t.report('AssistantMessage', uuid(4), cutAbove)
+  t.settle()
+  t.report('AssistantMessage', uuid(4), all)
+  t.settle()
+  expect(pointed(t)).toBe('two')
+})
+
+test('a message is cut where any of its rows is, whichever reports last', () => {
+  const t = new Transcript()
+  t.restart([user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_b')])
+  t.look(true)
+  t.report('UserMessage', uuid(1), all)
+  t.report('ToolResult', 'toolu_b', all)
+  t.report('ToolUse', 'toolu_b', cutAbove)
+  expect(pointed(t)).toBe('two')
+})
+
+test('an agent’s rows say nothing of the main transcript', () => {
+  const t = new Transcript()
+  t.restart([user(1, 'This session is being continued from a previous conversation that ran out.'), user(2, 'one'), reply(3), user(4, 'two'), reply(5)])
+  t.look(true)
+  t.report('AssistantMessage', uuid(5), cutAbove)
+  t.look(true, true)
+  t.report('AssistantMessage', uuid(90), all)
+  expect(t.look(true)).toBe(true)
+  t.report('AssistantMessage', uuid(5), all)
+  expect(pointed(t)).toBe('two')
+})
+
+test('reading the same conversation again keeps the choice, by its message', () => {
+  const t = scrolled()
+  t.choose(t.prompts[1]!)
+  t.land(t.prompts[1]!)
+  t.restart([user(1, 'one'), reply(2), user(3, 'two'), reply(4), user(5, 'three'), reply(6)])
+  expect(pointed(t)).toBe('two')
+  t.restart([user(40, 'elsewhere')])
+  expect(pointed(t)).toBe('elsewhere')
+})
+
+test('a prompt taken back is gone when the conversation is read again', () => {
+  const t = three()
+  t.add(row(7, 'taken back'))
+  t.restart([user(5, 'three'), reply(6)])
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three'])
 })
 
 test('reaching the foot ends the choice, and only then asks for fresh reports', () => {

@@ -1,5 +1,5 @@
 import type { On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 const PLUGIN = 'prompt-jump'
@@ -157,6 +157,7 @@ test('band: a refused scroll says why and leaves the band where the view is', as
 })
 
 test('band: scrolled by hand, it follows the row at the top of the screen', async ($, on) => {
+  const clock = mock.clock(on)
   engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three')])
   await start($)
   const ui = await $.ui.mount(band({ view: { isScrolledBack: true } }))
@@ -167,6 +168,7 @@ test('band: scrolled by hand, it follows the row at the top of the screen', asyn
     requestId: id(2),
     props: { text: 'two', origin: { kind: 'composer' }, isExpanded: false, onScreen: { first: 1, last: 3, of: 4 } },
   } as never)
+  await clock.advance(200)
   expect(await head(ui)).toContain('2/3')
   await row.unmount()
   await ui.unmount()

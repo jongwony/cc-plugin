@@ -67,8 +67,9 @@ export type Step = { kind: 'prompt'; prompt: Prompt } | { kind: 'bottom' }
 // One row of the conversation; `text` is given for a prompt of the person's.
 export type Row = { uuid: string; text?: string | undefined; toolUses: readonly string[] }
 
-// One drawn row on screen: its message's place, and the part of it that shows.
-type Shown = { at: number; order: number } & OnScreen
+// A drawn row's last report: its message's place, how much of its top is cut, whether its
+// bottom is, and when it came among the reports.
+type Shown = { at: number; first: number; isCutBelow: boolean; order: number }
 
 // The transcript the band points into. Order and membership come from the session's messages
 // (a snapshot, then each row as it is appended); where the person is comes from the rows the
@@ -86,15 +87,18 @@ export class Transcript {
   // Whether the person sent a row, by its message, as its arrival or its drawing told: a
   // snapshot does not say, so this outlives one.
   #senders = new Map<string, boolean>()
-  // The last report of each row with text on screen, by component and drawn id, in the order
-  // the reports came.
+  // The last report of each row with text on screen, by component and drawn id.
   #shown = new Map<string, Shown>()
   #reports = 0
-  // The topmost row last known on screen, for a screen that shows none the session lists.
+  // Where the top of the screen was last known to stand.
   #top: { at: number; first: number } | undefined
-  // The jump's choice. `isLanding` until its row has reported on screen; `move` until the band
-  // has been drawn after the scroll, since the scroll itself may reach the foot.
-  #choice: { prompt: Prompt; isLanding: boolean; move: 'asked' | 'landed' | 'over' } | undefined
+  // An agent's transcript is in view: the rows that report are its own.
+  #isAway = false
+  // The prompt a jump chose. `move` until the band has been drawn after the scroll, since the
+  // scroll itself may reach the foot; `isSeen` once its row has reported on screen.
+  #choice: { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean } | undefined
+  // The prompts still in the frame the model reads them in, until their row is drawn.
+  #framed = new Set<number>()
 
   // Takes the conversation as the session now holds it, and the rows that arrived while it was
   // read. A snapshot lists no prompt sent into a running turn and none from before a
@@ -122,9 +126,11 @@ export class Transcript {
     this.revision += 1
     this.#rows = []
     this.#places.clear()
-    this.#leaveScreen()
-    this.#choice = undefined
+    this.#framed.clear()
     for (const row of [...rows, ...arrived]) this.#place(row)
+    this.#leaveScreen()
+    const chosen = this.prompts.find(p => p.id === this.#choice?.prompt.id)
+    this.#choice = this.#choice && chosen ? { ...this.#choice, prompt: chosen } : undefined
   }
 
   // Takes the next row of the conversation as it arrives. At the foot the view goes to a new
@@ -144,40 +150,47 @@ export class Transcript {
     if (row.text !== undefined) this.#list(at, row.text)
   }
 
-  // The engine draws a skill's command itself: no row of it reports.
   #list(at: number, text: string): void {
     const line = label(text)
     if (line === '' || this.prompts.some(p => p.at === at)) return
     const after = this.prompts.findIndex(p => p.at > at)
-    const prompt = { id: this.#rows[at]!.uuid, text: line, at, isReporting: !isSkillCommand(text) }
-    this.prompts.splice(after < 0 ? this.prompts.length : after, 0, prompt)
+    this.prompts.splice(after < 0 ? this.prompts.length : after, 0, { id: this.#rows[at]!.uuid, text: line, at })
     this.revision += 1
+    if (text.startsWith('<system-reminder>')) this.#framed.add(at)
   }
 
   // A drawn user row names its sender, which a snapshot's row does not, and shows a prompt
-  // without the frame the model reads it in.
+  // without the frame the model reads it in. Several blocks draw several rows: the first one
+  // to settle something settles it.
   drawn(id: string, kind: string, text: string): void {
     const key = messageKey(id)
     const at = this.#places.get(key)
     const person = isPerson(kind)
     if (at === undefined || person === undefined) return
     this.#senders.set(key, person)
-    this.#rows[at] = { ...this.#rows[at]!, text: person ? text : undefined }
+    const row = this.#rows[at]!
     const i = this.prompts.findIndex(p => p.at === at)
-    if (person && i < 0) this.#list(at, text)
-    if (person && this.prompts[i]?.text.startsWith('<system-reminder>') && label(text) !== '') {
+    if (!person) {
+      this.#rows[at] = { ...row, text: undefined }
+      if (i < 0) return
+      this.prompts.splice(i, 1)
+      this.revision += 1
+      if (this.#choice?.prompt.at === at) this.#choice = undefined
+    } else if (i < 0) {
+      this.#rows[at] = { ...row, text }
+      this.#list(at, text)
+    } else if (this.#framed.delete(at) && label(text) !== '') {
+      this.#rows[at] = { ...row, text }
       this.prompts[i]!.text = label(text)
       this.revision += 1
     }
-    if (person || i < 0) return
-    this.prompts.splice(i, 1)
-    this.revision += 1
-    if (this.#choice?.prompt.at === at) this.#choice = undefined
   }
 
+  // What was on screen says nothing any more.
   #leaveScreen(): void {
     this.#shown.clear()
     this.#top = undefined
+    if (this.#choice) this.#choice.isSeen = false
   }
 
   // Which part of a drawn row is on screen: null for none, undefined for not known yet. Row 0
@@ -186,86 +199,98 @@ export class Transcript {
   // session lists every reply, so one it does not list stands above the first row it does.
   report(component: string, id: string, onScreen: OnScreen | null | undefined): void {
     const at = this.#places.get(messageKey(id)) ?? (this.#hasEarlier && component === 'AssistantMessage' ? -1 : undefined)
-    if (at === undefined) return
+    if (at === undefined || this.#isAway) return
     const row = `${component} ${id}`
-    if (onScreen && (onScreen.last > 0 || onScreen.of === 1)) {
-      this.#shown.set(row, { at, order: this.#reports++, ...onScreen })
-      if (this.#choice?.prompt.at === at) this.#choice.isLanding = false
-    } else this.#shown.delete(row)
+    if (!onScreen || (onScreen.last === 0 && onScreen.of > 1)) this.#shown.delete(row)
+    else this.#shown.set(row, { at, first: onScreen.first, isCutBelow: onScreen.last < onScreen.of - 1, order: this.#reports++ })
   }
 
-  // The rows on screen, top to bottom. A row that leaves by a far move says nothing, so its
+  // The messages on screen, top to bottom. A row that leaves by a far move says nothing, so its
   // last report stands beside the new ones: the screen is what the latest report reaches
-  // without passing a cut edge, a row cut at its top having nothing above it and one cut at its
-  // bottom nothing below.
+  // without passing a cut edge, a message cut at its top having nothing above it and one cut at
+  // its bottom nothing below.
   get #screen(): Shown[] {
-    const rows = [...this.#shown.values()].sort((a, b) => a.at - b.at || a.order - b.order)
+    const messages = new Map<number, Shown>()
+    for (const row of this.#shown.values()) {
+      const m = messages.get(row.at)
+      messages.set(row.at, m ? {
+        at: row.at,
+        first: Math.max(m.first, row.first),
+        isCutBelow: m.isCutBelow || row.isCutBelow,
+        order: Math.max(m.order, row.order),
+      } : row)
+    }
+    const rows = [...messages.values()].sort((a, b) => a.at - b.at)
     const latest = rows.reduce((l, r, i) => (r.order > rows[l]!.order ? i : l), 0)
-    const isEdge = (above: Shown, below: Shown) => above.at !== below.at && (above.last < above.of - 1 || below.first > 0)
+    const isEdge = (above: Shown, below: Shown) => above.isCutBelow || below.first > 0
     let [from, to] = [latest, latest]
     while (from > 0 && !isEdge(rows[from - 1]!, rows[from]!)) from -= 1
     while (to < rows.length - 1 && !isEdge(rows[to]!, rows[to + 1]!)) to += 1
-    const screen = rows.slice(from, to + 1)
-    if (screen[0]) this.#top = screen[0]
-    return screen
+    return rows.slice(from, to + 1)
   }
 
-  // The prompt a jump chose, while nothing on screen says it has left.
-  get #chosen(): Prompt | undefined {
-    if (!this.#choice) return undefined
-    const { prompt, isLanding } = this.#choice
+  // The rows have reported what a move changed. Whatever the screen leaves out has left it for
+  // good, and with it a jump's choice: one whose row reports is on screen while that row is; a
+  // skill's command, which the engine draws itself, until an edge of the screen rules it out.
+  settle(): void {
     const screen = this.#screen
     const [top, foot] = [screen[0], screen.at(-1)]
-    if (!top || !foot) return isLanding ? prompt : undefined
-    if (prompt.isReporting && !isLanding) return screen.some(r => r.at === prompt.at) ? prompt : undefined
-    const isAbove = top.at > prompt.at && top.first > 0
-    const isBelow = foot.at < prompt.at && foot.last < foot.of - 1
-    return isAbove || isBelow ? undefined : prompt
+    if (!top || !foot) return
+    this.#top = top
+    const places = new Set(screen.map(m => m.at))
+    for (const [id, row] of this.#shown) if (!places.has(row.at)) this.#shown.delete(id)
+    const choice = this.#choice
+    if (!choice || choice.move === 'asked') return
+    const { at } = choice.prompt
+    if (places.has(at)) choice.isSeen = true
+    else if (choice.isSeen || (at < top.at && top.first > 0) || (at > foot.at && foot.isCutBelow)) this.#choice = undefined
   }
 
-  // The band is drawn on its view. A choice that has left the screen is over, and so is one
-  // the person leaves by reaching the foot; the jump's own scroll may end there and keep it.
-  // True on reaching the foot: the rows on screen are to be reported afresh.
-  look(isScrolledBack: boolean): boolean {
+  // The band is drawn on its view. Reaching the foot ends a jump's choice, except where the
+  // jump's own scroll ends there. True where the rows on screen are to be reported afresh.
+  look(isScrolledBack: boolean, isAway = false): boolean {
+    const isBack = this.#isAway && !isAway
+    this.#isAway = isAway
+    if (isAway) return false
     const isArriving = !isScrolledBack && !this.isLive
     this.isLive = !isScrolledBack
-    if (this.#choice && (isArriving ? this.#choice.move === 'over' : !this.#chosen)) this.#choice = undefined
-    if (isArriving) {
-      this.#leaveScreen()
-      if (this.#choice) this.#choice.isLanding = true
-    }
+    if (isArriving && this.#choice?.move === 'over') this.#choice = undefined
+    if (isArriving || isBack) this.#leaveScreen()
     if (this.#choice?.move === 'landed') this.#choice.move = 'over'
-    return isArriving
+    return isArriving || isBack
   }
 
   // A jump to a prompt, chosen before the scroll is asked: a second key steps on from it.
   choose(prompt: Prompt): void {
-    this.#choice = { prompt, isLanding: true, move: 'asked' }
+    this.#choice = { prompt, move: 'asked', isSeen: false }
   }
 
-  // The scroll moved the view there: what was on screen before says nothing any more.
+  // The scroll moved the view there. A later jump's choice stands over an earlier one's end.
   land(prompt: Prompt): void {
-    this.#shown.clear()
+    if (this.#choice?.prompt !== prompt) return
+    this.#leaveScreen()
     this.#top = { at: prompt.at, first: 0 }
-    if (this.#choice?.prompt === prompt) this.#choice.move = 'landed'
+    this.#choice.move = 'landed'
   }
 
-  // The choice is over: its scroll was refused, or the person went on to the bottom.
-  release(): void {
+  // The choice is over: its scroll was refused, or the person went on to the bottom. False
+  // where a later jump has replaced it.
+  release(prompt = this.#choice?.prompt): boolean {
+    if (this.#choice?.prompt !== prompt) return false
     this.#choice = undefined
+    return true
   }
 
   // The prompt the band points at, as an index: the jump's choice; at the foot the newest;
   // scrolled back, the prompt whose exchange stands at the top of the screen.
   get index(): number {
-    const chosen = this.#chosen
-    if (chosen) return this.prompts.indexOf(chosen)
+    if (this.#choice) return this.prompts.indexOf(this.#choice.prompt)
     const top = this.#standing
     return top ? Math.max(0, this.prompts.findLastIndex(p => p.at <= top.at)) : this.prompts.length - 1
   }
 
   get isAtPrompt(): boolean {
-    return !this.isLive || this.#chosen !== undefined
+    return !this.isLive || this.#choice !== undefined
   }
 
   // The top of the screen, scrolled back.
@@ -278,7 +303,7 @@ export class Transcript {
     const { prompts } = this
     if (prompts.length === 0) return null
     const to = (i: number): Step => (i < prompts.length ? { kind: 'prompt', prompt: prompts[Math.max(0, i)]! } : { kind: 'bottom' })
-    if (this.#chosen) return to(this.index + (direction === 'up' ? -1 : 1))
+    if (this.#choice) return to(this.index + (direction === 'up' ? -1 : 1))
     const top = this.#standing
     if (!top) return direction === 'up' ? to(prompts.length - 1) : null
     // A prompt whose text is cut at the top of the screen is returned to before the one above it.

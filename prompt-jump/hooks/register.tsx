@@ -5,6 +5,9 @@ import type { Prompt } from '../types'
 import { isJumpKey, isPerson, LIST_CAP, READ_CAP, span, Transcript } from './jump.ts'
 import type { Direction, Row } from './jump.ts'
 
+// The rows a move changes report one by one: this long without a report and all have.
+const QUIET_MS = 60
+
 const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
 
 // What the hooks of one load share.
@@ -13,6 +16,8 @@ type Band = {
   // The rows that arrive while a conversation is swapped in or read: which one they belong to
   // is known only after. The latest reading stands.
   arriving: Row[] | undefined
+  // The reports since the screen was last settled.
+  unsettled: number
   // What the terminal's band last saw.
   isFullscreen: boolean
   // What the band last drew or was asked to draw, so each change asks once.
@@ -21,13 +26,25 @@ type Band = {
 
 const face = ({ transcript }: Band): string => `${transcript.isAtPrompt} ${transcript.index} ${transcript.revision}`
 
-// Drawing is pure (the host refuses a state write from a render hook), so a change seen while
-// a row draws asks for the band to be drawn again; every mounted row then reports itself again.
+// Asks for the band to be drawn again where that shows something else. Every mounted row is
+// drawn with it and reports itself again, so what a redraw rests on is the settled screen: the
+// same reports settle the same way, and ask for nothing.
 function redraw($: EngineInterface, band: Band): void {
   const now = face(band)
   if (now === band.drawn) return
   band.drawn = now
   $.ui.invalidate('ui.render')
+}
+
+// Settles the screen once a whole wait has passed without a report.
+function settle($: EngineInterface, band: Band): void {
+  const seen = band.unsettled
+  $.clock.after(QUIET_MS, () => {
+    if (band.unsettled !== seen) return settle($, band)
+    band.unsettled = 0
+    band.transcript.settle()
+    redraw($, band)
+  })
 }
 
 // Reads the conversation the session holds now, the newest rows one read gives, and takes the
@@ -46,10 +63,7 @@ async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<v
   band.transcript.choose(prompt)
   const { deny } = await $.ui.scroll({ to: { requestId: prompt.id }, block: 'start' }).catch(error => ({ deny: String(error) }))
   if (deny === undefined) band.transcript.land(prompt)
-  else {
-    band.transcript.release()
-    $.ui.toast(`prompt-jump: ${deny}`)
-  }
+  else if (band.transcript.release(prompt)) $.ui.toast(`prompt-jump: ${deny}`)
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
 }
@@ -76,7 +90,7 @@ async function press(
 }
 
 export const register: Register = on => {
-  const band: Band = { transcript: new Transcript(), arriving: undefined, isFullscreen: false, drawn: '' }
+  const band: Band = { transcript: new Transcript(), arriving: undefined, unsettled: 0, isFullscreen: false, drawn: '' }
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {
@@ -87,12 +101,13 @@ export const register: Register = on => {
   })
 
   // A swap can stand though `next` rejects (a note beneath it was denied), so then too the
-  // conversation is read again; a skipped one changed nothing.
+  // conversation is read again; a skipped one changed nothing, unless it broke into a reading.
   on('session.load', async ($, e, next) => {
+    const isReading = band.arriving !== undefined
     const arriving = (band.arriving = [...(band.arriving ?? [])])
     try {
       const r = await next(e)
-      if (r.skip === undefined) await refresh($, band, arriving)
+      if (r.skip === undefined || isReading) await refresh($, band, arriving)
       else if (band.arriving === arriving) {
         band.arriving = undefined
         for (const row of arriving) transcript.add(row)
@@ -105,10 +120,17 @@ export const register: Register = on => {
     }
   })
 
-  // Every row of the main conversation, in order, with who sent it. The `queue` door is no row
-  // of the conversation: a prompt sent into a running turn comes in as its delivery.
-  on('session.append', ($, e, next) => {
-    if (e.agentId === undefined && e.door !== 'queue') {
+  // A prompt taken back with Esc leaves the conversation, and nothing else says so.
+  on('turn.complete', async ($, e, next) => {
+    const r = await next(e)
+    if (e.agentId === undefined && e.reason === 'aborted') await refresh($, band, (band.arriving = [...(band.arriving ?? [])]))
+    return r
+  })
+
+  // The rows of the main conversation that a prompt or a drawn row is found by, in order, with
+  // who sent them. A hook at the `tool-result` door would mark every result as screened.
+  on('session.append', { door: ['prompt', 'command', 'delivery', 'response'] }, ($, e, next) => {
+    if (e.agentId === undefined) {
       const isPrompt = isPerson(e.origin.kind) === true && e.message.isMeta !== true
       const row = {
         uuid: e.uuid,
@@ -125,10 +147,11 @@ export const register: Register = on => {
   })
 
   // The terminal's own rows only: another surface shows its own part of the transcript.
-  on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup'], surface: 'terminal' }, ($, e, next) => {
+  on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup', 'CommandOutput'], surface: 'terminal' }, ($, e, next) => {
     if (e.component === 'UserMessage') transcript.drawn(e.requestId, e.props.origin.kind, e.props.text)
     transcript.report(e.component, e.requestId, e.props.onScreen)
-    redraw($, band)
+    band.unsettled += 1
+    if (band.unsettled === 1) settle($, band)
     return next(e)
   })
 
@@ -141,7 +164,7 @@ export const register: Register = on => {
     const isOpen = await read($, expanded)
     const { view, hasSurvey, maxRows, bodyColumns } = e.props
     band.isFullscreen = e.viewport?.isFullscreen === true
-    if (view.agentId === undefined && transcript.look(view.isScrolledBack === true)) $.ui.invalidate('ui.render')
+    if (transcript.look(view.isScrolledBack === true, view.agentId !== undefined)) $.ui.invalidate('ui.render')
     band.drawn = face(band)
 
     const { prompts, index, isAtPrompt } = transcript

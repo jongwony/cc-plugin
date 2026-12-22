@@ -21,7 +21,7 @@ opening the ctrl+o transcript view.
 
 The list comes from the session itself, so in a resumed session the keys reach
 the prompts from before it was closed. `/clear`, `/resume`, `/branch` and
-`/rewind` read it again.
+`/rewind` read it again, and so does a turn you stop.
 
 Only your own prompts count: typed at the terminal, sent through Remote
 Control or by an SDK host, a skill's `/command` included. Task notifications,

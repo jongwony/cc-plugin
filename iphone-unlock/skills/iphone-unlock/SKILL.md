@@ -31,7 +31,7 @@ description: >
 
 - Read it first: `xcrun devicectl device info lockState --device ${user_config.device_udid}` → `passcodeRequired`.
 - Then check that the stored passcode is this iPhone's: `security find-generic-password -s iphone-unlock -a '${user_config.device_udid}' >/dev/null`. The tool types into the iPhone `store` was run for, whichever way the entry starts, so go on to the ways below only where this succeeds. Exit 44 means no passcode is stored for this iPhone: the user runs the `store` line above.
-- **The user's yes is in hand, or the user is at the session** → on that yes, run `~/.local/bin/iphone-unlock unlock`; without one yet, ask whether to type the stored passcode into the test iPhone now. The tool reads the passcode from the Keychain itself and prints no digit.
+- **The user's yes is in hand, or the user is at the session** → on that yes, run `~/.local/bin/iphone-unlock unlock '${user_config.device_udid}'`; without one yet, ask whether to type the stored passcode into the test iPhone now. The tool reads the passcode from the Keychain itself and prints no digit.
   - Where your own instructions keep you from typing a passcode, the user starts the entry: at this Mac's terminal with the line `! ~/.local/bin/iphone-unlock unlock`, whose `!` has to be the first character (after a space, the line reaches Claude as a message and nothing runs); from the Claude app or the web, where a `!` line runs nothing, with the button below.
 
 - **The user is away with no yes in hand, or asks for the button** → start the button as a background Bash; it pushes their phone itself and ends with the outcome:

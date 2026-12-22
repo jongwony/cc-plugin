@@ -75,8 +75,7 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     try attempts.requireRoom()
     guard try reachPasscodeScreen(phone) else { attempts.clear(); return "숫자를 넣기 전에 iPhone이 풀렸습니다." }
     let digits = try passcode()
-    try attempts.add()
-    let failures = "이어진 실패 \(attempts.count)/\(Attempts.limit)번."
+    var failures: String { "이어진 실패 \(attempts.count)/\(Attempts.limit)번." }
     var typed = 0
     do {
         for digit in digits {
@@ -84,6 +83,7 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
             guard try phone.locked() else { attempts.clear(); return "숫자 \(typed)개를 넣은 뒤 iPhone이 풀려 나머지는 넣지 않았습니다." }
             guard ready else { throw Stop("빈 비밀번호 화면이 아닙니다.") }
             guard try phone.lit() else { throw Stop("iPhone 화면이 꺼졌습니다.") }
+            if typed == 0 { try attempts.add() }
             try tap(phone, digit)
             typed += 1
             phone.pause(0.15)

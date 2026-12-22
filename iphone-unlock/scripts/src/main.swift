@@ -49,8 +49,8 @@ func button(device: String, minutes: Double) async throws -> Int32 {
     print("푸시를 보냈습니다. \(clock.string(from: end))(KST)까지 누름을 기다립니다.")
 
     guard listener.waitForPress(&gate, until: end, peer: Tailnet.device(from:)) else {
-        try? await push.send("잠금 풀기 버튼 만료", "누르지 않아 버튼을 닫았습니다.", priority: 1)
-        print("시간이 지나 버튼을 닫았습니다. 누름은 없었습니다.")
+        try? await push.send("잠금 풀기 버튼 만료", "누름이 닿지 않아 버튼을 닫았습니다.", priority: 1)
+        print("시간이 지나 버튼을 닫았습니다. 이 Mac에 닿은 누름은 없었습니다.")
         return 3
     }
     let outcome: (text: String, ok: Bool)

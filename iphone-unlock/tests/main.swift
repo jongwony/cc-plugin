@@ -131,15 +131,15 @@ do {
 do {
     let phone = FakePhone(), attempts = fresh()
     let message = stopped { _ = try unlock(phone, attempts) { phone.isLit = false; return code } }
-    expect("a screen gone dark before the first digit gets no digit and stays counted",
-           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 1)
+    expect("a screen gone dark before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 0)
 }
 do {
     let phone = FakePhone(), attempts = fresh()
     phone.darkAfterReads = 3        // the read right before the first digit
     let message = stopped { _ = try unlock(phone, attempts) { code } }
-    expect("a screen that goes dark during the last read before the first digit gets no digit and stays counted",
-           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 1)
+    expect("a screen that goes dark during the last read before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("꺼졌습니다") == true && phone.typed == 0 && attempts.count == 0)
 }
 do {
     let phone = FakePhone(), attempts = fresh()
@@ -159,8 +159,8 @@ do {
     let phone = FakePhone(), attempts = fresh()
     let call = Screen(words: ["휴대전화", "밀어서 응답하기"], corner: [], sideways: false)
     let message = stopped { _ = try unlock(phone, attempts) { phone.screens = [call]; return code } }
-    expect("a lit screen that is no longer the keypad before the first digit gets no digit and stays counted",
-           message?.contains("6개 중 0개") == true && message?.contains("빈 비밀번호 화면이 아닙니다") == true && phone.typed == 0 && phone.isLit && attempts.count == 1)
+    expect("a lit screen that is no longer the keypad before the first digit gets no digit and is not counted",
+           message?.contains("6개 중 0개") == true && message?.contains("빈 비밀번호 화면이 아닙니다") == true && phone.typed == 0 && phone.isLit && attempts.count == 0)
 }
 do {
     let phone = FakePhone(), attempts = fresh()

@@ -18,8 +18,8 @@ The seats run through `codex-plus`, `agy-plus` and `stint`, and the brief follow
 flowchart LR
   B[One read-only brief, numbered] --> P{{Codex, Antigravity and Claude, in parallel}}
   P --> R[Read each answer whole]
-  R -->|skips a changed wording| P
-  R -->|complete answers| V[Verify objection and endorsement premises against primary sources]
+  R -->|a seat has no complete answer| N[Ask that seat again, same brief] --> R
+  R -->|every seat answered| V[Verify objection and endorsement premises against primary sources]
   V --> D{Dispose}
   D -->|holds, no user value left| A[Apply to the draft]
   D -->|refuted| X[Drop]
@@ -39,7 +39,7 @@ flowchart LR
 
 The Lean block in `skills/delphi/SKILL.md` fixes only what holds within one round. The routes an objection takes are the procedure's, written in prose, and the Lean block reads each route as a judgment.
 
-- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. On a delta brief, the answer must also take up every changed wording. If it skips one, the facilitator asks the seat again on the same brief, and reads the seat's runs on that brief together as one answer. A change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when all three seats answered the current brief. A round on an earlier brief never stops it.
+- **An answer.** Briefs are numbered, and a seat has answered when its answer evaluates the current brief and is not blank. On a delta brief, the answer must also take up every change that the brief carries. If a seat has not answered, the facilitator asks it again on the same brief, and reads the seat's runs on that brief together as one answer. If the seat still has no answer, the facilitator tells the user. A change to the draft, a factual repair, a copy changed after a brief that supplied it went out, a user decision and new context each make a new current brief before the stop is read, so the advisors answer the draft as it now stands before the consult can stop. A round stops the consult only when all three seats answered the current brief. A round on an earlier brief never stops it.
 - **A clear round.** A round stops the consult only when the facilitator judges it clear: every answer evaluates the brief, verification has been attempted for every premise of the objections and endorsements, and no choice that blocks closing is pending. A premise that could not be verified goes to the user without blocking closing. An empty objection list does not stop a round in which a refuted premise's fix waits on the user's choice. The closing judgments read a seat-free view of the round: its brief, whether every seat answered, and its points.
 - **Agreement.** Agreement between the advisors is provenance and not evidence. The disposition and the keeps-open judgment take an objection's point, so they are independent of the seats an objection lists. They still read the session, from which a judgment could infer who spoke; the procedure says to judge a point on its grounds, and the contract does not prove more than independence from the listed seats.
 - **The delta brief.** The brief that a resumed session gets has no field for a seat, a count or a verdict. The user's decisions go in it as constraints. The facts that those decisions lean on stay open to objection.

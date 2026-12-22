@@ -48,7 +48,7 @@ The loop-start harvest takes the state file at the path the host reference names
 outstanding repairs enter round 1 as findings Phase 2 verifies on the current artifact; its open
 judgments enter `judgments`, each re-judged on the current artifact for whether it still stands,
 its consequence and `Rests`, an answer of the user's that arrived after an earlier exit written
-there as `Answered`; its `Decided` and `Answered` records, and its diagnosed rewrites and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
+there as `Answered`; its governing intent, its `Decided` and `Answered` records, and its diagnosed rewrites and recurrence history carry into this invocation. An exit after PR resolution and before the harvest still hands over that file's
 open judgments.
 
 ## Provenance (Phase 2)
@@ -65,8 +65,8 @@ Recurrence makes the judgment the user's.
 
 The driving session keeps the per-PR state file the host reference names: the captured base and
 the PR head before the first loop repair; the landing and the current head; the sources and the
-scope; the `Decided` and `Answered` records, the user's words in their own words
-with the session and turn they come from; each diagnosed
+scope; the governing intent and the `Decided` and `Answered` records, the user's words in their
+own words with the session and turn they come from; each diagnosed
 rewrite and each recurrence, by clause or invariant, with the repairs it followed; the open judgments and outstanding repairs;
 and a pointer to each finding's evidence and provenance. Each round's trace is also appended to
 the trace beside the state file.

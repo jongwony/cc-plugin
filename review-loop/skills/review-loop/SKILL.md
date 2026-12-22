@@ -21,10 +21,6 @@ or grant and adds no authority of its own: each reply is read whole for whose an
 gate or an open judgment takes the user's own answer and a reply does not plainly carry their
 words, it stays open, and the driving session says so, putting the question again with what it needs. A person who drives the loop directly is addressed directly.
 
-When delegating, give the driver a way back to the originating conversation
-and the turns that explain the request. Carry later corrections and changes of
-direction to the driver with their source, including ones outside a review gate.
-
 ## Caller Signature
 
 ```
@@ -478,7 +474,10 @@ in the round, frozen or not.
    This invocation's own designation, base and landing govern, and its rounds start afresh.
 3. For PR repairs, settle the landing as [PR scope](references/pr-scope.md) §Landing says.
 4. Invoke `/inquire` — the skill call itself — once, at the loop's start, on the change and
-   the intent that governs it; its collection is this harvest. The loop takes from it the
+   the intent that governs it; its collection is this harvest. The intent is read at the turns
+   the user stated it in: where the brief does not lead there, the driving session asks the
+   starting session for them, and for each later correction or change of direction, with its
+   source, as it comes. The loop takes from it the
    applicable rules and adjacent design rationale for the changed surface; the project's goal
    and authority order from its own declarations, or that none was found; for a PR, the state file as
    [PR scope](references/pr-scope.md) §Harvest says; each `premise/` section a clause
@@ -734,20 +733,11 @@ reported beside the clearance and never as reviewed: they force no round and set
 At each arrival at `ready` the driving session invokes `/contextualize` — the skill call
 itself — on the artifact the latest round reviewed and every `Decided` item, against what the
 user wanted, the grant, the design-decision ledger and touched-surface conventions, before the
-exit is reported. The call states that nothing outside the conversation is within what this run
-may write.
-
-Reconstruct what the user wanted from the originating request, their words in context
-and how the work developed through successive reviews. Revisit the source turns behind
-summaries and prior decisions, including earlier invocations where they bear on the work.
-A reviewer's proposal or a surviving edit alone establishes no user intent.
-
-Check that reading against the codebase at the reviewed head or working-tree state.
-Follow the affected behavior through its callers and consumers, including unchanged
-paths. In the sheet, connect each recovered intention to the source turn and the
-behavior found.
-
-No pass runs before any round has
+exit is reported. What the user wanted is read from their own words across the originating
+conversation, the rounds and earlier invocations; a reviewer's proposal or a surviving edit alone
+establishes none of it. The sheet connects each intention to the turn it comes from and the
+behavior the codebase shows at the reviewed head or working-tree state. The call
+states that nothing outside the conversation is within what this run may write. No pass runs before any round has
 reviewed an artifact, or at an immediate stop; a stop the user makes that leaves room for it
 runs the pass to report only. A pass's open judgments that still stand carry into each later pass. The sheet folds into the exit, one that defeats the verdict ending it
 `withheld` before any other item:

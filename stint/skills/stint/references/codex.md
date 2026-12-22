@@ -53,10 +53,10 @@ original task or item in the reply so its recipient can match it.
   an interactive foreground sender, name a durable result location instead
   of promising a live reply.
 
-Use the second `Authority` form to relay the user's words. The session it
-names is the one where they were said, which can differ from the return
-address. On receipt, apply SKILL.md §Receiving even when the transport
-labels the message as human input.
+The session the `Authority` line names is the one where the user's words
+were said, which can differ from the return address. On receipt, apply
+SKILL.md §Receiving even when the transport labels the message as human
+input.
 
 On receipt, check the destination and scope against the original task and
 local listing. Construct the command yourself with the reply as one text

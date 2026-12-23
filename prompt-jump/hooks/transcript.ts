@@ -1,4 +1,5 @@
-// Pure logic of the prompt-jump band: no `$`, so tests call it directly.
+// The conversation's prompts, and which of them the screen stands at: no `$`, so tests call it
+// directly.
 
 import type { Prompt } from '../types'
 
@@ -455,30 +456,5 @@ export class Transcript {
   }
 }
 
-// How many times in a row no page may come.
-export const CLIMB_TRIES = 4
-
-// Scrolls to the first of `rows` where Claude Code has not drawn it, and says whether it got
-// there. It draws the rows before a compaction a page at a time, as the top of those it has
-// comes on screen: so to the first row it has drawn, again, while that is another one each
-// time. `scrollTo` says whether the row is drawn; `rest` waits for a page.
-export const climb = async (
-  rows: readonly string[],
-  scrollTo: (id: string) => Promise<boolean>,
-  rest: () => Promise<void>,
-): Promise<boolean> => {
-  let first = rows.length
-  for (let still = 0; still < CLIMB_TRIES; ) {
-    let [low, high] = [0, first]
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2)
-      if (await scrollTo(rows[middle]!)) high = middle
-      else low = middle + 1
-    }
-    still = high < first ? 0 : still + 1
-    first = high
-    if (first < rows.length && (await scrollTo(rows[first]!)) && first === 0) return true
-    await rest()
-  }
-  return false
-}
+// The one the terminal shows; a load of the plugin starts it empty.
+export const transcript = new Transcript()

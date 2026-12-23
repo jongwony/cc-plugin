@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { Transcript } from '../hooks/jump.ts'
+import { Transcript } from '../hooks/transcript.ts'
 import { age, cells, chosen, entries, excerpt, fit, isMatch, stretch } from '../hooks/switcher.ts'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-87a0b4a134bf`

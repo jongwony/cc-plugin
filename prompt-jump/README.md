@@ -36,10 +36,11 @@ set the width of Claude Code's side pane yourself, it takes that width.
   them numbered: the chosen one is long, the ones the filter leaves out are short.
 - **Esc**, **✕** or **opt+j** closes it. opt+{ and opt+} work in it as well.
 
-The window takes the keyboard when it opens and after a click in it. Over a
-draft in the prompt it does not: click its field to type there. Beside an
-agent's transcript it still lists the main conversation's prompts, and jumps to
-them once you are back there.
+The window takes the keyboard when it opens, but not over a draft in the prompt.
+While the prompt has it, a click on a row jumps and leaves the cursor in the
+prompt; a click in the window's field brings it there. Beside an agent's
+transcript it still lists the main conversation's prompts, and jumps to them
+once you are back there.
 
 ### What counts as a prompt
 

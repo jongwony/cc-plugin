@@ -1,7 +1,7 @@
 // Pure logic of the prompts window: no `$`, so tests call it directly.
 
 import type { Prompt } from '../types'
-import type { Transcript } from './jump.ts'
+import type { Transcript } from './transcript.ts'
 
 // One row of the window: a prompt, its number in the whole list, and the line of it to show.
 export type Entry = { prompt: Prompt; number: number; line: string }

@@ -1,11 +1,19 @@
-// The transcript file, read for what the session does not list: no `$`, so tests call it directly.
+// The transcript file: `recorded` gives the rows it holds of a conversation. Where the file is, how
+// much of it is read and what form it has is known here alone.
 
-import { isEngineRow } from './jump.ts'
-import type { Row } from './jump.ts'
+import type { EngineInterface } from 'claude-code'
+
+import { isEngineRow } from './transcript.ts'
+import type { Row } from './transcript.ts'
+
+// How much of the file's end is read, and how much of it at once (the most one read gives is
+// 4 MiB).
+const RECORD_BYTES = 256 * 1024 * 1024
+const PIECE_BYTES = 4 * 1024 * 1024
 
 // A row of the conversation as the file holds it, linked to the one before it: the first of
 // `parents` that is there.
-export type Recorded = Row & { parents: string[] }
+type Recorded = Row & { parents: string[] }
 
 type Block = { type?: string; text?: string; id?: string }
 
@@ -18,7 +26,7 @@ const textOf = (content: unknown): string =>
 
 // One line of the file, or undefined where it is no row of the main conversation. The file is
 // Claude Code's own and promises no shape, so whatever does not read as expected is left out.
-export const parse = (line: string): Recorded | undefined => {
+const parse = (line: string): Recorded | undefined => {
   if (!line.startsWith('{"parentUuid"')) return undefined
   try {
     const d = JSON.parse(line)
@@ -51,7 +59,7 @@ export const parse = (line: string): Recorded | undefined => {
 
 // The conversation that ends at the newest of `ends` the file holds, first row first: what a
 // rewind or a fork left behind is on no path to it.
-export const branch = (rows: ReadonlyMap<string, Recorded>, ends: readonly string[]): Recorded[] => {
+const branch = (rows: ReadonlyMap<string, Recorded>, ends: readonly string[]): Recorded[] => {
   const path: Recorded[] = []
   const seen = new Set<string>()
   let at = rows.get(ends.findLast(id => rows.has(id)) ?? '')
@@ -61,4 +69,27 @@ export const branch = (rows: ReadonlyMap<string, Recorded>, ends: readonly strin
     at = at.parents.filter(p => !seen.has(p)).map(p => rows.get(p)).find(r => r !== undefined)
   }
   return path.reverse()
+}
+
+// The rows of the conversation that ends at the newest of `ids`, first row first; none where the
+// file cannot be read.
+export async function recorded($: EngineInterface, ids: readonly string[]): Promise<Row[]> {
+  const rows = new Map<string, Recorded>()
+  try {
+    const { transcriptPath } = await $.session.info()
+    const { size } = await $.fs.stat(transcriptPath)
+    let rest = ''
+    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; offset += PIECE_BYTES) {
+      const lines = (rest + (await $.fs.read(transcriptPath, { offset, length: PIECE_BYTES }))).split('\n')
+      rest = lines.pop() ?? ''
+      for (const line of lines) {
+        const row = parse(line)
+        if (row) rows.set(row.uuid, row)
+      }
+    }
+  } catch (error) {
+    $.ui.log(`the transcript file could not be read: ${String(error)}`, { to: 'debug' })
+    return []
+  }
+  return branch(rows, ids)
 }

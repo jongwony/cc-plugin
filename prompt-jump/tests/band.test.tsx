@@ -303,6 +303,33 @@ test('window: too narrow or too low, it leaves its ticks out', async ($, on) => 
   }
 })
 
+test('window: its first opening adds what the transcript file holds, read piece by piece', async ($, on) => {
+  windows(on)
+  engine(on, [said(9, 'listed')])
+  const row = (n: number, text: string) =>
+    JSON.stringify({ parentUuid: n === 1 ? null : id(n - 1), type: 'user', message: { content: text }, origin: { kind: 'human' }, uuid: id(n), timestamp: '2026-01-02T03:04:05.000Z' })
+  const file = new TextEncoder().encode([1, 2, 3, 4, 5, 6, 7, 8].map(n => row(n, `기온 ${n} ${'가'.repeat(400_000)}`)).concat(row(9, 'listed'), '').join('\n'))
+  let reads = 0
+  on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)
+  on('fs.stat', (() => ({ value: { size: file.length } })) as never)
+  on('fs.read', ((_: unknown, e: { offset: number; length: number }) => {
+    reads += 1
+    return { value: new TextDecoder().decode(file.subarray(e.offset, e.offset + e.length)) }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  expect(await head(ui)).toContain('1/1')
+  await ui.press({ key: 'window' })
+  for (let i = 0; i < 50 && !(await head(ui))?.includes('9/9'); i += 1) await Promise.resolve()
+  expect(await head(ui)).toContain('9/9')
+  const once = reads
+  expect(once > 1).toBe(true)
+  await ui.press({ key: 'window' })
+  await ui.press({ key: 'window' })
+  expect(reads).toBe(once)
+  await ui.unmount()
+})
+
 test('/prompts: opens the window in fullscreen and says what it needs elsewhere', async ($, on) => {
   const seen = windows(on)
   engine(on, [said(1, 'one')])

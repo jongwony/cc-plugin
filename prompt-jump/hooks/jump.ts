@@ -154,12 +154,39 @@ export class Transcript {
     if (isStopped && taken > 0) rows.push(...known.slice(taken).filter(r => r.isDelivery))
     const isSameStart = rows[0] !== undefined && rows[0] === known[0]
     this.#hasEarlier = isSameStart ? this.#hasEarlier : messages.length >= READ_CAP || SUMMARY.test(messages[0]?.text ?? '')
+    this.#take([...rows, ...arrived])
+  }
+
+  // Takes the conversation as the transcript file records it: its rows the session does not
+  // list go in their places, and those it does get their time.
+  restore(recorded: readonly Row[]): void {
+    const known = this.#rows
+    const rows: Row[] = []
+    let taken = 0
+    for (const row of recorded) {
+      const at = this.#places.get(messageKey(row.uuid))
+      if (at === undefined) rows.push(row)
+      else {
+        known[at]!.time ??= row.time
+        if (at < taken) continue
+        rows.push(...known.slice(taken, at + 1))
+        taken = at + 1
+      }
+    }
+    if (taken > 0) this.#take([...rows, ...known.slice(taken)])
+  }
+
+  get ids(): string[] {
+    return this.#rows.map(r => r.uuid)
+  }
+
+  #take(rows: readonly Row[]): void {
     this.prompts = []
     this.revision += 1
     this.#rows = []
     this.#places.clear()
     this.#framed.clear()
-    for (const row of [...rows, ...arrived]) this.#place(row)
+    for (const row of rows) this.#place(row)
     this.#leaveScreen()
     const chosen = this.prompts.find(p => p.id === this.#choice?.prompt.id)
     if (this.#choice && chosen) this.#choice.prompt = chosen
@@ -284,6 +311,13 @@ export class Transcript {
     return rows.slice(from, to + 1)
   }
 
+  // The drawn id of the row at the top of the screen.
+  get topId(): string | undefined {
+    const at = this.#screen[0]?.at
+    for (const [row, shown] of this.#shown) if (shown.at === at) return row.slice(row.indexOf(' ') + 1)
+    return undefined
+  }
+
   // The rows have reported what a move changed. Whatever the screen leaves out has left it for
   // good, and with it a jump's choice: one whose row reports is on screen while that row is; a
   // skill's command, which the engine draws itself, until an edge of the screen rules it out.
@@ -342,6 +376,10 @@ export class Transcript {
     this.#leaveScreen()
     this.#top = { at: jump.prompt.at, first: 0 }
     jump.move = 'landed'
+  }
+
+  isChosen(jump: Jump): boolean {
+    return this.#choice === jump
   }
 
   // The choice is over: its scroll was refused, or the person went on to the bottom. False

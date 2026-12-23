@@ -3,11 +3,17 @@ import type { EngineInterface, Register, UiKeyInput, UiKeyResult } from 'claude-
 
 import type { Prompt, Switcher } from '../types'
 import { isJumpKey, isPerson, READ_CAP, Transcript } from './jump.ts'
-import type { Direction, Row } from './jump.ts'
+import type { Direction, Jump, Row } from './jump.ts'
+import { branch, parse } from './record.ts'
+import type { Recorded } from './record.ts'
 import { age, cells, chosen, entries, fit, stretch } from './switcher.ts'
 
 // The rows a move changes report one by one: this long without a report and all have.
 const QUIET_MS = 60
+
+// How long a page of earlier rows takes to be drawn, and how many times in a row none may come.
+const PAGE_MS = 30
+const CLIMB_TRIES = 4
 
 const PANE = 'prompts'
 
@@ -24,9 +30,19 @@ const fieldKey = ({ field }: Switcher): string => `filter:${field.turn}`
 
 const switcher = atom({ plugin: 'prompt-jump', key: 'switcher' } as const, null)
 
+// How much of the transcript file's end is read, and how much of it at once (the most one read
+// gives is 4 MiB).
+const RECORD_BYTES = 256 * 1024 * 1024
+const PIECE_BYTES = 4 * 1024 * 1024
+// What a character cut at a piece's edge can add to or take from the bytes counted there.
+const CUT_BYTES = 4
+
 // What the hooks of one load share.
 type Band = {
   transcript: Transcript
+  // Whether the transcript file has been asked for, and has added its rows, for the conversation
+  // the session holds: a new object with each one, so a reading that was left behind shows.
+  record: { isAsked: boolean; isRestored: boolean }
   // The rows that arrive while a conversation is swapped in or read: which one they belong to
   // is known only after. The latest reading stands.
   arriving: Row[] | undefined
@@ -78,16 +94,51 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
   const messages = await $.session.messages({ last: READ_CAP }).catch(error => ({ deny: String(error) }))
   if (band.arriving !== arriving) return
   band.arriving = undefined
+  if (!isStopped) band.record = { isAsked: false, isRestored: false }
   if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
   band.transcript.restart(Array.isArray(messages) ? messages : [], arriving, isStopped)
   $.ui.invalidate('ui.render')
+  if (await read($, switcher)) void restore($, band)
+}
+
+const scroll = ($: EngineInterface, requestId: string, block: 'start' | 'end') =>
+  $.ui.scroll({ to: { requestId }, block }).catch(error => ({ deny: String(error) }))
+
+// Scrolls to a row Claude Code has not drawn. It draws the rows before a compaction a page at a
+// time, as the top of those it has comes on screen: so to the nearest prompt below that is
+// drawn, and where that brings no page, to where the screen's top row stands at its foot.
+async function climb($: EngineInterface, transcript: Transcript, jump: Jump): Promise<string | undefined> {
+  const { prompt } = jump
+  let nearest = Infinity
+  let deny: string | undefined
+  for (let still = 0; still < CLIMB_TRIES && transcript.isChosen(jump); ) {
+    let near = Infinity
+    for (const { id, at } of transcript.prompts) {
+      if (at <= prompt.at || (await scroll($, id, 'start')).deny !== undefined) continue
+      near = at
+      break
+    }
+    if (near < nearest) still = 0
+    else {
+      still += 1
+      const top = transcript.topId
+      if (top !== undefined) await scroll($, top, 'end')
+    }
+    nearest = near
+    await $.clock.sleep(PAGE_MS)
+    ;({ deny } = await scroll($, prompt.id, 'start'))
+    if (deny === undefined) return undefined
+  }
+  return deny
 }
 
 async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
-  const jump = band.transcript.choose(prompt)
-  const { deny } = await $.ui.scroll({ to: { requestId: prompt.id }, block: 'start' }).catch(error => ({ deny: String(error) }))
+  const { transcript } = band
+  const jump = transcript.choose(prompt)
+  let { deny } = await scroll($, prompt.id, 'start')
+  if (deny !== undefined && band.record.isRestored) deny = await climb($, transcript, jump)
   if (deny === undefined) band.transcript.land(jump)
-  else if (band.transcript.release(jump)) $.ui.toast(`prompt-jump: ${deny}`)
+  else if (band.transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt (${deny})`)
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
 }
@@ -98,17 +149,50 @@ async function jump($: EngineInterface, band: Band, prompt: Prompt): Promise<voi
   await update($, switcher, w => w && { ...w, moved: undefined })
 }
 
-async function open($: EngineInterface): Promise<void> {
+// Adds what the transcript file holds and the session does not list, once for a conversation. A
+// file that cannot be read adds nothing.
+async function restore($: EngineInterface, band: Band): Promise<void> {
+  const { transcript, record } = band
+  if (record.isAsked) return
+  record.isAsked = true
+  try {
+    const { transcriptPath } = await $.session.info()
+    const { size } = await $.fs.stat(transcriptPath)
+    const rows = new Map<string, Recorded>()
+    for (let end, offset = Math.max(0, size - RECORD_BYTES); offset < size; offset = end) {
+      const length = Math.min(PIECE_BYTES, size - offset)
+      const lines = (await $.fs.read(transcriptPath, { offset, length })).split('\n')
+      if (band.record !== record) return
+      for (const line of lines) {
+        const row = parse(line)
+        if (row) rows.set(row.uuid, row)
+      }
+      // The next piece opens inside the last whole line, so the one cut here is read whole. One
+      // longer than a piece is left out.
+      const cut = new TextEncoder().encode(lines.at(-1)).length + CUT_BYTES
+      end = offset + (cut < length ? length - cut : length)
+      if (offset + length >= size) break
+    }
+    transcript.restore(branch(rows, transcript.ids))
+    record.isRestored = true
+    $.ui.invalidate('ui.render')
+  } catch (error) {
+    $.ui.log(`the transcript file could not be read: ${String(error)}`, { to: 'debug' })
+  }
+}
+
+async function open($: EngineInterface, band: Band): Promise<void> {
   await update($, switcher, w => w ?? CLOSED)
   await $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
+  void restore($, band)
 }
 
 // Puts the cursor in the filter field: a press does not give the window the keys where the
 // prompt had them, and an open asks for them again. Over a draft in the prompt it is refused.
-async function type($: EngineInterface): Promise<void> {
+async function type($: EngineInterface, band: Band): Promise<void> {
   const window = await read($, switcher)
   const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window ?? CLOSED) })
-  if (deny !== undefined) await open($)
+  if (deny !== undefined) await open($, band)
 }
 
 // Raises no `ui.close` at this plugin's own hook.
@@ -151,7 +235,7 @@ async function press(
 }
 
 export const register: Register = on => {
-  const band: Band = { transcript: new Transcript(), arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, drawn: '' }
+  const band: Band = { transcript: new Transcript(), record: { isAsked: false, isRestored: false }, arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, drawn: '' }
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {
@@ -236,7 +320,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'prompts' }, async ($, e) => {
     if (!e.presentation.isFullscreen) return { text: 'The prompts window needs the fullscreen layout ("tui": "fullscreen").' }
-    await open($)
+    await open($, band)
     return {}
   })
 
@@ -268,7 +352,7 @@ export const register: Register = on => {
         </Box>
         <Box flexShrink={0} flexDirection="row">
           <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? close($) : open($))} />
+          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? close($) : open($, band))} />
         </Box>
       </Box>
     )
@@ -284,11 +368,11 @@ export const register: Register = on => {
 
     const pick = async (prompt: Prompt | undefined) => {
       if (prompt) await jump($, band, prompt)
-      await type($)
+      await type($, band)
     }
     const step = async (by: number) => {
       await move($, band, by)
-      await type($)
+      await type($, band)
     }
 
     const rows = Math.max(1, scroll.bodyRows - 2 - (view.agentId === undefined ? 0 : 1))

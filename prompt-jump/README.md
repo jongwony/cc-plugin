@@ -51,21 +51,28 @@ and commands that never reach the model (`/cost`, `!ls`) are left out.
 ## Where it falls short
 
 What the session tells a mod of rows that came before it is less than what it
-says as rows arrive, so in a resumed session:
+says as rows arrive. So in a resumed session, until the window is opened once:
 
 - a prompt you sent while Claude was working on the one before is not listed
   (ctrl+o's `{` does stop there);
 - prompts from before the last compaction are not listed (compacting while the
   session is open keeps them): scrolled up there, the band stays on the first
-  prompt it lists;
+  prompt it lists, and where none came after the compaction there is no band,
+  and `/prompts` opens the window;
+- no prompt has an age.
+
+The window's first opening reads these from the session's transcript file, its
+newest 256 MiB, and the band and the keys have them from then on. The file is
+Claude Code's own and its form can change: where it does not read as expected,
+the list stays as it was.
+
+Whether the window was opened or not:
+
 - a message from a plugin or a scheduled trigger may be listed, and a prompt you
   began with one of Claude Code's own tags (`<channel>`) left out, until its row
   has been on screen once (for good in a session so old that it does not record
   who sent a message);
-- at most the newest 4096 messages are read.
-
-The window shows the age of the prompts sent since the session was opened or
-resumed, and none for the ones before.
+- of the session itself at most the newest 4096 messages are read.
 
 In any session, Claude Code does not say which rows a far scroll took off the
 screen, so the band asks again once the scroll stops. For that moment, a

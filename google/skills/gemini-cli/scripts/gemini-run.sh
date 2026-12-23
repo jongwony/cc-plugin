@@ -45,8 +45,12 @@ Output (stdout):
   TOKENS <model>: <the CLI's token counts for that model, as JSON>
   SESSION_ID: <uuid>       only after a successful run whose session was stored;
                            a failed or timed-out run prints none
+Output (stderr), on success too:
+  what the CLI wrote to its own stderr, its warnings as "Warning: <text>",
+  and why a run failed
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
-error, 124 on timeout, 128+N when this script is stopped by signal N.
+error or when the output could not be written, 124 on timeout, 128+N when this
+script is stopped by signal N.
 USAGE
   exit "${1:-0}"
 }
@@ -175,32 +179,35 @@ set +e; wait "$PID" 2>/dev/null; STATUS=$?; set -e
 stop_group
 PID=""
 
-if [[ "$TIMED_OUT" == 1 ]]; then
-  echo "Error: timed out after ${TIMEOUT}s" >&2
-  exit 124
-fi
+if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; fi
 
 set +e
 "$NODE_BIN" -e '
 const fs = require("fs");
 const [out, err, status] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
+const note = (t) => { if (t) process.stderr.write(t.endsWith("\n") ? t : t + "\n"); };
 let d = null;
 try { d = JSON.parse(raw); } catch (_) {
   const i = raw.search(/^\{/m);
   if (i >= 0) { try { d = JSON.parse(raw.slice(i)); } catch (_) {} }
 }
 const failed = !d || d.error || Number(status) !== 0;
-if (failed) {
-  process.stderr.write(fs.readFileSync(err, "utf8"));
-  process.stderr.write(d && d.error ? JSON.stringify(d.error) + "\n" : raw);
-}
-if (d && d.response) console.log(d.response);
+note(fs.readFileSync(err, "utf8"));
+if (!d) note(raw);
+if (d && d.error) note(JSON.stringify(d.error));
+for (const w of (d && d.warnings) || []) note("Warning: " + w);
+if (!failed && !d.response) note("Warning: the CLI returned an empty answer");
+if (d && d.response) process.stdout.write(d.response + "\n");
 const models = (d && d.stats && d.stats.models) || {};
-for (const [m, s] of Object.entries(models)) console.log("TOKENS " + m + ": " + JSON.stringify(s.tokens || s));
-process.exit(Number(status) !== 0 ? Number(status) : failed ? 1 : 0);
+for (const [m, s] of Object.entries(models)) process.stdout.write("TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n");
+process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 ' "$OUT" "$ERR" "$STATUS"
 RC=$?
 set -e
+if [[ "$TIMED_OUT" == 1 ]]; then
+  echo "Error: timed out after ${TIMEOUT}s" >&2
+  exit 124
+fi
 if [[ "$RC" == 0 ]]; then print_session; fi
 exit "$RC"

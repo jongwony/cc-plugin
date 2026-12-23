@@ -107,7 +107,7 @@ The name shows what a session is in the session list:
 
 | Session | Name |
 |---|---|
-| Regular Stint | `stint::<topic>` |
+| Regular or review-loop Stint | `stint::<topic>` |
 | Monitor | `stint::monitor-<topic>` |
 | Orchestrator | `stint::orchestrator-<topic>` |
 | Session under another | `<topic>::<part>` |

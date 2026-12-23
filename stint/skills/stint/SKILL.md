@@ -158,8 +158,6 @@ What each type is, and what its brief states:
   `rules/promise-unit.md` lets a branch carry (`CLAUDE.md` §Conventions, Branch naming).
 - **The `cd` picks the project** — there is no flag for it, and `--worktree` requires that
   directory to be inside a git repo. Keep it in a subshell.
-- **A worktree-isolated session cannot make that `cd`.** Leave the worktree first and spawn from
-  the project directory.
 - **Resolve the project with `git rev-parse --show-toplevel`, not by path shape.** Isolation
   cuts from the enclosing repository of the working directory, and a directory holding
   repositories can itself sit inside one — a worktree taken there lands in the wrong repository
@@ -215,8 +213,8 @@ What each type is, and what its brief states:
 
 - **A Stint** is `stint::<topic>`, where `<topic>` describes the line of work; a monitor is
   `stint::monitor-<topic>` and an orchestrator `stint::orchestrator-<topic>`.
-- **A session under a Stint** is `<topic>::<part>`, with that Stint's `<topic>`; a monitor is
-  `<topic>::monitor-<part>`.
+- **A session under another** is `<topic>::<part>`, with the `<topic>` of the line of work the two
+  serve; a monitor is `<topic>::monitor-<part>`.
 - Names are hyphenated and free of whitespace. Keep the worktree's `<surface>` token separate.
 - Pin the complete name with `-n` and pass the same quoted name to `--remote-control`. Report
   the actual name with the returned spawn line.
@@ -234,7 +232,7 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For that handshake, look up your own address before writing the brief.** Use the
   address that `ListAgents` prints for this session as `<creator-address>`.
 - **For the work:** the bounded goal, its observable completion condition, and the durable
-  destination for output and verification. A session under a Stint, when it ends, also sends
+  destination for output and verification. A session under another, when it ends, also sends
   its result to the session that launched it.
 - **For dividing the work**, in a Stint's brief unless it is a monitor: that it may launch sessions
   under it for parts of the work, or that whoever hands the work over withholds this; and, where it
@@ -333,7 +331,7 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 
 - **`stop` is not retirement** — the job stays in `claude agents --json --all`. Use `rm` to
   close out a work unit.
-- **Audit before retiring**: unpushed commits, uncommitted files, and sessions under a Stint that are
+- **Audit before retiring**: unpushed commits, uncommitted files, and sessions under it that are
   not retired yet. What survives retirement is
   the conversation; `claude --resume <sessionId>` still reaches it.
 - **Only the job that created a worktree takes it.** A job spawned into an existing worktree

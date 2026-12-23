@@ -96,8 +96,8 @@ The name shows what a session is in the session list:
 | Regular Stint | `stint::<topic>` |
 | Monitor | `stint::monitor-<topic>` |
 | Orchestrator | `stint::orchestrator-<topic>` |
-| Session under a Stint | `<topic>::<part>` |
-| Monitor under a Stint | `<topic>::monitor-<part>` |
+| Session under another | `<topic>::<part>` |
+| Monitor under another | `<topic>::monitor-<part>` |
 
 ## Every brief names an observable completion condition
 

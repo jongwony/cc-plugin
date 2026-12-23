@@ -16,12 +16,15 @@ export const isPerson = (kind: string): boolean | undefined =>
   kind === 'unclassified' ? undefined : PERSON.has(kind)
 
 // `$.session.messages` rows carry no origin. Of its user rows, these are the ones the engine
-// wrote; what the person typed carries no such opening (a skill's command opens on
-// `<command-message>`, a command that never reached the model on `<command-name>`).
-const ENGINE_ROW =
-  /^\s*(<(task-notification|command-name|local-command-\w+|bash-(input|stdout|stderr)|teammate-message|cross-session-message|channel|artifact-content-authored-by-others)\b|\[Request interrupted by user|Another Claude session sent a message:|This session is being continued from a previous conversation)/
+// wrote, the first of them where a turn of someone else's opens or the person's ends; what the
+// person typed carries no such opening (a skill's command opens on `<command-message>`, a
+// command that never reached the model on `<command-name>`).
+const TURN_ROW =
+  /^\s*(<(task-notification|teammate-message|cross-session-message|channel)\b|\[Request interrupted by user|Another Claude session sent a message:)/
+const NOTE_ROW =
+  /^\s*(<(command-name|local-command-\w+|bash-(input|stdout|stderr)|artifact-content-authored-by-others)\b|This session is being continued from a previous conversation)/
 
-export const isEngineRow = (text: string): boolean => ENGINE_ROW.test(text)
+export const isEngineRow = (text: string): boolean => TURN_ROW.test(text) || NOTE_ROW.test(text)
 
 const tag = (text: string, name: string): string | undefined =>
   text.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1]?.trim()
@@ -32,6 +35,11 @@ const SUMMARY = /^\s*(<artifact-content-authored-by-others\s*\/>\s*)?This sessio
 // The most rows one read of the session's messages gives.
 export const READ_CAP = 4096
 
+// What the model reads around a prompt sent into a running turn, whose own words stand inside
+// it, or ahead of one that waited until the turn was stopped.
+const FRAME_OPEN = /^<system-reminder>\nThe user sent [^\n]*\n(<\/system-reminder>\s*)?/
+const FRAME_CLOSE = /\n\n[^\n]*\n<\/system-reminder>\s*$/
+
 const isSkillCommand = (text: string): boolean => /^\s*<command-message>/.test(text)
 
 // The person's own words in a prompt: `/name args` for a skill's command, and a prompt
@@ -41,7 +49,7 @@ export const words = (text: string): string => {
   const command = isSkillCommand(text) ? tag(text, 'command-name') : undefined
   const own = command !== undefined
     ? `${command} ${tag(text, 'command-args') ?? ''}`
-    : text.replace(/^<system-reminder>\nThe user sent a new message while you were working:\n/, '').replace(/<\/?pasted_content\b[^>]*>/g, '')
+    : (FRAME_OPEN.test(text) ? text.replace(FRAME_OPEN, '').replace(FRAME_CLOSE, '') : text).replace(/<\/?pasted_content\b[^>]*>/g, '')
   return own.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]+/g, ' ').trim()
 }
 
@@ -49,7 +57,7 @@ const clip = (line: string, max: number): string => (line.length > max ? `${line
 
 // A prompt's one-line label: the first line of its words.
 export const label = (text: string, max = 120): string =>
-  clip((words(text).split('\n').find(l => l.trim() !== '') ?? '').trim(), max)
+  clip(words(text).split('\n')[0]!.trim(), max)
 
 // A reply's first paragraph, on one line, without the marks Markdown draws nothing for.
 const opening = (text: string, max = 300): string =>
@@ -75,19 +83,22 @@ export type OnScreen = { first: number; last: number; of: number }
 export type Step = { kind: 'prompt'; prompt: Prompt } | { kind: 'bottom' }
 
 // One row of the conversation; `text` is given for a prompt of the person's, and `isDelivery`
-// for one sent into a running turn, which no snapshot lists; `reply` for one of Claude's that
+// for one sent into a running turn, which no snapshot lists; `isTurn` where anyone else's turn
+// opens, or the one before is known to have ended; `reply` for one of Claude's that
 // holds text; `time` where it is known when the row came, in milliseconds since the epoch.
 export type Row = {
   uuid: string
   text?: string | undefined
   toolUses: readonly string[]
   isDelivery?: boolean
+  isTurn?: boolean
   reply?: string | undefined
   time?: number | undefined
 }
 
-// One jump: the prompt it chose, as it is listed while the jump's choice stands. `move` until the band has been drawn after the scroll, since
-// the scroll itself may reach the foot; `isSeen` once the prompt's row has reported on screen.
+// One jump: the prompt it chose, as it is listed while the jump's choice stands. `move` until
+// the band has been drawn after the scroll, since the scroll itself may reach the foot; `isSeen`
+// once the prompt's row has reported on screen.
 export type Jump = { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean }
 
 // A drawn row's last report: its message's place, how much of its top is cut, whether its
@@ -144,6 +155,7 @@ export class Transcript {
           uuid: m.uuid,
           text: isPrompt ? m.text : undefined,
           toolUses: m.toolUses?.map(t => t.tool_use_id) ?? [],
+          isTurn: m.role === 'user' && !m.toolResults?.length && TURN_ROW.test(m.text),
           reply: m.role === 'assistant' ? m.text : undefined,
         })
       } else if (at >= taken) {
@@ -157,23 +169,25 @@ export class Transcript {
     this.#take([...rows, ...arrived])
   }
 
-  // Takes the conversation as the transcript file records it: its rows the session does not
-  // list go in their places, and those it does get their time.
+  // Takes the conversation as the transcript file records it: a row the session does not list
+  // goes right before the next one it does, and those it does get their time.
   restore(recorded: readonly Row[]): void {
     const known = this.#rows
     const rows: Row[] = []
+    let unlisted: Row[] = []
     let taken = 0
     for (const row of recorded) {
       const at = this.#places.get(messageKey(row.uuid))
-      if (at === undefined) rows.push(row)
+      if (at === undefined) unlisted.push(row)
       else {
         known[at]!.time ??= row.time
         if (at < taken) continue
-        rows.push(...known.slice(taken, at + 1))
+        rows.push(...known.slice(taken, at), ...unlisted, known[at]!)
+        unlisted = []
         taken = at + 1
       }
     }
-    if (taken > 0) this.#take([...rows, ...known.slice(taken)])
+    if (taken > 0) this.#take([...rows, ...unlisted, ...known.slice(taken)])
   }
 
   get ids(): string[] {
@@ -198,8 +212,9 @@ export class Transcript {
   add(row: Row): void {
     this.#senders.set(messageKey(row.uuid), row.text !== undefined)
     const newest = this.prompts.at(-1)
-    if (row.reply?.trim() && newest && this.reply(newest) === '') this.revision += 1
+    const reply = newest && this.reply(newest)
     this.#place(row)
+    if (newest && this.reply(newest) !== reply) this.revision += 1
     if (row.text !== undefined && this.isLive) this.#choice = undefined
   }
 
@@ -226,11 +241,12 @@ export class Transcript {
     return words(this.#rows[prompt.at]?.text ?? '')
   }
 
-  // The start of the first text Claude answered a listed prompt with, empty where there is none.
+  // The start of the first text Claude answered a listed prompt with in its turn, empty where
+  // there is none.
   reply(prompt: Prompt): string {
     for (let at = prompt.at + 1; at < this.#rows.length; at += 1) {
       const row = this.#rows[at]!
-      if (row.text !== undefined) return ''
+      if (row.text !== undefined || row.isTurn) return ''
       if (row.reply?.trim()) return opening(row.reply)
     }
     return ''

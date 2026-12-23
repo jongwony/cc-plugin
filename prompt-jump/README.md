@@ -70,6 +70,11 @@ newest 256 MiB, and the band and the keys have them from then on. The file is
 Claude Code's own and its form can change: where it does not read as expected,
 the list stays as it was.
 
+Prompts summed up with `/rewind`'s "Summarize from here" leave the transcript,
+and ctrl+o has them no more: a resumed session does not list them. In the
+session where that was done they stay listed, and a jump to one says that the
+transcript does not show it.
+
 Whether the window was opened or not:
 
 - a message from a plugin or a scheduled trigger may be listed, and a prompt you

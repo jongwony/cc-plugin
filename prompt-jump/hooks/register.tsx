@@ -309,6 +309,7 @@ export const register: Register = on => {
         uuid: e.uuid,
         text: isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
         toolUses: e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : [])),
+        isTurn: e.door === 'prompt',
         isDelivery: e.door === 'delivery',
         reply: e.door === 'response' ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
         time: Date.now(),

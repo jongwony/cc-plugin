@@ -31,6 +31,8 @@ export const parse = (line: string): Recorded | undefined => {
       toolUses: [],
       time: Date.parse(d.timestamp) || undefined,
     }
+    // A row that opens a turn, whoever sent it, says where it came from.
+    if (d.type === 'user' && typeof d.promptSource === 'string') row.isTurn = true
     if (d.type === 'assistant' && Array.isArray(content)) {
       row.reply = textOf(content)
       row.toolUses = (content as Block[]).flatMap(b => (b.type === 'tool_use' && b.id ? [b.id] : []))

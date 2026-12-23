@@ -458,7 +458,9 @@ test('add: a row the transcript already holds is not taken twice', () => {
 
 test('words: every line of the person’s own, without the tags around them', () => {
   expect(words('\n one\n\ttwo \n')).toBe('one\n two')
-  expect(words('<system-reminder>\nThe user sent a new message while you were working:\nstop\nthere')).toBe('stop\nthere')
+  expect(words('<system-reminder>\nThe user sent a new message while you were working:\nstop\nthere\n\nThis is how Claude Code surfaces it.\n</system-reminder>')).toBe('stop\nthere')
+  expect(words('<system-reminder>\nThe user sent their latest message while you were working, before they stopped you. Read it.\n</system-reminder>\nstop\n\nthere')).toBe('stop\n\nthere')
+  expect(words('<system-reminder>\nmine\n\nand this\n</system-reminder>')).toBe('<system-reminder>\nmine\n\nand this\n</system-reminder>')
   expect(words('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12</command-args>')).toBe('/review 12')
 })
 
@@ -474,6 +476,19 @@ test('reply: the first paragraph Claude answered a prompt with, past its tool ca
     { ...reply(7), text: 'last' },
   ])
   expect(t.prompts.map(p => t.reply(p))).toEqual(['Done It works with x.', '', 'last'])
+})
+
+test('reply: none where another turn opens before Claude answered, whoever opened it', () => {
+  const t = new Transcript()
+  t.restart([user(1, 'one'), user(2, '<task-notification>done'), { ...reply(3), text: 'to the task' }, user(4, 'two')])
+  t.add({ uuid: uuid(5), toolUses: [], isDelivery: true })
+  t.add({ uuid: uuid(6), toolUses: [], reply: 'to two' })
+  t.add(row(7, 'three'))
+  t.add({ uuid: uuid(8), toolUses: [], isTurn: true })
+  const { revision } = t
+  t.add({ uuid: uuid(9), toolUses: [], reply: 'to a peer' })
+  expect(t.revision).toBe(revision)
+  expect(t.prompts.map(p => t.reply(p))).toEqual(['', 'to two', ''])
 })
 
 test('add: the newest prompt’s first reply moves the revision, what follows does not', () => {

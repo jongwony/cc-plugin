@@ -85,6 +85,19 @@ test('restore: prompts the session does not list go in their places, the ones it
   expect(jump.prompt).toBe(t.prompts[1]!)
 })
 
+test('restore: a record that starts in the middle, or breaks there, puts its rows by the next one listed', () => {
+  const t = new Transcript()
+  t.restart([{ uuid: id(1), role: 'user', text: 'one' }, { uuid: id(2), role: 'user', text: 'two' }, { uuid: id(5), role: 'user', text: 'three' }])
+  t.restore(branch(read(line(4, 3, queued('meanwhile')), line(5, 4, typed('three'))), t.ids))
+  expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'meanwhile', 'three'])
+})
+
+test('parse: a row that opens a turn, whoever sent it', () => {
+  const source = { promptSource: 'system', origin: { kind: 'peer' }, isMeta: true }
+  expect(parse(line(1, null, typed('from a peer', source)))).toMatchObject({ isTurn: true, uuid: id(1) })
+  expect([queued('x', 'peer'), typed('a skill’s body', { isMeta: true }), said('a')].map(x => parse(line(1, null, x))?.isTurn)).toEqual([undefined, undefined, undefined])
+})
+
 test('restore: a record that shares no row with the session changes nothing', () => {
   const t = new Transcript()
   t.restart([{ uuid: id(5), role: 'user', text: 'two' }])

@@ -67,9 +67,7 @@ export const register: Register = on => {
 
   // The terminal's own rows only: another surface shows its own part of the transcript.
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolResult', 'ToolGroup', 'CommandOutput'], surface: 'terminal' }, ($, e, next) => {
-    if (e.component === 'UserMessage') transcript.drawn(e.requestId, e.props.origin.kind, e.props.text)
-    transcript.report(e.component, e.requestId, e.props.onScreen)
-    reported($)
+    reported($, e)
     return next(e)
   })
 

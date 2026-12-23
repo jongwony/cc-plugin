@@ -1,10 +1,13 @@
 // When the terminal is to draw again. This alone knows how the band was last drawn and whether
-// the transcript's rows are quiet. The band tells it `drawn`, a row `reported`, and whoever
-// changes what the band shows `changed`; `redraw` has every row report itself again.
+// the transcript's rows are quiet. The band tells it `drawn`, a row `reported`, which each has the
+// transcript take in, and whoever changes what the band shows `changed`; `redraw` has every row
+// report itself again.
 
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import { transcript } from './transcript.ts'
+
+type TranscriptRow = 'UserMessage' | 'AssistantMessage' | 'ToolUse' | 'ToolResult' | 'ToolGroup' | 'CommandOutput'
 
 // The rows a move changes report one by one: this long without a report and all have.
 const QUIET_MS = 60
@@ -47,7 +50,10 @@ export function drawn($: EngineInterface, { props, viewport }: RenderInput<'Abov
   return hasLine
 }
 
-export function reported($: EngineInterface): void {
+// A row of the transcript is being drawn.
+export function reported($: EngineInterface, e: RenderInput<TranscriptRow, 'terminal'>): void {
+  if (e.component === 'UserMessage') transcript.drawn(e.requestId, e.props.origin.kind, e.props.text)
+  transcript.report(e.component, e.requestId, e.props.onScreen)
   unsettled += 1
   if (unsettled === 1) settle($)
 }

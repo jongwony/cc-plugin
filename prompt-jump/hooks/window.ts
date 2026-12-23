@@ -121,7 +121,8 @@ export async function jump($: EngineInterface, id: string): Promise<void> {
   if (await refusal) await update($, state, w => w && { ...w, moved: w.moved ?? id })
 }
 
-// The person goes back to the bottom, which ends the move of the choice as a jump does.
+// opt+} past the newest prompt goes back to the bottom: a jump too, which ends the person's move
+// of the choice.
 export async function toBottom($: EngineInterface): Promise<void> {
   letGo($)
   await update($, state, w => w && { ...w, moved: undefined })

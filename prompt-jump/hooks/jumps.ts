@@ -52,7 +52,7 @@ export async function goTo($: EngineInterface, id: string): Promise<boolean> {
     hasMoved = true
     return true
   }
-  const isThere = deny === undefined || (await climb(transcript.climbable(jump.prompt), isDrawn, () => $.clock.sleep(PAGE_MS)))
+  const isThere = deny === undefined || (await climb(transcript.climbable(jump), isDrawn, () => $.clock.sleep(PAGE_MS)))
   const isRefused = !isThere && transcript.release(jump)
   if (isThere) transcript.land(jump)
   if (isRefused) $.ui.toast(`prompt-jump: the transcript does not show that prompt${hasMoved ? ' and has moved' : ''} (${deny})`)

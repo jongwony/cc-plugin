@@ -511,7 +511,7 @@ test('climbable: each prompt and the text its reply ends on, from the one asked 
     user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_a'), reply(5), { ...reply(6), text: '' },
     user(7, 'stopped'), reply(8), { ...reply(9, 'toolu_b'), text: '' }, user(10, 'three'), reply(11),
   ])
-  expect(t.climbable(t.prompts[1]!)).toEqual([3, 5, 7, 10, 11].map(n => uuid(n)))
+  expect(t.climbable(t.choose(t.prompts[1]!.id)!)).toEqual([3, 5, 7, 10, 11].map(n => uuid(n)))
 })
 
 test('choose: the prompt as it is listed now, wherever a reading has moved it, and none that is gone', () => {
@@ -521,7 +521,7 @@ test('choose: the prompt as it is listed now, wherever a reading has moved it, a
   const jump = t.choose(id)!
   t.restore([{ uuid: uuid(1), text: 'one', toolUses: [] }, { uuid: uuid(2), reply: 'a', toolUses: [] }, { uuid: uuid(3), toolUses: [] }])
   expect(jump.prompt).toBe(t.prompts[1])
-  expect(t.climbable(jump.prompt)[0]).toBe(id)
+  expect(t.climbable(jump)[0]).toBe(id)
   expect(t.choose(id)?.prompt).toBe(t.prompts[1])
   expect(t.index).toBe(1)
   t.restart([user(5, 'three')])

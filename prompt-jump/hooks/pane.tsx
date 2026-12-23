@@ -1,10 +1,13 @@
 import type { EngineInterface, RenderInput } from 'claude-code'
 
-import { age, cells, fit, stretch } from './switcher.ts'
+import { age, cells, excerpt, fit, stretch } from './switcher.ts'
 import { filterBy, jump, look, move, submit, type } from './window.ts'
 
 // Below this many columns the ticks are left out.
 const TICKS_FROM = 40
+
+// The cells a break between words may leave empty in the first of two lines.
+const BREAK = 12
 
 // The prompts window's pane.
 export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'terminal'>) {
@@ -21,9 +24,10 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
   const width = bodyColumns - (hasTicks ? 5 : 0)
   // The chosen block has a column of air on either side.
   const inner = width - 2
+  const words = choice ? fit(excerpt(choice, 2 * inner - BREAK), 2 * inner) : ''
   const place = choice ? `${time === undefined ? '' : `${age(Date.now() - time)} · `}${choice.number}/${total}` : ''
   const lines = (text: string, room: number) => (cells(text) <= room ? 1 : 2)
-  const height = choice ? lines(choice.line, inner) + lines(reply, inner - cells(place) - 2) : 1
+  const height = choice ? lines(words, inner) + lines(reply, inner - cells(place) - 2) : 1
   const shown = stretch(list.length, at, rows - height + 1)
   const matching = new Set(list.map(x => x.number))
   const marks = stretch(total, (choice?.number ?? 1) - 1, rows - 2)
@@ -54,9 +58,9 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
           {list.slice(shown.start, shown.end).map(x =>
             x === choice ? (
               <Box key={`row:${x.id}`} width={width} height={height} overflow="hidden" backgroundColor="userMessageBackground">
-                <Button key={`p:${x.id}`} plain label={x.line} onPress={() => back(jump($, x.id))}>
+                <Button key={`p:${x.id}`} plain label={words} onPress={() => back(jump($, x.id))}>
                   <Box flexDirection="column" width={inner}>
-                    <Text bold maxLines={2}>{x.line}</Text>
+                    <Text bold maxLines={2}>{words}</Text>
                     <Box flexDirection="row" justifyContent="space-between">
                       <Box width={inner - cells(place) - 2}>
                         <Text dimColor maxLines={2}>{reply}</Text>
@@ -70,7 +74,7 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
               </Box>
             ) : (
               <Box key={`row:${x.id}`} width={width} height={1} overflow="hidden" paddingLeft={1}>
-                <Button key={`p:${x.id}`} plain label={fit(x.line, inner)} onPress={() => back(jump($, x.id))} />
+                <Button key={`p:${x.id}`} plain label={fit(excerpt(x, inner), inner)} onPress={() => back(jump($, x.id))} />
               </Box>
             ),
           )}

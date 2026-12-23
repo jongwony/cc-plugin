@@ -25,7 +25,8 @@ narrower than 110 columns, and lists your prompts of the session. Where you have
 set the width of Claude Code's side pane yourself, it takes that width.
 
 - **Type** to filter. A prompt is listed when it holds every word you typed, in
-  any case, on any of its lines; its row shows the line that does.
+  any case, on any of its lines; its row shows a word that does, from the middle
+  of a long line where it has to.
 - **The chosen prompt** stands on a background with the start of Claude's reply,
   its age and its place among all your prompts (`11/40`). It follows the prompt
   the band points at until you move it with **↑ ↓**, the keys or the buttons,

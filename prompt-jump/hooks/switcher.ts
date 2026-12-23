@@ -2,39 +2,27 @@
 
 import type { Transcript } from './transcript.ts'
 
-// One row of the window: a prompt's id, its number in the whole list, and the line of it to show.
-export type Entry = { id: string; number: number; line: string }
+// One row of the window: a prompt's id and its number in the whole list, the line of it to show,
+// and where in that line the word stands that the filter found.
+export type Entry = { id: string; number: number; line: string; found: { from: number; to: number } }
 
-const parts = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(w => w !== '')
-
-export const isMatch = (text: string, filter: string): boolean => {
-  const lower = text.toLowerCase()
-  return parts(filter).every(w => lower.includes(w))
-}
-
-// How much of a line a row holds, and how much of that stands before a word found further on.
-const LINE_CAP = 300
-const LEAD = 20
-
-// The line of a prompt that shows why it matches: its first, or where that lacks a word of the
-// filter, the first line that holds one, from a little before the word where it is a long one.
-export const excerpt = (first: string, text: string, filter: string): string => {
-  const missing = parts(filter).filter(w => !first.toLowerCase().includes(w))
-  for (const line of missing.length > 0 ? text.split('\n').map(l => l.trim()) : []) {
-    const at = missing.map(w => line.toLowerCase().indexOf(w)).find(i => i >= 0)
-    if (at === undefined) continue
-    const from = line.length > LINE_CAP ? Math.max(0, at - LEAD) : 0
-    return `${from > 0 ? '…' : ''}${line.slice(from, from + LINE_CAP)}`
-  }
-  return first
-}
-
-// The prompts the filter lets through, in the session's order.
-export const entries = (transcript: Transcript, filter: string): Entry[] =>
-  transcript.prompts.flatMap((prompt, i) => {
-    const text = transcript.whole(prompt)
-    return isMatch(text, filter) ? [{ id: prompt.id, number: i + 1, line: excerpt(prompt.text, text, filter) }] : []
+// The prompts the filter lets through, those that hold its every word, in the session's order.
+// The line of one is its first, or where that lacks a word, the first line that holds one.
+export const entries = (transcript: Transcript, filter: string): Entry[] => {
+  const words = filter.toLowerCase().split(/\s+/).filter(w => w !== '')
+  return transcript.prompts.flatMap((prompt, i) => {
+    const lines = transcript.whole(prompt).split('\n').map(l => l.trim())
+    const lower = lines.map(l => l.toLowerCase())
+    if (!words.every(w => lower.some(l => l.includes(w)))) return []
+    const lacking = words.filter(w => !lower[0]!.includes(w))
+    const at = Math.max(0, lower.findIndex(l => lacking.some(w => l.includes(w))))
+    const [found] = (lacking.length > 0 ? lacking : words)
+      .map(w => ({ from: lower[at]!.indexOf(w), to: lower[at]!.indexOf(w) + w.length }))
+      .filter(f => f.from >= 0)
+      .sort((a, b) => a.from - b.from)
+    return [{ id: prompt.id, number: i + 1, line: lines[at]!, found: found ?? { from: 0, to: 0 } }]
   })
+}
 
 // The chosen entry, as an index: the one the person moved to, else the nearest at or above the
 // prompt the band points at, else the first; -1 where there is none.
@@ -62,15 +50,24 @@ export const cells = (line: string): number => {
 
 // A line cut to `room` cells, with an ellipsis where something was left out.
 export const fit = (line: string, room: number): string => {
-  if (cells(line) <= room) return line
-  let kept = ''
-  let left = room - 1
+  let [left, end, kept] = [room, 0, 0]
   for (const c of line) {
     left -= cells(c)
-    if (left < 0) break
-    kept += c
+    if (left < 0) return `${line.slice(0, kept).trimEnd()}…`
+    end += c.length
+    if (left > 0) kept = end
   }
-  return `${kept.trimEnd()}…`
+  return line
+}
+
+// How many characters stand before a word that the room alone would not show.
+const LEAD = 8
+
+// An entry's line, from a little before the word found where `room` cells would not reach it.
+export const excerpt = ({ line, found }: Pick<Entry, 'line' | 'found'>, room: number): string => {
+  if (fit(line, room).startsWith(line.slice(0, found.to))) return line
+  const lead = line.slice(Math.max(0, found.from - LEAD), found.from).replace(/^[\udc00-\udfff]/, '').trimStart()
+  return `…${lead}${line.slice(found.from)}`
 }
 
 // How long ago, in one short word.

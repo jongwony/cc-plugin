@@ -264,6 +264,22 @@ test('window: beside an agent’s transcript it says whose prompts it lists', as
   await pane.unmount()
 })
 
+test('window: a long prompt’s row shows the word that matched', async ($, on) => {
+  const line = '우리 배포 파이프라인에서 스테이징이 계속 실패하는데 원인을 찾아 주세요 지난주부터 그렇고 어제는 두 번이나 terraform 상태가 어긋났습니다'
+  engine(on, [said(1, line), said(2, 'terraform plan')])
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  expect((await listed(pane as never))[0]).toContain('우리 배포')
+  await pane.input({ key: 'filter:0', text: 'terraform', kind: 'change' })
+  expect((await listed(pane as never))[0]).toContain('terraform')
+  await pane.press({ key: 'up' })
+  expect(await pane.find({ type: 'Text', text: /terraform 상태/ })).toBeDefined()
+  await pane.unmount()
+  await ui.unmount()
+})
+
 test('window: open across a load of the plugin, it has the file’s rows again and is opened by nothing', async ($, on) => {
   on('state.get', (() => ({ value: { value: { filter: '', field: { turn: 0, text: '' } }, version: 1 } })) as never)
   const seen = engine(on, [said(2, 'listed')])

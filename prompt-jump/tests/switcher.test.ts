@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { Transcript } from '../hooks/transcript.ts'
-import { age, cells, chosen, entries, excerpt, fit, isMatch, stretch } from '../hooks/switcher.ts'
+import { age, cells, chosen, entries, excerpt, fit, stretch } from '../hooks/switcher.ts'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-87a0b4a134bf`
 const holding = (...texts: string[]) => {
@@ -9,31 +9,35 @@ const holding = (...texts: string[]) => {
   return t
 }
 
-test('isMatch: every word, anywhere, in any case', () => {
-  expect(isMatch('Add the --JSON flag', 'json add')).toBe(true)
-  expect(isMatch('Add the --JSON flag', 'json remove')).toBe(false)
-  expect(isMatch('캐시를 붙입시다', ' 캐시 ')).toBe(true)
-  expect(isMatch('anything', '')).toBe(true)
+test('entries: every word, anywhere, in any case, and the number in the whole list', () => {
+  const t = holding('Add the --JSON flag', '캐시를 붙입시다', 'three')
+  const numbers = (filter: string) => entries(t, filter).map(x => x.number)
+  expect(numbers('json add')).toEqual([1])
+  expect(numbers('json remove')).toEqual([])
+  expect(numbers(' 캐시 ')).toEqual([2])
+  expect(numbers('')).toEqual([1, 2, 3])
 })
 
-test('excerpt: the first line, or the one that holds the word the first lacks', () => {
-  const text = 'fix this\n\n  KeyError: daily\nthanks'
-  expect(excerpt('fix this', text, 'fix')).toBe('fix this')
-  expect(excerpt('fix this', text, 'fix daily')).toBe('KeyError: daily')
+test('entries: the first line, or the one that holds the word the first lacks', () => {
+  const t = holding('fix this\n\n  KeyError: daily fix\nthanks')
+  const shown = (filter: string) => entries(t, filter).map(x => [x.line, x.line.slice(x.found.from, x.found.to)])
+  expect(shown('')).toEqual([['fix this', '']])
+  expect(shown('this FIX')).toEqual([['fix this', 'fix']])
+  expect(shown('fix daily')).toEqual([['KeyError: daily fix', 'daily']])
 })
 
-test('excerpt: of a very long line, a stretch that holds the word', () => {
-  const line = `${'x'.repeat(100_000)} daily ${'y'.repeat(100_000)}`
-  const shown = excerpt('fix this', `fix this\n${line}`, 'DAILY')
-  expect(shown.length <= 301).toBe(true)
-  expect(shown.startsWith('…x')).toBe(true)
-  expect(shown).toContain(' daily y')
-  expect(excerpt('daily', line, 'daily')).toBe('daily')
+test('excerpt: a word the room does not reach is shown with a little before it, one in view changes nothing', () => {
+  const line = '우리 배포 파이프라인에서 스테이징이 계속 실패하는데 원인을 찾아 주세요 terraform 상태도 봐 주세요'
+  const [far] = entries(holding(line), 'TERRAFORM')
+  expect(excerpt(far!, 50)).toBe('…찾아 주세요 terraform 상태도 봐 주세요')
+  expect(excerpt(far!, 200)).toBe(line)
+  expect(excerpt(entries(holding(line), '파이프라인')[0]!, 50)).toBe(line)
+  expect(excerpt(entries(holding(line), '')[0]!, 50)).toBe(line)
 })
 
-test('entries: what the filter lets through keeps its number in the whole list', () => {
-  const list = entries(holding('one', 'two\nwith a tail', 'three'), 'tail')
-  expect(list.map(x => [x.number, x.line])).toEqual([[2, 'with a tail']])
+test('excerpt: of a very long line, fitted, the row stays short', () => {
+  const [x] = entries(holding(`${'x'.repeat(100_000)} daily ${'y'.repeat(100_000)}`), 'daily')
+  expect(fit(excerpt(x!, 50), 50)).toBe(`…${'x'.repeat(7)} daily ${'y'.repeat(34)}…`)
 })
 
 test('chosen: the moved one, else the nearest match at or above the prompt pointed at, else the first', () => {

@@ -22,6 +22,15 @@ test('excerpt: the first line, or the one that holds the word the first lacks', 
   expect(excerpt('fix this', text, 'fix daily')).toBe('KeyError: daily')
 })
 
+test('excerpt: of a very long line, a stretch that holds the word', () => {
+  const line = `${'x'.repeat(100_000)} daily ${'y'.repeat(100_000)}`
+  const shown = excerpt('fix this', `fix this\n${line}`, 'DAILY')
+  expect(shown.length <= 301).toBe(true)
+  expect(shown.startsWith('…x')).toBe(true)
+  expect(shown).toContain(' daily y')
+  expect(excerpt('daily', line, 'daily')).toBe('daily')
+})
+
 test('entries: what the filter lets through keeps its number in the whole list', () => {
   const list = entries(holding('one', 'two\nwith a tail', 'three'), 'tail')
   expect(list.map(x => [x.number, x.line])).toEqual([[2, 'with a tail']])

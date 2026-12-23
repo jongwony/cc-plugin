@@ -25,14 +25,37 @@ const band = (props: object = {}, viewport: object = {}) => ({
 const id = (n: number) => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-87a0b4a134bf`
 const said = (n: number, text: string) => ({ uuid: id(n), role: 'user', text, toolUses: [] })
 
-// The engine beneath: a session holding `rows`, its reads counted.
-const engine = (on: On, rows: object[] = []) => {
-  const seen = { reads: 0, answer: rows as unknown }
+// The surface beneath: what was opened and closed, whether an open or a close is refused, and
+// whether the pane is there, which the surface can end by itself.
+const windows = (on: On, focus: object = { value: {} }, isKept = false) => {
+  const seen = { opened: 0, closed: 0, isUp: false, isRefusing: false }
+  on('ui.open', (() => {
+    if (seen.isRefusing) throw new Error('another plugin holds it')
+    seen.opened += 1
+    seen.isUp = true
+    return { value: { isPlaced: true } }
+  }) as never)
+  on('ui.close', ((_: unknown, e: { id: string }) => {
+    seen.closed += 1
+    seen.isUp = isKept
+    return { value: undefined, id: e.id }
+  }) as never)
+  on('ui.panes', (() => ({ value: seen.isUp ? [{ id: PLUGIN }] : [] })) as never)
+  on('ui.focus', { plugin: '*' }, (() => focus) as never)
+  return seen
+}
+
+// The engine beneath: a session holding `rows`, its reads counted, and that surface.
+const engine = (on: On, rows: object[] = [], focus?: object, isKept = false, isHeld = false) => {
+  const seen = Object.assign(windows(on, focus, isKept), { reads: 0, answer: rows as unknown })
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
-  on('command.register', (() => ({ value: { command: 'prompts' } })) as never)
+  on('command.register', (() => {
+    if (isHeld) throw new Error('/prompts is taken')
+    return { value: { command: 'prompts' } }
+  }) as never)
   on('session.start', ((_: unknown, e: { cwd: string }) => ({ cwd: e.cwd })) as never)
   on('session.messages', (() => {
     seen.reads += 1
@@ -56,29 +79,10 @@ const window = (props: object = {}, viewport: object = {}) => ({
   plugin: PLUGIN,
   surface: 'terminal',
   component: 'Pane',
-  requestId: 'prompts',
+  requestId: PLUGIN,
   props: { title: 'Prompts', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {}, ...props },
   viewport: { columns: 150, rows: 24, isFullscreen: true, ...viewport },
 }) as never
-
-// The surface beneath: what was opened and closed, and whether a close is refused.
-const windows = (on: On, focus: object = { value: {} }, isKept = false) => {
-  const seen = { opened: 0, closed: 0 }
-  let isUp = false
-  on('ui.open', (() => {
-    seen.opened += 1
-    isUp = true
-    return { value: { isPlaced: true } }
-  }) as never)
-  on('ui.close', ((_: unknown, e: { id: string }) => {
-    seen.closed += 1
-    isUp = isKept
-    return { value: undefined, id: e.id }
-  }) as never)
-  on('ui.panes', (() => ({ value: isUp ? [{ id: 'prompts' }] : [] })) as never)
-  on('ui.focus', { plugin: '*' }, (() => focus) as never)
-  return seen
-}
 
 const head = async (ui: { find: (q: { type: string; text: RegExp }) => Promise<{ text: string } | undefined> }) =>
   (await ui.find({ type: 'Text', text: /⇡/ }))?.text
@@ -169,7 +173,6 @@ test('band: nothing of its own outside fullscreen, in an agent’s view, under a
 // beyond it; here every scroll is refused.
 test('band: a refused scroll says why and leaves the band where the view is', async ($, on) => {
   on('clock.sleep', (() => ({ value: undefined })) as never)
-  windows(on)
   engine(on, [said(1, 'one'), said(2, 'two')])
   const toasts: string[] = []
   on('ui.toast', ((_: unknown, e: { text: string }) => {
@@ -214,8 +217,7 @@ const listed = async (ui: Drawn) => (await ui.findAll({ type: 'Button' })).map(b
 const place = async (ui: Drawn) => (await ui.find({ type: 'Text', text: /\d+\/\d+$/ }))?.text
 
 test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes it', async ($, on) => {
-  const seen = windows(on)
-  engine(on, [said(1, 'one'), said(2, 'two'), { uuid: id(3), role: 'assistant', text: 'the answer', toolUses: [] }])
+  const seen = engine(on, [said(1, 'one'), said(2, 'two'), { uuid: id(3), role: 'assistant', text: 'the answer', toolUses: [] }])
   await start($)
   const ui = await $.ui.mount(band())
   await ui.press({ key: 'window' })
@@ -233,7 +235,6 @@ test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes i
 })
 
 test('window: the filter narrows the list, and a word nothing holds leaves a line saying so', async ($, on) => {
-  windows(on)
   engine(on, [said(1, 'add json'), said(2, 'colors\nin the JSON'), said(3, 'last')])
   await start($)
   const ui = await $.ui.mount(band())
@@ -250,7 +251,6 @@ test('window: the filter narrows the list, and a word nothing holds leaves a lin
 })
 
 test('window: ↑ and ↓ move the choice and stop at the ends', async ($, on) => {
-  windows(on)
   engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three')])
   await start($)
   const ui = await $.ui.mount(band())
@@ -276,22 +276,35 @@ test('window: beside an agent’s transcript it says whose prompts it lists', as
   await pane.unmount()
 })
 
-test('window: Enter jumps to the nearest match and keeps the filter in the field', async ($, on) => {
-  on('clock.sleep', (() => ({ value: undefined })) as never)
-  windows(on)
-  engine(on, [said(1, 'json one'), said(2, 'json two'), said(3, 'last')])
-  const asked: unknown[] = []
-  on('ui.toast', ((_: unknown, e: { text: string }) => {
-    asked.push(e.text)
+// Every scroll is refused here, so a jump waits for pages: what happens at the first wait.
+const waiting = (on: On, then: () => Promise<unknown>) => {
+  let isFirst = true
+  on('ui.toast', (() => ({ value: undefined })) as never)
+  on('clock.sleep', (async () => {
+    if (isFirst) {
+      isFirst = false
+      await then()
+    }
     return { value: undefined }
   }) as never)
+}
+
+test('window: Enter asks for the nearest match and keeps the filter in the field', async ($, on) => {
+  engine(on, [said(1, 'json one'), said(2, 'json two'), said(3, 'last')])
+  let asked: string | undefined
+  waiting(on, async () => {
+    const probe = await $.ui.mount({ ...(band() as object), requestId: 'probe' } as never)
+    asked = await head(probe)
+    await probe.unmount()
+  })
   await start($)
   const ui = await $.ui.mount(band())
   await ui.press({ key: 'window' })
   const pane = await $.ui.mount(window())
   await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  expect(await head(ui)).toContain('3/3')
   await pane.input({ key: 'filter:0', text: 'json' })
-  expect(asked).toHaveLength(1)
+  expect(asked).toContain('2/3')
   expect(await pane.find({ key: 'filter:1' })).toBeDefined()
   expect(await place(pane as never)).toBe('2/3')
   await pane.unmount()
@@ -299,8 +312,7 @@ test('window: Enter jumps to the nearest match and keeps the filter in the field
 })
 
 test('window: closed while a jump from it still runs, it stays closed', async ($, on) => {
-  const seen = windows(on, { deny: 'no such site' })
-  engine(on, [said(1, 'one'), said(2, 'two')])
+  const seen = engine(on, [said(1, 'one'), said(2, 'two')], { deny: 'no such site' })
   let close: (() => Promise<unknown>) | undefined
   on('clock.sleep', (async () => {
     await close?.()
@@ -313,14 +325,13 @@ test('window: closed while a jump from it still runs, it stays closed', async ($
   const pane = await $.ui.mount(window())
   close = () => ui.press({ key: 'window' })
   await pane.press({ key: `p:${id(1)}` })
-  expect(seen).toEqual({ opened: 1, closed: 1 })
+  expect([seen.opened, seen.closed]).toEqual([1, 1])
   await pane.unmount()
   await ui.unmount()
 })
 
 test('window: a close that is refused leaves it as it was', async ($, on) => {
-  windows(on, undefined, true)
-  engine(on, [said(1, 'json one'), said(2, 'two')])
+  engine(on, [said(1, 'json one'), said(2, 'two')], undefined, true)
   await start($)
   const ui = await $.ui.mount(band())
   await ui.press({ key: 'window' })
@@ -333,8 +344,32 @@ test('window: a close that is refused leaves it as it was', async ($, on) => {
   await ui.unmount()
 })
 
+test('window: one that cannot open is not taken for open, and one taken away opens at the next press', async ($, on) => {
+  const seen = engine(on, [said(1, 'json one'), said(2, 'two')])
+  const toasts: string[] = []
+  on('ui.toast', ((_: unknown, e: { text: string }) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  seen.isRefusing = true
+  await ui.press({ key: 'window' })
+  expect((await ui.find({ key: 'window' }))?.text).toBe('▾')
+  expect(toasts).toHaveLength(1)
+  seen.isRefusing = false
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  seen.isUp = false
+  await ui.press({ key: 'window' })
+  expect(seen).toMatchObject({ opened: 2, closed: 0 })
+  expect(await listed(pane as never)).toHaveLength(2)
+  await pane.unmount()
+  await ui.unmount()
+})
+
 test('window: too narrow or too low, it leaves its ticks out', async ($, on) => {
-  windows(on)
   engine(on, [said(1, 'one'), said(2, 'two')])
   await start($)
   for (const [props, ticks] of [[{}, 1], [{ bodyColumns: 30 }, 0], [{ scroll: { offset: 0, bodyRows: 5 } }, 0]] as const) {
@@ -345,7 +380,6 @@ test('window: too narrow or too low, it leaves its ticks out', async ($, on) => 
 })
 
 test('window: its first opening adds what the transcript file holds, read piece by piece, a line longer than a piece included', async ($, on) => {
-  windows(on)
   engine(on, [said(9, 'listed')])
   const row = (n: number, text: string) =>
     JSON.stringify({ parentUuid: n === 1 ? null : id(n - 1), type: 'user', message: { content: text }, origin: { kind: 'human' }, uuid: id(n), timestamp: '2026-01-02T03:04:05.000Z' })
@@ -372,8 +406,7 @@ test('window: its first opening adds what the transcript file holds, read piece 
 })
 
 test('/prompts: opens the window in fullscreen and says what it needs elsewhere', async ($, on) => {
-  const seen = windows(on)
-  engine(on, [said(1, 'one')])
+  const seen = engine(on, [said(1, 'one')])
   await start($)
   const run = (isFullscreen: boolean) =>
     $.command.run({ command: 'prompts', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen, columns: 150 } } as never)
@@ -381,4 +414,13 @@ test('/prompts: opens the window in fullscreen and says what it needs elsewhere'
   expect(seen.opened).toBe(0)
   await run(true)
   expect(seen.opened).toBe(1)
+})
+
+test('/prompts: held by another plugin, it is left to that one', async ($, on) => {
+  const seen = engine(on, [said(1, 'one')], undefined, false, true)
+  on('command.run', (() => ({ text: 'the other’s' })) as never)
+  await start($)
+  const r = await $.command.run({ command: 'prompts', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 150 } } as never)
+  expect((r as { text?: string }).text).toBe('the other’s')
+  expect(seen.opened).toBe(0)
 })

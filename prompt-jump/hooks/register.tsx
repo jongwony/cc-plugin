@@ -14,7 +14,7 @@ const QUIET_MS = 60
 // How long a page of earlier rows takes to be drawn.
 const PAGE_MS = 30
 
-const PANE = 'prompts'
+const PANE = 'prompt-jump'
 
 // The room the window asks for: columns beside the transcript, rows above the prompt.
 const COLUMNS = 56
@@ -95,6 +95,7 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
   if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
   band.transcript.restart(Array.isArray(messages) ? messages : [], arriving, isStopped)
   $.ui.invalidate('ui.render')
+  await tidy($)
   if (await read($, switcher)) void restore($, band)
 }
 
@@ -153,9 +154,24 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
 const show = ($: EngineInterface) =>
   $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
 
+const isUp = async ($: EngineInterface): Promise<boolean> => (await $.ui.panes()).some(pane => pane.id === PANE)
+
+// Drops the window's state where there is no pane: an open can be refused, and Claude Code takes
+// a pane away without a word to the plugin.
+async function tidy($: EngineInterface): Promise<void> {
+  if (!(await isUp($))) await update($, switcher, () => null)
+}
+
 async function open($: EngineInterface, band: Band): Promise<void> {
+  await tidy($)
   await update($, switcher, w => w ?? CLOSED)
-  await show($)
+  try {
+    await show($)
+  } catch (error) {
+    await tidy($)
+    $.ui.toast(`prompt-jump: the window could not open (${String(error)})`)
+    return
+  }
   void restore($, band)
 }
 
@@ -167,8 +183,6 @@ async function type($: EngineInterface): Promise<void> {
   const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window) })
   if (deny !== undefined && (await isUp($)) && (await read($, switcher))) await show($)
 }
-
-const isUp = async ($: EngineInterface): Promise<boolean> => (await $.ui.panes()).some(pane => pane.id === PANE)
 
 // Runs a close of the window: the state goes before the pane does, so nothing under way takes the
 // window for open and shows it again. A refused close leaves the pane, and the state comes back.
@@ -218,11 +232,16 @@ async function press(
 export const register: Register = on => {
   const band: Band = { transcript: new Transcript(), record: { isAsked: false }, arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, drawn: '' }
   const { transcript } = band
+  // Another plugin can hold `/prompts`: its runs are heard here too.
+  let hasCommand = false
 
   on('session.start', async ($, e, next) => {
-    await $.command
-      .register({ name: 'prompts', description: 'Find one of your prompts and jump to it', immediate: true, isTerminalOnly: true })
-      .catch(error => $.ui.log(`/prompts is not there: ${String(error)}`, { to: 'debug' }))
+    try {
+      await $.command.register({ name: 'prompts', description: 'Find one of your prompts and jump to it', immediate: true, isTerminalOnly: true })
+      hasCommand = true
+    } catch (error) {
+      $.ui.log(`/prompts is not there: ${String(error)}`, { to: 'debug' })
+    }
     band.arriving ??= []
     const r = await next(e)
     await refresh($, band)
@@ -299,7 +318,8 @@ export const register: Register = on => {
     return {}
   })
 
-  on('command.run', { command: 'prompts' }, async ($, e) => {
+  on('command.run', { command: 'prompts' }, async ($, e, next) => {
+    if (!hasCommand) return next(e)
     if (!e.presentation.isFullscreen) return { text: 'The prompts window needs the fullscreen layout ("tui": "fullscreen").' }
     await open($, band)
     return {}
@@ -330,14 +350,15 @@ export const register: Register = on => {
         </Box>
         <Box flexShrink={0} flexDirection="row">
           <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? closing($, () => $.ui.close({ id: PANE })) : open($, band))} />
+          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={async () => ((await isUp($)) ? closing($, () => $.ui.close({ id: PANE })) : open($, band))} />
         </Box>
       </Box>
     )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE, surface: 'terminal' }, async ($, e) => {
-    const { filter, moved, field } = (await read($, switcher)) ?? CLOSED
+    const window = (await read($, switcher)) ?? CLOSED
+    const { filter, moved, field } = window
     const { bodyColumns, scroll, view } = e.props
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const list = entries(transcript, filter)
@@ -373,7 +394,7 @@ export const register: Register = on => {
           <Text dimColor> ⌕ </Text>
           <Box flexGrow={1} flexShrink={1}>
             <Input
-              key={`filter:${field.turn}`}
+              key={fieldKey(window)}
               placeholder="filter prompts"
               submitLabel="jump"
               autoFocus

@@ -13,12 +13,21 @@ export const isMatch = (text: string, filter: string): boolean => {
   return parts(filter).every(w => lower.includes(w))
 }
 
+// How much of a line a row holds, and how much of that stands before a word found further on.
+const LINE_CAP = 300
+const LEAD = 20
+
 // The line of a prompt that shows why it matches: its first, or where that lacks a word of the
-// filter, the first line that holds one.
+// filter, the first line that holds one, from a little before the word where it is a long one.
 export const excerpt = (first: string, text: string, filter: string): string => {
   const missing = parts(filter).filter(w => !first.toLowerCase().includes(w))
-  if (missing.length === 0) return first
-  return text.split('\n').find(l => missing.some(w => l.toLowerCase().includes(w)))?.trim() ?? first
+  for (const line of missing.length > 0 ? text.split('\n').map(l => l.trim()) : []) {
+    const at = missing.map(w => line.toLowerCase().indexOf(w)).find(i => i >= 0)
+    if (at === undefined) continue
+    const from = line.length > LINE_CAP ? Math.max(0, at - LEAD) : 0
+    return `${from > 0 ? '…' : ''}${line.slice(from, from + LINE_CAP)}`
+  }
+  return first
 }
 
 // The prompts the filter lets through, in the session's order.

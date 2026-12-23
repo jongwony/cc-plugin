@@ -147,7 +147,7 @@ flowchart TD
   T -- "없음, 저장된 브리프도 없음" --> S["브리프 세션 띄우기"]
   T -- "끝내지 못하고 멈춤" --> W["그 세션을 깨워 이어 가게 하고<br/>멈춘 까닭을 알림"]:::changed
   T -- "만드는 중" --> K
-  T -- "끝남" --> E["할 일 없음"]
+  T -- "끝남, 또는 세션 없이 브리프만 저장됨" --> E["할 일 없음"]
   S --> K
   W --> K
   S --> B["브리프 세션<br/>브리프 저장 · 준비됨 푸시를 직접 보냄"]:::changed
@@ -161,7 +161,7 @@ flowchart TD
 
 `daily`와 `refresh-brief` 스킬은 SKILL.md에 Lean 블록으로 계약을 적어 둡니다. `lean/MorningBrief/MorningBriefDaily.lean`과 `lean/MorningBrief/MorningBriefRefreshBrief.lean`은 이 블록에서 만든 모듈을 놓고 계약의 보장을 증명합니다.
 
-- `daily`: 쉬는 날 오늘 브리프 세션도 저장된 브리프도 없으면 쉬는 날 브리프 세션을 띄우고 확인을 예약합니다(`fire_rest_day`). 매일 실행, 확인, 상주 세션 시작 가운데 어느 때든 오늘 브리프 세션이 없고 저장된 브리프도 없을 때만 새 세션을 띄웁니다(`spawn_only_where_none`). 멈춘 브리프 세션은 깨우고 다음 확인을 예약합니다. 매일 실행은 언제든, 확인과 상주 세션 시작은 14시 전에 그렇게 합니다(`stopped_is_woken`). 14시 전에는 끝나지 않은 브리프에 늘 다음 확인이 남습니다(`unfinished_keeps_check`). 브리프 세션이 끝냈으면 매일 실행은 반복 작업만 갱신하고, 확인은 아무것도 하지 않으며, 상주 세션 시작은 반복 작업만 챙깁니다(`finished_is_left`). 14시가 지난 확인은 끝나지 않은 브리프를 알리기만 하고 더는 예약하지 않습니다(`check_ends_at_cutoff`). 평일 작업과 매일 작업이 함께 있으면 평일 작업을 지울 뿐 새 작업을 만들지 않습니다(`drop_obsolete_creates_none`).
+- `daily`: 쉬는 날 오늘 브리프 세션도 저장된 브리프도 없으면 쉬는 날 브리프 세션을 띄우고 확인을 예약합니다(`fire_rest_day`). 매일 실행, 확인, 상주 세션 시작 가운데 어느 때든 오늘 브리프 세션이 없고 저장된 브리프도 없을 때만 새 세션을 띄웁니다(`spawn_only_where_none`). 브리프 세션이 멈췄으면 그 사실을 알리고, 세션을 깨우고, 다음 확인을 예약합니다. 매일 실행은 언제든, 확인과 상주 세션 시작은 14시 전에 그렇게 합니다(`stopped_is_woken`). 14시 전에는 끝나지 않은 브리프에 늘 다음 확인이 남습니다(`unfinished_keeps_check`). 브리프 세션이 끝냈으면 매일 실행은 반복 작업만 갱신하고, 확인은 아무것도 하지 않으며, 상주 세션 시작은 반복 작업만 챙깁니다(`finished_is_left`). 14시가 지난 확인은 끝나지 않은 브리프를 알리기만 하고 더는 예약하지 않습니다(`check_ends_at_cutoff`). 평일 작업과 매일 작업이 함께 있으면 평일 작업을 지울 뿐 새 작업을 만들지 않습니다(`drop_obsolete_creates_none`).
 - `refresh-brief`: 오늘 브리프가 없거나 사용자가 요청하지 않았으면 갱신하지 않고 거절만 합니다(`refresh_declines`). 체크포인트는 오늘 브리프가 있고 사용자가 요청했을 때만 덧붙입니다(`checkpoint_needs_brief_and_request`). 페이지는 오늘 페이지가 게시를 받을 수 있을 때, 그리고 자체 점검을 마친 뒤에만 게시합니다(`publish_after_self_check`).
 
 확인하려면 elan을 설치합니다. elan은 툴체인 버전을 `lean/lean-toolchain`에서 읽습니다. 첫 빌드는 감사 코드를 가져오려고 GitHub에서 epistemic-protocols를 clone하므로 네트워크가 필요합니다.

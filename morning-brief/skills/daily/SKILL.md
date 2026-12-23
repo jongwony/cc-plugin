@@ -5,7 +5,7 @@ description: Runs the morning brief every day from a recurring task in a residen
 
 # Morning brief, daily
 
-The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host. That one session answers for the day's brief to its end, the ready push included; the host spawns it, and wakes it where it stopped short.
+The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host. That one session answers for the day's brief to its end, the ready push included.
 
 ```lean
 /-!

@@ -27,13 +27,16 @@ theorem spawn_only_where_none {c : Context} {o : Observed} {m : Mode}
   cases saved <;> cases today <;> cases cutoff <;> cases daily <;> cases weekday <;>
     simp_all [fire, check, hostStart, carry, taskActs]
 
-/-- A stopped brief session is woken, with the next check scheduled: by the recurring task at any
-    time, by the check and the host's start before the cutoff. -/
+/-- A stopped brief session is reported and woken, with the next check scheduled: by the
+    recurring task at any time, by the check and the host's start before the cutoff. -/
 theorem stopped_is_woken (c : Context) {o : Observed} (h : o.today = .stopped) :
-    (Act.wake ∈ fire c o ∧ Act.scheduleCheck checkPrompt ∈ fire c o) ∧
+    (Act.reportFailure ∈ fire c o ∧ Act.wake ∈ fire c o ∧
+        Act.scheduleCheck checkPrompt ∈ fire c o) ∧
       (o.beforeCutoff = true →
-        (Act.wake ∈ check c o ∧ Act.scheduleCheck checkPrompt ∈ check c o) ∧
-          (Act.wake ∈ hostStart c o ∧ Act.scheduleCheck checkPrompt ∈ hostStart c o)) := by
+        (Act.reportFailure ∈ check c o ∧ Act.wake ∈ check c o ∧
+            Act.scheduleCheck checkPrompt ∈ check c o) ∧
+          (Act.reportFailure ∈ hostStart c o ∧ Act.wake ∈ hostStart c o ∧
+            Act.scheduleCheck checkPrompt ∈ hostStart c o)) := by
   refine ⟨by simp [fire, carry, h], fun hb => ?_⟩
   simp [check, hostStart, carry, h, hb]
 

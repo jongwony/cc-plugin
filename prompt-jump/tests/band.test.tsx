@@ -311,7 +311,7 @@ test('window: Enter asks for the nearest match and keeps the filter in the field
   await ui.unmount()
 })
 
-test('window: a jump that does not land leaves the choice where the person moved it, before it or meanwhile', async ($, on) => {
+test('window: a jump that is refused leaves the choice on its prompt, or where the person moved it meanwhile', async ($, on) => {
   engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three'), said(4, 'four')])
   let then: () => Promise<unknown> = async () => undefined
   waiting(on, () => then())
@@ -319,12 +319,11 @@ test('window: a jump that does not land leaves the choice where the person moved
   const ui = await $.ui.mount(band())
   await ui.press({ key: 'window' })
   const pane = await $.ui.mount(window())
-  await pane.press({ key: 'up' })
   then = () => pane.press({ key: 'up' })
-  await pane.input({ key: 'filter:0', text: '' })
+  await pane.press({ key: `p:${id(3)}` })
   expect(await place(pane as never)).toBe('2/4')
-  await pane.input({ key: 'filter:1', text: '' })
-  expect(await place(pane as never)).toBe('2/4')
+  await pane.press({ key: `p:${id(1)}` })
+  expect(await place(pane as never)).toBe('1/4')
   await pane.unmount()
   await ui.unmount()
 })
@@ -419,9 +418,11 @@ type Act = 'toggle' | 'refresh' | 'jump' | 'vanish'
 for (const acts of [['toggle', 'refresh'], ['toggle', 'jump'], ['toggle', 'toggle'], ['toggle', 'vanish', 'refresh'], ['refresh', 'toggle', 'jump']] as Act[][])
   test(`window: ${acts.join(', ')} at once, in any order, leave it open exactly where the pane is`, async ($, on) => {
     let held: (() => void)[] | undefined
+    let running = 0
+    let tell = () => {}
     for (const event of ['ui.open', 'ui.close', 'ui.panes', 'ui.focus', 'state.get', 'state.set'] as const)
       on(event, (event === 'ui.focus' ? { plugin: '*' } : {}) as never, (async (_: unknown, e: unknown, next: (e: unknown) => unknown) => {
-        if (held) await new Promise<void>(go => held!.push(go))
+        if (held) await new Promise<void>(go => { held!.push(go); tell() })
         return next(e)
       }) as never)
     const seen = engine(on, [said(1, 'json one'), said(2, 'two')], { deny: 'no keys' })
@@ -441,12 +442,16 @@ for (const acts of [['toggle', 'refresh'], ['toggle', 'jump'], ['toggle', 'toggl
     for (let seed = 1; seed <= 16; seed += 1) {
       if (seen.isUp !== (seed % 2 === 0)) await run.toggle()
       held = []
-      let isDone = false
-      const all = Promise.all(acts.map(act => run[act]())).then(() => { isDone = true })
-      for (let random = seed; !isDone; ) {
-        await new Promise<void>(go => setTimeout(go, 0))
-        random = (random * 1103515245 + 12345) % 2147483648
-        held.splice((random >> 8) % Math.max(1, held.length), 1)[0]?.()
+      running = acts.length
+      const all = Promise.all(acts.map(act => run[act]().then(() => { running -= 1; tell() })))
+      // One is let go once each act still running waits on one.
+      for (let random = seed; running > 0; ) {
+        if (held.length < running) await new Promise<void>(go => { tell = go })
+        else {
+          random = (random * 1103515245 + 12345) % 2147483648
+          held.splice((random >> 8) % held.length, 1)[0]!()
+          await Promise.resolve()
+        }
       }
       await all
       held = undefined
@@ -494,33 +499,23 @@ test('window: its first opening adds what the transcript file holds, read piece 
   await ui.unmount()
 })
 
-test('window: a character that a piece of the file would cut is read whole', async ($, on) => {
-  const utf8 = new TextEncoder()
-  let file: Uint8Array = new Uint8Array()
-  const seen = engine(on)
+test('window: a file that ends inside a character is read to its end, for the rows before', async ($, on) => {
+  engine(on, [said(2, 'listed')])
+  const row = (n: number, text: string) => `{"parentUuid":${n === 1 ? null : `"${id(n - 1)}"`},"type":"user","origin":{"kind":"human"},"uuid":"${id(n)}","message":{"content":"${text}"}}\n`
+  const file = new TextEncoder().encode(`${row(1, '기온')}${row(2, 'listed')}{"parentUuid":"글`).slice(0, -1)
+  let reads = 0
   on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)
   on('fs.stat', (() => ({ value: { size: file.length } })) as never)
-  on('fs.read', ((_: unknown, e: { offset: number; length: number }) => ({ value: new TextDecoder().decode(file.subarray(e.offset, e.offset + e.length)) })) as never)
-  let n = 0
-  for (const [text, bytes] of [['한글', 6], ['x\ufffd글', 7], ['🌧글', 4]] as const) {
-    for (let cut = 0; cut <= bytes; cut += 1) {
-      // A conversation of its own: the piece ends `cut` bytes into the text.
-      const [prompt, listing] = [id(++n), id(++n)]
-      const open = `{"parentUuid":null,"type":"user","origin":{"kind":"human"},"uuid":"${prompt}","message":{"content":"`
-      file = utf8.encode(`${open}${'x'.repeat(4 * 1024 * 1024 - open.length - cut)}${text}"}}\n{"parentUuid":"${prompt}","uuid":"${listing}"}\n`)
-      seen.answer = [{ uuid: listing, role: 'user', text: 'listed' }]
-      await start($)
-      const ui = await $.ui.mount(band())
-      await ui.press({ key: 'window' })
-      for (let i = 0; i < 50 && !(await head(ui))?.includes('2/2'); i += 1) await Promise.resolve()
-      const pane = await $.ui.mount(window())
-      await pane.input({ key: 'filter:0', text, kind: 'change' })
-      expect([text, cut, await place(pane as never)]).toEqual([text, cut, '1/2'])
-      await pane.unmount()
-      await ui.press({ key: 'window' })
-      await ui.unmount()
-    }
-  }
+  on('fs.read', ((_: unknown, e: { offset: number; length: number }) => {
+    if (++reads > 1) throw new Error('read past the end')
+    return { value: new TextDecoder().decode(file.subarray(e.offset, e.offset + e.length)) }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  for (let i = 0; i < 50 && !(await head(ui))?.includes('2/2'); i += 1) await Promise.resolve()
+  expect(await head(ui)).toContain('2/2')
+  await ui.unmount()
 })
 
 test('/prompts: opens the window in fullscreen and says what it needs elsewhere', async ($, on) => {

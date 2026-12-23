@@ -103,7 +103,7 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
 const scroll = ($: EngineInterface, requestId: string) =>
   $.ui.scroll({ to: { requestId }, block: 'start' }).catch(error => ({ deny: String(error) }))
 
-// Scrolls to a prompt, and says whether the view is there.
+// Scrolls to a prompt, and says whether the transcript refused it.
 async function reveal($: EngineInterface, { transcript }: Band, id: string): Promise<boolean> {
   const jump = transcript.choose(id)
   if (!jump) return false
@@ -115,19 +115,20 @@ async function reveal($: EngineInterface, { transcript }: Band, id: string): Pro
     return true
   }
   const isThere = deny === undefined || (await climb(transcript.climbable(jump.prompt), isDrawn, () => $.clock.sleep(PAGE_MS)))
+  const isRefused = !isThere && transcript.release(jump)
   if (isThere) transcript.land(jump)
-  else if (transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt${hasMoved ? ' and has moved' : ''} (${deny})`)
+  if (isRefused) $.ui.toast(`prompt-jump: the transcript does not show that prompt${hasMoved ? ' and has moved' : ''} (${deny})`)
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
-  return isThere
+  return isRefused
 }
 
-// A jump that lands ends the person's move of the window's choice, which follows the band again,
-// but not a move made meanwhile. The scroll is asked before anything else.
+// A jump ends the person's move of the window's choice, which follows the band again; one that is
+// refused leaves the choice on its prompt. A move made meanwhile stands. The scroll is asked first.
 async function jump($: EngineInterface, band: Band, id: string): Promise<void> {
-  const landing = reveal($, band, id)
-  const before = (await read($, switcher))?.moved
-  if (await landing) await update($, switcher, w => (w?.moved === before ? w && { ...w, moved: undefined } : w))
+  const refusal = reveal($, band, id)
+  await update($, switcher, w => w && { ...w, moved: undefined })
+  if (await refusal) await update($, switcher, w => w && { ...w, moved: w.moved ?? id })
 }
 
 // Adds what the transcript file holds and the session does not list, once for a conversation. A
@@ -141,16 +142,9 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
     const { size } = await $.fs.stat(transcriptPath)
     const rows = new Map<string, Recorded>()
     let rest = ''
-    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; ) {
-      // A character cut at the end reads as one U+FFFD until the last of its bytes is left out:
-      // it goes, whole, to the next piece.
-      let length = Math.min(PIECE_BYTES, size - offset)
-      let piece = await $.fs.read(transcriptPath, { offset, length })
-      const count = piece.length
-      while (piece.endsWith('\ufffd') && piece.length === count) piece = await $.fs.read(transcriptPath, { offset, length: --length })
+    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; offset += PIECE_BYTES) {
+      const lines = (rest + (await $.fs.read(transcriptPath, { offset, length: PIECE_BYTES }))).split('\n')
       if (band.record !== record) return
-      offset += length
-      const lines = (rest + piece).split('\n')
       rest = lines.pop() ?? ''
       for (const line of lines) {
         const row = parse(line)

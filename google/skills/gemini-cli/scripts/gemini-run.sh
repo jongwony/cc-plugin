@@ -54,7 +54,7 @@ Output (stderr), on success too:
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
 error or gives no JSON result, or when this script's output, stderr included,
 could not be written, 124 on timeout, 128+N when this script is stopped by
-signal N, which discards what the CLI wrote.
+signal N; its output can then be missing or cut.
 USAGE
   exit "${1:-0}"
 }

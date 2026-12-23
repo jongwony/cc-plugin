@@ -51,7 +51,8 @@ Output (stdout):
                            a failed or timed-out run prints none
 Output (stderr), on success too:
   what the CLI wrote to stderr, or to stdout outside its JSON result;
-  its warnings as "Warning: <text>"; and why a run failed
+  its warnings as "Warning: <text>"; and why a run failed. Delivered before
+  stdout, so a caller that pipes both reads them at the same time
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
 error or when this script's output, stderr included, could not be written,
 124 on timeout, 128+N when this script is stopped by signal N, which discards
@@ -195,28 +196,33 @@ if [[ "$STATUS" == 0 ]] && session_stored; then STORED_SESSION="$SESSION"; fi
 const fs = require("fs");
 const [out, err, status, timedOutAfter, session] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
+// The CLI result is the last JSON value with a response or an error: all of
+// stdout, or an indented block on lines of its own.
 let d = null, outside = "";
-try { d = JSON.parse(raw); } catch (_) {
-  const m = raw.match(/^\{$[\s\S]*^\}/m);
-  if (m) { try { d = JSON.parse(m[0]); outside = raw.slice(0, m.index) + raw.slice(m.index + m[0].length); } catch (_) {} }
+for (const m of [{ 0: raw, index: 0 }, ...raw.matchAll(/^\{$[\s\S]*?^\}/gm)]) {
+  let v;
+  try { v = JSON.parse(m[0]); } catch (_) { continue; }
+  if (v?.response == null && !v?.error) continue;
+  d = v;
+  outside = raw.slice(0, m.index) + raw.slice(m.index + m[0].length);
 }
-const named = d && d.error;
-const answered = d && String(d.response || "").trim();
+const named = d?.error;
+const answered = String(d?.response || "").trim();
 const failed = !d || named || Number(status) !== 0;
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 
 let notes = "";
-const note = (t) => { if (t) notes += t.endsWith("\n") ? t : t + "\n"; };
+const note = (t) => { if (t.trim()) notes += t.endsWith("\n") ? t : t + "\n"; };
 note(fs.readFileSync(err, "utf8"));
 note(named || (answered && !failed) ? outside : raw);
-if (named) note(JSON.stringify(d.error));
+if (named) note(JSON.stringify(named));
 else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" : ""));
-for (const w of (d && d.warnings) || []) note("Warning: " + w);
+for (const w of d?.warnings || []) note("Warning: " + w);
 if (!failed && !answered) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
 
-let answer = d && d.response ? d.response + "\n" : "";
-const models = (d && d.stats && d.stats.models) || {};
+let answer = d?.response ? d.response + "\n" : "";
+const models = d?.stats?.models || {};
 for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
 
 // Resolves once the text is delivered, to the error where it was not.

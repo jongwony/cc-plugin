@@ -26,11 +26,11 @@ Local symlinks, one per `rules/` entry in the manifest (after `git -C ~/github/j
 ```bash
 repo=~/github/jongwony/cc-plugin
 dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/scripts/install-rules.manifest" | grep '^rules/' |
-while IFS= read -r p; do
-  ln -sf "$repo/$p" "$dst/rules/" && git -C "$dst/rules" add "${p##*/}"
+names=$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/scripts/install-rules.manifest" | sed -n 's|^rules/||p')
+printf '%s\n' "$names" | while IFS= read -r n; do
+  ln -sf "$repo/rules/$n" "$dst/rules/" && git -C "$dst/rules" add "$n"
 done
-git -C "$dst/rules" commit -m "rules: link the portable rules to the cc-plugin clone"
+printf '%s\n' "$names" | git -C "$dst/rules" commit -m "rules: link the portable rules to the cc-plugin clone" --pathspec-from-file=-
 ```
 
 Editing one of these rules: change it in cc-plugin through a branch and PR, not through the symlink.

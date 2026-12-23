@@ -1,0 +1,4 @@
+# Search — text and files
+
+- **Text is searched and files are found with `rg`, not `grep` or `find`, in a command typed in the Bash tool and in a script Claude writes alike.** Files → `rg --files -g '<glob>'`; a pattern list → `rg -F -f`; a gzip input → `rg -z`. `find` stays for what `rg` has no option for: a condition on modification time or size, a search for directories, an act on the matches.
+- **An empty or short `rg` result is read as absence only once its filters are accounted for.** `rg` leaves out hidden files (`--hidden` adds them) and ignored ones (`-uu` adds both). In a folder outside any repository of its own, a `.gitignore` in a parent folder that is a repository can hide everything: `--no-ignore-parent` there. Inside a repository's subfolder that option also drops the repository's own root `.gitignore`.

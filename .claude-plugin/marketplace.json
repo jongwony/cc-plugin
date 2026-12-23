@@ -193,6 +193,12 @@
       "source": "./bee",
       "tags": ["opt-in"],
       "description": "Read the user's Bee wearable data — conversations, transcripts, daily summaries, facts, todos, locations — through the bee CLI"
+    },
+    {
+      "name": "prompt-jump",
+      "source": "./prompt-jump",
+      "tags": ["opt-in"],
+      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts"
     }
   ]
 }

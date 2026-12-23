@@ -81,8 +81,9 @@ brief has to say.
 - **Monitor** watches something and reports on it, and changes nothing. It keeps its place in a
   scratch file and picks the watch up from there after a compaction.
 - **Orchestrator** is for work you know from the start is all division. It divides the work among other
-  sessions and passes messages between them. It does none of that work itself, stays on the
-  repository's main branch, and ends only when you say so.
+  sessions and passes messages between them. It does none of that work itself and stays on the
+  repository's main branch. If you gave it an end, it reports to you when it gets there and then asks
+  to be retired; if not, it ends only when you say so.
 
 The type also sets auto-compaction when the session starts, and your own setting does not change it.
 
@@ -114,7 +115,7 @@ The name shows what a session is in the session list:
 The condition is an event someone else can check: a pull request closing, a job exiting, a
 file appearing at a named path, a check turning green. A completion condition only a person
 can judge is the one to refuse and rewrite, because work with no checkable end is work whose
-record never closes.
+record never closes. Only an orchestrator you gave no end goes without one.
 
 The same holds at the other end. A routine fired on a schedule outlives the work it carries,
 and it cannot retire itself — `RemoteTrigger` is disabled inside every session a routine

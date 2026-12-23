@@ -32,7 +32,8 @@ set the width of Claude Code's side pane yourself, it takes that width.
   the band points at until you move it with **↑ ↓**, the keys or the buttons,
   which leave the transcript where it is, and does so again from your next jump:
   a prompt you pick, opt+{ or opt+}, the one back to the bottom included.
-  Scrolling by hand leaves the choice where you moved it.
+  Scrolling by hand leaves the choice where you moved it, and so does typing on
+  while that prompt still matches.
 - **Enter**, or a click on a row, scrolls the transcript to that prompt. The
   window stays open with your filter in it.
 - **The ticks** at the side are your prompts in order, the first and the last of

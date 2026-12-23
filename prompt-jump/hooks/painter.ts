@@ -23,7 +23,7 @@ let isAsking = false
 
 const faceNow = (): string => `${transcript.isAtPrompt} ${transcript.index} ${transcript.revision}`
 
-export const bandSeat = () => seat
+export const bandSeat = (): Readonly<typeof seat> => seat
 
 export function redraw($: EngineInterface): void {
   $.ui.invalidate('ui.render')

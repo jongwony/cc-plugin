@@ -85,8 +85,9 @@ export async function type($: EngineInterface): Promise<void> {
   if (w) await $.ui.focus({ requestId: PANE, key: fieldKey(w) })
 }
 
+// The choice stays where the person moved it while that prompt still matches.
 export async function filterBy($: EngineInterface, filter: string): Promise<void> {
-  await update($, state, w => w && { ...w, filter, moved: undefined })
+  await update($, state, w => w && { ...w, filter })
 }
 
 // Moves the choice, which leaves the transcript where it is.
@@ -101,8 +102,7 @@ export async function move($: EngineInterface, by: number): Promise<void> {
 
 // Enter in the field: draws it anew with its text, and jumps to the prompt chosen.
 export async function submit($: EngineInterface, filter: string): Promise<void> {
-  await update($, state, w => w && { ...w, filter, field: { turn: w.field.turn + 1, text: filter } })
-  const w = await read($, state)
+  const w = await update($, state, w => w && { ...w, filter, field: { turn: w.field.turn + 1, text: filter } })
   if (!w) return
   const { list, at } = choice(w)
   if (list[at]) await jump($, list[at].id)

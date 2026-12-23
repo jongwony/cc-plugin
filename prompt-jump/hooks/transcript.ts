@@ -105,6 +105,11 @@ export type Jump = { readonly prompt: Readonly<Prompt> }
 // on screen.
 type Choice = { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean }
 
+// One call a row: a conversation can hold more than one call takes arguments.
+const append = (rows: Row[], more: readonly Row[]): void => {
+  for (const row of more) rows.push(row)
+}
+
 // A drawn row's last report: its message's place, how much of its top is cut, whether its
 // bottom is, and when it came among the reports.
 type Shown = { at: number; first: number; isCutBelow: boolean; order: number }
@@ -171,11 +176,11 @@ export class Transcript {
           reply: m.role === 'assistant' ? m.text : undefined,
         })
       } else if (at >= taken) {
-        rows.push(...known.slice(taken, at + 1))
+        append(rows, known.slice(taken, at + 1))
         taken = at + 1
       }
     }
-    if (isStopped && taken > 0) rows.push(...known.slice(taken).filter(r => r.isDelivery))
+    if (isStopped && taken > 0) append(rows, known.slice(taken).filter(r => r.isDelivery))
     const isSameStart = rows[0] !== undefined && rows[0] === known[0]
     this.#hasEarlier = isSameStart ? this.#hasEarlier : messages.length >= READ_CAP || SUMMARY.test(messages[0]?.text ?? '')
     this.#take([...rows, ...arrived])
@@ -194,7 +199,7 @@ export class Transcript {
       else {
         known[at]!.time ??= row.time
         if (at < taken) continue
-        rows.push(...known.slice(taken, at), ...unlisted, known[at]!)
+        append(rows, [...known.slice(taken, at), ...unlisted, known[at]!])
         unlisted = []
         taken = at + 1
       }

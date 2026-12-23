@@ -1,7 +1,7 @@
 // What the transcript is told of the conversation: the session's own list at `start`, after a
-// `swap` and once a turn has `stopped`, each row as it is appended, and, from the first `fill` on,
-// what the transcript file holds besides. This alone knows which reading stands and what is held
-// back for it.
+// `swap` and once a turn has `stopped`, each row as it is appended, and, once a `fill` has asked
+// for it, what the transcript file holds besides. This alone knows which reading stands and what is
+// held back for it.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, EventOf } from 'claude-code'
@@ -14,9 +14,10 @@ import type { Row } from './transcript.ts'
 // The rows that arrive while a conversation is swapped in or read: which one they belong to is
 // known only after. The latest reading stands.
 let arriving: Row[] | undefined
-// Whether the file is wanted: a reload of the plugin keeps it.
+// Whether the file is wanted: from a `fill` until the session goes over to another conversation,
+// which empties the plugin's state. A reload of the plugin and `/rewind` keep it.
 const isWanted = atom({ plugin: 'prompt-jump', key: 'isFileWanted' } as const, false)
-// The filling asked for the conversation the session holds.
+// The filling asked for the reading that stands.
 let filling: object | undefined
 
 const hold = (): Row[] => (arriving = [...(arriving ?? [])])
@@ -72,14 +73,14 @@ export function append($: EngineInterface, { door, message, origin, uuid }: Even
   }
 }
 
-// Adds what the transcript file holds and the session does not list, from here on for each
-// conversation the session goes over to.
+// Adds what the transcript file holds of this conversation and the session does not list, now and
+// after each reading of the session.
 export async function fill($: EngineInterface): Promise<void> {
   await update($, isWanted, () => true)
   await fillOnce($)
 }
 
-// Once for a conversation.
+// Once for a reading of the session.
 async function fillOnce($: EngineInterface): Promise<void> {
   if (filling) return
   const mine = (filling = {})

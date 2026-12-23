@@ -345,6 +345,32 @@ test('window: Enter asks for the nearest match and keeps the filter in the field
   await ui.unmount()
 })
 
+test('window: typing on keeps the choice the person moved while it matches, and Enter asks for it', async ($, on) => {
+  engine(on, [said(1, 'json one'), said(2, 'json two'), said(3, 'jsonl three')])
+  let asked: string | undefined
+  waiting(on, async () => {
+    const probe = await $.ui.mount({ ...(band() as object), requestId: 'probe' } as never)
+    asked = await head(probe)
+    await probe.unmount()
+  })
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.input({ key: 'filter:0', text: 'jso', kind: 'change' })
+  await pane.press({ key: 'up' })
+  await pane.press({ key: 'up' })
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  expect(await place(pane as never)).toBe('1/3')
+  await pane.input({ key: 'filter:0', text: 'jsonl', kind: 'change' })
+  expect(await place(pane as never)).toBe('3/3')
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  await pane.input({ key: 'filter:0', text: 'json' })
+  expect(asked).toContain('1/3')
+  await pane.unmount()
+  await ui.unmount()
+})
+
 test('window: a jump that is refused leaves the choice on its prompt, or where the person moved it meanwhile', async ($, on) => {
   engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three'), said(4, 'four')])
   let then: () => Promise<unknown> = async () => undefined

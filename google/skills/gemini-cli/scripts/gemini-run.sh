@@ -50,13 +50,14 @@ Output (stdout):
   SESSION_ID: <uuid>       only after a successful run whose session was stored;
                            a failed or timed-out run prints none
 Output (stderr), on success too:
-  what the CLI wrote to stderr, or to stdout outside its JSON result;
+  what the CLI wrote to stderr, or to stdout before its JSON result, and all
+  of its stdout when a run yields no answer or fails without a named error;
   its warnings as "Warning: <text>"; and why a run failed. Delivered before
   stdout, so a caller that pipes both reads them at the same time
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
-error or when this script's output, stderr included, could not be written,
-124 on timeout, 128+N when this script is stopped by signal N, which discards
-what the CLI wrote.
+error or gives no JSON result, or when this script's output, stderr included,
+could not be written, 124 on timeout, 128+N when this script is stopped by
+signal N, which discards what the CLI wrote.
 USAGE
   exit "${1:-0}"
 }
@@ -196,18 +197,17 @@ if [[ "$STATUS" == 0 ]] && session_stored; then STORED_SESSION="$SESSION"; fi
 const fs = require("fs");
 const [out, err, status, timedOutAfter, session] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
-// The CLI result is the last JSON value with a response or an error: all of
-// stdout, or an indented block on lines of its own.
+// The CLI result is all of stdout, or all of it from the first line that starts
+// with "{", and has an error or a string response.
 let d = null, outside = "";
-for (const m of [{ 0: raw, index: 0 }, ...raw.matchAll(/^\{$[\s\S]*?^\}/gm)]) {
-  let v;
-  try { v = JSON.parse(m[0]); } catch (_) { continue; }
-  if (v?.response == null && !v?.error) continue;
-  d = v;
-  outside = raw.slice(0, m.index) + raw.slice(m.index + m[0].length);
+try { d = JSON.parse(raw); } catch (_) {
+  const i = raw.search(/^\{/m);
+  if (i >= 0) { try { d = JSON.parse(raw.slice(i)); outside = raw.slice(0, i); } catch (_) {} }
 }
+if (!d?.error && typeof d?.response !== "string") d = null;
 const named = d?.error;
-const answered = String(d?.response || "").trim();
+const response = typeof d?.response === "string" ? d.response : "";
+const answered = response.trim();
 const failed = !d || named || Number(status) !== 0;
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 
@@ -221,7 +221,7 @@ for (const w of d?.warnings || []) note("Warning: " + w);
 if (!failed && !answered) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
 
-let answer = d?.response ? d.response + "\n" : "";
+let answer = response ? response + "\n" : "";
 const models = d?.stats?.models || {};
 for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
 

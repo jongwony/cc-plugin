@@ -61,17 +61,21 @@ const window = (props: object = {}, viewport: object = {}) => ({
   viewport: { columns: 150, rows: 24, isFullscreen: true, ...viewport },
 }) as never
 
-// The surface beneath: what was opened and closed.
-const windows = (on: On, focus: object = { value: {} }) => {
+// The surface beneath: what was opened and closed, and whether a close is refused.
+const windows = (on: On, focus: object = { value: {} }, isKept = false) => {
   const seen = { opened: 0, closed: 0 }
+  let isUp = false
   on('ui.open', (() => {
     seen.opened += 1
+    isUp = true
     return { value: { isPlaced: true } }
   }) as never)
   on('ui.close', ((_: unknown, e: { id: string }) => {
     seen.closed += 1
+    isUp = isKept
     return { value: undefined, id: e.id }
   }) as never)
+  on('ui.panes', (() => ({ value: isUp ? [{ id: 'prompts' }] : [] })) as never)
   on('ui.focus', { plugin: '*' }, (() => focus) as never)
   return seen
 }
@@ -310,6 +314,21 @@ test('window: closed while a jump from it still runs, it stays closed', async ($
   close = () => ui.press({ key: 'window' })
   await pane.press({ key: `p:${id(1)}` })
   expect(seen).toEqual({ opened: 1, closed: 1 })
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: a close that is refused leaves it as it was', async ($, on) => {
+  windows(on, undefined, true)
+  engine(on, [said(1, 'json one'), said(2, 'two')])
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  await ui.press({ key: 'window' })
+  expect((await ui.find({ key: 'window' }))?.text).toBe('▴')
+  expect(await listed(pane as never)).toHaveLength(1)
   await pane.unmount()
   await ui.unmount()
 })

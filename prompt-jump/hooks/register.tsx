@@ -165,13 +165,21 @@ async function type($: EngineInterface): Promise<void> {
   const window = await read($, switcher)
   if (!window) return
   const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window) })
-  if (deny !== undefined && (await read($, switcher))) await show($)
+  if (deny !== undefined && (await isUp($)) && (await read($, switcher))) await show($)
 }
 
-// Raises no `ui.close` at this plugin's own hook.
-async function close($: EngineInterface): Promise<void> {
+const isUp = async ($: EngineInterface): Promise<boolean> => (await $.ui.panes()).some(pane => pane.id === PANE)
+
+// Runs a close of the window: the state goes before the pane does, so nothing under way takes the
+// window for open and shows it again. A refused close leaves the pane, and the state comes back.
+async function closing<T>($: EngineInterface, run: () => Promise<T>): Promise<T> {
+  const window = await read($, switcher)
   await update($, switcher, () => null)
-  await $.ui.close({ id: PANE })
+  try {
+    return await run()
+  } finally {
+    if (await isUp($)) await update($, switcher, w => w ?? window)
+  }
 }
 
 // Moves the window's choice, which leaves the transcript where it is.
@@ -297,11 +305,8 @@ export const register: Register = on => {
     return {}
   })
 
-  on('ui.close', { id: PANE }, async ($, e, next) => {
-    const r = await next(e)
-    await update($, switcher, () => null)
-    return r
-  })
+  // The person's close: this plugin's own `$.ui.close` raises nothing here.
+  on('ui.close', { id: PANE }, ($, e, next) => closing($, () => next(e)))
 
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
     const isOpen = (await read($, switcher)) !== null
@@ -325,7 +330,7 @@ export const register: Register = on => {
         </Box>
         <Box flexShrink={0} flexDirection="row">
           <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? close($) : open($, band))} />
+          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? closing($, () => $.ui.close({ id: PANE })) : open($, band))} />
         </Box>
       </Box>
     )

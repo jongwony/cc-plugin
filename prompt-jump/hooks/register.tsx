@@ -151,24 +151,28 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
   }
 }
 
+const show = ($: EngineInterface) =>
+  $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
+
 async function open($: EngineInterface, band: Band): Promise<void> {
   await update($, switcher, w => w ?? CLOSED)
-  await $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
+  await show($)
   void restore($, band)
 }
 
 // Puts the cursor in the filter field: a press does not give the window the keys where the
 // prompt had them, and an open asks for them again. Over a draft in the prompt it is refused.
-async function type($: EngineInterface, band: Band): Promise<void> {
+async function type($: EngineInterface): Promise<void> {
   const window = await read($, switcher)
-  const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window ?? CLOSED) })
-  if (deny !== undefined) await open($, band)
+  if (!window) return
+  const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window) })
+  if (deny !== undefined && (await read($, switcher))) await show($)
 }
 
 // Raises no `ui.close` at this plugin's own hook.
 async function close($: EngineInterface): Promise<void> {
-  await $.ui.close({ id: PANE })
   await update($, switcher, () => null)
+  await $.ui.close({ id: PANE })
 }
 
 // Moves the window's choice, which leaves the transcript where it is.
@@ -338,11 +342,11 @@ export const register: Register = on => {
 
     const pick = async (prompt: Prompt | undefined) => {
       if (prompt) await jump($, band, prompt)
-      await type($, band)
+      await type($)
     }
     const step = async (by: number) => {
       await move($, band, by)
-      await type($, band)
+      await type($)
     }
 
     const rows = Math.max(1, scroll.bodyRows - 2 - (view.agentId === undefined ? 0 : 1))

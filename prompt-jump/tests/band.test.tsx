@@ -62,7 +62,7 @@ const window = (props: object = {}, viewport: object = {}) => ({
 }) as never
 
 // The surface beneath: what was opened and closed.
-const windows = (on: On) => {
+const windows = (on: On, focus: object = { value: {} }) => {
   const seen = { opened: 0, closed: 0 }
   on('ui.open', (() => {
     seen.opened += 1
@@ -72,7 +72,7 @@ const windows = (on: On) => {
     seen.closed += 1
     return { value: undefined, id: e.id }
   }) as never)
-  on('ui.focus', { plugin: '*' }, (() => ({ value: {} })) as never)
+  on('ui.focus', { plugin: '*' }, (() => focus) as never)
   return seen
 }
 
@@ -290,6 +290,26 @@ test('window: Enter jumps to the nearest match and keeps the filter in the field
   expect(asked).toHaveLength(1)
   expect(await pane.find({ key: 'filter:1' })).toBeDefined()
   expect(await place(pane as never)).toBe('2/3')
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: closed while a jump from it still runs, it stays closed', async ($, on) => {
+  const seen = windows(on, { deny: 'no such site' })
+  engine(on, [said(1, 'one'), said(2, 'two')])
+  let close: (() => Promise<unknown>) | undefined
+  on('clock.sleep', (async () => {
+    await close?.()
+    close = undefined
+    return { value: undefined }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  close = () => ui.press({ key: 'window' })
+  await pane.press({ key: `p:${id(1)}` })
+  expect(seen).toEqual({ opened: 1, closed: 1 })
   await pane.unmount()
   await ui.unmount()
 })

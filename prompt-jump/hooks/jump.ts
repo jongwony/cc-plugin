@@ -34,17 +34,26 @@ export const READ_CAP = 4096
 
 const isSkillCommand = (text: string): boolean => /^\s*<command-message>/.test(text)
 
-// A prompt's one-line label: its first line, `/name args` for a skill's command, and the
-// person's own words for a prompt delivered into a running turn, without the tags of a paste.
-// A Text refuses control characters, a tab included.
-export const label = (text: string, max = 120): string => {
+// The person's own words in a prompt: `/name args` for a skill's command, and a prompt
+// delivered into a running turn without the frame the model reads it in, both without the tags
+// of a paste. A Text refuses control characters, a tab included.
+export const words = (text: string): string => {
   const command = isSkillCommand(text) ? tag(text, 'command-name') : undefined
   const own = command !== undefined
     ? `${command} ${tag(text, 'command-args') ?? ''}`
     : text.replace(/^<system-reminder>\nThe user sent a new message while you were working:\n/, '').replace(/<\/?pasted_content\b[^>]*>/g, '')
-  const line = (own.split('\n').find(l => l.trim() !== '') ?? '').replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ').trim()
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line
+  return own.replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]+/g, ' ').trim()
 }
+
+const clip = (line: string, max: number): string => (line.length > max ? `${line.slice(0, max - 1)}…` : line)
+
+// A prompt's one-line label: the first line of its words.
+export const label = (text: string, max = 120): string =>
+  clip((words(text).split('\n').find(l => l.trim() !== '') ?? '').trim(), max)
+
+// A reply's first paragraph, on one line, without the marks Markdown draws nothing for.
+const opening = (text: string, max = 300): string =>
+  clip(words(text.trimStart().slice(0, 4 * max)).split(/\n\s*\n/)[0]!.replace(/^#+\s|\*\*|`+/gm, '').replace(/\s+/g, ' '), max)
 
 // One id per message: a drawn row's id ends in a block's index where the message holds
 // several blocks, and a tool group's opens on `collapsed-`.
@@ -66,8 +75,16 @@ export type OnScreen = { first: number; last: number; of: number }
 export type Step = { kind: 'prompt'; prompt: Prompt } | { kind: 'bottom' }
 
 // One row of the conversation; `text` is given for a prompt of the person's, and `isDelivery`
-// for one sent into a running turn, which no snapshot lists.
-export type Row = { uuid: string; text?: string | undefined; toolUses: readonly string[]; isDelivery?: boolean }
+// for one sent into a running turn, which no snapshot lists; `reply` for one of Claude's that
+// holds text; `time` where it is known when the row came, in milliseconds since the epoch.
+export type Row = {
+  uuid: string
+  text?: string | undefined
+  toolUses: readonly string[]
+  isDelivery?: boolean
+  reply?: string | undefined
+  time?: number | undefined
+}
 
 // One jump: the prompt it chose. `move` until the band has been drawn after the scroll, since
 // the scroll itself may reach the foot; `isSeen` once the prompt's row has reported on screen.
@@ -82,7 +99,7 @@ type Shown = { at: number; first: number; isCutBelow: boolean; order: number }
 // terminal reports on screen; the one thing kept besides is the prompt a jump chose.
 export class Transcript {
   prompts: Prompt[] = []
-  // Moves with every change to `prompts`.
+  // Moves with every change to `prompts`, and when the newest one gets its reply.
   revision = 0
   // At the foot, by the band's view.
   isLive = true
@@ -123,7 +140,12 @@ export class Transcript {
       if (at === undefined) {
         const isPrompt = m.role === 'user' && !m.toolResults?.length &&
           (this.#senders.get(messageKey(m.uuid)) ?? !isEngineRow(m.text))
-        rows.push({ uuid: m.uuid, text: isPrompt ? m.text : undefined, toolUses: m.toolUses?.map(t => t.tool_use_id) ?? [] })
+        rows.push({
+          uuid: m.uuid,
+          text: isPrompt ? m.text : undefined,
+          toolUses: m.toolUses?.map(t => t.tool_use_id) ?? [],
+          reply: m.role === 'assistant' ? m.text : undefined,
+        })
       } else if (at >= taken) {
         rows.push(...known.slice(taken, at + 1))
         taken = at + 1
@@ -148,6 +170,8 @@ export class Transcript {
   // prompt, so a jump's choice is over there.
   add(row: Row): void {
     this.#senders.set(messageKey(row.uuid), row.text !== undefined)
+    const newest = this.prompts.at(-1)
+    if (row.reply?.trim() && newest && this.reply(newest) === '') this.revision += 1
     this.#place(row)
     if (row.text !== undefined && this.isLive) this.#choice = undefined
   }
@@ -168,6 +192,25 @@ export class Transcript {
     this.prompts.splice(after < 0 ? this.prompts.length : after, 0, { id: this.#rows[at]!.uuid, text: line, at })
     this.revision += 1
     if (text.startsWith('<system-reminder>')) this.#framed.add(at)
+  }
+
+  // The person's whole words in a listed prompt.
+  whole(prompt: Prompt): string {
+    return words(this.#rows[prompt.at]?.text ?? '')
+  }
+
+  // The start of the first text Claude answered a listed prompt with, empty where there is none.
+  reply(prompt: Prompt): string {
+    for (let at = prompt.at + 1; at < this.#rows.length; at += 1) {
+      const row = this.#rows[at]!
+      if (row.text !== undefined) return ''
+      if (row.reply?.trim()) return opening(row.reply)
+    }
+    return ''
+  }
+
+  time(prompt: Prompt): number | undefined {
+    return this.#rows[prompt.at]?.time
   }
 
   // A drawn user row names its sender, which a snapshot's row does not, and shows a prompt
@@ -344,14 +387,4 @@ export class Transcript {
     const below = prompts.findIndex(p => p.at > top.at)
     return to(below < 0 ? prompts.length : below)
   }
-}
-
-export const LIST_CAP = 8
-
-// The slice of prompts the expanded band lists: the newest `cap`, or a window holding `index`.
-export const span = (count: number, index: number, cap = LIST_CAP): { start: number; end: number } => {
-  const start = Math.max(0, count - cap)
-  if (index >= start) return { start, end: count }
-  const from = Math.max(0, index - Math.floor(cap / 2))
-  return { start: from, end: from + cap }
 }

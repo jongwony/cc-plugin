@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { isEngineRow, isJumpKey, label, messageKey, span, Transcript } from '../hooks/jump.ts'
+import { isEngineRow, isJumpKey, label, messageKey, Transcript, words } from '../hooks/jump.ts'
 import type { Message } from '../hooks/jump.ts'
 
 const uuid = (n: number, tail = '87a0b4a134bf') => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-${tail}`
@@ -456,9 +456,36 @@ test('add: a row the transcript already holds is not taken twice', () => {
   expect(t.prompts.map(p => p.text)).toEqual(['one', 'two', 'three', 'four'])
 })
 
-test('span: the newest rows, or a window holding the prompt pointed at', () => {
-  expect(span(3, 2)).toEqual({ start: 0, end: 3 })
-  expect(span(20, 19)).toEqual({ start: 12, end: 20 })
-  expect(span(20, 3)).toEqual({ start: 0, end: 8 })
-  expect(span(20, 8, 4)).toEqual({ start: 6, end: 10 })
+test('words: every line of the person’s own, without the tags around them', () => {
+  expect(words('\n one\n\ttwo \n')).toBe('one\n two')
+  expect(words('<system-reminder>\nThe user sent a new message while you were working:\nstop\nthere')).toBe('stop\nthere')
+  expect(words('<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12</command-args>')).toBe('/review 12')
+})
+
+test('reply: the first paragraph Claude answered a prompt with, past its tool calls and not into the next prompt', () => {
+  const t = new Transcript()
+  t.restart([
+    user(1, 'one'),
+    { ...reply(2, 'toolu_a'), text: '' },
+    { ...user(3, ''), toolResults: [{}] },
+    { ...reply(4), text: '\n## Done\nIt **works** with `x`.\n\n- more' },
+    user(5, 'two'),
+    user(6, 'three'),
+    { ...reply(7), text: 'last' },
+  ])
+  expect(t.prompts.map(p => t.reply(p))).toEqual(['Done It works with x.', '', 'last'])
+})
+
+test('add: the newest prompt’s first reply moves the revision, what follows does not', () => {
+  const t = new Transcript()
+  t.add({ ...row(1, 'one'), time: 5 })
+  const asked = t.revision
+  t.add({ ...row(2), reply: '' })
+  expect(t.revision).toBe(asked)
+  t.add({ ...row(3), reply: 'answer' })
+  const answered = t.revision
+  expect(answered).toBe(asked + 1)
+  t.add({ ...row(4), reply: 'more' })
+  expect(t.revision).toBe(answered)
+  expect([t.whole(t.prompts[0]!), t.reply(t.prompts[0]!), t.time(t.prompts[0]!)]).toEqual(['one', 'answer', 5])
 })

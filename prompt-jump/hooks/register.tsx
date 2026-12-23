@@ -1,14 +1,28 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, UiKeyInput, UiKeyResult } from 'claude-code'
 
-import type { Prompt } from '../types'
-import { isJumpKey, isPerson, LIST_CAP, READ_CAP, span, Transcript } from './jump.ts'
+import type { Prompt, Switcher } from '../types'
+import { isJumpKey, isPerson, READ_CAP, Transcript } from './jump.ts'
 import type { Direction, Row } from './jump.ts'
+import { age, cells, chosen, entries, fit, stretch } from './switcher.ts'
 
 // The rows a move changes report one by one: this long without a report and all have.
 const QUIET_MS = 60
 
-const expanded = atom({ plugin: 'prompt-jump', key: 'expanded' } as const, false)
+const PANE = 'prompts'
+
+// The room the window asks for: columns beside the transcript, rows above the prompt.
+const COLUMNS = 56
+const ROWS = 16
+
+// Below this many columns the window leaves its ticks out.
+const TICKS_FROM = 40
+
+const CLOSED: Switcher = { filter: '', field: { turn: 0, text: '' } }
+
+const fieldKey = ({ field }: Switcher): string => `filter:${field.turn}`
+
+const switcher = atom({ plugin: 'prompt-jump', key: 'switcher' } as const, null)
 
 // What the hooks of one load share.
 type Band = {
@@ -78,6 +92,41 @@ async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<v
   $.ui.invalidate('ui.render')
 }
 
+// A jump ends the person's own move of the window's choice, which follows the band again.
+async function jump($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
+  await reveal($, band, prompt)
+  await update($, switcher, w => w && { ...w, moved: undefined })
+}
+
+async function open($: EngineInterface): Promise<void> {
+  await update($, switcher, w => w ?? CLOSED)
+  await $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
+}
+
+// Puts the cursor in the filter field: a press does not give the window the keys where the
+// prompt had them, and an open asks for them again. Over a draft in the prompt it is refused.
+async function type($: EngineInterface): Promise<void> {
+  const window = await read($, switcher)
+  const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window ?? CLOSED) })
+  if (deny !== undefined) await open($)
+}
+
+// Raises no `ui.close` at this plugin's own hook.
+async function close($: EngineInterface): Promise<void> {
+  await $.ui.close({ id: PANE })
+  await update($, switcher, () => null)
+}
+
+// Moves the window's choice, which leaves the transcript where it is.
+async function move($: EngineInterface, { transcript }: Band, by: number): Promise<void> {
+  await update($, switcher, w => {
+    if (!w) return w
+    const list = entries(transcript, w.filter)
+    const to = list[Math.max(0, Math.min(list.length - 1, chosen(list, transcript.index, w.moved) + by))]
+    return to ? { ...w, moved: to.prompt.id } : w
+  })
+}
+
 async function press(
   $: EngineInterface,
   band: Band,
@@ -86,14 +135,16 @@ async function press(
   next: (e: UiKeyInput) => Promise<UiKeyResult>,
 ): Promise<UiKeyResult> {
   const step = band.isFullscreen && isJumpKey(e) ? band.transcript.step(direction) : null
-  if (step === null) return next(e)
+  // In the window a jump key with nowhere to go is not a character of the filter.
+  const isWindow = e.component === 'Pane'
+  if (step === null) return isWindow && isJumpKey(e) ? {} : next(e)
   // Unanswered in 50 ms, `$` calls included, the key goes on: the scroll is the first of them.
   if (step.kind === 'prompt') {
-    await reveal($, band, step.prompt)
+    await jump($, band, step.prompt)
     return {}
   }
   // `scroll:bottom` is an action of the prompt's alone.
-  if (e.component !== 'Prompt') return next(e)
+  if (e.component !== 'Prompt') return isWindow ? {} : next(e)
   band.transcript.release()
   redraw($, band)
   return next({ ...e, action: 'scroll:bottom' })
@@ -104,6 +155,9 @@ export const register: Register = on => {
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {
+    await $.command
+      .register({ name: 'prompts', description: 'Find one of your prompts and jump to it', immediate: true, isTerminalOnly: true })
+      .catch(error => $.ui.log(`/prompts is not there: ${String(error)}`, { to: 'debug' }))
     band.arriving ??= []
     const r = await next(e)
     await refresh($, band)
@@ -148,6 +202,8 @@ export const register: Register = on => {
         text: isPrompt ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
         toolUses: e.message.content.flatMap(b => (b.type === 'tool_use' && typeof b.id === 'string' ? [b.id] : [])),
         isDelivery: e.door === 'delivery',
+        reply: e.door === 'response' ? e.message.content.map(b => (b.type === 'text' ? b.text : '')).join('\n') : undefined,
+        time: Date.now(),
       }
       if (band.arriving) band.arriving.push(row)
       else {
@@ -169,12 +225,30 @@ export const register: Register = on => {
 
   // Only a key held with Meta raises these, so a bracket typed alone waits on nothing. The band
   // holds the keys once the person clicks ▾ or a row: they are heard there too.
-  on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
-  on('ui.key', { component: ['Prompt', 'AbovePrompt'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
+  on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
+  on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
+
+  on('ui.key', { component: 'Pane', requestId: PANE, key: ['up', 'down'] }, async ($, e, next) => {
+    if (e.ctrl || e.meta || e.shift) return next(e)
+    await move($, band, e.key === 'up' ? -1 : 1)
+    return {}
+  })
+
+  on('command.run', { command: 'prompts' }, async ($, e) => {
+    if (!e.presentation.isFullscreen) return { text: 'The prompts window needs the fullscreen layout ("tui": "fullscreen").' }
+    await open($)
+    return {}
+  })
+
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    const r = await next(e)
+    await update($, switcher, () => null)
+    return r
+  })
 
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
-    const isOpen = await read($, expanded)
-    const { view, hasSurvey, maxRows, bodyColumns } = e.props
+    const isOpen = (await read($, switcher)) !== null
+    const { view, hasSurvey } = e.props
     band.isFullscreen = e.viewport?.isFullscreen === true
     if (transcript.look(view.isScrolledBack === true, view.agentId !== undefined)) $.ui.invalidate('ui.render')
     band.drawn = face(band)
@@ -184,39 +258,116 @@ export const register: Register = on => {
     if (!band.isFullscreen || view.agentId !== undefined || hasSurvey || !shown) return next(e)
 
     const { Box, Button, Text } = $.ui.resolve(e)
-    if (!isOpen) {
-      return (
-        <Box flexDirection="row">
+    return (
+      <Box flexDirection="row">
+        <Box flexShrink={0}>
           <Text dimColor={!isAtPrompt}>⇡ {index + 1}/{prompts.length} · </Text>
-          <Box flexGrow={1} flexShrink={1}>
-            <Text wrap="truncate-end" bold={isAtPrompt}>{shown.text}</Text>
-          </Box>
-          <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="expand" plain label="▾" onPress={() => update($, expanded, () => true)} />
         </Box>
-      )
+        <Box flexGrow={1} flexShrink={1}>
+          <Text wrap="truncate-end" bold={isAtPrompt}>{shown.text}</Text>
+        </Box>
+        <Box flexShrink={0} flexDirection="row">
+          <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
+          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={() => (isOpen ? close($) : open($))} />
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE, surface: 'terminal' }, async ($, e) => {
+    const { filter, moved, field } = (await read($, switcher)) ?? CLOSED
+    const { bodyColumns, scroll, view } = e.props
+    const { Box, Button, Input, Text } = $.ui.resolve(e)
+    const list = entries(transcript, filter)
+    const at = chosen(list, transcript.index, moved)
+    const choice = list[at]
+
+    const pick = async (prompt: Prompt | undefined) => {
+      if (prompt) await jump($, band, prompt)
+      await type($)
+    }
+    const step = async (by: number) => {
+      await move($, band, by)
+      await type($)
     }
 
-    // The header takes one row; the rest of the band's rows hold the list, so the prompt pointed at shows.
-    const { start, end } = span(prompts.length, index, Math.max(1, Math.min(LIST_CAP, maxRows - 1)))
+    const rows = Math.max(1, scroll.bodyRows - 2 - (view.agentId === undefined ? 0 : 1))
+    const hasTicks = bodyColumns >= TICKS_FROM && rows >= 5
+    const width = bodyColumns - (hasTicks ? 5 : 0)
+    // The chosen block has a column of air on either side.
+    const inner = width - 2
+    const reply = choice ? transcript.reply(choice.prompt) : ''
+    const time = choice && transcript.time(choice.prompt)
+    const place = choice ? `${time === undefined ? '' : `${age(Date.now() - time)} · `}${choice.number}/${transcript.prompts.length}` : ''
+    const lines = (text: string, room: number) => (cells(text) <= room ? 1 : 2)
+    const height = choice ? lines(choice.line, inner) + lines(reply, inner - cells(place) - 2) : 1
+    const shown = stretch(list.length, at, rows - height + 1)
+    const matching = new Set(list.map(x => x.number))
+    const marks = stretch(transcript.prompts.length, (choice?.number ?? 1) - 1, rows - 2)
+
     return (
       <Box flexDirection="column">
         <Box flexDirection="row">
-          <Text dimColor>prompts {start + 1}–{end} of {prompts.length} · ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="collapse" plain label="▴" onPress={() => update($, expanded, () => false)} />
+          <Text dimColor> ⌕ </Text>
+          <Box flexGrow={1} flexShrink={1}>
+            <Input
+              key={`filter:${field.turn}`}
+              placeholder="filter prompts"
+              submitLabel="jump"
+              autoFocus
+              value={field.text}
+              onInput={value => update($, switcher, w => w && { ...w, filter: value, moved: undefined })}
+              onSubmit={async value => {
+                await update($, switcher, w => w && { ...w, filter: value, field: { turn: w.field.turn + 1, text: value } })
+                const found = entries(transcript, value)
+                return pick(found[chosen(found, transcript.index, (await read($, switcher))?.moved)]?.prompt)
+              }}
+            />
+          </Box>
+          <Button key="up" plain label=" ˄ " onPress={() => step(-1)} />
+          <Button key="down" plain label=" ˅ " onPress={() => step(1)} />
         </Box>
-        {prompts.slice(start, end).map((p, k) => {
-          const isAt = isAtPrompt && start + k === index
-          return (
-            <Box key={`row:${p.id}`} width={bodyColumns} height={1} overflow="hidden">
-              <Button key={`p:${p.id}`} plain onPress={() => reveal($, band, p)}>
-                <Text inverse={isAt} bold={isAt} wrap="truncate-end">
-                  {start + k + 1}. {p.text}
-                </Text>
-              </Button>
+        <Text dimColor>{'─'.repeat(bodyColumns)}</Text>
+        {view.agentId !== undefined && <Text dimColor wrap="truncate-end">These are the main conversation’s prompts.</Text>}
+        <Box flexDirection="row">
+          <Box flexDirection="column" width={width}>
+            {!choice && <Text dimColor wrap="truncate-end"> {transcript.prompts.length === 0 ? 'No prompts yet.' : 'No prompt matches.'}</Text>}
+            {list.slice(shown.start, shown.end).map(x =>
+              x === choice ? (
+                <Box key={`row:${x.prompt.id}`} width={width} height={height} overflow="hidden" backgroundColor="userMessageBackground">
+                  <Button key={`p:${x.prompt.id}`} plain label={x.line} onPress={() => pick(x.prompt)}>
+                    <Box flexDirection="column" width={width - 1}>
+                      <Text bold maxLines={2}>{x.line}</Text>
+                      <Box flexDirection="row" justifyContent="space-between">
+                        <Box width={inner - cells(place) - 2}>
+                          <Text dimColor maxLines={2}>{reply}</Text>
+                        </Box>
+                        <Box flexDirection="column" justifyContent="flex-end">
+                          <Text dimColor>{place}</Text>
+                        </Box>
+                      </Box>
+                    </Box>
+                  </Button>
+                </Box>
+              ) : (
+                <Box key={`row:${x.prompt.id}`} width={width} height={1} overflow="hidden" paddingLeft={1}>
+                  <Button key={`p:${x.prompt.id}`} plain label={fit(x.line, inner)} onPress={() => pick(x.prompt)} />
+                </Box>
+              ),
+            )}
+          </Box>
+          {hasTicks && transcript.prompts.length > 0 && (
+            <Box flexDirection="column" width={5} alignItems="flex-end">
+              <Text dimColor>{marks.start + 1}</Text>
+              {transcript.prompts.slice(marks.start, marks.end).map((_, i) => {
+                const number = marks.start + i + 1
+                if (number === choice?.number) return <Text bold>━━━</Text>
+                return matching.has(number) ? <Text dimColor>──</Text> : <Text color="promptBorder">─</Text>
+              })}
+              <Text dimColor>{marks.end}</Text>
             </Box>
-          )
-        })}
+          )}
+        </Box>
       </Box>
     )
   })

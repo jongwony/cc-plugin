@@ -32,6 +32,7 @@ const engine = (on: On, rows: object[] = []) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
+  on('command.register', (() => ({ value: { command: 'prompts' } })) as never)
   on('session.start', ((_: unknown, e: { cwd: string }) => ({ cwd: e.cwd })) as never)
   on('session.messages', (() => {
     seen.reads += 1
@@ -50,6 +51,30 @@ const append = ($: Engine, n: number, text: string, extra: object = {}) =>
     uuid: id(n),
     ...extra,
   } as never)
+
+const window = (props: object = {}, viewport: object = {}) => ({
+  plugin: PLUGIN,
+  surface: 'terminal',
+  component: 'Pane',
+  requestId: 'prompts',
+  props: { title: 'Prompts', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {}, ...props },
+  viewport: { columns: 150, rows: 24, isFullscreen: true, ...viewport },
+}) as never
+
+// The surface beneath: what was opened and closed.
+const windows = (on: On) => {
+  const seen = { opened: 0, closed: 0 }
+  on('ui.open', (() => {
+    seen.opened += 1
+    return { value: { isPlaced: true } }
+  }) as never)
+  on('ui.close', ((_: unknown, e: { id: string }) => {
+    seen.closed += 1
+    return { value: undefined, id: e.id }
+  }) as never)
+  on('ui.focus', { plugin: '*' }, (() => ({ value: {} })) as never)
+  return seen
+}
 
 const head = async (ui: { find: (q: { type: string; text: RegExp }) => Promise<{ text: string } | undefined> }) =>
   (await ui.find({ type: 'Text', text: /⇡/ }))?.text
@@ -136,22 +161,10 @@ test('band: nothing of its own outside fullscreen, in an agent’s view, under a
   }
 })
 
-test('band: expanded, it lists what fits under its header and collapses again', async ($, on) => {
-  engine(on, Array.from({ length: 12 }, (_, i) => said(i + 1, `p${i + 1}`)))
-  await start($)
-  const ui = await $.ui.mount(band({ maxRows: 5 }))
-  await $.ui.press({ plugin: PLUGIN, key: 'expand' } as never)
-  expect(await ui.find({ type: 'Text', text: /prompts 9–12 of 12/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^12\. p12/ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /^8\. p8/ })).toBeUndefined()
-  await $.ui.press({ plugin: PLUGIN, key: 'collapse' } as never)
-  expect(await head(ui)).toContain('12/12')
-  await ui.unmount()
-})
-
 // The kit raises no `ui.key` and answers no scroll to a transcript row, so a jump that lands is
 // beyond it; here every scroll is refused.
 test('band: a refused scroll says why and leaves the band where the view is', async ($, on) => {
+  windows(on)
   engine(on, [said(1, 'one'), said(2, 'two')])
   const toasts: string[] = []
   on('ui.toast', ((_: unknown, e: { text: string }) => {
@@ -160,12 +173,13 @@ test('band: a refused scroll says why and leaves the band where the view is', as
   }) as never)
   await start($)
   const ui = await $.ui.mount(band())
-  await $.ui.press({ plugin: PLUGIN, key: 'expand' } as never)
-  await $.ui.press({ plugin: PLUGIN, key: `p:${id(1)}` } as never)
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.press({ key: `p:${id(1)}` })
   expect(toasts.length).toBe(1)
   expect(toasts[0]).toContain('prompt-jump: ')
-  await $.ui.press({ plugin: PLUGIN, key: 'collapse' } as never)
   expect(await head(ui)).toContain('2/2')
+  await pane.unmount()
   await ui.unmount()
 })
 
@@ -185,4 +199,118 @@ test('band: scrolled by hand, it follows the row at the top of the screen', asyn
   expect(await head(ui)).toContain('2/3')
   await row.unmount()
   await ui.unmount()
+})
+
+type Drawn = {
+  find: (q: { type?: string; key?: string; text?: RegExp | string }) => Promise<{ text: string } | undefined>
+  findAll: (q: { type?: string; text?: RegExp }) => Promise<{ text: string }[]>
+}
+const listed = async (ui: Drawn) => (await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => !/^ [˄˅] $/.test(t))
+const place = async (ui: Drawn) => (await ui.find({ type: 'Text', text: /\d+\/\d+$/ }))?.text
+
+test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes it', async ($, on) => {
+  const seen = windows(on)
+  engine(on, [said(1, 'one'), said(2, 'two'), { uuid: id(3), role: 'assistant', text: 'the answer', toolUses: [] }])
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  expect(seen.opened).toBe(1)
+  const pane = await $.ui.mount(window())
+  expect(await listed(pane as never)).toHaveLength(2)
+  expect(await place(pane as never)).toBe('2/2')
+  expect(await pane.find({ type: 'Text', text: 'the answer' })).toBeDefined()
+  expect((await ui.find({ key: 'window' }))?.text).toBe('▴')
+  await ui.press({ key: 'window' })
+  expect(seen.closed).toBe(1)
+  expect((await ui.find({ key: 'window' }))?.text).toBe('▾')
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: the filter narrows the list, and a word nothing holds leaves a line saying so', async ($, on) => {
+  windows(on)
+  engine(on, [said(1, 'add json'), said(2, 'colors\nin the JSON'), said(3, 'last')])
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  expect(await place(pane as never)).toBe('2/3')
+  expect(await pane.find({ type: 'Text', text: 'in the JSON' })).toBeDefined()
+  expect(await pane.find({ type: 'Button', text: /last/ })).toBeUndefined()
+  await pane.input({ key: 'filter:0', text: 'nothing', kind: 'change' })
+  expect(await pane.find({ type: 'Text', text: /No prompt matches/ })).toBeDefined()
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: ˄ and ˅ move the choice and stop at the ends', async ($, on) => {
+  windows(on)
+  engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three')])
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  const seen: (string | undefined)[] = []
+  for (const key of ['up', 'up', 'up', 'down']) {
+    await pane.press({ key })
+    seen.push(await place(pane as never))
+  }
+  expect(seen).toEqual(['2/3', '1/3', '1/3', '2/3'])
+  expect(await head(ui)).toContain('3/3')
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: beside an agent’s transcript it says whose prompts it lists', async ($, on) => {
+  engine(on, [said(1, 'one')])
+  await start($)
+  const pane = await $.ui.mount(window({ view: { agentId: 'a-1' } }))
+  expect(await pane.find({ type: 'Text', text: /main conversation/ })).toBeDefined()
+  expect(await listed(pane as never)).toHaveLength(1)
+  await pane.unmount()
+})
+
+test('window: Enter jumps to the nearest match and keeps the filter in the field', async ($, on) => {
+  windows(on)
+  engine(on, [said(1, 'json one'), said(2, 'json two'), said(3, 'last')])
+  const asked: unknown[] = []
+  on('ui.toast', ((_: unknown, e: { text: string }) => {
+    asked.push(e.text)
+    return { value: undefined }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
+  await pane.input({ key: 'filter:0', text: 'json' })
+  expect(asked).toHaveLength(1)
+  expect(await pane.find({ key: 'filter:1' })).toBeDefined()
+  expect(await place(pane as never)).toBe('2/3')
+  await pane.unmount()
+  await ui.unmount()
+})
+
+test('window: too narrow or too low, it leaves its ticks out', async ($, on) => {
+  windows(on)
+  engine(on, [said(1, 'one'), said(2, 'two')])
+  await start($)
+  for (const [props, ticks] of [[{}, 1], [{ bodyColumns: 30 }, 0], [{ scroll: { offset: 0, bodyRows: 5 } }, 0]] as const) {
+    const pane = await $.ui.mount(window(props))
+    expect(await pane.findAll({ type: 'Text', text: /^━━━$/ })).toHaveLength(ticks)
+    await pane.unmount()
+  }
+})
+
+test('/prompts: opens the window in fullscreen and says what it needs elsewhere', async ($, on) => {
+  const seen = windows(on)
+  engine(on, [said(1, 'one')])
+  await start($)
+  const run = (isFullscreen: boolean) =>
+    $.command.run({ command: 'prompts', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen, columns: 150 } } as never)
+  expect((await run(false) as { text?: string }).text).toContain('fullscreen')
+  expect(seen.opened).toBe(0)
+  await run(true)
+  expect(seen.opened).toBe(1)
 })

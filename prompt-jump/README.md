@@ -1,8 +1,8 @@
 # prompt-jump
 
-A band above the prompt that points at one of your previous prompts, and two
-keys that jump the fullscreen transcript between your prompts without
-opening the ctrl+o transcript view.
+A band above the prompt that points at one of your previous prompts, two keys
+that jump the fullscreen transcript between your prompts without opening the
+ctrl+o transcript view, and a window that finds one of them by its words.
 
 ## What it does
 
@@ -11,13 +11,33 @@ opening the ctrl+o transcript view.
   lands. Anywhere else it is bold and points at the prompt you are reading:
   the one you jumped to while that is on screen, otherwise the one whose
   exchange stands at the top of the screen, however you scrolled there.
-- **▾** expands the band into a list of your recent prompts (up to eight; the
-  one the band is bold for is highlighted). Click a row to jump to it; **▴**
-  collapses it.
+- **▾**, or the command **`/prompts`**, opens the prompts window; **▴** closes it.
 - **opt+{** jumps to the previous prompt; **opt+}** to the next one. Past the
   newest prompt, opt+} returns the transcript to the bottom; from the focused
-  band (after a click on ▾ or a row) it stops at the newest prompt.
+  band (after a click on it) and from the window it stops at the newest prompt.
 - In an agent's transcript (opened from the tasks list) the band steps aside.
+
+### The prompts window
+
+It stands beside the transcript, or above the prompt where the terminal is
+narrower than 110 columns, and lists your prompts of the session.
+
+- **Type** to filter. A prompt is listed when it holds every word you typed, in
+  any case, on any of its lines; its row shows the line that does.
+- **The chosen prompt** stands on a background with the start of Claude's reply,
+  its age and its place among all your prompts (`11/40`). It follows the prompt
+  the band points at until you move it with **↑ ↓** or **˄ ˅**, which leave the
+  transcript where it is.
+- **Enter**, or a click on a row, scrolls the transcript to that prompt. The
+  window stays open with your filter in it.
+- **The ticks** at the side are your prompts in order, the first and the last of
+  them numbered: the chosen one is long, the ones the filter leaves out are short.
+- **Esc**, **✕** or **▴** closes it. opt+{ and opt+} work in it as well.
+
+The window takes the keyboard when it opens and after a click in it. Over a
+draft in the prompt it does not: click its field to type there.
+
+### What counts as a prompt
 
 The list comes from the session itself, so in a resumed session the keys reach
 the prompts from before it was closed. `/clear`, `/resume`, `/branch` and
@@ -43,6 +63,9 @@ says as rows arrive, so in a resumed session:
   has been on screen once (for good in a session so old that it does not record
   who sent a message);
 - at most the newest 4096 messages are read.
+
+The window shows the age of the prompts sent since the session was opened or
+resumed, and none for the ones before.
 
 In any session, Claude Code does not say which rows a far scroll took off the
 screen, so the band asks again once the scroll stops. For that moment, a

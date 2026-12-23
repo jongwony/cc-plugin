@@ -35,8 +35,9 @@ inductive Mode | rest | working
   deriving DecidableEq -- elab:
 
 /-- What the host observes now, each by a read: `briefSaved` — `<dir>/<YYYY-MM-DD>.md` exists for
-    today; `sessionAlive` — today's `brief::<YYYY-MM-DD>` session is running; `respawned` — a brief
-    session was already spawned a second time today; `pushed` — today's ready push went out;
+    today; `sessionAlive` — today's `brief::<YYYY-MM-DD>` session is running; `respawned` — two
+    `brief::<YYYY-MM-DD>` sessions were already spawned today, running or not, whichever moment
+    spawned them; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
     task on an every-day cron; `weekdayTask` — `CronList` shows it on
     any other cron, a weekday-only one included;
@@ -105,7 +106,7 @@ def startBrief (c : Context) : List Act :=
 /-- The recurring task fires: every day, whatever the day's kind. -/
 def fire (c : Context) (o : Observed) : List Act :=
   .renew taskPrompt ::
-    (if !o.briefSaved && !o.sessionAlive then startBrief c else [])
+    (if !o.briefSaved && !o.sessionAlive && !o.respawned then startBrief c else [])
 
 /-- The brief session replies with its completion line, dies, or the deadline fires. A saved brief
     of either mode takes the ready push once; a failed one is respawned once, in the mode it was
@@ -129,7 +130,8 @@ def taskActs (o : Observed) : List Act :=
 /-- The host starts or resumes. -/
 def hostStart (c : Context) (o : Observed) : List Act :=
   taskActs o ++
-    (if o.beforeCutoff && !o.briefSaved && !o.sessionAlive then startBrief c else [])
+    (if o.beforeCutoff && !o.briefSaved && !o.sessionAlive && !o.respawned then startBrief c
+     else [])
 
 end
 

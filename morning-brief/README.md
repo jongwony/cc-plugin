@@ -134,7 +134,7 @@ Invoke the morning-brief:daily skill through the Skill tool and follow it.
 
 - 실행할 때마다 먼저 반복 작업을 같은 프롬프트의 매일 작업으로 다시 만들고, `CronList`에 새 매일 작업이 보인 뒤에만 같은 프롬프트를 가진 다른 반복 작업을 모두 지웁니다. 새 작업이 보이지 않으면 실패를 알리고 아무것도 지우지 않습니다. 방금 실행된 작업, 이전 버전이 만든 평일 작업, 갱신이 중간에 끊겨 남은 작업이 여기에 들어갑니다. 반복 작업은 만든 지 7일이 지나면 사라지는데, 이렇게 갱신하면 사라지지 않습니다.
 - 오늘이 근무일인지 쉬는 날인지 가려, 브리프 세션에 `--working` 또는 `--rest`를 넘깁니다. 오늘 브리프가 이미 저장돼 있거나 오늘 브리프 세션이 돌고 있으면 반복 작업만 갱신합니다.
-- 브리프를 만드는 백그라운드 세션 `brief::<YYYY-MM-DD>`를 Remote Control을 켜서 띄웁니다. 브리프가 저장되면 쉬는 날에도 "브리프 준비됨" 푸시를 보내고, 푸시를 누르면 그 세션이 열려 오늘 브리프를 이어서 이야기할 수 있습니다. 브리프 세션이 실패하면 띄운 모드 그대로 한 번 더 띄우고, 모드를 읽을 수 없으면 다시 띄우지 않고 실패만 알립니다. 실패 알림에는 브리프 세션이 읽은 내용을 넣지 않습니다.
+- 브리프를 만드는 백그라운드 세션 `brief::<YYYY-MM-DD>`를 Remote Control을 켜서 띄웁니다. 브리프가 저장되면 쉬는 날에도 "브리프 준비됨" 푸시를 보내고, 푸시를 누르면 그 세션이 열려 오늘 브리프를 이어서 이야기할 수 있습니다. 브리프 세션이 실패하면 띄운 모드 그대로 한 번 더 띄우고, 모드를 읽을 수 없으면 다시 띄우지 않고 실패만 알립니다. 브리프 세션은 반복 작업을 가진 세션이 다시 시작되더라도 하루에 두 번까지만 띄웁니다. 실패 알림에는 브리프 세션이 읽은 내용을 넣지 않습니다.
 - 반복 작업은 그것을 만든 세션 안에만 있습니다. 그 세션이 다시 시작되면 작업이 있는지 보고, 없으면 다시 만듭니다. 이전 버전이 만든 평일 작업이 남아 있으면 매일 작업으로 바꾸고, 둘 다 있으면 평일 작업만 지웁니다.
 - 절차를 바꾸는 일은 이 스킬을 고치는 커밋입니다. 반복 작업의 프롬프트는 바뀌지 않습니다.
 
@@ -142,7 +142,7 @@ Invoke the morning-brief:daily skill through the Skill tool and follow it.
 
 `daily`와 `refresh-brief` 스킬은 SKILL.md에 Lean 블록으로 계약을 적어 둡니다. `lean/MorningBrief/MorningBriefDaily.lean`과 `lean/MorningBrief/MorningBriefRefreshBrief.lean`은 이 블록에서 만든 모듈을 놓고 계약의 보장을 증명합니다.
 
-- `daily`: 쉬는 날 오늘 브리프가 없고 브리프 세션도 없으면 쉬는 날 브리프 세션을 마감 확인과 함께 띄웁니다(`fire_rest_day`). 오늘 브리프가 이미 저장돼 있거나(`fire_after_saved`) 브리프 세션이 돌고 있으면(`fire_while_alive`) 반복 작업만 갱신합니다. 브리프 세션을 띄우는 실행은 모드와 상관없이 마감 확인을 함께 예약합니다(`fire_spawn_has_deadline`). 저장된 브리프는 모드와 상관없이 푸시를 한 번 받습니다(`settle_saved`). 실패한 첫 세션은 띄운 모드 그대로 다시 띄우고(`settle_respawns_in_mode`), 모드를 읽을 수 없으면 알리기만 합니다(`settle_unknown_mode`). 오늘 이미 한 번 다시 띄웠다면 세 번째로 띄우지 않습니다(`settle_no_third_spawn`). 평일 작업과 매일 작업이 함께 있으면 평일 작업을 지울 뿐 새 작업을 만들지 않습니다(`drop_obsolete_creates_none`).
+- `daily`: 쉬는 날 오늘 브리프가 없고, 돌고 있는 브리프 세션도 없고, 오늘 띄운 횟수가 두 번이 안 되면 쉬는 날 브리프 세션을 마감 확인과 함께 띄웁니다(`fire_rest_day`). 오늘 브리프가 이미 저장돼 있거나(`fire_after_saved`) 브리프 세션이 돌고 있으면(`fire_while_alive`) 반복 작업만 갱신합니다. 브리프 세션을 띄우는 실행은 모드와 상관없이 마감 확인을 함께 예약합니다(`fire_spawn_has_deadline`). 저장된 브리프는 모드와 상관없이 푸시를 한 번 받습니다(`settle_saved`). 실패한 첫 세션은 띄운 모드 그대로 다시 띄우고(`settle_respawns_in_mode`), 모드를 읽을 수 없으면 알리기만 합니다(`settle_unknown_mode`). 반복 작업을 가진 세션이 14시 전에 시작됐는데 오늘 브리프도, 돌고 있는 브리프 세션도 없고 띄운 횟수가 두 번이 안 되면 브리프 세션을 띄웁니다(`host_start_spawns`). 반복 작업의 실행, 실패 처리, 세션 재시작이 어떤 순서로 오더라도 하루에 띄우는 브리프 세션은 두 번을 넘지 않습니다(`day_spawns_at_most_two`). 평일 작업과 매일 작업이 함께 있으면 평일 작업을 지울 뿐 새 작업을 만들지 않습니다(`drop_obsolete_creates_none`).
 - `refresh-brief`: 오늘 브리프가 없거나 사용자가 요청하지 않았으면 갱신하지 않고 거절만 합니다(`refresh_declines`). 체크포인트는 오늘 브리프가 있고 사용자가 요청했을 때만 덧붙입니다(`checkpoint_needs_brief_and_request`). 페이지는 오늘 페이지가 게시를 받을 수 있을 때, 그리고 자체 점검을 마친 뒤에만 게시합니다(`publish_after_self_check`).
 
 확인하려면 elan을 설치합니다. elan은 툴체인 버전을 `lean/lean-toolchain`에서 읽습니다. 첫 빌드는 감사 코드를 가져오려고 GitHub에서 epistemic-protocols를 clone하므로 네트워크가 필요합니다.

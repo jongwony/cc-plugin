@@ -11,12 +11,12 @@ instance instNonemptyContext : Nonempty (type_of% @Context) := ⟨Unit⟩
 instance instNonemptyDayKind : Nonempty (type_of% @dayKind) := ⟨fun _ => .working⟩
 instance instNonemptyPreviousInUse : Nonempty (type_of% @previousInUse) := ⟨fun _ => false⟩
 
-/-- On a rest day with no saved brief and no live brief session, a firing spawns a rest
-    session with its deadline. -/
+/-- On a rest day with no saved brief, no live brief session and fewer than two spawned today, a
+    firing spawns a rest session with its deadline. -/
 theorem fire_rest_day {c : Context} {o : Observed} (hr : modeOf (dayKind c) = .rest)
-    (hs : o.briefSaved = false) (ha : o.sessionAlive = false) :
+    (hs : o.briefSaved = false) (ha : o.sessionAlive = false) (hn : o.respawned = false) :
     Act.spawn .rest ∈ fire c o ∧ Act.scheduleDeadline deadlinePrompt ∈ fire c o := by
-  simp [fire, startBrief, hs, ha, hr]
+  simp [fire, startBrief, hs, ha, hn, hr]
 
 /-- A firing starts no second brief once today's brief is saved: it only renews the task. -/
 theorem fire_after_saved (c : Context) {o : Observed} (h : o.briefSaved = true) :
@@ -54,14 +54,93 @@ theorem settle_unknown_mode {o : Observed} (hs : o.briefSaved = false)
     settle o = [.reportFailure] := by
   simp [settle, hs, hm]
 
-/-- Settling never spawns a brief session a third time, in either mode: once one was respawned
-    today, a failed brief is reported and nothing is spawned. -/
-theorem settle_no_third_spawn {o : Observed} (h : o.respawned = true) (m : Mode) :
-    Act.spawn m ∉ settle o := by
-  unfold settle
-  split
-  · split <;> simp
-  · split <;> simp_all
+/-- A host that starts before the cutoff, with no saved brief, no live brief session and fewer than
+    two spawned today, spawns the day's brief session with its deadline. -/
+theorem host_start_spawns {c : Context} {o : Observed} (hb : o.beforeCutoff = true)
+    (hs : o.briefSaved = false) (ha : o.sessionAlive = false) (hn : o.respawned = false) :
+    Act.spawn (modeOf (dayKind c)) ∈ hostStart c o ∧
+      Act.scheduleDeadline deadlinePrompt ∈ hostStart c o := by
+  simp [hostStart, startBrief, hb, hs, ha, hn]
+
+/-- The moments that bring the host to this skill. -/
+private inductive Moment
+  | fire (c : Context)
+  | settle
+  | hostStart (c : Context)
+
+/-- The acts a moment takes on what the host observes then. -/
+private noncomputable def Moment.acts : Moment → Observed → List Act
+  | .fire c, o      => MorningBriefDaily.fire c o
+  | .settle, o      => MorningBriefDaily.settle o
+  | .hostStart c, o => MorningBriefDaily.hostStart c o
+
+private def Act.isSpawn : Act → Bool
+  | .spawn _ => true
+  | _        => false
+
+/-- How many brief sessions these acts spawn. -/
+private def spawns (as : List Act) : Nat := as.countP Act.isSpawn
+
+/-- How many brief sessions a day's moments spawn, in all. -/
+private noncomputable def daySpawns : List (Moment × Observed) → Nat
+  | []             => 0
+  | (m, o) :: rest => spawns (m.acts o) + daySpawns rest
+
+/-- With `n` spawned before these moments, each observation has `respawned` true wherever two or
+    more were spawned by then. Nothing else is assumed of what the host observes. -/
+private def CountsSpawns : Nat → List (Moment × Observed) → Prop
+  | _, []             => True
+  | n, (m, o) :: rest => (2 ≤ n → o.respawned = true) ∧ CountsSpawns (n + spawns (m.acts o)) rest
+
+private theorem spawns_startBrief (c : Context) : spawns (startBrief c) = 1 := by
+  unfold startBrief
+  split <;> split <;> simp [spawns, List.countP_cons, Act.isSpawn]
+
+private theorem spawns_taskActs (o : Observed) : spawns (taskActs o) = 0 := by
+  unfold taskActs
+  split <;> simp [spawns, Act.isSpawn]
+
+/-- Each moment spawns at most one brief session, and none once two were spawned today. -/
+private theorem moment_spawns (m : Moment) (o : Observed) :
+    spawns (m.acts o) ≤ if o.respawned then 0 else 1 := by
+  cases m with
+  | fire c =>
+    have h := spawns_startBrief c
+    simp only [spawns] at h
+    simp only [Moment.acts, fire, spawns, List.countP_cons, Act.isSpawn]
+    cases o.respawned <;> split <;> simp_all
+  | settle =>
+    simp only [Moment.acts, settle]
+    cases o.respawned <;> split <;> split <;> simp [spawns, List.countP_cons, Act.isSpawn]
+  | hostStart c =>
+    have h := spawns_startBrief c
+    have t := spawns_taskActs o
+    simp only [spawns] at h t
+    simp only [Moment.acts, hostStart, spawns, List.countP_append, t]
+    cases o.respawned <;> split <;> simp_all
+
+private theorem spawns_from {n : Nat} {day : List (Moment × Observed)} (hn : n ≤ 2)
+    (h : CountsSpawns n day) : n + daySpawns day ≤ 2 := by
+  induction day generalizing n with
+  | nil => simpa [daySpawns] using hn
+  | cons e rest ih =>
+    obtain ⟨m, o⟩ := e
+    obtain ⟨hr, hrest⟩ := h
+    have hm := moment_spawns m o
+    have hle : n + spawns (m.acts o) ≤ 2 := by
+      by_cases h2 : 2 ≤ n
+      · simp [hr h2] at hm
+        omega
+      · split at hm <;> omega
+    have := ih hle hrest
+    simp only [daySpawns]
+    omega
+
+/-- However a day's firings, settlements and host starts fall, it spawns at most two brief
+    sessions. -/
+theorem day_spawns_at_most_two {day : List (Moment × Observed)} (h : CountsSpawns 0 day) :
+    daySpawns day ≤ 2 := by
+  simpa using spawns_from (Nat.zero_le 2) h
 
 /-- Where an interrupted move left both tasks, the host drops the weekday task and creates no
     task. -/

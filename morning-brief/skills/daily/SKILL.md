@@ -5,7 +5,7 @@ description: Runs the morning brief every day from a recurring task in a residen
 
 # Morning brief, daily
 
-The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief Stint, never in the host.
+The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host.
 
 ```lean
 /-!
@@ -35,17 +35,17 @@ inductive Mode | rest | working
   deriving DecidableEq -- elab:
 
 /-- What the host observes now, each by a read: `briefSaved` — `<dir>/<YYYY-MM-DD>.md` exists for
-    today; `stintAlive` — today's `brief::<YYYY-MM-DD>` Stint is running; `respawned` — a brief
-    Stint was already spawned a second time today; `pushed` — today's ready push went out;
+    today; `sessionAlive` — today's `brief::<YYYY-MM-DD>` session is running; `respawned` — a brief
+    session was already spawned a second time today; `pushed` — today's ready push went out;
     `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
     task on an every-day cron; `weekdayTask` — `CronList` shows it on
     any other cron, a weekday-only one included;
     `spawnedMode` — the `--rest` or `--working` flag of today's latest spawn, read at settlement from
-    the spawn line the host issued or that Stint's initial prompt, and `none` where neither can be
+    the spawn line the host issued or that session's initial prompt, and `none` where neither can be
     read. -/
 structure Observed where
   briefSaved   : Bool
-  stintAlive   : Bool
+  sessionAlive : Bool
   respawned    : Bool
   pushed       : Bool
   beforeCutoff : Bool
@@ -57,7 +57,7 @@ structure Observed where
     `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
 axiom dayKind : Context → DayKind
 
-/-- **Your judgment**: the user is using yesterday's brief Stint — its state is not idle, or the
+/-- **Your judgment**: the user is using yesterday's brief session — its state is not idle, or the
     user wrote in it since its brief was saved. -/
 axiom previousInUse : Context → Bool
 
@@ -71,7 +71,7 @@ def taskPrompt : String :=
 
 /-- The one-shot deadline's prompt. -/
 def deadlinePrompt : String :=
-  "Settle today's brief Stint by the morning-brief:daily skill."
+  "Settle today's brief session by the morning-brief:daily skill."
 
 inductive Act
   /-- create the every-day recurring task with this prompt at the task's time, list, and only
@@ -82,14 +82,15 @@ inductive Act
   /-- delete the task on another cron where the every-day task is already present; create none -/
   | dropObsolete
   | retirePrevious
-  /-- leave yesterday's Stint running and name it in the report -/
+  /-- leave yesterday's brief session running and name it in the report -/
   | keepPrevious
-  /-- a brief Stint for today, in this mode -/
+  /-- a brief session for today, in this mode -/
   | spawn (mode : Mode)
   /-- a one-shot task, its delay as §Acts states, with this prompt -/
   | scheduleDeadline (prompt : String)
   | pushReady
-  /-- report the operational failure: what failed and when, no content of the Stint's reads -/
+  /-- report the operational failure: what failed and when, no content of the brief session's
+      reads -/
   | reportFailure
   /-- name the half-day leave in the report -/
   | noteHalfDay
@@ -104,9 +105,9 @@ def startBrief (c : Context) : List Act :=
 /-- The recurring task fires: every day, whatever the day's kind. -/
 def fire (c : Context) (o : Observed) : List Act :=
   .renew taskPrompt ::
-    (if !o.briefSaved && !o.stintAlive then startBrief c else [])
+    (if !o.briefSaved && !o.sessionAlive then startBrief c else [])
 
-/-- The brief Stint replies with its completion line, dies, or the deadline fires. A saved brief
+/-- The brief session replies with its completion line, dies, or the deadline fires. A saved brief
     of either mode takes the ready push once; a failed one is respawned once, in the mode it was
     spawned in, and only where that mode can be read. -/
 def settle (o : Observed) : List Act :=
@@ -128,7 +129,7 @@ def taskActs (o : Observed) : List Act :=
 /-- The host starts or resumes. -/
 def hostStart (c : Context) (o : Observed) : List Act :=
   taskActs o ++
-    (if o.beforeCutoff && !o.briefSaved && !o.stintAlive then startBrief c else [])
+    (if o.beforeCutoff && !o.briefSaved && !o.sessionAlive then startBrief c else [])
 
 end
 
@@ -151,12 +152,12 @@ end MorningBriefDaily
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
-- `spawn` — a Stint in the given mode as `/stint` lays out (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
+- `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `scheduleDeadline` — a one-shot `CronCreate` 90 minutes after the spawn.
-- `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief Stint's session in the Claude app; no brief content. The host settles one event at a time and reads `pushed` again just before it pushes.
-- `reportFailure` — a report to the user of the operational failure: which step failed, when, and the error's kind or code, not its text; nothing the Stint read from the user's sources.
+- `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief session in the Claude app; no brief content. The host settles one event at a time and reads `pushed` again just before it pushes.
+- `reportFailure` — a report to the user of the operational failure: which step failed, when, and the error's kind or code, not its text; nothing the brief session read from the user's sources.
 
-## The brief Stint's initial prompt
+## The brief session's initial prompt
 
 The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the parenthetical is left out), today's `<dir>/<YYYY-MM-DD>.md` path, and the spawn's mode as `--rest` or `--working`:
 

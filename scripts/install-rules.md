@@ -21,17 +21,18 @@ A failed rules install stops the setup, so the session does not start. To pin th
 
 Adding a rule file: put it in `rules/`, or in `cloud-rules/` for cloud sessions only, and list its path in `scripts/install-rules.manifest`, the one list both the Mac links and the cloud installer read. On the Mac, run the link loop below again.
 
-Local symlinks, one per `rules/` entry in the manifest (after `git -C ~/github/jongwony/cc-plugin pull` has run on `main`), then commit the switch in the config directory:
+Local symlinks, one per `rules/` entry in the manifest (after `git -C ~/github/jongwony/cc-plugin pull` has run on `main`):
 
 ```bash
 repo=~/github/jongwony/cc-plugin
-dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/rules"
 sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/scripts/install-rules.manifest" | grep '^rules/' |
 while IFS= read -r p; do
-  ln -sf "$repo/$p" "$dst/rules/" && git -C "$dst" add "rules/${p##*/}"
+  ln -sf "$repo/$p" "$dst/" && git -C "$dst" add "${p##*/}"
 done
-git -C "$dst" commit -m "rules: link the portable rules to the cc-plugin clone"
 ```
+
+Then commit the links it staged, and nothing else, in the repository `<config>/rules/` belongs to.
 
 Editing one of these rules: change it in cc-plugin through a branch and PR, not through the symlink.
 

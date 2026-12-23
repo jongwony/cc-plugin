@@ -291,12 +291,12 @@ held, on with 400000 for `-p --fork-session` and a `--bg` copy, off for `-p --fo
 that ran the spawn did not reach the session. With compaction on, idle compaction also runs where
 `idleCompaction` is on, its default, and the session has the one-hour prompt cache; the
 documentation places it at about an hour idle from 200k, below either window. With the
-user's setting off, a live monitor has compacted by itself at 363k on its 400000, and an
-orchestrator at 767k on its 800000. A running session started without `--settings` has not kept the
-setting it started with. After `/config` in another session turned auto-compaction on, at 2.1.351,
-four past their window compacted within minutes. After it was turned off and a 1M window saved in the
-same act, at 2.1.354, two that had been compacting near 370k grew past 600k without compacting.
-Which saved window such a session uses is not settled.
+user's setting off, a live monitor has compacted by itself at 363k on its 400000 (2.1.356), and an
+orchestrator at 767k on its 800000 (2.1.354). A running session started without `--settings` has not
+kept the setting it started with. After `/config` in another session turned auto-compaction on, at
+2.1.351, four holding 595k to 894k compacted within minutes. After it was turned off and a 1M window
+saved in the same act, at 2.1.354, two that had been compacting near 370k grew without compacting,
+one to 461k and one to 602k. Which saved window such a session uses is not settled.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

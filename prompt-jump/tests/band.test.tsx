@@ -502,7 +502,7 @@ test('window: a character that a piece of the file would cut is read whole', asy
   on('fs.stat', (() => ({ value: { size: file.length } })) as never)
   on('fs.read', ((_: unknown, e: { offset: number; length: number }) => ({ value: new TextDecoder().decode(file.subarray(e.offset, e.offset + e.length)) })) as never)
   let n = 0
-  for (const [text, bytes] of [['한글', 6], ['\ufffd글', 3], ['🌧글', 4]] as const) {
+  for (const [text, bytes] of [['한글', 6], ['x\ufffd글', 7], ['🌧글', 4]] as const) {
     for (let cut = 0; cut <= bytes; cut += 1) {
       // A conversation of its own: the piece ends `cut` bytes into the text.
       const [prompt, listing] = [id(++n), id(++n)]

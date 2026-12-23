@@ -142,10 +142,12 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
     const rows = new Map<string, Recorded>()
     let rest = ''
     for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; ) {
-      // A character cut at the end reads as U+FFFD: it is left, whole, to the next piece.
-      let length = PIECE_BYTES
+      // A character cut at the end reads as one U+FFFD until the last of its bytes is left out:
+      // it goes, whole, to the next piece.
+      let length = Math.min(PIECE_BYTES, size - offset)
       let piece = await $.fs.read(transcriptPath, { offset, length })
-      while (piece.endsWith('\ufffd') && length > PIECE_BYTES - 3) piece = await $.fs.read(transcriptPath, { offset, length: --length })
+      const count = piece.length
+      while (piece.endsWith('\ufffd') && piece.length === count) piece = await $.fs.read(transcriptPath, { offset, length: --length })
       if (band.record !== record) return
       offset += length
       const lines = (rest + piece).split('\n')

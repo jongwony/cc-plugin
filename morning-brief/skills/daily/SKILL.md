@@ -105,8 +105,6 @@ def startBrief (c : Context) : List Act :=
     [if previousInUse c then .keepPrevious else .retirePrevious, .spawn (modeOf (dayKind c)),
      .scheduleCheck checkPrompt]
 
-/-- What today's brief needs of the host, the same at every moment: a session where there is none
-    and no saved brief, a wake where it stopped, and a check as long as it is unfinished. -/
 def carry (c : Context) (o : Observed) : List Act :=
   match o.today with
   | .none     => if o.briefSaved then [] else startBrief c
@@ -162,7 +160,7 @@ end MorningBriefDaily
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
 - `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
-- `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume with no flag but `--bg`. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
+- `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
 - `scheduleCheck` — a one-shot `CronCreate` 90 minutes from now; where `CronList` already shows one with `checkPrompt` pending, that one stands.
 - `reportFailure` — a report to the user that today's brief is unfinished and where it stands; where something stopped it, what, at which step and when, with the error's kind or code, not its text. It holds nothing the brief session read from the user's sources.
 

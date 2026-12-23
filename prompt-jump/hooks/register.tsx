@@ -6,7 +6,7 @@ import { bandSeat, drawn, reported } from './painter.ts'
 import { drawPane } from './pane.tsx'
 import { isJumpKey, transcript } from './transcript.ts'
 import type { Direction } from './transcript.ts'
-import { closed, jump, loaded, move, open, PANE, swapped, toBottom, toggle } from './window.ts'
+import { closed, jump, move, open, PANE, swapped, toBottom, toggle } from './window.ts'
 
 async function press(
   $: EngineInterface,
@@ -41,9 +41,7 @@ export const register: Register = on => {
     } catch (error) {
       $.ui.log(`/prompts is not there: ${String(error)}`, { to: 'debug' })
     }
-    const r = await start($, () => next(e))
-    await loaded($)
-    return r
+    return start($, () => next(e))
   })
 
   on('session.load', async ($, e, next) => {

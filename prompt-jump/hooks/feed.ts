@@ -3,6 +3,7 @@
 // what the transcript file holds besides. This alone knows which reading stands and what is held
 // back for it.
 
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, EventOf } from 'claude-code'
 
 import { changed } from './painter.ts'
@@ -13,8 +14,9 @@ import type { Row } from './transcript.ts'
 // The rows that arrive while a conversation is swapped in or read: which one they belong to is
 // known only after. The latest reading stands.
 let arriving: Row[] | undefined
-// Whether the file is wanted, and the filling asked for the conversation the session holds.
-let isFilling = false
+// Whether the file is wanted: a reload of the plugin keeps it.
+const isWanted = atom({ plugin: 'prompt-jump', key: 'isFileWanted' } as const, false)
+// The filling asked for the conversation the session holds.
 let filling: object | undefined
 
 const hold = (): Row[] => (arriving = [...(arriving ?? [])])
@@ -70,10 +72,15 @@ export function append($: EngineInterface, { door, message, origin, uuid }: Even
   }
 }
 
-// Adds what the transcript file holds and the session does not list, once for a conversation, and
-// from here on for each one the session goes over to.
+// Adds what the transcript file holds and the session does not list, from here on for each
+// conversation the session goes over to.
 export async function fill($: EngineInterface): Promise<void> {
-  isFilling = true
+  await update($, isWanted, () => true)
+  await fillOnce($)
+}
+
+// Once for a conversation.
+async function fillOnce($: EngineInterface): Promise<void> {
   if (filling) return
   const mine = (filling = {})
   const rows = await recorded($, transcript.ids)
@@ -95,5 +102,5 @@ async function readSession($: EngineInterface, isStopped = false): Promise<void>
   changed($)
   if (isStopped) return
   filling = undefined
-  if (isFilling) void fill($)
+  if (await read($, isWanted)) void fillOnce($)
 }

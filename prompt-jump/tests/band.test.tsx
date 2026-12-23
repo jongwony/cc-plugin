@@ -280,8 +280,8 @@ test('window: a long prompt’s row shows the word that matched', async ($, on) 
   await ui.unmount()
 })
 
-test('window: open across a load of the plugin, it has the file’s rows again and is opened by nothing', async ($, on) => {
-  on('state.get', (() => ({ value: { value: { filter: '', field: { turn: 0, text: '' } }, version: 1 } })) as never)
+test('band: once the window has been opened, a load of the plugin has the file’s rows again and opens nothing', async ($, on) => {
+  on('state.get', ((_: unknown, e: { key: string }) => ({ value: { value: e.key === 'isFileWanted' ? true : null, version: 1 } })) as never)
   const seen = engine(on, [said(2, 'listed')])
   const row = (n: number, text: string) => JSON.stringify({ parentUuid: n === 1 ? null : id(n - 1), type: 'user', message: { content: text }, origin: { kind: 'human' }, uuid: id(n) })
   on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)

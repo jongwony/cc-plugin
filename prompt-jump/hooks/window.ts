@@ -62,13 +62,8 @@ export async function open($: EngineInterface): Promise<void> {
   }
 }
 
-// The plugin was loaded: a window open across it still wants the file's rows.
-export async function loaded($: EngineInterface): Promise<void> {
-  if (await isOpen($)) void fill($)
-}
-
-// The session went over to another conversation: `/clear` empties the state and leaves the pane,
-// which goes too.
+// The conversation was swapped. Another one (`/clear`, `/resume`, `/branch`) empties the state and
+// leaves the pane, which goes too; `/rewind` keeps both.
 export async function swapped($: EngineInterface): Promise<void> {
   if (!(await isOpen($))) await $.ui.close({ id: PANE })
 }

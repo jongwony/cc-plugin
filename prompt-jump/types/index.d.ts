@@ -24,6 +24,8 @@ declare module 'claude-code' {
   interface PluginState {
     'prompt-jump': {
       switcher: Switcher | null
+      // Whether the transcript file is to be read for what the session does not list.
+      isFileWanted: boolean
     }
   }
 }

@@ -37,10 +37,12 @@ set the width of Claude Code's side pane yourself, it takes that width.
   window stays open with your filter in it.
 - **The ticks** at the side are your prompts in order, the first and the last of
   them numbered: the chosen one is long, the ones the filter leaves out are short.
-- **Esc**, **✕** or **opt+j** closes it. opt+{ and opt+} work in it as well.
+- **Esc**, **✕** or **opt+j** closes it, and so does going over to another
+  conversation (`/clear`, `/resume`, `/branch`). opt+{ and opt+} work in it as
+  well.
 
-The window takes the keyboard when it opens, but not over a draft in the prompt.
-While the prompt has it, a click on a row jumps and leaves the cursor in the
+The window takes the keyboard when it opens, but not over a draft in the prompt,
+nor where you last clicked the band beside its toggle. While the prompt has it, a click on a row jumps and leaves the cursor in the
 prompt; a click in the window's field brings it there. Beside an agent's
 transcript it still lists the main conversation's prompts, and jumps to them
 once you are back there.
@@ -70,7 +72,8 @@ says as rows arrive. So in a resumed session, until the window is opened once:
 - no prompt has an age.
 
 The window's first opening reads these from the session's transcript file, its
-newest 256 MiB, and the band and the keys have them from then on. The file is
+newest 256 MiB, and the band and the keys have them from then on, until you go
+over to another conversation. The file is
 Claude Code's own and its form can change: where it does not read as expected,
 the list stays as it was.
 

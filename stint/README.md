@@ -115,7 +115,7 @@ The name shows what a session is in the session list:
 The condition is an event someone else can check: a pull request closing, a job exiting, a
 file appearing at a named path, a check turning green. A completion condition only a person
 can judge is the one to refuse and rewrite, because work with no checkable end is work whose
-record never closes.
+record never closes. Only an orchestrator you gave no end goes without one.
 
 The same holds at the other end. A routine fired on a schedule outlives the work it carries,
 and it cannot retire itself — `RemoteTrigger` is disabled inside every session a routine

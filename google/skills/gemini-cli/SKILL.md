@@ -41,8 +41,8 @@ counts the CLI reported, and the session id. `-h` carries the flags and the exit
 5. **Prompt.** Write it to a file named for this invocation in a temporary directory the host
    permits. The script feeds the file to the CLI on stdin.
 6. **Run** the script from this session, in the background where the host offers that, with stderr
-   redirected to a file named for this invocation. On a failure, read from that file only the
-   lines that say why.
+   redirected to a file named for this invocation. When it ends, read from that file only
+   the lines that warn or say why it failed.
 7. **Record** each `SESSION_ID` against its purpose, model and directory; it is the only resume
    handle, and only a successful run prints one.
 8. **Resume** by writing a new prompt file and running the same command with `-S <SESSION_ID>`,

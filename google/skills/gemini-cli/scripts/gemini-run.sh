@@ -27,7 +27,8 @@ Options:
                           directory, so pass the same DIR again when resuming
   -S, --session-id UUID   Resume this session (a UUID this script printed).
                           Without -S a new session starts under a fresh UUID
-  -t, --timeout SECONDS   Stop the run after SECONDS; exit 124 (default: none)
+  -t, --timeout SECONDS   Stop the CLI after SECONDS; exit 124 (default: none).
+                          Bounds the CLI's run, not the delivery of its output
       --any-auth          Run even when a settings file selects an auth method
                           other than the API key (see references/auth.md)
   -h, --help              Show this help
@@ -45,8 +46,15 @@ Output (stdout):
   TOKENS <model>: <the CLI's token counts for that model, as JSON>
   SESSION_ID: <uuid>       only after a successful run whose session was stored;
                            a failed or timed-out run prints none
+Output (stderr), on success too:
+  what the CLI wrote to stderr, or to stdout before its JSON result, and all
+  of its stdout when a run names no error and either fails or yields no answer;
+  its warnings as "Warning: <text>"; and why a run failed. Delivered before
+  stdout, so a caller that pipes both reads them at the same time
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
-error, 124 on timeout, 128+N when this script is stopped by signal N.
+error or gives no JSON result, or when this script's output, stderr included,
+could not be written, 124 on timeout, 128+N when this script is stopped by
+signal N; its output can then be missing or cut.
 USAGE
   exit "${1:-0}"
 }
@@ -135,10 +143,10 @@ session_stored() {
   done < <(find "$STATE_DIR/tmp" -type f -name "*${SESSION:0:8}*" 2>/dev/null)
   return 1
 }
-print_session() { if session_stored; then echo "SESSION_ID: $SESSION"; fi; }
 
 OUT="$(mktemp)"; ERR="$(mktemp)"
 PID=""
+PARSER=""
 stop_group() {
   [[ -n "$PID" ]] || return 0
   kill -TERM -- "-$PID" 2>/dev/null || true
@@ -149,7 +157,8 @@ stop_group() {
   done
   kill -KILL -- "-$PID" 2>/dev/null || true
 }
-trap 'stop_group; rm -f "$OUT" "$ERR"' EXIT
+stop_parser() { [[ -z "$PARSER" ]] || kill -TERM "$PARSER" 2>/dev/null || true; }
+trap 'stop_group; stop_parser; rm -f "$OUT" "$ERR"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -175,32 +184,64 @@ set +e; wait "$PID" 2>/dev/null; STATUS=$?; set -e
 stop_group
 PID=""
 
-if [[ "$TIMED_OUT" == 1 ]]; then
-  echo "Error: timed out after ${TIMEOUT}s" >&2
-  exit 124
-fi
+TIMED_OUT_AFTER=""
+if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; TIMED_OUT_AFTER="$TIMEOUT"; fi
+STORED_SESSION=""
+if [[ "$STATUS" == 0 ]] && session_stored; then STORED_SESSION="$SESSION"; fi
 
-set +e
+# Runs in the background, in this script's process group.
 "$NODE_BIN" -e '
 const fs = require("fs");
-const [out, err, status] = process.argv.slice(1);
+const [out, err, status, timedOutAfter, session] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
-let d = null;
+// The CLI result is all of stdout, or all of it from the first line that starts
+// with "{", and has an error or a string response.
+let d = null, outside = "";
 try { d = JSON.parse(raw); } catch (_) {
   const i = raw.search(/^\{/m);
-  if (i >= 0) { try { d = JSON.parse(raw.slice(i)); } catch (_) {} }
+  if (i >= 0) { try { d = JSON.parse(raw.slice(i)); outside = raw.slice(0, i); } catch (_) {} }
 }
-const failed = !d || d.error || Number(status) !== 0;
-if (failed) {
-  process.stderr.write(fs.readFileSync(err, "utf8"));
-  process.stderr.write(d && d.error ? JSON.stringify(d.error) + "\n" : raw);
-}
-if (d && d.response) console.log(d.response);
-const models = (d && d.stats && d.stats.models) || {};
-for (const [m, s] of Object.entries(models)) console.log("TOKENS " + m + ": " + JSON.stringify(s.tokens || s));
-process.exit(Number(status) !== 0 ? Number(status) : failed ? 1 : 0);
-' "$OUT" "$ERR" "$STATUS"
-RC=$?
-set -e
-if [[ "$RC" == 0 ]]; then print_session; fi
+if (!d?.error && typeof d?.response !== "string") d = null;
+const named = d?.error;
+const response = typeof d?.response === "string" ? d.response : "";
+const answered = response.trim();
+const failed = !d || named || Number(status) !== 0;
+process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
+
+let notes = "";
+const note = (t) => { if (t) notes += t.endsWith("\n") ? t : t + "\n"; };
+note(fs.readFileSync(err, "utf8"));
+note(named || (answered && !failed) ? outside : raw);
+if (named) note(JSON.stringify(named));
+else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" + (raw.trim() ? "; what it printed is above" : "") : ""));
+for (const w of d?.warnings || []) note("Warning: " + w);
+if (!failed && !answered) note("Warning: the CLI returned an empty answer");
+if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
+
+let answer = response ? response + "\n" : "";
+const models = d?.stats?.models || {};
+for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
+
+// Resolves once the text is delivered, to the error where it was not.
+const send = (stream, text) => new Promise((resolve) => {
+  if (!text) return resolve();
+  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, resolve);
+  try { fs.writeFileSync(stream.fd, text); resolve(); } catch (e) { resolve(e); }
+});
+// A failed write on one stream leaves the other stream and a non-zero status as they are.
+for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
+const writeFailed = () => { if (!process.exitCode) process.exitCode = 1; };
+(async () => {
+  if (await send(process.stderr, notes)) writeFailed();
+  if (!process.exitCode && session) answer += "SESSION_ID: " + session + "\n";
+  const lost = await send(process.stdout, answer);
+  if (lost) {
+    writeFailed();
+    await send(process.stderr, "Error: the output could not be written: " + lost.message + "\n");
+  }
+})();
+' "$OUT" "$ERR" "$STATUS" "$TIMED_OUT_AFTER" "$STORED_SESSION" &
+PARSER=$!
+set +e; wait "$PARSER" 2>/dev/null; RC=$?; set -e
+PARSER=""
 exit "$RC"

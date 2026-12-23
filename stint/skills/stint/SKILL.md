@@ -68,8 +68,8 @@ Independent work needs something to start it. Route to exactly one.
   or the user has to make later: a pull request closing, a job's exit, a file appearing at a
   named path, a check turning green.
 - **Refuse a completion condition that only a person can judge.** Rewrite it as the observable
-  event that stands for it, or the work has no end and its record stays open. An
-  orchestrator's completion condition is in §Stint types.
+  event that stands for it, or the work has no end and its record stays open. Only an
+  orchestrator handed no end goes without one (§Stint types).
 - **Name the durable destination in the same breath** — the pull request, the parked task, the
   file. Completion is recorded there.
 
@@ -124,7 +124,8 @@ What each type is, and what its brief states:
   - where it starts in a repository, that it stays in the main checkout on the main branch;
   - what is already assigned and to whom, and where it keeps that ledger as it divides the rest,
     read again after a compaction;
-  - that it ends on the user's word and never on its own.
+  - when it ends: handed an end, that once the end is reached it reports to the user and then asks
+    for its own retirement; handed none, that it ends on the user's word and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.
 
@@ -160,7 +161,7 @@ What each type is, and what its brief states:
 - **Resolve the project with `git rev-parse --show-toplevel`, not by path shape.** Isolation
   cuts from the enclosing repository of the working directory, and a directory holding
   repositories can itself sit inside one — a worktree taken there lands in the wrong repository
-  and the guard then refuses every route to the intended one. Where it refuses, move the
+  and the guard then refuses git and file edits in the intended one. Where it refuses, move the
   working directory into the real repository; a command composed to satisfy the guard
   reproduces what it exists to prevent (`references/harness.md`).
 - **Spawn into the project's own development checkout**, never a managed tree such as

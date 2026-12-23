@@ -227,6 +227,15 @@ repositories is not necessarily outside one, and the refusals tracked where each
 command landed rather than how it was written. SKILL.md carries what to do about
 both.
 
+**A spawn line that `cd`s out of the worktree has run since 2.1.345; git in the shared
+checkout is still refused.** From worktree-isolated sessions, `( cd <project-dir> && claude --bg … )` was
+refused in most calls at 2.1.334 to 2.1.340, as a form `too complex to verify`. In the
+calls read from 2.1.345 to 2.1.356 it ran: into the same repository, into another one,
+and, from a worktree of the home repository, into a project directory under it. The
+refusals in that range name git run `in the shared checkout or another worktree`: a
+`git -C`, or a `cd` followed by git. A spawn line with `git rev-parse` before it in the
+same call was refused for that git command at 2.1.346.
+
 ## Launch mechanics
 
 Items below moved out of SKILL.md after an ablation showed a reader reached each

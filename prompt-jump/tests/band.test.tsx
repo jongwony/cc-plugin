@@ -423,6 +423,35 @@ test('window: its first opening adds what the transcript file holds, read piece 
   await ui.unmount()
 })
 
+test('window: a character that a piece of the file would cut is read whole', async ($, on) => {
+  const utf8 = new TextEncoder()
+  let file = new Uint8Array()
+  const seen = engine(on)
+  on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)
+  on('fs.stat', (() => ({ value: { size: file.length } })) as never)
+  on('fs.read', ((_: unknown, e: { offset: number; length: number }) => ({ value: new TextDecoder().decode(file.subarray(e.offset, e.offset + e.length)) })) as never)
+  let n = 0
+  for (const [text, bytes] of [['한글', 6], ['\ufffd글', 3], ['🌧글', 4]] as const) {
+    for (let cut = 0; cut <= bytes; cut += 1) {
+      // A conversation of its own: the piece ends `cut` bytes into the text.
+      const [prompt, listing] = [id(++n), id(++n)]
+      const open = `{"parentUuid":null,"type":"user","origin":{"kind":"human"},"uuid":"${prompt}","message":{"content":"`
+      file = utf8.encode(`${open}${'x'.repeat(4 * 1024 * 1024 - open.length - cut)}${text}"}}\n{"parentUuid":"${prompt}","uuid":"${listing}"}\n`)
+      seen.answer = [{ uuid: listing, role: 'user', text: 'listed' }]
+      await start($)
+      const ui = await $.ui.mount(band())
+      await ui.press({ key: 'window' })
+      for (let i = 0; i < 50 && !(await head(ui))?.includes('2/2'); i += 1) await Promise.resolve()
+      const pane = await $.ui.mount(window())
+      await pane.input({ key: 'filter:0', text, kind: 'change' })
+      expect([text, cut, await place(pane as never)]).toEqual([text, cut, '1/2'])
+      await pane.unmount()
+      await ui.press({ key: 'window' })
+      await ui.unmount()
+    }
+  }
+})
+
 test('/prompts: opens the window in fullscreen and says what it needs elsewhere', async ($, on) => {
   const seen = engine(on, [said(1, 'one')])
   await start($)

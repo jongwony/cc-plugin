@@ -140,10 +140,14 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
     const { size } = await $.fs.stat(transcriptPath)
     const rows = new Map<string, Recorded>()
     let rest = ''
-    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; offset += PIECE_BYTES) {
-      const lines = (rest + (await $.fs.read(transcriptPath, { offset, length: PIECE_BYTES }))).split('\n')
+    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; ) {
+      // A character cut at the end reads as U+FFFD: it is left, whole, to the next piece.
+      let length = PIECE_BYTES
+      let piece = await $.fs.read(transcriptPath, { offset, length })
+      while (piece.endsWith('\ufffd') && length > PIECE_BYTES - 3) piece = await $.fs.read(transcriptPath, { offset, length: --length })
       if (band.record !== record) return
-      // The last line goes on in the next piece. A character cut there stands garbled in its text.
+      offset += length
+      const lines = (rest + piece).split('\n')
       rest = lines.pop() ?? ''
       for (const line of lines) {
         const row = parse(line)

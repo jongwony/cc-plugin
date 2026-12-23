@@ -32,6 +32,11 @@ test('parse: what the person sent, what Claude answered, and nothing else as eit
   expect([parse(''), parse('{"type":"mode"}'), parse(line(1, null, said('cut')).slice(0, 80))]).toEqual([undefined, undefined, undefined])
 })
 
+test('parse: a text that is no string is none', () => {
+  const odd = [{ type: 'text', text: { unexpected: 'x' } }]
+  expect([typed(odd), queued(odd)].map(x => parse(line(1, null, x))?.text)).toEqual(['', ''])
+})
+
 test('branch: back from the newest row given, across a compaction, past what a rewind left behind', () => {
   const rows = read(
     line(1, null, typed('one')),

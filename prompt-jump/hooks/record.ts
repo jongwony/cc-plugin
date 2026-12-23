@@ -13,7 +13,7 @@ const textOf = (content: unknown): string =>
   typeof content === 'string'
     ? content
     : Array.isArray(content)
-      ? (content as Block[]).map(b => (b.type === 'text' ? (b.text ?? '') : '')).join('\n')
+      ? (content as Block[]).map(b => (b.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('\n')
       : ''
 
 // One line of the file, or undefined where it is no row of the main conversation. The file is

@@ -102,6 +102,7 @@ line's `--settings` carries, whatever the user's own setting is:
 
 - monitor → `{"autoCompactEnabled":true,"autoCompactWindow":400000}`
 - orchestrator → `{"autoCompactEnabled":true,"autoCompactWindow":800000}`
+- review loop → `{"autoCompactEnabled":true,"autoCompactWindow":600000}`
 - regular → `{"autoCompactEnabled":false}`
 
 What each type is, and what its brief states:
@@ -126,6 +127,8 @@ What each type is, and what its brief states:
     read again after a compaction;
   - when it ends: handed an end, that once the end is reached it reports to the user and then asks
     for its own retirement; handed none, that it ends on the user's word and never on its own.
+- **Review loop: its whole work is one `/review-loop`**, which it drives as that skill's §Driving
+  session says.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.
 

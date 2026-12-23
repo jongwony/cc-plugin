@@ -71,7 +71,7 @@ reach for the clock only when nothing emits an event for the thing being watched
 a hand-rolled poller accumulates. A watch takes its own rounds when only this machine has what it
 reads or the way to deliver its report, such as a message to another session here.
 
-## Three types of Stint
+## Four types of Stint
 
 What you hand over decides the type, and the type decides how the session is started and what its
 brief has to say.
@@ -84,6 +84,8 @@ brief has to say.
   sessions and passes messages between them. It does none of that work itself and stays on the
   repository's main branch. If you gave it an end, it reports to you when it gets there and then asks
   to be retired; if not, it ends only when you say so.
+- **Review loop** drives one `/review-loop` over a change and reports the result to the session that
+  launched it. The review runs apart from the session whose change it reviews.
 
 The type also sets auto-compaction when the session starts, and your own setting does not change it.
 
@@ -92,6 +94,7 @@ The type also sets auto-compaction when the session starts, and your own setting
 | Regular | off | — |
 | Monitor | on | 400k tokens |
 | Orchestrator | on | 800k tokens |
+| Review loop | on | 600k tokens |
 
 The session compacts by itself a little before its context reaches the window. A session left idle for
 about an hour can compact earlier, from 200k.

@@ -17,11 +17,11 @@ of a plugin directory alone.
   It is available only where codex-plus is 3.2.8 or later and the `codex` CLI passes the check
   the codex-plus `codex` skill names for `--no-subagents`.
 
-- Driving session: a Stint, whose main conversation drives the loop. Before
-  the first review, check from that conversation that the host advertises
-  `epharmoge:contextualize` for the exit. A fork asked to drive, or a driver
+- Driving session: a session the stint skill launches under the starting one, whose main
+  conversation drives the loop. Before the first review, check from that conversation that
+  the host advertises `epharmoge:contextualize` for the exit. A fork asked to drive, or a driver
   without that skill, returns the missing prerequisite to the starting
-  session before dispatch. Start in a capable Stint main conversation.
+  session before dispatch. Start in a capable main conversation.
   The actual fit pass still runs at `ready`.
 - Split consult (Phase 3): a fresh context on the source's own side — a new codex session
   through codex-plus with `--no-subagents -s read-only -C` the reviewed checkout, or for

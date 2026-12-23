@@ -1,11 +1,11 @@
 ---
 name: daily
-description: Runs the morning brief every day from a recurring task in a resident session — a day-kind check that picks the working or rest-day brief, one background brief session the user can join by Remote Control, a "brief ready" push, and the task's renewal. Use when that recurring task fires, when the session holding it starts or resumes, or when the user asks for the morning brief to run every day.
+description: Runs the morning brief every day from a recurring task in a resident session — a day-kind check that picks the working or rest-day brief, one background brief session a day that the user can join by Remote Control and that sends its own "brief ready" push, a check that wakes that session where it stopped short, and the task's renewal. Use when that recurring task or that check fires, when the session holding it starts or resumes, or when the user asks for the morning brief to run every day.
 ---
 
 # Morning brief, daily
 
-The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host.
+The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host. That one session answers for the day's brief to its end, the ready push included.
 
 ```lean
 /-!
@@ -34,24 +34,28 @@ inductive DayKind | weekend | holiday | closure | wholeDayLeave | halfDayLeave |
 inductive Mode | rest | working
   deriving DecidableEq -- elab:
 
+/-- Where today's `brief::<YYYY-MM-DD>` session stands, read from the fleet and the session's own
+    record. Its COMPLETION is the one its initial prompt states. -/
+inductive Today
+  /-- no such session, running or ended -/
+  | none
+  /-- short of its COMPLETION and still moving toward it, as its record shows -/
+  | working
+  /-- short of its COMPLETION and no longer moving toward it, whatever its status reads -/
+  | stopped
+  /-- it reached its COMPLETION, whatever it does now -/
+  | finished
+
 /-- What the host observes now, each by a read: `briefSaved` — `<dir>/<YYYY-MM-DD>.md` exists for
-    today; `sessionAlive` — today's `brief::<YYYY-MM-DD>` session is running; `respawned` — a brief
-    session was already spawned a second time today; `pushed` — today's ready push went out;
-    `beforeCutoff` — the local time is before 14:00; `dailyTask` — `CronList` shows the recurring
-    task on an every-day cron; `weekdayTask` — `CronList` shows it on
-    any other cron, a weekday-only one included;
-    `spawnedMode` — the `--rest` or `--working` flag of today's latest spawn, read at settlement from
-    the spawn line the host issued or that session's initial prompt, and `none` where neither can be
-    read. -/
+    today; `today` — where today's brief session stands; `beforeCutoff` — the local time is before
+    14:00; `dailyTask` — `CronList` shows the recurring task on an every-day cron; `weekdayTask` —
+    `CronList` shows it on any other cron, a weekday-only one included. -/
 structure Observed where
   briefSaved   : Bool
-  sessionAlive : Bool
-  respawned    : Bool
-  pushed       : Bool
+  today        : Today
   beforeCutoff : Bool
   dailyTask    : Bool
   weekdayTask  : Bool
-  spawnedMode  : Option Mode
 
 /-- **Your judgment**: how today stands for the user, by the rules of
     `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
@@ -69,9 +73,9 @@ def modeOf : DayKind → Mode
 def taskPrompt : String :=
   "Invoke the morning-brief:daily skill through the Skill tool and follow it."
 
-/-- The one-shot deadline's prompt. -/
-def deadlinePrompt : String :=
-  "Settle today's brief session by the morning-brief:daily skill."
+/-- The one-shot check's prompt. -/
+def checkPrompt : String :=
+  "Check today's brief session by the morning-brief:daily skill."
 
 inductive Act
   /-- create the every-day recurring task with this prompt at the task's time, list, and only
@@ -86,11 +90,10 @@ inductive Act
   | keepPrevious
   /-- a brief session for today, in this mode -/
   | spawn (mode : Mode)
+  /-- today's brief session goes on from where it stopped -/
+  | wake
   /-- a one-shot task, its delay as §Acts states, with this prompt -/
-  | scheduleDeadline (prompt : String)
-  | pushReady
-  /-- report the operational failure: what failed and when, no content of the brief session's
-      reads -/
+  | scheduleCheck (prompt : String)
   | reportFailure
   /-- name the half-day leave in the report -/
   | noteHalfDay
@@ -100,22 +103,27 @@ inductive Act
 def startBrief (c : Context) : List Act :=
   (if dayKind c = .halfDayLeave then [.noteHalfDay] else []) ++
     [if previousInUse c then .keepPrevious else .retirePrevious, .spawn (modeOf (dayKind c)),
-     .scheduleDeadline deadlinePrompt]
+     .scheduleCheck checkPrompt]
+
+def carry (c : Context) (o : Observed) : List Act :=
+  match o.today with
+  | .none     => if o.briefSaved then [] else startBrief c
+  | .working  => [.scheduleCheck checkPrompt]
+  | .stopped  => [.reportFailure, .wake, .scheduleCheck checkPrompt]
+  | .finished => []
 
 /-- The recurring task fires: every day, whatever the day's kind. -/
 def fire (c : Context) (o : Observed) : List Act :=
-  .renew taskPrompt ::
-    (if !o.briefSaved && !o.sessionAlive then startBrief c else [])
+  .renew taskPrompt :: carry c o
 
-/-- The brief session replies with its completion line, dies, or the deadline fires. A saved brief
-    of either mode takes the ready push once; a failed one is respawned once, in the mode it was
-    spawned in, and only where that mode can be read. -/
-def settle (o : Observed) : List Act :=
-  if o.briefSaved then (if o.pushed then [] else [.pushReady])
-  else match o.spawnedMode with
-    | none   => [.reportFailure]
-    | some m => .reportFailure ::
-        (if o.respawned then [] else [.spawn m, .scheduleDeadline deadlinePrompt])
+/-- The one-shot check fires, or the host's start makes the same check. From the cutoff on, a
+    brief still unfinished is reported and the day's checks end. -/
+def check (c : Context) (o : Observed) : List Act :=
+  if o.beforeCutoff then carry c o
+  else match o.today with
+    | .none               => if o.briefSaved then [] else [.reportFailure]
+    | .working | .stopped => [.reportFailure]
+    | .finished           => []
 
 /-- What the host does about the recurring task on start: restore it, move a task on another cron
     to every day, or drop the one an interrupted move left beside the every-day task. -/
@@ -128,8 +136,7 @@ def taskActs (o : Observed) : List Act :=
 
 /-- The host starts or resumes. -/
 def hostStart (c : Context) (o : Observed) : List Act :=
-  taskActs o ++
-    (if o.beforeCutoff && !o.briefSaved && !o.sessionAlive then startBrief c else [])
+  taskActs o ++ check c o
 
 end
 
@@ -153,12 +160,12 @@ end MorningBriefDaily
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
 - `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
-- `scheduleDeadline` — a one-shot `CronCreate` 90 minutes after the spawn.
-- `pushReady` — one push through the host's notification route (the `ntfy-checkpoint` skill where installed): "brief ready" in the brief's language with the date, its tap opening the brief session in the Claude app; no brief content. The host settles one event at a time and reads `pushed` again just before it pushes.
-- `reportFailure` — a report to the user of the operational failure: which step failed, when, and the error's kind or code, not its text; nothing the brief session read from the user's sources.
+- `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
+- `scheduleCheck` — a one-shot `CronCreate` 90 minutes from now; where `CronList` already shows one with `checkPrompt` pending, that one stands.
+- `reportFailure` — a report to the user that today's brief is unfinished and where it stands; where something stopped it, what, at which step and when, with the error's kind or code, not its text. It holds nothing the brief session read from the user's sources.
 
 ## The brief session's initial prompt
 
 The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the parenthetical is left out), today's `<dir>/<YYYY-MM-DD>.md` path, and the spawn's mode as `--rest` or `--working`:
 
-> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. COMPLETION: the skill's saved brief file for today exists at `<path>`; send the spawning peer one line with that file's path, the page link, the page failure, or that no page was made, and how long the run took. Then stay open: the user will join this session by Remote Control to talk through today's brief; until the user writes, do nothing further. The skill's own boundaries govern the run.
+> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief and answer for it to its end. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. Once the brief is saved, send the user the ready push yourself: one push, at once and at the default priority, a notice and not a handoff, through the `ntfy-checkpoint` skill where installed and the user's own notification route otherwise. It says "brief ready" in the brief's language with the date, its tap opens this session in the Claude app, and it carries no brief content. COMPLETION: the skill's saved brief file for today exists at `<path>` and that push was accepted. Then stay open: the user will join this session by Remote Control to talk through today's brief; until the user writes, do nothing further. The skill's own boundaries govern the run.

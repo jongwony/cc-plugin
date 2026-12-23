@@ -6,7 +6,7 @@ import { bandSeat, drawn, reported } from './painter.ts'
 import { drawPane } from './pane.tsx'
 import { isJumpKey, transcript } from './transcript.ts'
 import type { Direction } from './transcript.ts'
-import { closed, jump, loaded, move, open, PANE, toBottom, toggle } from './window.ts'
+import { closed, jump, loaded, move, open, PANE, swapped, toBottom, toggle } from './window.ts'
 
 async function press(
   $: EngineInterface,
@@ -46,7 +46,11 @@ export const register: Register = on => {
     return r
   })
 
-  on('session.load', ($, e, next) => swap($, () => next(e)))
+  on('session.load', async ($, e, next) => {
+    const r = await swap($, () => next(e))
+    await swapped($)
+    return r
+  })
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)

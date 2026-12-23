@@ -294,6 +294,22 @@ test('window: open across a load of the plugin, it has the file’s rows again a
   await ui.unmount()
 })
 
+// The kit answers no swap that stood; the state is what tells the two apart.
+test('window: after a swap the pane goes where its state is gone, and stays where it stands', async ($, on) => {
+  const seen = engine(on, [said(1, 'one')])
+  on('session.load', () => ({ skip: 'no' }))
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  await $.session.load({} as never)
+  expect(seen.closed).toBe(0)
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▾')
+  await ui.press({ key: 'window' })
+  await $.session.load({} as never)
+  expect([seen.opened, seen.closed]).toEqual([1, 2])
+  await ui.unmount()
+})
+
 // Every scroll is refused here, so a jump waits for pages: what happens at the first wait.
 const waiting = (on: On, then: () => Promise<unknown>) => {
   let isFirst = true

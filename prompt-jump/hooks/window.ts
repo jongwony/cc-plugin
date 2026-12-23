@@ -67,6 +67,12 @@ export async function loaded($: EngineInterface): Promise<void> {
   if (await isOpen($)) void fill($)
 }
 
+// The session went over to another conversation: `/clear` empties the state and leaves the pane,
+// which goes too.
+export async function swapped($: EngineInterface): Promise<void> {
+  if (!(await isOpen($))) await $.ui.close({ id: PANE })
+}
+
 export async function toggle($: EngineInterface): Promise<void> {
   if (!(await isOpen($))) return open($)
   await closed($)

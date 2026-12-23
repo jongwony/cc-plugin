@@ -4,9 +4,6 @@
 
 set -euo pipefail
 CDPATH=
-# A descriptor the caller closed counts as output discarded.
-true >&2 || exec 2>/dev/null
-{ true 2>&1; } 2>/dev/null || exec >/dev/null
 
 APPROVAL="plan"
 MODEL=""
@@ -212,7 +209,7 @@ const failed = !d || named || Number(status) !== 0;
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 
 let notes = "";
-const note = (t) => { if (t.trim()) notes += t.endsWith("\n") ? t : t + "\n"; };
+const note = (t) => { if (t) notes += t.endsWith("\n") ? t : t + "\n"; };
 note(fs.readFileSync(err, "utf8"));
 note(named || (answered && !failed) ? outside : raw);
 if (named) note(JSON.stringify(named));
@@ -227,10 +224,9 @@ for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JS
 
 // Resolves once the text is delivered, to the error where it was not.
 const send = (stream, text) => new Promise((resolve) => {
-  const done = (e) => resolve(e?.code === "EBADF" ? null : e); // EBADF: closed by the caller
-  if (!text) return done();
-  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, done);
-  try { fs.writeFileSync(stream.fd, text); done(); } catch (e) { done(e); }
+  if (!text) return resolve();
+  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, resolve);
+  try { fs.writeFileSync(stream.fd, text); resolve(); } catch (e) { resolve(e); }
 });
 // A failed write on one stream leaves the other stream and a non-zero status as they are.
 for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});

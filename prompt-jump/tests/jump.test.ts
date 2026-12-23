@@ -526,8 +526,22 @@ test('climb: a page that comes late is waited for, one that never comes is not',
   expect(none.seen.at).toBe(50)
 })
 
-test('climbable: each prompt and the last text of its reply, from the one asked for down', () => {
+test('climbable: each prompt and the text its reply ends on, from the one asked for down', () => {
   const t = new Transcript()
-  t.restart([user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_a'), reply(5), { ...reply(6), text: '' }, user(7, 'three'), reply(8)])
-  expect(t.climbable(t.prompts[1]!)).toEqual([3, 5, 7, 8].map(n => uuid(n)))
+  t.restart([
+    user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_a'), reply(5), { ...reply(6), text: '' },
+    user(7, 'stopped'), reply(8), { ...reply(9, 'toolu_b'), text: '' }, user(10, 'three'), reply(11),
+  ])
+  expect(t.climbable(t.prompts[1]!)).toEqual([3, 5, 7, 10, 11].map(n => uuid(n)))
+})
+
+test('place: the end of the newest row at the foot, the start of the top row scrolled back', () => {
+  const t = three()
+  expect(t.place).toEqual({ id: uuid(6), block: 'end' })
+  t.look(true)
+  expect(t.place).toBeUndefined()
+  t.report('AssistantMessage', uuid(4), cutAbove)
+  t.settle()
+  expect(t.place).toEqual({ id: uuid(4), block: 'start' })
+  expect(new Transcript().place).toBeUndefined()
 })

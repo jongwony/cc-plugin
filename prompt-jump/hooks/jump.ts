@@ -237,7 +237,7 @@ export class Transcript {
   }
 
   // The rows from a prompt down that are sure to be drawn under their own id: each prompt, and
-  // the last text of the reply to it. A text between tool calls can be drawn inside their group.
+  // the last text of the reply to it. A text that a tool call follows can be drawn inside a group.
   climbable(prompt: Prompt): string[] {
     const ids: string[] = []
     let last: string | undefined
@@ -246,9 +246,18 @@ export class Transcript {
         if (last !== undefined) ids.push(last)
         ids.push(row.uuid)
         last = undefined
-      } else if (row.reply?.trim()) last = row.uuid
+      } else if (row.toolUses.length > 0) last = undefined
+      else if (row.reply?.trim()) last = row.uuid
     }
     return last === undefined ? ids : [...ids, last]
+  }
+
+  // The scroll that puts the view back where it stands: at the foot the end of the newest row
+  // sure to be drawn, scrolled back the start of the row at the top.
+  get place(): { id: string; block: 'start' | 'end' } | undefined {
+    const newest = this.prompts.at(-1)
+    const id = this.isLive ? newest && this.climbable(newest).at(-1) : this.#rows[this.#standing?.at ?? -1]?.uuid
+    return id === undefined ? undefined : { id, block: this.isLive ? 'end' : 'start' }
   }
 
   time(prompt: Prompt): number | undefined {

@@ -98,16 +98,20 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
   if (await read($, switcher)) void restore($, band)
 }
 
-const scroll = ($: EngineInterface, requestId: string) =>
-  $.ui.scroll({ to: { requestId }, block: 'start' }).catch(error => ({ deny: String(error) }))
+const scroll = ($: EngineInterface, requestId: string, block: 'start' | 'end' = 'start') =>
+  $.ui.scroll({ to: { requestId }, block }).catch(error => ({ deny: String(error) }))
 
 async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
   const { transcript } = band
+  const { place } = transcript
   const jump = transcript.choose(prompt)
   const { deny } = await scroll($, prompt.id)
   const isDrawn = async (id: string) => transcript.isChosen(jump) && (await scroll($, id)).deny === undefined
   if (deny === undefined || (await climb(transcript.climbable(prompt), isDrawn, () => $.clock.sleep(PAGE_MS)))) transcript.land(jump)
-  else if (transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt (${deny})`)
+  else if (transcript.isChosen(jump)) {
+    const isBack = place !== undefined && (await scroll($, place.id, place.block)).deny === undefined
+    if (transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt${isBack ? '' : ' and has moved'} (${deny})`)
+  }
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
 }

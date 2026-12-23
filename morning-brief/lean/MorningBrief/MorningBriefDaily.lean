@@ -137,7 +137,7 @@ private theorem spawns_from {n : Nat} {day : List (Moment × Observed)} (hn : n 
     omega
 
 /-- However a day's firings, settlements and host starts fall, it spawns at most two brief
-    sessions. -/
+    sessions, as long as each observation has `respawned` true once two were spawned. -/
 theorem day_spawns_at_most_two {day : List (Moment × Observed)} (h : CountsSpawns 0 day) :
     daySpawns day ≤ 2 := by
   simpa using spawns_from (Nat.zero_le 2) h

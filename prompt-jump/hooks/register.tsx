@@ -339,8 +339,9 @@ export const register: Register = on => {
   on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
   on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
 
-  // Taken where the band shows it, and in the window, whose field it would else reach.
-  on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: 'j', meta: true }, async ($, e, next) => {
+  // Taken where the band shows it, and in the window, whose field it would else reach. On the
+  // Korean layout the key is ㅓ.
+  on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: ['j', 'ㅓ'], meta: true }, async ($, e, next) => {
     if (e.ctrl || e.shift || e.action !== undefined || !(band.isStanding || e.component === 'Pane')) return next(e)
     await toggle($, band)
     return {}

@@ -18,6 +18,8 @@ type Band = {
   arriving: Row[] | undefined
   // The reports since the screen was last settled.
   unsettled: number
+  // Every row has been asked to report again, after a move.
+  isAsking: boolean
   // What the terminal's band last saw.
   isFullscreen: boolean
   // What the band last drew or was asked to draw, so each change asks once.
@@ -36,14 +38,21 @@ function redraw($: EngineInterface, band: Band): void {
   $.ui.invalidate('ui.render')
 }
 
-// Settles the screen once a whole wait has passed without a report.
+// Settles the screen once a whole wait has passed without a report. A row that left by a far
+// move has said nothing, so a screen that changed is asked again, by a redraw, until it says
+// the same twice.
 function settle($: EngineInterface, band: Band): void {
   const seen = band.unsettled
   $.clock.after(QUIET_MS, () => {
     if (band.unsettled !== seen) return settle($, band)
+    const { transcript } = band
     band.unsettled = 0
-    band.transcript.settle()
-    redraw($, band)
+    const isSame = transcript.hear(band.isAsking)
+    band.isAsking = (!isSame && transcript.isAtPrompt) || face(band) !== band.drawn
+    if (!band.isAsking) return
+    band.drawn = face(band)
+    transcript.ask()
+    $.ui.invalidate('ui.render')
   })
 }
 
@@ -91,7 +100,7 @@ async function press(
 }
 
 export const register: Register = on => {
-  const band: Band = { transcript: new Transcript(), arriving: undefined, unsettled: 0, isFullscreen: false, drawn: '' }
+  const band: Band = { transcript: new Transcript(), arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, drawn: '' }
   const { transcript } = band
 
   on('session.start', async ($, e, next) => {

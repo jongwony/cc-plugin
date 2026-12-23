@@ -96,6 +96,9 @@ export class Transcript {
   // The last report of each row with text on screen, by component and drawn id.
   #shown = new Map<string, Shown>()
   #reports = 0
+  // The first report that answers the last question to every row, and what was last heard.
+  #asked = 0
+  #heard = ''
   // Where the top of the screen was last known to stand.
   #top: { at: number; first: number } | undefined
   // An agent's transcript is in view: the rows that report are its own.
@@ -197,6 +200,7 @@ export class Transcript {
   // What was on screen says nothing any more.
   #leaveScreen(): void {
     this.#shown.clear()
+    this.#heard = ''
     this.#top = undefined
     if (this.#choice) this.#choice.isSeen = false
   }
@@ -252,6 +256,21 @@ export class Transcript {
     const { at } = choice.prompt
     if (places.has(at)) choice.isSeen = true
     else if (choice.isSeen || (at < top.at && top.first > 0) || (at > foot.at && foot.isCutBelow)) this.#choice = undefined
+  }
+
+  // Every row on screen is about to report again: from here on, one that does not has left.
+  ask(): void {
+    this.#asked = this.#reports
+  }
+
+  // The rows are quiet. Where every one was asked, only those that answered are on screen. True
+  // where they say what they said last: the view has not moved, or no longer moves.
+  hear(isAnswer: boolean): boolean {
+    if (isAnswer) for (const [id, row] of this.#shown) if (row.order < this.#asked) this.#shown.delete(id)
+    const last = this.#heard
+    this.#heard = [...this.#shown].map(([id, r]) => `${id} ${r.first} ${r.isCutBelow}`).sort().join()
+    this.settle()
+    return this.#heard === last
   }
 
   // The band is drawn on its view. Reaching the foot ends a jump's choice, except where the

@@ -33,7 +33,8 @@ and commands that never reach the model (`/cost`, `!ls`) are left out.
 What the session tells a mod of rows that came before it is less than what it
 says as rows arrive, so in a resumed session:
 
-- a prompt you sent while Claude was working on the one before is not listed;
+- a prompt you sent while Claude was working on the one before is not listed
+  (ctrl+o's `{` does stop there);
 - prompts from before the last compaction are not listed (compacting while the
   session is open keeps them): scrolled up there, the band stays on the first
   prompt it lists;
@@ -44,8 +45,8 @@ says as rows arrive, so in a resumed session:
 - at most the newest 4096 messages are read.
 
 In any session, Claude Code does not say which rows a far scroll took off the
-screen. Where whole rows stand at the edges after one, the band can name
-another prompt until you scroll on a line or two.
+screen, so the band asks again once the scroll stops. For that moment, a
+fraction of a second, it can name another prompt, and a key goes from there.
 
 ## Requirements
 

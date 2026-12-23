@@ -356,6 +356,40 @@ test('settling: a row the screen left out does not come back when an edge falls 
   expect(pointed(t)).toBe('two')
 })
 
+test('asked again, only the rows that answer are on screen, whole at every edge or not', () => {
+  const t = scrolled()
+  t.land(t.choose(t.prompts[2]!))
+  t.look(true)
+  t.report('UserMessage', uuid(5), all)
+  t.report('AssistantMessage', uuid(6), all)
+  t.settle()
+  // To the top: what was on screen says nothing.
+  t.report('UserMessage', uuid(1), all)
+  t.report('AssistantMessage', uuid(2), all)
+  t.settle()
+  expect(pointed(t)).toBe('three')
+  t.ask()
+  t.report('UserMessage', uuid(1), all)
+  t.report('AssistantMessage', uuid(2), all)
+  t.hear(true)
+  expect(pointed(t)).toBe('one')
+  expect(target(t, 'down')).toBe('two')
+})
+
+test('an answer is sure once it repeats', () => {
+  const t = scrolled()
+  const answers = [uuid(2), uuid(4), uuid(4)].map(id => {
+    t.ask()
+    t.report('AssistantMessage', id, all)
+    return t.hear(true)
+  })
+  expect(answers).toEqual([false, false, true])
+  expect(pointed(t)).toBe('two')
+  // A reply growing below the edge moves nothing.
+  t.report('AssistantMessage', uuid(4), { first: 0, last: 4, of: 5 })
+  expect(t.hear(false)).toBe(true)
+})
+
 test('a message is cut where any of its rows is, whichever reports last', () => {
   const t = new Transcript()
   t.restart([user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_b')])

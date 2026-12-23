@@ -3,8 +3,9 @@
 import { isEngineRow } from './jump.ts'
 import type { Row } from './jump.ts'
 
-// A row of the conversation as the file holds it, linked to the one before it.
-export type Recorded = Row & { parent: string | undefined }
+// A row of the conversation as the file holds it, linked to the one before it: the first of
+// `parents` that is there.
+export type Recorded = Row & { parents: string[] }
 
 type Block = { type?: string; text?: string; id?: string }
 
@@ -25,7 +26,8 @@ export const parse = (line: string): Recorded | undefined => {
     const content = d.message?.content
     const row: Recorded = {
       uuid: d.uuid,
-      parent: d.parentUuid ?? d.logicalParentUuid ?? undefined,
+      // A compaction that kept rows goes on from the last of them.
+      parents: [d.parentUuid, d.compactMetadata?.preservedSegment?.tailUuid, d.logicalParentUuid].filter(p => typeof p === 'string'),
       toolUses: [],
       time: Date.parse(d.timestamp) || undefined,
     }
@@ -54,7 +56,7 @@ export const branch = (rows: ReadonlyMap<string, Recorded>, ends: readonly strin
   while (at && !seen.has(at.uuid)) {
     seen.add(at.uuid)
     path.push(at)
-    at = at.parent === undefined ? undefined : rows.get(at.parent)
+    at = at.parents.filter(p => !seen.has(p)).map(p => rows.get(p)).find(r => r !== undefined)
   }
   return path.reverse()
 }

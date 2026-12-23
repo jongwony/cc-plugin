@@ -33,8 +33,6 @@ const switcher = atom({ plugin: 'prompt-jump', key: 'switcher' } as const, null)
 // gives is 4 MiB).
 const RECORD_BYTES = 256 * 1024 * 1024
 const PIECE_BYTES = 4 * 1024 * 1024
-// What a character cut at a piece's edge can add to or take from the bytes counted there.
-const CUT_BYTES = 4
 
 // What the hooks of one load share.
 type Band = {
@@ -130,19 +128,16 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
     const { transcriptPath } = await $.session.info()
     const { size } = await $.fs.stat(transcriptPath)
     const rows = new Map<string, Recorded>()
-    for (let end, offset = Math.max(0, size - RECORD_BYTES); offset < size; offset = end) {
-      const length = Math.min(PIECE_BYTES, size - offset)
-      const lines = (await $.fs.read(transcriptPath, { offset, length })).split('\n')
+    let rest = ''
+    for (let offset = Math.max(0, size - RECORD_BYTES); offset < size; offset += PIECE_BYTES) {
+      const lines = (rest + (await $.fs.read(transcriptPath, { offset, length: PIECE_BYTES }))).split('\n')
       if (band.record !== record) return
+      // The last line goes on in the next piece. A character cut there stands garbled in its text.
+      rest = lines.pop() ?? ''
       for (const line of lines) {
         const row = parse(line)
         if (row) rows.set(row.uuid, row)
       }
-      // The next piece opens inside the last whole line, so the one cut here is read whole. One
-      // longer than a piece is left out.
-      const cut = new TextEncoder().encode(lines.at(-1)).length + CUT_BYTES
-      end = offset + (cut < length ? length - cut : length)
-      if (offset + length >= size) break
     }
     transcript.restore(branch(rows, transcript.ids))
     $.ui.invalidate('ui.render')

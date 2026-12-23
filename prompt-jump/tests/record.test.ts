@@ -27,7 +27,7 @@ test('parse: what the person sent, what Claude answered, and nothing else as eit
     line(9, 8, typed('a note', { isMeta: true })),
   ].map(l => parse(l)?.text)
   expect(texts).toEqual(['typed', 'with a picture\n', 'sent meanwhile', undefined, undefined, undefined, undefined, undefined, undefined])
-  expect(parse(line(1, null, said('answer')))).toEqual({ uuid: id(1), parent: undefined, toolUses: [], time: Date.parse(at), reply: 'answer' })
+  expect(parse(line(1, null, said('answer')))).toEqual({ uuid: id(1), parents: [], toolUses: [], time: Date.parse(at), reply: 'answer' })
   expect(parse(line(1, null, { ...said('an agent’s'), isSidechain: true }))).toBeUndefined()
   expect([parse(''), parse('{"type":"mode"}'), parse(line(1, null, said('cut')).slice(0, 80))]).toEqual([undefined, undefined, undefined])
 })
@@ -44,6 +44,17 @@ test('branch: back from the newest row given, across a compaction, past what a r
   expect(branch(rows, [id(5), id(6), id(99)]).map(r => r.uuid)).toEqual([1, 2, 4, 5, 6].map(id))
   expect(branch(rows, [id(99)])).toEqual([])
   expect(branch(read(line(1, 2, said('a')), line(2, 1, said('b'))), [id(1)])).toHaveLength(2)
+})
+
+test('branch: a compaction that kept rows goes on from the last of them, where the file holds it', () => {
+  const kept = (n: number, tail: number, last: number) =>
+    line(n, null, { type: 'system', subtype: 'compact_boundary', logicalParentUuid: id(last), compactMetadata: { preservedSegment: { headUuid: id(3), tailUuid: id(tail) } } })
+  const before = [line(1, null, typed('one')), line(2, 1, said('first')), line(3, 2, typed('kept')), line(4, 3, said('second'))]
+  const after = line(6, 5, typed('two'))
+  expect(branch(read(...before, kept(5, 4, 2), after), [id(6)]).map(r => r.uuid)).toEqual([1, 2, 3, 4, 5, 6].map(id))
+  expect(branch(read(...before, kept(5, 99, 2), after), [id(6)]).map(r => r.uuid)).toEqual([1, 2, 5, 6].map(id))
+  // Kept rows written again after the compaction are on the path before it.
+  expect(branch(read(line(1, null, typed('one')), line(2, 1, said('first')), kept(5, 6, 2), after), [id(6)]).map(r => r.uuid)).toEqual([1, 2, 5, 6].map(id))
 })
 
 test('restore: prompts the session does not list go in their places, the ones it does keep theirs', () => {

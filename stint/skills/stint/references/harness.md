@@ -290,13 +290,13 @@ held, on with 400000 for `-p --fork-session` and a `--bg` copy, off for `-p --fo
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` is documented to override the window, but 300000 set in the shell
 that ran the spawn did not reach the session. With compaction on, idle compaction also runs where
 `idleCompaction` is on, its default, and the session has the one-hour prompt cache; the
-documentation places it at about an hour idle from 200k, below either window. Live sessions have
-compacted by themselves near 367k on a 400k window, and at 767k on a spawn line's 800000 while the
-user's setting was off. A running session started without `--settings` takes up the user's
-auto-compaction being turned on: at 2.1.351, four already past their window compacted within
-minutes of it. The 800k window saved in the same act did not reach them while their processes ran:
-they went on compacting near 367k, and one of them, once restarted onto 2.1.352, compacted at 767k.
-Whether turning it off reaches a running session has not been observed.
+documentation places it at about an hour idle from 200k, below either window. With the
+user's setting off, a live monitor has compacted by itself at 363k on its 400000, and an
+orchestrator at 767k on its 800000. A running session started without `--settings` has not kept the
+setting it started with. After `/config` in another session turned auto-compaction on, at 2.1.351,
+four past their window compacted within minutes. After it was turned off and a 1M window saved in the
+same act, at 2.1.354, two that had been compacting near 370k grew past 600k without compacting.
+Which saved window such a session uses is not settled.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

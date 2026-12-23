@@ -1,14 +1,22 @@
 ---
 name: stint
-description: Use when a bounded delegation needs a session of its own, or the user asks for a Stint — spawning an independent Stint, or standing up a routine that wakes on an event or a clock. Use it also whenever a message arrives from another session, before addressing a peer, and when listing, observing, resuming or retiring any of them.
+description: Use when a line of work needs a session of its own to answer for it, when a part of the work in hand needs a session under this one, or when the user asks for a Stint — spawning either, or standing up a routine that wakes on an event or a clock. Use it also whenever a message arrives from another session, before addressing a peer, and when listing, observing, resuming or retiring any of them.
 ---
 
 # Stint
 
-A Stint carries a bounded delegation whose work needs a session of its own, or one the user
-explicitly asks for. This skill
-decides **whether work belongs in such a session at all**, **what wakes it**, and writes the
-brief. It does not implement monitoring — each wake mechanism below is already built, and the
+A Stint is one line of work handed over, with an end of its own. One session answers for it: it
+does the work alone while that is enough and, where the work divides, launches sessions under it.
+Those are the Stint's sessions, not Stints. Work with an end of its own that is handed over from
+inside a Stint is a new Stint, its parent edge kept. When another session takes the work over, on
+another account for one, the Stint stays the same. A session that only opens several works is not
+a Stint.
+
+Where this skill launches, messages, resumes or retires a Stint, it means the session that answers
+for it, and the same holds for a session under it except where the two are told apart.
+
+This skill decides **whether work belongs in a session of its own at all**, **what wakes it**, and
+writes the brief. It does not implement monitoring — each wake mechanism below is already built, and the
 choice between them is the work here.
 
 `<config>` below is the Claude configuration directory: `$CLAUDE_CONFIG_DIR` when it is set,
@@ -16,17 +24,21 @@ otherwise `~/.claude`.
 
 ## Does it belong in a session of its own
 
-- **An explicit request for a Stint → a Stint**, on its own rounds.
+- **An explicit request for a Stint → a Stint**, on its own rounds. Made inside a Stint for a part
+  of that Stint's work, it asks for a session under it.
 - **Otherwise ask: can this session discharge its responsibility without receiving the
   completed work?** That question, not whether the caller waits, establishes whether the work
   needs a session of its own.
 - **Yes → a Stint or a routine.** Completion is recorded at the brief's durable destination and
   the creator is not a required recipient. Go to **Which wake**.
-- **No → it stays here.** A result this session must collect and check is a native subagent
-  when it belongs in this same context, and otherwise a prompt written and run against a CLI.
-  `references/prompting.md` carries what such a prompt owes and what establishes that it
-  succeeded; there is no wrapper, and a consult is one of these rather than a mode of this
-  skill.
+- **No → the work stays here**, and this session collects and checks the result of each part it
+  hands out. The part takes the first of these that fits:
+  - it runs beside this session over turns of its own, needs a branch of its own, or is one the
+    user may step into → a session under this one, spawned as §Spawning a Stint says;
+  - it belongs in this same context → a native subagent;
+  - otherwise → a prompt written and run against a CLI. `references/prompting.md` carries what
+    such a prompt owes and what establishes that it succeeded; there is no wrapper, and a consult
+    is one of these rather than a mode of this skill.
 
 ## Which wake
 
@@ -106,13 +118,12 @@ What each type is, and what its brief states:
   - how its recipient tells a quiet watch from a stopped one, told to that recipient when the
     watch starts;
   - who may change or stop the watch.
-- **Orchestrator: it divides work among sessions and relays between them.** Its brief states:
+- **Orchestrator: its work is known at launch to be all division; it divides the work among
+  sessions and relays between them.** Its brief states:
   - that it does none of the divided work itself;
   - where it starts in a repository, that it stays in the main checkout on the main branch;
   - what is already assigned and to whom, and where it keeps that ledger as it divides the rest,
     read again after a compaction;
-  - whether it may start sessions itself and, where it may, that it invokes the stint skill to do
-    so, and again after a compaction, a plugin reload or a restart;
   - that it ends on the user's word and never on its own.
 - **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.
@@ -146,8 +157,6 @@ What each type is, and what its brief states:
   `rules/promise-unit.md` lets a branch carry (`CLAUDE.md` §Conventions, Branch naming).
 - **The `cd` picks the project** — there is no flag for it, and `--worktree` requires that
   directory to be inside a git repo. Keep it in a subshell.
-- **A worktree-isolated session cannot make that `cd`.** Leave the worktree first and spawn from
-  the project directory.
 - **Resolve the project with `git rev-parse --show-toplevel`, not by path shape.** Isolation
   cuts from the enclosing repository of the working directory, and a directory holding
   repositories can itself sit inside one — a worktree taken there lands in the wrong repository
@@ -201,9 +210,11 @@ What each type is, and what its brief states:
 
 ### Naming
 
-- Use `stint::<topic>`, hyphenated and free of whitespace, where `<topic>` describes the
-  independent work. A monitor is `stint::monitor-<topic>` and an orchestrator
-  `stint::orchestrator-<topic>`. Keep the worktree's `<surface>` token separate.
+- **A Stint** is `stint::<topic>`, where `<topic>` describes the line of work; a monitor is
+  `stint::monitor-<topic>` and an orchestrator `stint::orchestrator-<topic>`.
+- **A session under another** is `<topic>::<part>`, with the `<topic>` of the line of work the two
+  serve; a monitor is `<topic>::monitor-<part>`.
+- Names are hyphenated and free of whitespace. Keep the worktree's `<surface>` token separate.
 - Pin the complete name with `-n` and pass the same quoted name to `--remote-control`. Report
   the actual name with the returned spawn line.
 
@@ -220,7 +231,12 @@ A spawned session never reads this file. Everything it owes anyone is carried in
 - **For that handshake, look up your own address before writing the brief.** Use the
   address that `ListAgents` prints for this session as `<creator-address>`.
 - **For the work:** the bounded goal, its observable completion condition, and the durable
-  destination for output and verification.
+  destination for output and verification. A session under another, when it ends, also sends
+  its result to the session that launched it.
+- **For dividing the work**, in a Stint's brief unless it is a monitor: that it may launch sessions
+  under it for parts of the work, or that whoever hands the work over withholds this; and, where it
+  may, that it invokes the stint skill to do so, and again after a compaction, a plugin reload or a
+  restart.
 - **For judgment:** the governing instructions and authorized revisions that establish the
   Stint's discretion and retained decisions. For a decision it cannot make, name where to park
   it or a default those sources authorize. Independence supplies no additional decision grant.
@@ -235,7 +251,7 @@ A spawned session never reads this file. Everything it owes anyone is carried in
   `<config>/sessions/<pid>.json`, and the `messagingSocketPath` there is that session's socket.
   The ACK's `from` matching that path completes the handshake; a differing socket means the
   spawn is not yet confirmed.
-- **Once the handshake completes for a local Claude `--bg` Stint, record the edge**:
+- **Once the handshake completes for a local Claude `--bg` spawn, record the edge**:
   `"${CLAUDE_PLUGIN_ROOT}/scripts/record-lineage.sh" <sessionId> <name> <id> <config-dir>`: the
   first three from that jobId's row, the last the configuration directory the spawn line ran
   under as an absolute path — the `CLAUDE_CONFIG_DIR` it set; where it set none, this session's
@@ -314,7 +330,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
 
 - **`stop` is not retirement** — the job stays in `claude agents --json --all`. Use `rm` to
   close out a work unit.
-- **Audit before retiring**: unpushed commits and uncommitted files. What survives retirement is
+- **Audit before retiring**: unpushed commits, uncommitted files, and sessions under it that are
+  not retired yet. What survives retirement is
   the conversation; `claude --resume <sessionId>` still reaches it.
 - **Only the job that created a worktree takes it.** A job spawned into an existing worktree
   drops job state alone. The retirement report names the worktree path in the owning case and

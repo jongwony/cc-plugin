@@ -1,18 +1,39 @@
 # stint
 
-A **Stint** carries a bounded delegation whose work needs a session of its own, or one you
-explicitly ask for. This plugin decides **whether work belongs in such a session at all** and **what
+A **Stint** is one line of work you hand over, with an end of its own. One session answers for it.
+Small work it does alone; when the work divides, it launches sessions under it, and those are the
+Stint's sessions rather than Stints of their own. You steer the work through the session that answers
+for it, and can still step into any session under it.
+
+- **New work is a new Stint.** When you hand over work with an end of its own from inside a Stint, that
+  is another Stint, and the two stay linked as parent and child.
+- **The Stint outlasts its session.** When the work moves to another session, for example because one
+  account reached its usage limit, it is still the same Stint.
+- **A session that only opens several works is not a Stint.** Each work it opens is one.
+
+How one line of work runs:
+
+```mermaid
+flowchart LR
+  you["You"] -->|"hand over work"| stint["stint::quipu-launch<br/>answers for the work"]
+  stint -->|"a part of its work"| part["quipu-launch::review-pr-37<br/>a session under it"]
+  part -->|"result"| stint
+  stint -.->|"new work"| child["stint::quipu-billing<br/>a new Stint, linked as its child"]
+```
+
+This plugin decides **whether work belongs in a session of its own at all** and **what
 wakes it**, then writes the brief. It implements no monitoring of its own — every wake
 mechanism it routes to already exists.
 
 It replaces `remote-tmux` (the `/remote-spawn` skill) and absorbs what survived of
-`claude-plus`, whose CLI wrapper is gone: a run whose result the caller must collect is a
-prompt you write and run yourself, not a mode of this plugin.
+`claude-plus`, whose CLI wrapper is gone: a prompt run against a CLI is one you write and run
+yourself, not a mode of this plugin.
 
 ## The one question
 
-When you ask for a Stint, you get one, and the question below is not asked. Otherwise it
-decides whether the work needs a session of its own:
+When you ask for a Stint, you get one, and the question below is not asked. Ask for one inside a Stint
+for a part of its work, and you get a session under it. Otherwise the question decides whether the work
+needs a session of its own:
 
 > Can the calling session discharge its responsibility **without receiving the completed
 > work**?
@@ -21,10 +42,14 @@ decides whether the work needs a session of its own:
 at the brief's durable destination; nobody in particular must receive them, and the creator is
 not a required recipient.
 
-**No → it stays where it is.** A result this session must collect and check is a native
-subagent when it belongs in the same context, and otherwise a prompt run against a CLI.
-`skills/stint/references/prompting.md` carries what such a prompt owes and what establishes
-that it succeeded. A consult is one of these.
+**No → the work stays where it is**, and the calling session collects and checks the result of
+each part it hands out. The first of these that fits takes the part:
+
+1. **A session under the calling one**, when the part runs beside it over turns of its own, needs a
+   branch of its own, or is one you may want to step into. It sends its result back when it is done.
+2. **A native subagent**, when the part belongs in the same context.
+3. **A prompt run against a CLI**, otherwise. `skills/stint/references/prompting.md` carries what such
+   a prompt owes and what establishes that it succeeded. A consult is one of these.
 
 Waiting is a consequence, not the definition. A Stint's creator does wait — for one launch
 acknowledgement that confirms the worker's identity. That acknowledgement is not the work
@@ -51,12 +76,13 @@ reads or the way to deliver its report, such as a message to another session her
 What you hand over decides the type, and the type decides how the session is started and what its
 brief has to say.
 
-- **Regular** does a piece of work. Most Stints are this one, including a Stint that opens a pull
-  request and sees it through to its merge.
+- **Regular** does a piece of work and divides it when that helps. Most Stints are this one, including
+  a Stint that opens a pull request and sees it through to its merge.
 - **Monitor** watches something and reports on it, and changes nothing. It keeps its place in a
   scratch file and picks the watch up from there after a compaction.
-- **Orchestrator** divides work among other sessions and passes messages between them. It does none
-  of that work itself, stays on the repository's main branch, and ends only when you say so.
+- **Orchestrator** is for work you know from the start is all division. It divides the work among other
+  sessions and passes messages between them. It does none of that work itself, stays on the
+  repository's main branch, and ends only when you say so.
 
 The type also sets auto-compaction when the session starts, and your own setting does not change it.
 
@@ -69,12 +95,19 @@ The type also sets auto-compaction when the session starts, and your own setting
 The session compacts by itself a little before its context reaches the window. A session left idle for
 about an hour can compact earlier, from 200k.
 
-Work that also needs watching can be split. One Stint implements and opens the pull request, and a
-monitor watches the pull request and messages that Stint when a review comment arrives or a check
+Work that also needs watching can be split. The Stint implements and opens the pull request, and a
+monitor under it watches the pull request and messages it when a review comment arrives or a check
 fails.
 
-A monitor is named `stint::monitor-<topic>` and an orchestrator `stint::orchestrator-<topic>`, so
-the type shows in the session list. A regular Stint is `stint::<topic>`.
+The name shows what a session is in the session list:
+
+| Session | Name |
+|---|---|
+| Regular Stint | `stint::<topic>` |
+| Monitor | `stint::monitor-<topic>` |
+| Orchestrator | `stint::orchestrator-<topic>` |
+| Session under another | `<topic>::<part>` |
+| Monitor under another | `<topic>::monitor-<part>` |
 
 ## Every brief names an observable completion condition
 
@@ -112,8 +145,8 @@ and distinguishes a delivery receipt from the eventual result.
 
 ## Who spawned whom: the band
 
-Every Claude Code session with this plugin shows one line above the prompt: the session's Stint
-parent and its Stint children. It starts collapsed —
+Every Claude Code session with this plugin shows one line above the prompt: the session that
+launched this one and the sessions this one launched. It starts collapsed —
 
 ```
 stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
@@ -121,10 +154,10 @@ stint ⌥s ▸ ↑ parent roo-412-review-loop · ↓ children 3 (실행 2)
 
 — and expands to a one-level tree: the parent, this session, and each child with its status
 (`●` busy, shell or waiting, `◐` idle, `○` stopped and dimmed). This session's row carries the
-name its registry row gives (`이 세션` without one), followed by `(main)` where no Stint edge
-makes it a child and its name does not start with `stint::`. A Stint named off that convention
+name its registry row gives (`이 세션` without one), followed by `(main)` where no recorded edge
+makes it a child and its name does not start with `stint::`. A session under another
 reads as main until its edge is recorded.
-A session with no Stint relation still shows the line, with `0` for each side.
+A session with no such relation still shows the line, with `0` for each side.
 
 **Keys**: the line opens with its toggle, `stint ⌥s ▸` (`stint ⌥s ▾` expanded); pressing it
 folds and unfolds the band. `⌥s` (meta+s; on macOS the terminal must send
@@ -177,9 +210,9 @@ removed after its parent ended is cleaned by the next session that refreshes. An
 
 `/clear` gives the session a new id, so its relations do not follow it past a `/clear`.
 
-Only local Claude `--bg` Stints spawned through this skill are recorded. A Stint spawned before
+Only local Claude `--bg` sessions spawned through this skill are recorded. A session spawned before
 stint 2.2.0, or by Codex, has no record of its own parent — nothing is backfilled — while the
-Stints it spawns once updated are recorded.
+sessions it spawns once updated are recorded.
 
 **Prerequisites**: `bash` and `python3` (the writer), and a Claude Code build with function
 hooks for the band; a build without them ignores `hooks/hooks.json`'s `modules`.

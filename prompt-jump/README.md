@@ -42,10 +42,10 @@ set the width of Claude Code's side pane yourself, it takes that width.
   well.
 
 The window takes the keyboard when it opens, but not over a draft in the prompt,
-nor where you last clicked the band beside its toggle. While the prompt has it, a click on a row jumps and leaves the cursor in the
-prompt; a click in the window's field brings it there. Beside an agent's
-transcript it still lists the main conversation's prompts, and jumps to them
-once you are back there.
+nor where you last clicked the band beside its toggle. While the prompt has it,
+a click on a row jumps and leaves the cursor in the prompt; a click in the
+window's field brings it there. Beside an agent's transcript it still lists the
+main conversation's prompts, and jumps to them once you are back there.
 
 ### What counts as a prompt
 
@@ -73,9 +73,8 @@ says as rows arrive. So in a resumed session, until the window is opened once:
 
 The window's first opening reads these from the session's transcript file, its
 newest 256 MiB, and the band and the keys have them from then on, until you go
-over to another conversation. The file is
-Claude Code's own and its form can change: where it does not read as expected,
-the list stays as it was.
+over to another conversation. The file is Claude Code's own and its form can
+change: where it does not read as expected, the list stays as it was.
 
 Prompts summed up with `/rewind`'s "Summarize from here" leave the transcript,
 and ctrl+o has them no more: a resumed session does not list them. In the

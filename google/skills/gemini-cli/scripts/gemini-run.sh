@@ -51,7 +51,7 @@ Output (stdout):
                            a failed or timed-out run prints none
 Output (stderr), on success too:
   what the CLI wrote to stderr, or to stdout before its JSON result, and all
-  of its stdout when a run yields no answer or fails without a named error;
+  of its stdout when a run names no error and either fails or yields no answer;
   its warnings as "Warning: <text>"; and why a run failed. Delivered before
   stdout, so a caller that pipes both reads them at the same time
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
@@ -216,7 +216,7 @@ const note = (t) => { if (t.trim()) notes += t.endsWith("\n") ? t : t + "\n"; };
 note(fs.readFileSync(err, "utf8"));
 note(named || (answered && !failed) ? outside : raw);
 if (named) note(JSON.stringify(named));
-else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" : ""));
+else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" + (raw.trim() ? "; what it printed is above" : "") : ""));
 for (const w of d?.warnings || []) note("Warning: " + w);
 if (!failed && !answered) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
@@ -227,9 +227,10 @@ for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JS
 
 // Resolves once the text is delivered, to the error where it was not.
 const send = (stream, text) => new Promise((resolve) => {
-  if (!text) return resolve();
-  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, resolve);
-  try { fs.writeFileSync(stream.fd, text); resolve(); } catch (e) { resolve(e); }
+  const done = (e) => resolve(e?.code === "EBADF" ? null : e); // EBADF: closed by the caller
+  if (!text) return done();
+  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, done);
+  try { fs.writeFileSync(stream.fd, text); done(); } catch (e) { done(e); }
 });
 // A failed write on one stream leaves the other stream and a non-zero status as they are.
 for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});

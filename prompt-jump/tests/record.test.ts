@@ -64,7 +64,7 @@ test('restore: prompts the session does not list go in their places, the ones it
     { uuid: id(7), role: 'assistant', text: 'second' },
   ])
   t.add({ uuid: id(8), text: 'three', toolUses: [], time: 7 })
-  const jump = t.choose(t.prompts[0]!)
+  const jump = t.choose(t.prompts[0]!.id)!
   t.restore(branch(read(
     line(1, null, typed('one')),
     line(2, 1, said('first')),

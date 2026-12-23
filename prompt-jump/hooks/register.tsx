@@ -99,28 +99,34 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
   if (await read($, switcher)) void restore($, band)
 }
 
-const scroll = ($: EngineInterface, requestId: string, block: 'start' | 'end' = 'start') =>
-  $.ui.scroll({ to: { requestId }, block }).catch(error => ({ deny: String(error) }))
+const scroll = ($: EngineInterface, requestId: string) =>
+  $.ui.scroll({ to: { requestId }, block: 'start' }).catch(error => ({ deny: String(error) }))
 
-async function reveal($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
-  const { transcript } = band
-  const { place } = transcript
-  const jump = transcript.choose(prompt)
-  const { deny } = await scroll($, prompt.id)
-  const isDrawn = async (id: string) => transcript.isChosen(jump) && (await scroll($, id)).deny === undefined
-  if (deny === undefined || (await climb(transcript.climbable(prompt), isDrawn, () => $.clock.sleep(PAGE_MS)))) transcript.land(jump)
-  else if (transcript.isChosen(jump)) {
-    const isBack = place !== undefined && (await scroll($, place.id, place.block)).deny === undefined
-    if (transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt${isBack ? '' : ' and has moved'} (${deny})`)
+// Scrolls to a prompt, and says whether the view is there.
+async function reveal($: EngineInterface, { transcript }: Band, id: string): Promise<boolean> {
+  const jump = transcript.choose(id)
+  if (!jump) return false
+  const { deny } = await scroll($, id)
+  let hasMoved = false
+  const isDrawn = async (row: string) => {
+    if (!transcript.isChosen(jump) || (await scroll($, row)).deny !== undefined) return false
+    hasMoved = true
+    return true
   }
+  const isThere = deny === undefined || (await climb(transcript.climbable(jump.prompt), isDrawn, () => $.clock.sleep(PAGE_MS)))
+  if (isThere) transcript.land(jump)
+  else if (transcript.release(jump)) $.ui.toast(`prompt-jump: the transcript does not show that prompt${hasMoved ? ' and has moved' : ''} (${deny})`)
   // The band draws again, and the rows still mounted report where they stand after the move.
   $.ui.invalidate('ui.render')
+  return isThere
 }
 
-// A jump ends the person's own move of the window's choice, which follows the band again.
-async function jump($: EngineInterface, band: Band, prompt: Prompt): Promise<void> {
-  await reveal($, band, prompt)
-  await update($, switcher, w => w && { ...w, moved: undefined })
+// A jump that lands ends the person's move of the window's choice, which follows the band again,
+// but not a move made meanwhile. The scroll is asked before anything else.
+async function jump($: EngineInterface, band: Band, id: string): Promise<void> {
+  const landing = reveal($, band, id)
+  const before = (await read($, switcher))?.moved
+  if (await landing) await update($, switcher, w => (w?.moved === before ? w && { ...w, moved: undefined } : w))
 }
 
 // Adds what the transcript file holds and the session does not list, once for a conversation. A
@@ -219,7 +225,7 @@ async function press(
   if (step === null) return isWindow && isJumpKey(e) ? {} : next(e)
   // Unanswered in 50 ms, `$` calls included, the key goes on: the scroll is the first of them.
   if (step.kind === 'prompt') {
-    await jump($, band, step.prompt)
+    await jump($, band, step.prompt.id)
     return {}
   }
   // `scroll:bottom` is an action of the prompt's alone.
@@ -366,7 +372,7 @@ export const register: Register = on => {
     const choice = list[at]
 
     const pick = async (prompt: Prompt | undefined) => {
-      if (prompt) await jump($, band, prompt)
+      if (prompt) await jump($, band, prompt.id)
       await type($)
     }
     const step = async (by: number) => {

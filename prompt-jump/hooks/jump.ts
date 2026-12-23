@@ -86,7 +86,7 @@ export type Row = {
   time?: number | undefined
 }
 
-// One jump: the prompt it chose. `move` until the band has been drawn after the scroll, since
+// One jump: the prompt it chose, as it is listed while the jump's choice stands. `move` until the band has been drawn after the scroll, since
 // the scroll itself may reach the foot; `isSeen` once the prompt's row has reported on screen.
 export type Jump = { prompt: Prompt; move: 'asked' | 'landed' | 'over'; isSeen: boolean }
 
@@ -252,14 +252,6 @@ export class Transcript {
     return last === undefined ? ids : [...ids, last]
   }
 
-  // The scroll that puts the view back where it stands: at the foot the end of the newest row
-  // sure to be drawn, scrolled back the start of the row at the top.
-  get place(): { id: string; block: 'start' | 'end' } | undefined {
-    const newest = this.prompts.at(-1)
-    const id = this.isLive ? newest && this.climbable(newest).at(-1) : this.#rows[this.#standing?.at ?? -1]?.uuid
-    return id === undefined ? undefined : { id, block: this.isLive ? 'end' : 'start' }
-  }
-
   time(prompt: Prompt): number | undefined {
     return this.#rows[prompt.at]?.time
   }
@@ -381,8 +373,11 @@ export class Transcript {
     return isArriving || isBack
   }
 
-  // A jump to a prompt, chosen before the scroll is asked: a second key steps on from it.
-  choose(prompt: Prompt): Jump {
+  // A jump to the prompt now listed under an id, chosen before the scroll is asked: a second key
+  // steps on from it. None where the prompt is gone.
+  choose(id: string): Jump | undefined {
+    const prompt = this.prompts.find(p => p.id === id)
+    if (!prompt) return undefined
     this.#choice = { prompt, move: 'asked', isSeen: false }
     return this.#choice
   }

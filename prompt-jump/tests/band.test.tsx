@@ -311,6 +311,24 @@ test('window: Enter asks for the nearest match and keeps the filter in the field
   await ui.unmount()
 })
 
+test('window: a jump that does not land leaves the choice where the person moved it, before it or meanwhile', async ($, on) => {
+  engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three'), said(4, 'four')])
+  let then: () => Promise<unknown> = async () => undefined
+  waiting(on, () => then())
+  await start($)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'window' })
+  const pane = await $.ui.mount(window())
+  await pane.press({ key: 'up' })
+  then = () => pane.press({ key: 'up' })
+  await pane.input({ key: 'filter:0', text: '' })
+  expect(await place(pane as never)).toBe('2/4')
+  await pane.input({ key: 'filter:1', text: '' })
+  expect(await place(pane as never)).toBe('2/4')
+  await pane.unmount()
+  await ui.unmount()
+})
+
 test('window: closed while a jump from it still runs, it stays closed', async ($, on) => {
   const seen = engine(on, [said(1, 'one'), said(2, 'two')], { deny: 'no such site' })
   let close: (() => Promise<unknown>) | undefined

@@ -20,14 +20,15 @@ ctrl+o transcript view, and a window that finds one of them by its words.
 ### The prompts window
 
 It stands beside the transcript, or above the prompt where the terminal is
-narrower than 110 columns, and lists your prompts of the session.
+narrower than 110 columns, and lists your prompts of the session. Where you have
+set the width of Claude Code's side pane yourself, it takes that width.
 
 - **Type** to filter. A prompt is listed when it holds every word you typed, in
   any case, on any of its lines; its row shows the line that does.
 - **The chosen prompt** stands on a background with the start of Claude's reply,
   its age and its place among all your prompts (`11/40`). It follows the prompt
-  the band points at until you move it with **↑ ↓** or **˄ ˅**, which leave the
-  transcript where it is.
+  the band points at until you move it with **↑ ↓**, the keys or the buttons,
+  which leave the transcript where it is.
 - **Enter**, or a click on a row, scrolls the transcript to that prompt. The
   window stays open with your filter in it.
 - **The ticks** at the side are your prompts in order, the first and the last of
@@ -35,7 +36,9 @@ narrower than 110 columns, and lists your prompts of the session.
 - **Esc**, **✕** or **▴** closes it. opt+{ and opt+} work in it as well.
 
 The window takes the keyboard when it opens and after a click in it. Over a
-draft in the prompt it does not: click its field to type there.
+draft in the prompt it does not: click its field to type there. Beside an
+agent's transcript it still lists the main conversation's prompts, and jumps to
+them once you are back there.
 
 ### What counts as a prompt
 

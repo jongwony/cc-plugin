@@ -408,11 +408,11 @@ export const register: Register = on => {
               }}
             />
           </Box>
-          <Button key="up" plain label=" ˄ " onPress={() => step(-1)} />
-          <Button key="down" plain label=" ˅ " onPress={() => step(1)} />
+          <Button key="up" plain label=" ↑ " onPress={() => step(-1)} />
+          <Button key="down" plain label=" ↓ " onPress={() => step(1)} />
         </Box>
         <Text dimColor>{'─'.repeat(bodyColumns)}</Text>
-        {view.agentId !== undefined && <Text dimColor wrap="truncate-end">These are the main conversation’s prompts.</Text>}
+        {view.agentId !== undefined && <Text dimColor wrap="truncate-end"> These are the main conversation’s prompts.</Text>}
         <Box flexDirection="row">
           <Box flexDirection="column" width={width}>
             {!choice && <Text dimColor wrap="truncate-end"> {transcript.prompts.length === 0 ? 'No prompts yet.' : 'No prompt matches.'}</Text>}
@@ -420,7 +420,7 @@ export const register: Register = on => {
               x === choice ? (
                 <Box key={`row:${x.prompt.id}`} width={width} height={height} overflow="hidden" backgroundColor="userMessageBackground">
                   <Button key={`p:${x.prompt.id}`} plain label={x.line} onPress={() => pick(x.prompt)}>
-                    <Box flexDirection="column" width={width - 1}>
+                    <Box flexDirection="column" width={inner}>
                       <Text bold maxLines={2}>{x.line}</Text>
                       <Box flexDirection="row" justifyContent="space-between">
                         <Box width={inner - cells(place) - 2}>

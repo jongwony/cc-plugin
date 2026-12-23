@@ -205,7 +205,7 @@ type Drawn = {
   find: (q: { type?: string; key?: string; text?: RegExp | string }) => Promise<{ text: string } | undefined>
   findAll: (q: { type?: string; text?: RegExp }) => Promise<{ text: string }[]>
 }
-const listed = async (ui: Drawn) => (await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => !/^ [˄˅] $/.test(t))
+const listed = async (ui: Drawn) => (await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => !/^ [↑↓] $/.test(t))
 const place = async (ui: Drawn) => (await ui.find({ type: 'Text', text: /\d+\/\d+$/ }))?.text
 
 test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes it', async ($, on) => {
@@ -244,7 +244,7 @@ test('window: the filter narrows the list, and a word nothing holds leaves a lin
   await ui.unmount()
 })
 
-test('window: ˄ and ˅ move the choice and stop at the ends', async ($, on) => {
+test('window: ↑ and ↓ move the choice and stop at the ends', async ($, on) => {
   windows(on)
   engine(on, [said(1, 'one'), said(2, 'two'), said(3, 'three')])
   await start($)

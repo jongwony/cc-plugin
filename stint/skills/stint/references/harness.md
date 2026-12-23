@@ -295,8 +295,8 @@ compacted by themselves near 367k on a 400k window, and at 767k on a spawn line'
 user's setting was off. A running session started without `--settings` takes up the user's
 auto-compaction being turned on: at 2.1.351, four already past their window compacted within
 minutes of it. The 800k window saved in the same act did not reach them while their processes ran:
-they went on compacting near 367k, and the one that was restarted, onto 2.1.352, compacted at 767k
-afterwards. Whether turning it off reaches a running session has not been observed.
+they went on compacting near 367k, and one of them, once restarted onto 2.1.352, compacted at 767k.
+Whether turning it off reaches a running session has not been observed.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

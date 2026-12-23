@@ -264,6 +264,20 @@ test('window: beside an agent’s transcript it says whose prompts it lists', as
   await pane.unmount()
 })
 
+test('window: open across a load of the plugin, it has the file’s rows again and is opened by nothing', async ($, on) => {
+  on('state.get', (() => ({ value: { value: { filter: '', field: { turn: 0, text: '' } }, version: 1 } })) as never)
+  const seen = engine(on, [said(2, 'listed')])
+  const row = (n: number, text: string) => JSON.stringify({ parentUuid: n === 1 ? null : id(n - 1), type: 'user', message: { content: text }, origin: { kind: 'human' }, uuid: id(n) })
+  on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)
+  on('fs.stat', (() => ({ value: { size: 1000 } })) as never)
+  on('fs.read', (() => ({ value: `${row(1, 'earlier')}\n${row(2, 'listed')}\n` })) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  expect(await head(ui)).toContain('2/2')
+  expect(seen.opened).toBe(0)
+  await ui.unmount()
+})
+
 // Every scroll is refused here, so a jump waits for pages: what happens at the first wait.
 const waiting = (on: On, then: () => Promise<unknown>) => {
   let isFirst = true
@@ -397,7 +411,6 @@ test('window: its first opening adds what the transcript file holds, read piece 
   const ui = await $.ui.mount(band())
   expect(await head(ui)).toContain('1/1')
   await ui.press({ key: 'window' })
-  for (let i = 0; i < 50 && !(await head(ui))?.includes('9/9'); i += 1) await Promise.resolve()
   expect(await head(ui)).toContain('9/9')
   const once = reads
   expect(once > 1).toBe(true)
@@ -421,7 +434,6 @@ test('window: a file that ends inside a character is read to its end, for the ro
   await start($)
   const ui = await $.ui.mount(band())
   await ui.press({ key: 'window' })
-  for (let i = 0; i < 50 && !(await head(ui))?.includes('2/2'); i += 1) await Promise.resolve()
   expect(await head(ui)).toContain('2/2')
   await ui.unmount()
 })

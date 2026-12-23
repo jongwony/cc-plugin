@@ -1,10 +1,9 @@
 // Pure logic of the prompts window: no `$`, so tests call it directly.
 
-import type { Prompt } from '../types'
 import type { Transcript } from './transcript.ts'
 
-// One row of the window: a prompt, its number in the whole list, and the line of it to show.
-export type Entry = { prompt: Prompt; number: number; line: string }
+// One row of the window: a prompt's id, its number in the whole list, and the line of it to show.
+export type Entry = { id: string; number: number; line: string }
 
 const parts = (filter: string): string[] => filter.toLowerCase().split(/\s+/).filter(w => w !== '')
 
@@ -34,13 +33,13 @@ export const excerpt = (first: string, text: string, filter: string): string => 
 export const entries = (transcript: Transcript, filter: string): Entry[] =>
   transcript.prompts.flatMap((prompt, i) => {
     const text = transcript.whole(prompt)
-    return isMatch(text, filter) ? [{ prompt, number: i + 1, line: excerpt(prompt.text, text, filter) }] : []
+    return isMatch(text, filter) ? [{ id: prompt.id, number: i + 1, line: excerpt(prompt.text, text, filter) }] : []
   })
 
 // The chosen entry, as an index: the one the person moved to, else the nearest at or above the
 // prompt the band points at, else the first; -1 where there is none.
 export const chosen = (list: readonly Entry[], index: number, moved: string | undefined): number => {
-  const at = list.findIndex(x => x.prompt.id === moved)
+  const at = list.findIndex(x => x.id === moved)
   if (at >= 0) return at
   return list.length === 0 ? -1 : Math.max(0, list.findLastIndex(x => x.number <= index + 1))
 }

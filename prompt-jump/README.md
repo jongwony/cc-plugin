@@ -29,7 +29,8 @@ set the width of Claude Code's side pane yourself, it takes that width.
 - **The chosen prompt** stands on a background with the start of Claude's reply,
   its age and its place among all your prompts (`11/40`). It follows the prompt
   the band points at until you move it with **↑ ↓**, the keys or the buttons,
-  which leave the transcript where it is.
+  which leave the transcript where it is, and does so again from your next jump
+  or return to the bottom.
 - **Enter**, or a click on a row, scrolls the transcript to that prompt. The
   window stays open with your filter in it.
 - **The ticks** at the side are your prompts in order, the first and the last of

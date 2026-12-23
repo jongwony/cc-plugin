@@ -1,7 +1,6 @@
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import { age, cells, fit, stretch } from './switcher.ts'
-import { transcript } from './transcript.ts'
 import { filterBy, jump, look, move, submit, type } from './window.ts'
 
 // Below this many columns the ticks are left out.
@@ -11,7 +10,7 @@ const TICKS_FROM = 40
 export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'terminal'>) {
   const { Box, Button, Input, Text } = $.ui.resolve(e)
   const { bodyColumns, scroll, view } = e.props
-  const { field, list, at } = await look($)
+  const { field, list, at, total, reply, time } = await look($)
   const choice = list[at]
 
   // The cursor goes back to the field from what was pressed.
@@ -22,14 +21,12 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
   const width = bodyColumns - (hasTicks ? 5 : 0)
   // The chosen block has a column of air on either side.
   const inner = width - 2
-  const reply = choice ? transcript.reply(choice.prompt) : ''
-  const time = choice && transcript.time(choice.prompt)
-  const place = choice ? `${time === undefined ? '' : `${age(Date.now() - time)} · `}${choice.number}/${transcript.prompts.length}` : ''
+  const place = choice ? `${time === undefined ? '' : `${age(Date.now() - time)} · `}${choice.number}/${total}` : ''
   const lines = (text: string, room: number) => (cells(text) <= room ? 1 : 2)
   const height = choice ? lines(choice.line, inner) + lines(reply, inner - cells(place) - 2) : 1
   const shown = stretch(list.length, at, rows - height + 1)
   const matching = new Set(list.map(x => x.number))
-  const marks = stretch(transcript.prompts.length, (choice?.number ?? 1) - 1, rows - 2)
+  const marks = stretch(total, (choice?.number ?? 1) - 1, rows - 2)
 
   return (
     <Box flexDirection="column">
@@ -53,11 +50,11 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
       {view.agentId !== undefined && <Text dimColor wrap="truncate-end"> These are the main conversation’s prompts.</Text>}
       <Box flexDirection="row">
         <Box flexDirection="column" width={width}>
-          {!choice && <Text dimColor wrap="truncate-end"> {transcript.prompts.length === 0 ? 'No prompts yet.' : 'No prompt matches.'}</Text>}
+          {!choice && <Text dimColor wrap="truncate-end"> {total === 0 ? 'No prompts yet.' : 'No prompt matches.'}</Text>}
           {list.slice(shown.start, shown.end).map(x =>
             x === choice ? (
-              <Box key={`row:${x.prompt.id}`} width={width} height={height} overflow="hidden" backgroundColor="userMessageBackground">
-                <Button key={`p:${x.prompt.id}`} plain label={x.line} onPress={() => back(jump($, x.prompt.id))}>
+              <Box key={`row:${x.id}`} width={width} height={height} overflow="hidden" backgroundColor="userMessageBackground">
+                <Button key={`p:${x.id}`} plain label={x.line} onPress={() => back(jump($, x.id))}>
                   <Box flexDirection="column" width={inner}>
                     <Text bold maxLines={2}>{x.line}</Text>
                     <Box flexDirection="row" justifyContent="space-between">
@@ -72,16 +69,16 @@ export async function drawPane($: EngineInterface, e: RenderInput<'Pane', 'termi
                 </Button>
               </Box>
             ) : (
-              <Box key={`row:${x.prompt.id}`} width={width} height={1} overflow="hidden" paddingLeft={1}>
-                <Button key={`p:${x.prompt.id}`} plain label={fit(x.line, inner)} onPress={() => back(jump($, x.prompt.id))} />
+              <Box key={`row:${x.id}`} width={width} height={1} overflow="hidden" paddingLeft={1}>
+                <Button key={`p:${x.id}`} plain label={fit(x.line, inner)} onPress={() => back(jump($, x.id))} />
               </Box>
             ),
           )}
         </Box>
-        {hasTicks && transcript.prompts.length > 0 && (
+        {hasTicks && total > 0 && (
           <Box flexDirection="column" width={5} alignItems="flex-end">
             <Text dimColor>{marks.start + 1}</Text>
-            {transcript.prompts.slice(marks.start, marks.end).map((_, i) => {
+            {Array.from({ length: marks.end - marks.start }, (_, i) => {
               const number = marks.start + i + 1
               if (number === choice?.number) return <Text bold>━━━</Text>
               return matching.has(number) ? <Text dimColor>──</Text> : <Text color="promptBorder">─</Text>

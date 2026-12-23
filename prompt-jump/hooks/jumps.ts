@@ -1,9 +1,10 @@
-// The way to a prompt: `goTo` alone scrolls the transcript, climbs to a row Claude Code has not
-// drawn, and tells the person where it cannot get there.
+// The way to a prompt: `goTo` alone scrolls the transcript to one, climbs to a row Claude Code has
+// not drawn, and tells the person where it cannot get there; `letGo` ends the last jump's hold on
+// the band.
 
 import type { EngineInterface } from 'claude-code'
 
-import { redraw } from './painter.ts'
+import { changed, redraw } from './painter.ts'
 import { transcript } from './transcript.ts'
 
 // How long a page of earlier rows takes to be drawn.
@@ -58,4 +59,9 @@ export async function goTo($: EngineInterface, id: string): Promise<boolean> {
   // The band draws again, and the rows still mounted report where they stand after the move.
   redraw($)
   return isRefused
+}
+
+export function letGo($: EngineInterface): void {
+  transcript.release()
+  changed($)
 }

@@ -2,11 +2,11 @@ import type { EngineInterface, Register, UiKeyInput, UiKeyResult } from 'claude-
 
 import { drawBand } from './band.tsx'
 import { append, start, stopped, swap } from './feed.ts'
-import { bandSeat, changed, drawn, reported } from './painter.ts'
+import { bandSeat, drawn, reported } from './painter.ts'
 import { drawPane } from './pane.tsx'
 import { isJumpKey, transcript } from './transcript.ts'
 import type { Direction } from './transcript.ts'
-import { closed, jump, move, open, PANE, toggle } from './window.ts'
+import { closed, jump, loaded, move, open, PANE, toBottom, toggle } from './window.ts'
 
 async function press(
   $: EngineInterface,
@@ -25,8 +25,7 @@ async function press(
   }
   // `scroll:bottom` is an action of the prompt's alone.
   if (e.component !== 'Prompt') return pass()
-  transcript.release()
-  changed($)
+  await toBottom($)
   return next({ ...e, action: 'scroll:bottom' })
 }
 
@@ -42,7 +41,9 @@ export const register: Register = on => {
     } catch (error) {
       $.ui.log(`/prompts is not there: ${String(error)}`, { to: 'debug' })
     }
-    return start($, () => next(e))
+    const r = await start($, () => next(e))
+    await loaded($)
+    return r
   })
 
   on('session.load', ($, e, next) => swap($, () => next(e)))

@@ -1,13 +1,13 @@
 // The prompts window: whether it is open, its filter, its field and the prompt chosen in it. This
-// alone writes that state, and opens, closes and focuses the pane. `open` and `toggle` are the
-// person's `/prompts`, opt+j and press on the band; nothing here calls them.
+// alone writes that state, and opens, closes and focuses the pane. It opens by the person's
+// `/prompts`, opt+j and press on the band, and by nothing else: they alone call `open` and `toggle`.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Switcher } from '../types'
 import { fill } from './feed.ts'
-import { goTo } from './jumps.ts'
+import { goTo, letGo } from './jumps.ts'
 import { chosen, entries } from './switcher.ts'
 import type { Entry } from './switcher.ts'
 import { transcript } from './transcript.ts'
@@ -34,10 +34,20 @@ export async function isOpen($: EngineInterface): Promise<boolean> {
   return (await read($, state)) !== null
 }
 
-// What the pane shows.
+// What the pane shows: the field, the prompts listed of how many, and which is chosen, with its
+// reply and its time.
 export async function look($: EngineInterface) {
   const w = (await read($, state)) ?? EMPTY
-  return { field: { key: fieldKey(w), text: w.field.text }, ...choice(w) }
+  const { list, at } = choice(w)
+  const prompt = transcript.prompts[(list[at]?.number ?? 0) - 1]
+  return {
+    field: { key: fieldKey(w), text: w.field.text },
+    list,
+    at,
+    total: transcript.prompts.length,
+    reply: prompt ? transcript.reply(prompt) : '',
+    time: prompt && transcript.time(prompt),
+  }
 }
 
 export async function open($: EngineInterface): Promise<void> {
@@ -50,6 +60,11 @@ export async function open($: EngineInterface): Promise<void> {
     await closed($)
     $.ui.toast(`prompt-jump: the window could not open (${String(error)})`)
   }
+}
+
+// The plugin was loaded: a window open across it still wants the file's rows.
+export async function loaded($: EngineInterface): Promise<void> {
+  if (await isOpen($)) void fill($)
 }
 
 export async function toggle($: EngineInterface): Promise<void> {
@@ -65,8 +80,8 @@ export async function closed($: EngineInterface): Promise<void> {
 
 // Puts the cursor in the field, where the window has the keys.
 export async function type($: EngineInterface): Promise<void> {
-  const { field } = await look($)
-  await $.ui.focus({ requestId: PANE, key: field.key })
+  const w = await read($, state)
+  if (w) await $.ui.focus({ requestId: PANE, key: fieldKey(w) })
 }
 
 export async function filterBy($: EngineInterface, filter: string): Promise<void> {
@@ -79,15 +94,17 @@ export async function move($: EngineInterface, by: number): Promise<void> {
     if (!w) return w
     const { list, at } = choice(w)
     const to = list[Math.max(0, Math.min(list.length - 1, at + by))]
-    return to ? { ...w, moved: to.prompt.id } : w
+    return to ? { ...w, moved: to.id } : w
   })
 }
 
 // Enter in the field: draws it anew with its text, and jumps to the prompt chosen.
 export async function submit($: EngineInterface, filter: string): Promise<void> {
   await update($, state, w => w && { ...w, filter, field: { turn: w.field.turn + 1, text: filter } })
-  const { list, at } = await look($)
-  if (list[at]) await jump($, list[at].prompt.id)
+  const w = await read($, state)
+  if (!w) return
+  const { list, at } = choice(w)
+  if (list[at]) await jump($, list[at].id)
 }
 
 // A jump ends the person's move of the choice, which follows the band again; one that is refused
@@ -96,4 +113,10 @@ export async function jump($: EngineInterface, id: string): Promise<void> {
   const refusal = goTo($, id)
   await update($, state, w => w && { ...w, moved: undefined })
   if (await refusal) await update($, state, w => w && { ...w, moved: w.moved ?? id })
+}
+
+// The person goes back to the bottom, which ends the move of the choice as a jump does.
+export async function toBottom($: EngineInterface): Promise<void> {
+  letGo($)
+  await update($, state, w => w && { ...w, moved: undefined })
 }

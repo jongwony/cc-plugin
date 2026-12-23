@@ -94,8 +94,6 @@ inductive Act
   | wake
   /-- a one-shot task, its delay as §Acts states, with this prompt -/
   | scheduleCheck (prompt : String)
-  /-- report the operational failure: what stopped the brief and when, no content of the brief
-      session's reads -/
   | reportFailure
   /-- name the half-day leave in the report -/
   | noteHalfDay
@@ -120,8 +118,8 @@ def carry (c : Context) (o : Observed) : List Act :=
 def fire (c : Context) (o : Observed) : List Act :=
   .renew taskPrompt :: carry c o
 
-/-- The one-shot check fires. From the cutoff on, a brief still unfinished is reported and the
-    day's checks end. -/
+/-- The one-shot check fires, or the host's start makes the same check. From the cutoff on, a
+    brief still unfinished is reported and the day's checks end. -/
 def check (c : Context) (o : Observed) : List Act :=
   if o.beforeCutoff then carry c o
   else match o.today with
@@ -140,7 +138,7 @@ def taskActs (o : Observed) : List Act :=
 
 /-- The host starts or resumes. -/
 def hostStart (c : Context) (o : Observed) : List Act :=
-  taskActs o ++ (if o.beforeCutoff then carry c o else [])
+  taskActs o ++ check c o
 
 end
 
@@ -166,7 +164,7 @@ end MorningBriefDaily
 - `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume with no flag but `--bg`. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
 - `scheduleCheck` — a one-shot `CronCreate` 90 minutes from now; where `CronList` already shows one with `checkPrompt` pending, that one stands.
-- `reportFailure` — a report to the user of the operational failure: what stopped the brief, at which step and when, and the error's kind or code, not its text; nothing the brief session read from the user's sources.
+- `reportFailure` — a report to the user that today's brief is unfinished and where it stands; where something stopped it, what, at which step and when, with the error's kind or code, not its text. It holds nothing the brief session read from the user's sources.
 
 ## The brief session's initial prompt
 

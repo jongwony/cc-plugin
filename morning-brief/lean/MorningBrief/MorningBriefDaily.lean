@@ -50,10 +50,12 @@ theorem finished_is_left (c : Context) {o : Observed} (h : o.today = .finished) 
     fire c o = [.renew taskPrompt] ∧ check c o = [] ∧ hostStart c o = taskActs o := by
   simp [fire, check, hostStart, carry, h]
 
-/-- From the cutoff on, a check does nothing but report a brief still unfinished, so the day's
-    checks end. -/
+/-- From the cutoff on, a check reports a brief still unfinished and does nothing else, so the
+    day's checks end. -/
 theorem check_ends_at_cutoff (c : Context) {o : Observed} (h : o.beforeCutoff = false) :
-    check c o = [] ∨ check c o = [.reportFailure] := by
+    ((o.today = .none ∧ o.briefSaved = false) ∨ o.today = .working ∨ o.today = .stopped →
+        check c o = [.reportFailure]) ∧
+      ((o.today = .none ∧ o.briefSaved = true) ∨ o.today = .finished → check c o = []) := by
   rcases o with ⟨saved, today, cutoff, daily, weekday⟩
   cases saved <;> cases today <;> simp_all [check]
 
@@ -65,6 +67,6 @@ theorem drop_obsolete_creates_none (c : Context) {o : Observed} (hd : o.dailyTas
       Act.dropObsolete ∈ hostStart c o := by
   rcases o with ⟨saved, today, cutoff, daily, weekday⟩
   cases saved <;> cases today <;> cases cutoff <;>
-    simp_all [hostStart, taskActs, carry, startBrief] <;> split <;> simp
+    simp_all [hostStart, check, taskActs, carry, startBrief] <;> split <;> simp
 
 end MorningBriefDaily

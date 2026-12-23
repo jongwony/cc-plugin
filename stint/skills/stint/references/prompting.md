@@ -1,10 +1,8 @@
 # Writing a prompt whose result you collect
 
-Read this when this session must receive the result, check it, and use it, and
-neither a session under this one nor a native subagent fits (SKILL.md §Does it
-belong in a session of its own). That work is a prompt you write and run
-yourself, against whatever CLI is at hand, and this file is what such a prompt
-owes.
+Read this when SKILL.md §Does it belong in a session of its own sends a part to
+a prompt run against a CLI. You write and run that prompt yourself, against
+whatever CLI is at hand, and this file is what it owes.
 
 A Stint's brief is a different document with a different contract; SKILL.md
 carries it. What the two share is that neither has an approval step: a headless

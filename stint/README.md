@@ -16,8 +16,8 @@ wakes it**, then writes the brief. It implements no monitoring of its own — ev
 mechanism it routes to already exists.
 
 It replaces `remote-tmux` (the `/remote-spawn` skill) and absorbs what survived of
-`claude-plus`, whose CLI wrapper is gone: a run whose result the caller must collect is a
-prompt you write and run yourself, not a mode of this plugin.
+`claude-plus`, whose CLI wrapper is gone: a prompt run against a CLI is one you write and run
+yourself, not a mode of this plugin.
 
 ## The one question
 

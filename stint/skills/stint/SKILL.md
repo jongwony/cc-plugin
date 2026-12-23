@@ -125,8 +125,7 @@ What each type is, and what its brief states:
   - what is already assigned and to whom, and where it keeps that ledger as it divides the rest,
     read again after a compaction;
   - that it ends on the user's word and never on its own.
-- **Regular: every other Stint**, one that divides its work as it goes, or watches in order to do
-  or keep up some work, included.
+- **Regular: every other Stint**, one that watches in order to do or keep up some work included.
   Its watch can go to a monitor that reports to it.
 
 ## Spawning a Stint

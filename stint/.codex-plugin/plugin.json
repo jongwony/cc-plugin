@@ -1,6 +1,6 @@
 {
   "name": "stint",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor or orchestrator Stint, or stand up a routine that wakes on an event or a clock",
   "author": {
     "name": "Jongwon Choi",

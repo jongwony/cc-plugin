@@ -11,6 +11,16 @@ for it, and can still step into any session under it.
   account reached its usage limit, it is still the same Stint.
 - **A session that only opens several works is not a Stint.** Each work it opens is one.
 
+How one line of work runs:
+
+```mermaid
+flowchart LR
+  you["You"] -->|"hand over work"| stint["stint::quipu-launch<br/>answers for the work"]
+  stint -->|"a part of its work"| part["quipu-launch::review-pr-37<br/>a session under it"]
+  part -->|"result"| stint
+  stint -.->|"new work"| child["stint::quipu-billing<br/>a new Stint, linked as its child"]
+```
+
 This plugin decides **whether work belongs in a session of its own at all** and **what
 wakes it**, then writes the brief. It implements no monitoring of its own — every wake
 mechanism it routes to already exists.

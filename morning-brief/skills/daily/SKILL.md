@@ -39,9 +39,9 @@ inductive Mode | rest | working
 inductive Today
   /-- no such session, running or ended -/
   | none
-  /-- short of its COMPLETION and busy -/
+  /-- short of its COMPLETION and still moving toward it, as its record shows -/
   | working
-  /-- short of its COMPLETION and idle, or its process gone -/
+  /-- short of its COMPLETION and no longer moving toward it, whatever its status reads -/
   | stopped
   /-- it reached its COMPLETION, whatever it does now -/
   | finished

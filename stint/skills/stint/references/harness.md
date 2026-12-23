@@ -294,8 +294,9 @@ documentation places it at about an hour idle from 200k, below either window. Li
 compacted by themselves near 367k on a 400k window, and at 767k on a spawn line's 800000 while the
 user's setting was off. A running session started without `--settings` takes up the user's
 auto-compaction being turned on: at 2.1.351, four already past their window compacted within
-minutes of it. The 800k window saved in the same act did not reach them, and they went on compacting
-near 367k. Whether turning it off reaches a running session has not been observed.
+minutes of it. The 800k window saved in the same act did not reach them while their processes ran:
+they went on compacting near 367k, and the one that was restarted, onto 2.1.352, compacted at 767k
+afterwards. Whether turning it off reaches a running session has not been observed.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

@@ -296,7 +296,8 @@ orchestrator at 767k on its 800000 (2.1.354). A running session started without 
 kept the setting it started with. After `/config` in another session turned auto-compaction on, at
 2.1.351, four holding 595k to 894k compacted within minutes. After it was turned off and a 1M window
 saved in the same act, at 2.1.354, two that had been compacting near 370k grew without compacting,
-one to 461k and one to 602k. Which saved window such a session uses is not settled.
+one to 461k and one to 602k. Which saved window such a session uses is not settled, and a switch of
+the user's setting against the one a running session's `--settings` carries has not been observed.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

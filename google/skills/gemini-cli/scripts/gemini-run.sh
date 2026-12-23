@@ -50,8 +50,9 @@ Output (stderr), on success too:
   what the CLI wrote to its own stderr, its warnings as "Warning: <text>",
   and why a run failed
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
-error or when the output could not be written, 124 on timeout, 128+N when this
-script is stopped by signal N.
+error or when this script's output, stderr included, could not be written,
+124 on timeout, 128+N when this script is stopped by signal N, which discards
+what the CLI wrote.
 USAGE
   exit "${1:-0}"
 }
@@ -191,32 +192,35 @@ if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; TIMED_OUT_AFTER="$TIMEOUT"; fi
 const fs = require("fs");
 const [out, err, status, timedOutAfter] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
-const note = (t) => { if (t) process.stderr.write(t.endsWith("\n") ? t : t + "\n"); };
+const send = (stream, text, onLost) => {
+  if (!text) return;
+  if (!fs.fstatSync(stream.fd).isFile()) { stream.write(text); return; }
+  try { fs.writeFileSync(stream.fd, text); } catch (e) { onLost(e); }
+};
 // A failed write on one stream leaves the other stream and a non-zero status as they are.
 const writeFailed = () => { if (!process.exitCode) process.exitCode = 1; };
-let lost = false;
+const note = (t) => send(process.stderr, t && !t.endsWith("\n") ? t + "\n" : t, writeFailed);
+const outputLost = (e) => { writeFailed(); note("Error: the output could not be written: " + e.message); };
 process.stderr.on("error", writeFailed);
-process.stdout.on("error", (e) => {
-  writeFailed();
-  if (!lost) { lost = true; note("Error: the output could not be written: " + e.message); }
-});
+process.stdout.on("error", outputLost);
 let d = null, before = "";
 try { d = JSON.parse(raw); } catch (_) {
   const i = raw.search(/^\{/m);
   if (i >= 0) { try { d = JSON.parse(raw.slice(i)); before = raw.slice(0, i); } catch (_) {} }
 }
 const failed = !d || d.error || Number(status) !== 0;
+process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 note(fs.readFileSync(err, "utf8"));
 note(!d || (failed && !d.error) ? raw : before);
-if (!d && Number(status) === 0) note("Error: the CLI returned no JSON result");
 if (d && d.error) note(JSON.stringify(d.error));
+else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (d ? " without naming an error" : " without a JSON result"));
 for (const w of (d && d.warnings) || []) note("Warning: " + w);
 if (!failed && !String(d.response || "").trim()) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
-if (d && d.response) process.stdout.write(d.response + "\n");
+let text = d && d.response ? d.response + "\n" : "";
 const models = (d && d.stats && d.stats.models) || {};
-for (const [m, s] of Object.entries(models)) process.stdout.write("TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n");
-process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
+for (const [m, s] of Object.entries(models)) text += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
+send(process.stdout, text, outputLost);
 ' "$OUT" "$ERR" "$STATUS" "$TIMED_OUT_AFTER" &
 PARSER=$!
 set +e; wait "$PARSER" 2>/dev/null; RC=$?; set -e

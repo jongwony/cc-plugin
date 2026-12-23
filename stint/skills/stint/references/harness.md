@@ -290,9 +290,11 @@ held, on with 400000 for `-p --fork-session` and a `--bg` copy, off for `-p --fo
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` is documented to override the window, but 300000 set in the shell
 that ran the spawn did not reach the session. With compaction on, idle compaction also runs where
 `idleCompaction` is on, its default, and the session has the one-hour prompt cache; the
-documentation places it at about an hour idle from 200k, below either window. A live session
-compacting by itself near its window has not been observed, and neither has a running session
-switching the setting.
+documentation places it at about an hour idle from 200k, below either window. Live sessions have
+compacted by themselves near 367k on a 400k window, and at 767k on a spawn line's 800000 while the
+user's setting was off. A running session started without `--settings` follows a change to the
+user's setting: at 2.1.351, four already past their window compacted within minutes of it being
+turned on from another session.
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

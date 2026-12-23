@@ -18,7 +18,7 @@ Each advisor runs through its own plugin; that plugin and the delegation rule in
 
 ## Prerequisites
 
-The seats run through the `codex-plus` (3.2.8 or later), `agy-plus` and `stint` (2.10.0 or later) plugins.
+The seats run through the `codex-plus` (3.2.8 or later), `agy-plus` and `stint` (2.8.7 or later) plugins.
 
 ## Procedure
 

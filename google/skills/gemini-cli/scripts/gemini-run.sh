@@ -4,6 +4,9 @@
 
 set -euo pipefail
 CDPATH=
+# A descriptor the caller closed counts as output discarded.
+true >&2 || exec 2>/dev/null
+{ true 2>&1; } 2>/dev/null || exec >/dev/null
 
 APPROVAL="plan"
 MODEL=""
@@ -47,8 +50,8 @@ Output (stdout):
   SESSION_ID: <uuid>       only after a successful run whose session was stored;
                            a failed or timed-out run prints none
 Output (stderr), on success too:
-  what the CLI wrote to its own stderr, its warnings as "Warning: <text>",
-  and why a run failed
+  what the CLI wrote to stderr, or to stdout outside its JSON result;
+  its warnings as "Warning: <text>"; and why a run failed
 Exit status: gemini's own when it fails, 1 when it exits 0 but reports an
 error or when this script's output, stderr included, could not be written,
 124 on timeout, 128+N when this script is stopped by signal N, which discards
@@ -141,7 +144,6 @@ session_stored() {
   done < <(find "$STATE_DIR/tmp" -type f -name "*${SESSION:0:8}*" 2>/dev/null)
   return 1
 }
-print_session() { if session_stored; then echo "SESSION_ID: $SESSION"; fi; }
 
 OUT="$(mktemp)"; ERR="$(mktemp)"
 PID=""
@@ -185,24 +187,15 @@ PID=""
 
 TIMED_OUT_AFTER=""
 if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; TIMED_OUT_AFTER="$TIMEOUT"; fi
+STORED_SESSION=""
+if [[ "$STATUS" == 0 ]] && session_stored; then STORED_SESSION="$SESSION"; fi
 
 # In the background, so a signal to this script acts while the reader stalls;
 # in this script's process group, so it may write to a terminal with tostop set.
 "$NODE_BIN" -e '
 const fs = require("fs");
-const [out, err, status, timedOutAfter] = process.argv.slice(1);
+const [out, err, status, timedOutAfter, session] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
-const send = (stream, text, onLost) => {
-  if (!text) return;
-  if (!fs.fstatSync(stream.fd).isFile()) { stream.write(text); return; }
-  try { fs.writeFileSync(stream.fd, text); } catch (e) { onLost(e); }
-};
-// A failed write on one stream leaves the other stream and a non-zero status as they are.
-const writeFailed = () => { if (!process.exitCode) process.exitCode = 1; };
-const note = (t) => send(process.stderr, t && !t.endsWith("\n") ? t + "\n" : t, writeFailed);
-const outputLost = (e) => { writeFailed(); note("Error: the output could not be written: " + e.message); };
-process.stderr.on("error", writeFailed);
-process.stdout.on("error", outputLost);
 let d = null, before = "";
 try { d = JSON.parse(raw); } catch (_) {
   const i = raw.search(/^\{/m);
@@ -210,20 +203,41 @@ try { d = JSON.parse(raw); } catch (_) {
 }
 const failed = !d || d.error || Number(status) !== 0;
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
+
+let notes = "";
+const note = (t) => { if (t) notes += t.endsWith("\n") ? t : t + "\n"; };
 note(fs.readFileSync(err, "utf8"));
 note(!d || (failed && !d.error) ? raw : before);
 if (d && d.error) note(JSON.stringify(d.error));
-else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (d ? " without naming an error" : " without a JSON result"));
+else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" : ""));
 for (const w of (d && d.warnings) || []) note("Warning: " + w);
 if (!failed && !String(d.response || "").trim()) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
-let text = d && d.response ? d.response + "\n" : "";
+
+let answer = d && d.response ? d.response + "\n" : "";
 const models = (d && d.stats && d.stats.models) || {};
-for (const [m, s] of Object.entries(models)) text += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
-send(process.stdout, text, outputLost);
-' "$OUT" "$ERR" "$STATUS" "$TIMED_OUT_AFTER" &
+for (const [m, s] of Object.entries(models)) answer += "TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n";
+
+// Resolves once the text is delivered, to the error where it was not.
+const send = (stream, text) => new Promise((resolve) => {
+  if (!text) return resolve();
+  if (!fs.fstatSync(stream.fd).isFile()) return stream.write(text, resolve);
+  try { fs.writeFileSync(stream.fd, text); resolve(); } catch (e) { resolve(e); }
+});
+// A failed write on one stream leaves the other stream and a non-zero status as they are.
+for (const stream of [process.stdout, process.stderr]) stream.on("error", () => {});
+const writeFailed = () => { if (!process.exitCode) process.exitCode = 1; };
+(async () => {
+  if (await send(process.stderr, notes)) writeFailed();
+  if (!process.exitCode && session) answer += "SESSION_ID: " + session + "\n";
+  const lost = await send(process.stdout, answer);
+  if (lost) {
+    writeFailed();
+    await send(process.stderr, "Error: the output could not be written: " + lost.message + "\n");
+  }
+})();
+' "$OUT" "$ERR" "$STATUS" "$TIMED_OUT_AFTER" "$STORED_SESSION" &
 PARSER=$!
 set +e; wait "$PARSER" 2>/dev/null; RC=$?; set -e
 PARSER=""
-if [[ "$RC" == 0 ]]; then print_session; fi
 exit "$RC"

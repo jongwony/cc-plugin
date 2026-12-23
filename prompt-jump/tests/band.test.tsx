@@ -216,7 +216,7 @@ type Drawn = {
 const listed = async (ui: Drawn) => (await ui.findAll({ type: 'Button' })).map(b => b.text).filter(t => !/^ [↑↓] $/.test(t))
 const place = async (ui: Drawn) => (await ui.find({ type: 'Text', text: /\d+\/\d+$/ }))?.text
 
-test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes it', async ($, on) => {
+test('window: the band’s toggle opens it with every prompt and the newest chosen, and closes it', async ($, on) => {
   const seen = engine(on, [said(1, 'one'), said(2, 'two'), { uuid: id(3), role: 'assistant', text: 'the answer', toolUses: [] }])
   await start($)
   const ui = await $.ui.mount(band())
@@ -226,10 +226,10 @@ test('window: ▾ opens it with every prompt and the newest chosen, ▴ closes i
   expect(await listed(pane as never)).toHaveLength(2)
   expect(await place(pane as never)).toBe('2/2')
   expect(await pane.find({ type: 'Text', text: 'the answer' })).toBeDefined()
-  expect((await ui.find({ key: 'window' }))?.text).toBe('▴')
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▾')
   await ui.press({ key: 'window' })
   expect(seen.closed).toBe(1)
-  expect((await ui.find({ key: 'window' }))?.text).toBe('▾')
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▸')
   await pane.unmount()
   await ui.unmount()
 })
@@ -356,7 +356,7 @@ test('window: a close that is refused leaves it as it was', async ($, on) => {
   const pane = await $.ui.mount(window())
   await pane.input({ key: 'filter:0', text: 'json', kind: 'change' })
   await ui.press({ key: 'window' })
-  expect((await ui.find({ key: 'window' }))?.text).toBe('▴')
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▾')
   expect(await listed(pane as never)).toHaveLength(1)
   await pane.unmount()
   await ui.unmount()
@@ -373,7 +373,7 @@ test('window: one that cannot open is not taken for open, and one taken away ope
   const ui = await $.ui.mount(band())
   seen.isRefusing = true
   await ui.press({ key: 'window' })
-  expect((await ui.find({ key: 'window' }))?.text).toBe('▾')
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▸')
   expect(toasts).toHaveLength(1)
   seen.isRefusing = false
   await ui.press({ key: 'window' })
@@ -425,7 +425,7 @@ test('window: its first opening adds what the transcript file holds, read piece 
 
 test('window: a character that a piece of the file would cut is read whole', async ($, on) => {
   const utf8 = new TextEncoder()
-  let file = new Uint8Array()
+  let file: Uint8Array = new Uint8Array()
   const seen = engine(on)
   on('session.info', (() => ({ value: { transcriptPath: '/t.jsonl' } })) as never)
   on('fs.stat', (() => ({ value: { size: file.length } })) as never)

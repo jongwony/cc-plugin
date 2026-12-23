@@ -47,8 +47,9 @@ type Band = {
   unsettled: number
   // Every row has been asked to report again, after a move.
   isAsking: boolean
-  // What the terminal's band last saw.
+  // What the terminal's band last saw, and whether it drew its line.
   isFullscreen: boolean
+  isStanding: boolean
   // What the band last drew or was asked to draw, so each change asks once.
   drawn: string
 }
@@ -206,6 +207,9 @@ async function closing<T>($: EngineInterface, run: () => Promise<T>): Promise<T>
   }
 }
 
+const toggle = async ($: EngineInterface, band: Band): Promise<void> =>
+  (await isUp($)) ? closing($, () => $.ui.close({ id: PANE })) : open($, band)
+
 // Moves the window's choice, which leaves the transcript where it is.
 async function move($: EngineInterface, { transcript }: Band, by: number): Promise<void> {
   await update($, switcher, w => {
@@ -240,7 +244,7 @@ async function press(
 }
 
 export const register: Register = on => {
-  const band: Band = { transcript: new Transcript(), record: { isAsked: false }, arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, drawn: '' }
+  const band: Band = { transcript: new Transcript(), record: { isAsked: false }, arriving: undefined, unsettled: 0, isAsking: false, isFullscreen: false, isStanding: false, drawn: '' }
   const { transcript } = band
   // Another plugin can hold `/prompts`: its runs are heard here too.
   let hasCommand = false
@@ -317,10 +321,17 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Only a key held with Meta raises these, so a bracket typed alone waits on nothing. The band
-  // holds the keys once the person clicks ▾ or a row: they are heard there too.
+  // Only a key held with Meta raises these, so a bracket or a j typed alone waits on nothing. The
+  // band holds the keys once the person clicks it: they are heard there too.
   on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: ['[', '{'], meta: true }, ($, e, next) => press($, band, 'up', e, next))
   on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: [']', '}'], meta: true }, ($, e, next) => press($, band, 'down', e, next))
+
+  // Taken where the band shows it, and in the window, whose field it would else reach.
+  on('ui.key', { component: ['Prompt', 'AbovePrompt', 'Pane'], key: 'j', meta: true }, async ($, e, next) => {
+    if (e.ctrl || e.shift || e.action !== undefined || !(band.isStanding || e.component === 'Pane')) return next(e)
+    await toggle($, band)
+    return {}
+  })
 
   on('ui.key', { component: 'Pane', requestId: PANE, key: ['up', 'down'] }, async ($, e, next) => {
     if (e.ctrl || e.meta || e.shift) return next(e)
@@ -340,27 +351,29 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => {
     const isOpen = (await read($, switcher)) !== null
-    const { view, hasSurvey } = e.props
+    const { view, hasSurvey, isCollapsed } = e.props
     band.isFullscreen = e.viewport?.isFullscreen === true
     if (transcript.look(view.isScrolledBack === true, view.agentId !== undefined)) $.ui.invalidate('ui.render')
     band.drawn = face(band)
 
     const { prompts, index, isAtPrompt } = transcript
     const shown = prompts[index]
-    if (!band.isFullscreen || view.agentId !== undefined || hasSurvey || !shown) return next(e)
+    const isDrawn = band.isFullscreen && view.agentId === undefined && !hasSurvey && shown !== undefined
+    band.isStanding = isDrawn && !isCollapsed
+    if (!isDrawn) return next(e)
 
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box flexDirection="row">
-        <Box flexShrink={0}>
-          <Text dimColor={!isAtPrompt}>⇡ {index + 1}/{prompts.length} · </Text>
+        <Box flexShrink={0} flexDirection="row">
+          <Button key="window" plain label={`jump ⌥j ${isOpen ? '▾' : '▸'}`} onPress={() => toggle($, band)} />
+          <Text dimColor={!isAtPrompt}> ⇡ {index + 1}/{prompts.length} · </Text>
         </Box>
         <Box flexGrow={1} flexShrink={1}>
           <Text wrap="truncate-end" bold={isAtPrompt}>{shown.text}</Text>
         </Box>
-        <Box flexShrink={0} flexDirection="row">
-          <Text dimColor> ⌥{'{'} ⌥{'}'} </Text>
-          <Button key="window" plain label={isOpen ? '▴' : '▾'} onPress={async () => ((await isUp($)) ? closing($, () => $.ui.close({ id: PANE })) : open($, band))} />
+        <Box flexShrink={0}>
+          <Text dimColor> ⌥{'{'} ⌥{'}'}</Text>
         </Box>
       </Box>
     )

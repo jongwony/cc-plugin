@@ -6,12 +6,13 @@ ctrl+o transcript view, and a window that finds one of them by its words.
 
 ## What it does
 
-- **The band** shows `⇡ n/N · <first line of the prompt>`. At the bottom of the
+- **The band** shows `jump ⌥j ▸ ⇡ n/N · <first line of the prompt>`. At the bottom of the
   transcript it is dim and points at your newest prompt, where the first jump
   lands. Anywhere else it is bold and points at the prompt you are reading:
   the one you jumped to while that is on screen, otherwise the one whose
   exchange stands at the top of the screen, however you scrolled there.
-- **▾**, or the command **`/prompts`**, opens the prompts window; **▴** closes it.
+- **opt+j** opens the prompts window and closes it, and so does a click on
+  `jump ⌥j ▸` (`▾` while it is open); **`/prompts`** opens it.
 - **opt+{** jumps to the previous prompt; **opt+}** to the next one. Past the
   newest prompt, opt+} returns the transcript to the bottom; from the focused
   band (after a click on it) and from the window it stops at the newest prompt.
@@ -33,7 +34,7 @@ set the width of Claude Code's side pane yourself, it takes that width.
   window stays open with your filter in it.
 - **The ticks** at the side are your prompts in order, the first and the last of
   them numbered: the chosen one is long, the ones the filter leaves out are short.
-- **Esc**, **✕** or **▴** closes it. opt+{ and opt+} work in it as well.
+- **Esc**, **✕** or **opt+j** closes it. opt+{ and opt+} work in it as well.
 
 The window takes the keyboard when it opens and after a click in it. Over a
 draft in the prompt it does not: click its field to type there. Beside an
@@ -86,10 +87,11 @@ fraction of a second, it can name another prompt, and a key goes from there.
 - Claude Code with function hooks (mods).
 - The fullscreen layout (`"tui": "fullscreen"`). In the main-screen layout the
   transcript lives in the terminal's scrollback, which Claude Code does not
-  scroll, so there the band draws nothing and opt+{ / opt+} pass through.
-- A terminal that sends Option as Meta. opt+{ arrives as meta+shift+[ (Rex)
-  or meta+{; a terminal that turns opt+{ into a typed character (`“`) never
-  reaches the mod.
+  scroll, so there the band draws nothing and opt+{ / opt+} / opt+j pass
+  through.
+- A terminal that sends Option as Meta. opt+j arrives as meta+j, opt+{ as
+  meta+shift+[ (Rex) or meta+{; a terminal that turns them into typed
+  characters (`∆`, `“`) never reaches the mod.
 
 ## Install
 

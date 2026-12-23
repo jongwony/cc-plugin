@@ -190,28 +190,29 @@ if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; TIMED_OUT_AFTER="$TIMEOUT"; fi
 STORED_SESSION=""
 if [[ "$STATUS" == 0 ]] && session_stored; then STORED_SESSION="$SESSION"; fi
 
-# In the background, so a signal to this script acts while the reader stalls;
-# in this script's process group, so it may write to a terminal with tostop set.
+# Runs in the background, in this script's process group.
 "$NODE_BIN" -e '
 const fs = require("fs");
 const [out, err, status, timedOutAfter, session] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
-let d = null, before = "";
+let d = null, outside = "";
 try { d = JSON.parse(raw); } catch (_) {
-  const i = raw.search(/^\{/m);
-  if (i >= 0) { try { d = JSON.parse(raw.slice(i)); before = raw.slice(0, i); } catch (_) {} }
+  const m = raw.match(/^\{$[\s\S]*^\}/m);
+  if (m) { try { d = JSON.parse(m[0]); outside = raw.slice(0, m.index) + raw.slice(m.index + m[0].length); } catch (_) {} }
 }
-const failed = !d || d.error || Number(status) !== 0;
+const named = d && d.error;
+const answered = d && String(d.response || "").trim();
+const failed = !d || named || Number(status) !== 0;
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
 
 let notes = "";
 const note = (t) => { if (t) notes += t.endsWith("\n") ? t : t + "\n"; };
 note(fs.readFileSync(err, "utf8"));
-note(!d || (failed && !d.error) ? raw : before);
-if (d && d.error) note(JSON.stringify(d.error));
+note(named || (answered && !failed) ? outside : raw);
+if (named) note(JSON.stringify(d.error));
 else if (failed && !timedOutAfter) note("Error: the CLI exited " + status + (Number(status) === 0 ? " without a JSON result" : ""));
 for (const w of (d && d.warnings) || []) note("Warning: " + w);
-if (!failed && !String(d.response || "").trim()) note("Warning: the CLI returned an empty answer");
+if (!failed && !answered) note("Warning: the CLI returned an empty answer");
 if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
 
 let answer = d && d.response ? d.response + "\n" : "";

@@ -27,7 +27,8 @@ Options:
                           directory, so pass the same DIR again when resuming
   -S, --session-id UUID   Resume this session (a UUID this script printed).
                           Without -S a new session starts under a fresh UUID
-  -t, --timeout SECONDS   Stop the run after SECONDS; exit 124 (default: none)
+  -t, --timeout SECONDS   Stop the CLI after SECONDS; exit 124 (default: none).
+                          Bounds the CLI's run, not the delivery of its output
       --any-auth          Run even when a settings file selects an auth method
                           other than the API key (see references/auth.md)
   -h, --help              Show this help
@@ -143,6 +144,7 @@ print_session() { if session_stored; then echo "SESSION_ID: $SESSION"; fi; }
 
 OUT="$(mktemp)"; ERR="$(mktemp)"
 PID=""
+PARSER=""
 stop_group() {
   [[ -n "$PID" ]] || return 0
   kill -TERM -- "-$PID" 2>/dev/null || true
@@ -153,7 +155,8 @@ stop_group() {
   done
   kill -KILL -- "-$PID" 2>/dev/null || true
 }
-trap 'stop_group; rm -f "$OUT" "$ERR"' EXIT
+stop_parser() { [[ -z "$PARSER" ]] || kill -TERM "$PARSER" 2>/dev/null || true; }
+trap 'stop_group; stop_parser; rm -f "$OUT" "$ERR"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -179,13 +182,14 @@ set +e; wait "$PID" 2>/dev/null; STATUS=$?; set -e
 stop_group
 PID=""
 
-if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; fi
+TIMED_OUT_AFTER=""
+if [[ "$TIMED_OUT" == 1 ]]; then STATUS=124; TIMED_OUT_AFTER="$TIMEOUT"; fi
 
-# Job control as for gemini: a stop reaches this step while its reader stalls.
-set -m
+# In the background, so a signal to this script acts while the reader stalls;
+# in this script's process group, so it may write to a terminal with tostop set.
 "$NODE_BIN" -e '
 const fs = require("fs");
-const [out, err, status] = process.argv.slice(1);
+const [out, err, status, timedOutAfter] = process.argv.slice(1);
 const raw = fs.readFileSync(out, "utf8");
 const note = (t) => { if (t) process.stderr.write(t.endsWith("\n") ? t : t + "\n"); };
 // A failed write on one stream leaves the other stream and a non-zero status as they are.
@@ -203,22 +207,19 @@ try { d = JSON.parse(raw); } catch (_) {
 }
 const failed = !d || d.error || Number(status) !== 0;
 note(fs.readFileSync(err, "utf8"));
-note(d ? before : raw);
+note(!d || (failed && !d.error) ? raw : before);
+if (!d && Number(status) === 0) note("Error: the CLI returned no JSON result");
 if (d && d.error) note(JSON.stringify(d.error));
 for (const w of (d && d.warnings) || []) note("Warning: " + w);
 if (!failed && !String(d.response || "").trim()) note("Warning: the CLI returned an empty answer");
+if (timedOutAfter) note("Error: timed out after " + timedOutAfter + "s");
 if (d && d.response) process.stdout.write(d.response + "\n");
 const models = (d && d.stats && d.stats.models) || {};
 for (const [m, s] of Object.entries(models)) process.stdout.write("TOKENS " + m + ": " + JSON.stringify(s.tokens || s) + "\n");
 process.exitCode = Number(status) !== 0 ? Number(status) : failed ? 1 : 0;
-' "$OUT" "$ERR" "$STATUS" &
-PID=$!
-set +m
-set +e; wait "$PID" 2>/dev/null; RC=$?; set -e
-PID=""
-if [[ "$TIMED_OUT" == 1 ]]; then
-  echo "Error: timed out after ${TIMEOUT}s" >&2
-  exit 124
-fi
+' "$OUT" "$ERR" "$STATUS" "$TIMED_OUT_AFTER" &
+PARSER=$!
+set +e; wait "$PARSER" 2>/dev/null; RC=$?; set -e
+PARSER=""
 if [[ "$RC" == 0 ]]; then print_session; fi
 exit "$RC"

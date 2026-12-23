@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { isEngineRow, isJumpKey, label, messageKey, Transcript, words } from '../hooks/jump.ts'
+import { climb, CLIMB_TRIES, isEngineRow, isJumpKey, label, messageKey, Transcript, words } from '../hooks/jump.ts'
 import type { Message } from '../hooks/jump.ts'
 
 const uuid = (n: number, tail = '87a0b4a134bf') => `${String(n).padStart(8, '0')}-2a38-4f21-b01d-${tail}`
@@ -488,4 +488,46 @@ test('add: the newest prompt’s first reply moves the revision, what follows do
   t.add({ ...row(4), reply: 'more' })
   expect(t.revision).toBe(answered)
   expect([t.whole(t.prompts[0]!), t.reply(t.prompts[0]!), t.time(t.prompts[0]!)]).toEqual(['one', 'answer', 5])
+})
+
+// A transcript that has drawn its rows from `from` on, and draws `page` more each time the first
+// of them is scrolled to.
+const paged = (count: number, from: number, page: number) => {
+  const seen = { scrolls: [] as number[], at: -1 }
+  const rows = Array.from({ length: count }, (_, i) => `${i}`)
+  const scrollTo = async (row: string) => {
+    if (Number(row) < from) return false
+    seen.scrolls.push(Number(row))
+    seen.at = Number(row)
+    return true
+  }
+  const rest = async () => {
+    if (seen.at === from) from = Math.max(0, from - page)
+  }
+  return { rows, scrollTo, rest, seen }
+}
+
+test('climb: to a row many pages above what is drawn, one drawn row being enough to start from', async () => {
+  for (const [count, from, page] of [[60, 59, 1], [900, 899, 40], [5, 0, 1]] as const) {
+    const t = paged(count, from, page)
+    expect(await climb(t.rows, t.scrollTo, t.rest)).toBe(true)
+    expect(t.seen.at).toBe(0)
+  }
+})
+
+test('climb: a page that comes late is waited for, one that never comes is not', async () => {
+  const late = paged(60, 50, 50)
+  let rests = 0
+  expect(await climb(late.rows, late.scrollTo, async () => { if (++rests >= CLIMB_TRIES) await late.rest() })).toBe(true)
+  const none = paged(60, 50, 0)
+  rests = 0
+  expect(await climb(none.rows, none.scrollTo, async () => { rests += 1 })).toBe(false)
+  expect(rests).toBe(1 + CLIMB_TRIES)
+  expect(none.seen.at).toBe(50)
+})
+
+test('climbable: each prompt and the last text of its reply, from the one asked for down', () => {
+  const t = new Transcript()
+  t.restart([user(1, 'one'), reply(2), user(3, 'two'), reply(4, 'toolu_a'), reply(5), { ...reply(6), text: '' }, user(7, 'three'), reply(8)])
+  expect(t.climbable(t.prompts[1]!)).toEqual([3, 5, 7, 8].map(n => uuid(n)))
 })

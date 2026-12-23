@@ -236,6 +236,21 @@ export class Transcript {
     return ''
   }
 
+  // The rows from a prompt down that are sure to be drawn under their own id: each prompt, and
+  // the last text of the reply to it. A text between tool calls can be drawn inside their group.
+  climbable(prompt: Prompt): string[] {
+    const ids: string[] = []
+    let last: string | undefined
+    for (const row of this.#rows.slice(prompt.at)) {
+      if (row.text !== undefined) {
+        if (last !== undefined) ids.push(last)
+        ids.push(row.uuid)
+        last = undefined
+      } else if (row.reply?.trim()) last = row.uuid
+    }
+    return last === undefined ? ids : [...ids, last]
+  }
+
   time(prompt: Prompt): number | undefined {
     return this.#rows[prompt.at]?.time
   }
@@ -309,13 +324,6 @@ export class Transcript {
     while (from > 0 && !isEdge(rows[from - 1]!, rows[from]!)) from -= 1
     while (to < rows.length - 1 && !isEdge(rows[to]!, rows[to + 1]!)) to += 1
     return rows.slice(from, to + 1)
-  }
-
-  // The drawn id of the row at the top of the screen.
-  get topId(): string | undefined {
-    const at = this.#screen[0]?.at
-    for (const [row, shown] of this.#shown) if (shown.at === at) return row.slice(row.indexOf(' ') + 1)
-    return undefined
   }
 
   // The rows have reported what a move changed. Whatever the screen leaves out has left it for
@@ -425,4 +433,32 @@ export class Transcript {
     const below = prompts.findIndex(p => p.at > top.at)
     return to(below < 0 ? prompts.length : below)
   }
+}
+
+// How many times in a row no page may come.
+export const CLIMB_TRIES = 4
+
+// Scrolls to the first of `rows` where Claude Code has not drawn it, and says whether it got
+// there. It draws the rows before a compaction a page at a time, as the top of those it has
+// comes on screen: so to the first row it has drawn, again, while that is another one each
+// time. `scrollTo` says whether the row is drawn; `rest` waits for a page.
+export const climb = async (
+  rows: readonly string[],
+  scrollTo: (id: string) => Promise<boolean>,
+  rest: () => Promise<void>,
+): Promise<boolean> => {
+  let first = rows.length
+  for (let still = 0; still < CLIMB_TRIES; ) {
+    let [low, high] = [0, first]
+    while (low < high) {
+      const middle = Math.floor((low + high) / 2)
+      if (await scrollTo(rows[middle]!)) high = middle
+      else low = middle + 1
+    }
+    still = high < first ? 0 : still + 1
+    first = high
+    if (first < rows.length && (await scrollTo(rows[first]!)) && first === 0) return true
+    await rest()
+  }
+  return false
 }

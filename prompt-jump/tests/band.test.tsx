@@ -164,6 +164,7 @@ test('band: nothing of its own outside fullscreen, in an agent’s view, under a
 // The kit raises no `ui.key` and answers no scroll to a transcript row, so a jump that lands is
 // beyond it; here every scroll is refused.
 test('band: a refused scroll says why and leaves the band where the view is', async ($, on) => {
+  on('clock.sleep', (() => ({ value: undefined })) as never)
   windows(on)
   engine(on, [said(1, 'one'), said(2, 'two')])
   const toasts: string[] = []
@@ -272,6 +273,7 @@ test('window: beside an agent’s transcript it says whose prompts it lists', as
 })
 
 test('window: Enter jumps to the nearest match and keeps the filter in the field', async ($, on) => {
+  on('clock.sleep', (() => ({ value: undefined })) as never)
   windows(on)
   engine(on, [said(1, 'json one'), said(2, 'json two'), said(3, 'last')])
   const asked: unknown[] = []

@@ -28,9 +28,9 @@ repo=~/github/jongwony/cc-plugin
 dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/scripts/install-rules.manifest" | grep '^rules/' |
 while IFS= read -r p; do
-  ln -sf "$repo/$p" "$dst/rules/" && git -C "$dst" add "rules/${p##*/}"
+  ln -sf "$repo/$p" "$dst/rules/" && git -C "$dst/rules" add "${p##*/}"
 done
-git -C "$dst" commit -m "rules: link the portable rules to the cc-plugin clone"
+git -C "$dst/rules" commit -m "rules: link the portable rules to the cc-plugin clone"
 ```
 
 Editing one of these rules: change it in cc-plugin through a branch and PR, not through the symlink.

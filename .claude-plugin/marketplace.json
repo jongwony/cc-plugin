@@ -198,7 +198,7 @@
       "name": "prompt-jump",
       "source": "./prompt-jump",
       "tags": ["opt-in"],
-      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts"
+      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
     }
   ]
 }

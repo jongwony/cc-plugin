@@ -8,11 +8,24 @@ export type Prompt = {
   at: number
 }
 
+// The prompts window while it is open.
+export type Switcher = {
+  // What the filter field holds.
+  filter: string
+  // The id of the prompt the person moved the choice to; none, and the choice follows the
+  // prompt the band points at.
+  moved?: string | undefined
+  // The field as last drawn. Enter empties a field, and one drawn again under its key with the
+  // same text stays empty: each Enter draws a new one, holding what the last one did.
+  field: { turn: number; text: string }
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'prompt-jump': {
-      // Whether the band shows the list instead of one line.
-      expanded: boolean
+      switcher: Switcher | null
+      // Whether the transcript file is to be read for what the session does not list.
+      isFileWanted: boolean
     }
   }
 }

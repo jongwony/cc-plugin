@@ -28,12 +28,12 @@ const said = (n: number, text: string) => ({ uuid: id(n), role: 'user', text, to
 // The surface beneath: what was opened and closed, whether an open or a close is refused, and
 // whether the pane is there, which the surface can end by itself.
 const windows = (on: On, focus: object = { value: {} }, isKept = false) => {
-  const seen = { opened: 0, closed: 0, isUp: false, isRefusing: false }
+  const seen = { opened: 0, closed: 0, isUp: false, isRefusing: false, unplaced: undefined as object | undefined, isWaiting: false }
   on('ui.open', (() => {
     if (seen.isRefusing) throw new Error('another plugin holds it')
     seen.opened += 1
-    seen.isUp = true
-    return { value: { isPlaced: true } }
+    seen.isUp = seen.unplaced === undefined || seen.isWaiting
+    return { value: seen.unplaced ?? { isPlaced: true } }
   }) as never)
   on('ui.close', ((_: unknown, e: { id: string }) => {
     seen.closed += 1
@@ -386,6 +386,77 @@ test('window: one that cannot open is not taken for open, and one taken away ope
   await pane.unmount()
   await ui.unmount()
 })
+
+test('window: an open answered with a reason and no pane says so and reads no file', async ($, on) => {
+  const seen = engine(on, [said(1, 'one')])
+  const toasts: string[] = []
+  let infos = 0
+  on('ui.toast', ((_: unknown, e: { text: string }) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  }) as never)
+  on('session.info', (() => {
+    infos += 1
+    return { value: { transcriptPath: '/none' } }
+  }) as never)
+  await start($)
+  const ui = await $.ui.mount(band())
+  seen.unplaced = { isPlaced: false, reason: 'not now' }
+  await ui.press({ key: 'window' })
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▸')
+  expect([toasts.length, toasts[0]?.includes('not now'), infos]).toEqual([1, true, 0])
+  // One that waits for a wider terminal is listed, and open.
+  seen.isWaiting = true
+  await ui.press({ key: 'window' })
+  expect((await ui.find({ key: 'window' }))?.text).toBe('jump ⌥j ▾')
+  expect([toasts.length, infos]).toEqual([1, 1])
+  await ui.unmount()
+})
+
+// Opens, closes, a reading and a jump's end side by side, each call to the engine held until a
+// schedule lets it go: whatever the order, the band and the filter agree with the pane.
+type Act = 'toggle' | 'refresh' | 'jump' | 'vanish'
+for (const acts of [['toggle', 'refresh'], ['toggle', 'jump'], ['toggle', 'toggle'], ['toggle', 'vanish', 'refresh'], ['refresh', 'toggle', 'jump']] as Act[][])
+  test(`window: ${acts.join(', ')} at once, in any order, leave it open exactly where the pane is`, async ($, on) => {
+    let held: (() => void)[] | undefined
+    for (const event of ['ui.open', 'ui.close', 'ui.panes', 'ui.focus', 'state.get', 'state.set'] as const)
+      on(event, (event === 'ui.focus' ? { plugin: '*' } : {}) as never, (async (_: unknown, e: unknown, next: (e: unknown) => unknown) => {
+        if (held) await new Promise<void>(go => held!.push(go))
+        return next(e)
+      }) as never)
+    const seen = engine(on, [said(1, 'json one'), said(2, 'two')], { deny: 'no keys' })
+    on('turn.complete', ((_: unknown, e: { text: string }) => ({ text: e.text })) as never)
+    on('clock.sleep', (() => ({ value: undefined })) as never)
+    on('ui.toast', (() => ({ value: undefined })) as never)
+    await start($)
+    const ui = await $.ui.mount(band())
+    const pane = await $.ui.mount(window())
+    const run: Record<Act, () => Promise<unknown>> = {
+      toggle: () => ui.press({ key: 'window' }),
+      refresh: () => $.turn.complete({ turnId: 't', text: '', answer: '', reason: 'aborted' } as never),
+      jump: () => pane.press({ key: `p:${id(1)}` }),
+      vanish: async () => { seen.isUp = false },
+    }
+    const wrong: string[] = []
+    for (let seed = 1; seed <= 16; seed += 1) {
+      if (seen.isUp !== (seed % 2 === 0)) await run.toggle()
+      held = []
+      let isDone = false
+      const all = Promise.all(acts.map(act => run[act]())).then(() => { isDone = true })
+      for (let random = seed; !isDone; ) {
+        await new Promise<void>(go => setTimeout(go, 0))
+        random = (random * 1103515245 + 12345) % 2147483648
+        held.splice((random >> 8) % Math.max(1, held.length), 1)[0]?.()
+      }
+      await all
+      held = undefined
+      const label = (await ui.find({ key: 'window' }))?.text
+      if (label !== `jump ⌥j ${seen.isUp ? '▾' : '▸'}`) wrong.push(`${seed}: ${label} where the pane is ${seen.isUp ? 'up' : 'gone'}`)
+    }
+    expect(wrong).toEqual([])
+    await pane.unmount()
+    await ui.unmount()
+  })
 
 test('window: too narrow or too low, it leaves its ticks out', async ($, on) => {
   engine(on, [said(1, 'one'), said(2, 'two')])

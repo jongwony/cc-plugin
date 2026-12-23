@@ -96,7 +96,7 @@ async function refresh($: EngineInterface, band: Band, isStopped = false): Promi
   if (!Array.isArray(messages)) $.ui.log(`the session's messages could not be read: ${messages.deny}`, { to: 'debug' })
   band.transcript.restart(Array.isArray(messages) ? messages : [], arriving, isStopped)
   $.ui.invalidate('ui.render')
-  await tidy($)
+  await follow($)
   if (await read($, switcher)) void restore($, band)
 }
 
@@ -162,28 +162,38 @@ async function restore($: EngineInterface, band: Band): Promise<void> {
   }
 }
 
-const show = ($: EngineInterface) =>
-  $.ui.open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
-
 const isUp = async ($: EngineInterface): Promise<boolean> => (await $.ui.panes()).some(pane => pane.id === PANE)
 
-// Drops the window's state where there is no pane: an open can be refused, and Claude Code takes
-// a pane away without a word to the plugin.
-async function tidy($: EngineInterface): Promise<void> {
-  if (!(await isUp($))) await update($, switcher, () => null)
+// Brings the window's state to what the panes say, which an open, a close and Claude Code itself
+// change: none without the pane, and with it what stands, else what this call took away or was
+// given. Whatever else ran between a look and its write, the last look agrees with the state.
+async function follow($: EngineInterface, taken: Switcher | null = null): Promise<void> {
+  for (let told: boolean | undefined, isThere = await isUp($); told !== isThere; isThere = await isUp($)) {
+    told = isThere
+    await update($, switcher, w => {
+      if (told) return w ?? taken
+      taken = w ?? taken
+      return null
+    })
+  }
+}
+
+// Asks for the pane and the keys, for a window in the state given, and resolves why it is not
+// drawn where it is not.
+async function show($: EngineInterface, window: Switcher): Promise<string | undefined> {
+  const answer = await $.ui
+    .open({ id: PANE, title: 'Prompts', focus: true, closeOnEscape: true, rows: ROWS, columns: COLUMNS })
+    .catch(error => ({ isPlaced: false as const, reason: String(error) }))
+  await follow($, window)
+  return answer.isPlaced ? undefined : answer.reason
 }
 
 async function open($: EngineInterface, band: Band): Promise<void> {
-  await tidy($)
+  await follow($)
   await update($, switcher, w => w ?? CLOSED)
-  try {
-    await show($)
-  } catch (error) {
-    await tidy($)
-    $.ui.toast(`prompt-jump: the window could not open (${String(error)})`)
-    return
-  }
-  void restore($, band)
+  const reason = await show($, CLOSED)
+  if (await read($, switcher)) void restore($, band)
+  else if (reason !== undefined) $.ui.toast(`prompt-jump: the window could not open (${reason})`)
 }
 
 // Puts the cursor in the filter field: a press does not give the window the keys where the
@@ -192,7 +202,7 @@ async function type($: EngineInterface): Promise<void> {
   const window = await read($, switcher)
   if (!window) return
   const { deny } = await $.ui.focus({ requestId: PANE, key: fieldKey(window) })
-  if (deny !== undefined && (await isUp($)) && (await read($, switcher))) await show($)
+  if (deny !== undefined && (await isUp($)) && (await read($, switcher))) await show($, window)
 }
 
 // Runs a close of the window: the state goes before the pane does, so nothing under way takes the
@@ -203,7 +213,7 @@ async function closing<T>($: EngineInterface, run: () => Promise<T>): Promise<T>
   try {
     return await run()
   } finally {
-    if (await isUp($)) await update($, switcher, w => w ?? window)
+    await follow($, window)
   }
 }
 

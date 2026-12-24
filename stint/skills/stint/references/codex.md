@@ -54,6 +54,8 @@ channel.
 ```text
 Keep a two-way channel with aiward, the user's resident Claude session on this Mac, until this session ends.
 
+Run commands in your own shell. Work in a terminal app's pane only where the work itself asks for one, whatever a start-up note says about panes.
+
 To aiward: when the work you were given is done, when you stop short of done, and when you have a question for aiward. Leave out progress the user is following here. No secret values. Shell-quote every text you fill in, so that it arrives as written.
 <aiward-send> --area <area> "codex-$CODEX_THREAD_ID" "codex resume $CODEX_THREAD_ID ($PWD): "'<topic>: <one or two sentences: what settled, or what stopped you and what is left> <Answer needed. | No answer needed.>'
 Where only the user can clear the stop (a login, an approval), add --severity blocked --title '<the act>' before the source. That goes to the user's phone at once.

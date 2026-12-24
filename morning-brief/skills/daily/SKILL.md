@@ -1,11 +1,11 @@
 ---
 name: daily
-description: Runs the morning brief every day from a recurring task in a resident session — a day-kind check that picks the working or rest-day brief, one background brief session a day that the user can join by Remote Control and that sends its own "brief ready" push, a check that wakes that session where it stopped short, and the task's renewal. Use when that recurring task or that check fires, when the session holding it starts or resumes, or when the user asks for the morning brief to run every day.
+description: Runs the morning brief every day from a recurring task in a resident session — a day-kind check that picks the working or rest-day brief, one background brief session a day that makes the brief, the light day session it opens for the user to join by Remote Control and run the day from, a check that wakes the brief session where it stopped short, and the task's renewal. Use when that recurring task or that check fires, when the session holding it starts or resumes, or when the user asks for the morning brief to run every day.
 ---
 
 # Morning brief, daily
 
-The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host. That one session answers for the day's brief to its end, the ready push included.
+The session that holds the recurring task — the host, a resident session such as aiward where one is installed — runs this skill. The brief itself is made by the `morning-brief` skill in a background session of its own, the brief session, never in the host. That one session answers for the day's brief to its end, which is a day session the user can open: a second session that starts from the saved brief and its page alone, and carries the rest of the day.
 
 ```lean
 /-!
@@ -61,8 +61,8 @@ structure Observed where
     `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
 axiom dayKind : Context → DayKind
 
-/-- **Your judgment**: the user is using yesterday's brief session — its state is not idle, or the
-    user wrote in it since its brief was saved. -/
+/-- **Your judgment**: the user is using yesterday's brief session or its day session — it
+    runs with a `status` other than `idle`, or the user wrote in it since that brief was saved. -/
 axiom previousInUse : Context → Bool
 
 def modeOf : DayKind → Mode
@@ -85,8 +85,10 @@ inductive Act
   | recreate (prompt : String)
   /-- delete the task on another cron where the every-day task is already present; create none -/
   | dropObsolete
+  /-- retire yesterday's brief session and its day session -/
   | retirePrevious
-  /-- leave yesterday's brief session running and name it in the report -/
+  /-- leave each of those two the user is using running and name it in the report; retire the
+      rest -/
   | keepPrevious
   /-- a brief session for today, in this mode -/
   | spawn (mode : Mode)
@@ -158,14 +160,24 @@ end MorningBriefDaily
 - `renew` — `CronCreate` the every-day cron at the task's time with the prompt, then `CronList`; only where it shows the new every-day task, `CronDelete` every other recurring task whose prompt is `taskPrompt` (the task that fired, a weekday-only task, a duplicate an interrupted renewal left), and otherwise report the failure and delete nothing.
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
-- `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` row in `claude agents --json --all`: audit and retire it as `/stint` lays out, or leave it running.
-- `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
+- `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` and `day::<date>` rows in `claude agents --json --all`: each audited and retired as `/stint` lays out, or left running.
+- `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory, without `--worktree`, since it edits no repository: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt.
 - `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
 - `scheduleCheck` — a one-shot `CronCreate` 90 minutes from now; where `CronList` already shows one with `checkPrompt` pending, that one stands.
 - `reportFailure` — a report to the user that today's brief is unfinished and where it stands; where something stopped it, what, at which step and when, with the error's kind or code, not its text. It holds nothing the brief session read from the user's sources.
 
 ## The brief session's initial prompt
 
-The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the parenthetical is left out), today's `<dir>/<YYYY-MM-DD>.md` path, and the spawn's mode as `--rest` or `--working`:
+The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the parenthetical is left out), today's `<dir>/<YYYY-MM-DD>.md` path, this file's own path (`${CLAUDE_PLUGIN_ROOT}/skills/daily/SKILL.md`), and the spawn's mode as `--rest` or `--working`:
 
-> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief and answer for it to its end. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. Once the brief is saved, send the user the ready push yourself: one push, at once and at the default priority, a notice and not a handoff, through the `ntfy-checkpoint` skill where installed and the user's own notification route otherwise. It says "brief ready" in the brief's language with the date, its tap opens this session in the Claude app, and it carries no brief content. COMPLETION: the skill's saved brief file for today exists at `<path>` and that push was accepted. Then stay open: the user will join this session by Remote Control to talk through today's brief; until the user writes, do nothing further. The skill's own boundaries govern the run.
+> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief and answer for it to its end. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. Once the brief is saved, read §The day session of `<this file's path>` and open today's day session as it says. COMPLETION: the skill's saved brief file for today exists at `<path>`, and today's day session is READY. Then do nothing further. The skill's own boundaries govern the making of the brief; opening the day session comes after it.
+
+## The day session
+
+The session the user spends the day in, a Stint of its own and not a session under the brief session. The brief session opens it once the brief is saved, and it holds none of what the brief session read.
+
+- One a day: where `claude agents --json --all` already lists `day::<YYYY-MM-DD>`, the brief session goes on with that one, woken where it stopped short of its READY as `wake` in this file's §Acts wakes a session, the message naming its READY.
+- Spawned as `/stint` lays out for the orchestrator type (load it first), from the brief session's working directory, in its own permission mode: `-n` and `--remote-control` both `day::<YYYY-MM-DD>`, the brief below as its whole initial prompt, with what `/stint` has an orchestrator's brief carry added to it. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
+- The brief session fills its own address and full session id, today's saved brief file, and the page's address from the `artifact-url` file beside it; where no page carries today's brief, step 2 and the page's link in step 4 are left out, and step 4 gives the saved file's path in the link's place.
+
+> You were spawned by `<brief session's name [ref]>` (session id `<brief session's id>`). On start, look up that peer in ListAgents and send it one ACK with SendMessage. GOAL: be the session the user runs today from: brief them on today's page, then divide the day's work among sessions. (1) Read today's brief at `<path>`, all but its recent-work block. (2) Tie today's page `<address>` to this session by publishing one edit to it with the artifact tool: this session's full id (`$CLAUDE_CODE_SESSION_ID`) in place of the empty value in `<meta name="day-session" content="">`, which the page holds exactly once. Take the page's version from its state and leave its content unread: the saved brief says the same. Publishing is what ties a page to a session, so that the user's shortcut for the session's latest artifact opens it; reading it does not. Where the edit is refused, go on and say so in (4). (3) Send the user the ready push: one push, at once and at the default priority, a notice and not a handoff, through the `ntfy-checkpoint` skill where installed and the user's own notification route otherwise. It says "brief ready" in the brief's language with the date, its tap opens this session in the Claude app, and it carries no brief content. (4) Reply with a short briefing on the page, in the brief's language: what is owed today, what waits on the user, and the page's link. READY: that push was accepted and that reply is written. Tell the brief session so in one line with SendMessage, then wait for the user. What the brief does not say is in the record of the brief session above, by its id: look up the part a question needs, never the whole. This session ends on the user's word, or when the next morning's run retires it unused.

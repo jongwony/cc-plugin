@@ -19,10 +19,11 @@ draws a figure wherever one would take load off the reader, without waiting to b
 asked — for instance several relations to hold at once, a flow, states, dependencies, an order,
 a structure, a change to a flow, quantities compared across items. When the
 reader's task is taking in relations at once — a graph, a flow, states, a
-sequence, classes, entities — it writes a ` ```mermaid ` fence; for measured
-values over an ordered axis, an xychart line chart (one series in whole units, the unit in the title, its scale
-stated); for quantities compared across items, one drawing on one scale (in
-text, a bar table); for a two-dimensional formula, a ` ```math ` fence. It keeps a picture
+sequence, classes, entities — it writes a ` ```mermaid ` fence; for a
+two-dimensional formula, a ` ```math ` fence. Numbers over time or across
+categories go to the host's chart tool, `mcp__easel__chart`, and where the session
+has none, to a table of bars on one stated scale; either way the reply itself states
+the values the reader needs. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
 and names a focal node in one line of the reply, so the reader knows where to
 look before opening it (the terminal fallback draws no node styling either).
@@ -33,10 +34,9 @@ cannot open there, drawn, stays in the reply as a fence, and the mod draws it:
 | Fence | Drawn as | What it is for |
 |---|---|---|
 | ` ```mermaid ` flowchart/graph, sequence, class, state, ER | box art | a computed diagram layout |
-| ` ```mermaid ` xychart with a `line` series | an axis chart | a trend a sparkline cannot carry |
 | ` ```math ` (TeX) | an image | 2-D structure: fractions, matrices, stacked scripts |
 
-Everything text can write stays text: bar charts, tables and shaded matrices
+Everything text can write stays text: tables, bars and shaded matrices
 (block characters, a stated scale, the harness's table columns), and flat
 expressions such as `a + b = c` or `O(n log n)`. Every other mermaid kind keeps
 its fence.
@@ -84,8 +84,7 @@ is no wider than the top-down layout; a flowchart written `BT` or `LR` keeps its
 direction. Spacing is compact: three columns between boxes and one cell inside
 them, left and right. A row that holds nothing but spaces and vertical lines running
 straight through it is taken out, so a box stands three rows tall and a vertical line
-keeps only the rows where it turns or ends; a line chart keeps every row, since its
-height is the measured scale.
+keeps only the rows where it turns or ends.
 
 ### Drawn grammar
 
@@ -104,7 +103,6 @@ toward it, through a label lying on the edge, and no label sits on a box border.
 | sequence | `participant A`, `participant A as text`; `A->>B: text`, `A-->>B: text`, a self-message included |
 | class | `class A`, `class A { … }`, `A : member`: `Type name`, `name`, `name()`, `name() Type`, each with an optional `+ - # ~`, a name once per class; `<\|--`, `*--`, `o--`, `-->`, `..>`, `..\|>`, optionally `: text`, as chains (no class above two others or below two, no cycle) |
 | ER | `A ‹card›--‹card› B : label` (`--` or `..`); `A { type name … }`; each entity in at most one relationship |
-| xychart | upright `xychart`/`xychart-beta`; `title "text"`; `x-axis [a, b, …]` with each category name bare or in double quotes (quoted, it may hold spaces and commas and is drawn without its quotes; single quotes are drawn as written); `y-axis min --> max` in integers; one `line [ … ]` of integers |
 
 A diagram that would stay top to bottom (a `BT` flowchart, a top-down one the
 sideways layout does not take, a state diagram with `direction TB`) is drawn only
@@ -115,9 +113,7 @@ Outside the grammar, among others: subgraphs, composite states and every edge to
 them; `graph RL`; other edge shapes, chained edges and `&`; notes; sequence blocks (`alt`, `opt`, `loop`, …), activations, `actor`,
 `autonumber`, `<br/>` and arrows other than `->>`/`-->>`; class methods with
 parameters, overloads, undirected relations, multiplicities, generics,
-annotations, namespaces and fan-outs; ER aliases, attribute keys and comments; a
-chart's axis titles, fractional values, bars, second series and `horizontal`; and
-a drawing whose title or category names would be cut or run together.
+annotations, namespaces and fan-outs; ER aliases, attribute keys and comments.
 
 ````markdown
 ```mermaid
@@ -142,26 +138,6 @@ terminal, where it does, Hangul labels such as `서울 요청` line up the same 
 
 Borders and junctions are drawn cyan, arrows yellow, lines dim, through element
 styles.
-
-## Line charts
-
-A mermaid `xychart` (or `xychart-beta`) that holds one `line` series of integers
-is drawn on a y-axis with ticks and grid dots, its categories under the x-axis,
-the line in magenta. A value off its y-axis, or a series with more or fewer values
-than the categories, keeps its fence.
-
-````markdown
-```mermaid
-xychart-beta
-  title "Latency"
-  x-axis [mon, tue, wed, thu, fri]
-  y-axis 0 --> 120
-  line [20, 35, 80, 60, 110]
-```
-````
-
-The line is drawn as steps between the categories, on a plot at least 60
-columns wide and 20 rows tall.
 
 ## Math
 
@@ -218,6 +194,10 @@ there drawn — the session has no such means, the publish was declined or faile
 or the surface does not draw it or does not open for the reader — stays in the
 reply as a fence, for the mod to draw in the terminal.
 
+A chart from `mcp__easel__chart` is not one of these figures: it shows only where Claude
+Code draws it, which over Remote Control is the terminal on the machine that runs the
+session, so a reader in the app has the values the reply states.
+
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes
 and the cache is rebuilt. This repository's `scripts/cloud-setup.sh` sets the
@@ -232,13 +212,13 @@ rebuild without changing what it runs.
 
 ## Limits
 
-- A diagram or chart wider than the terminal keeps its fence, as a formula
+- A diagram wider than the terminal keeps its fence, as a formula
   does; it is drawn again when the terminal is widened enough to hold it.
 - A diagram past its size caps keeps its fence rather than holding the
   transcript while it is laid out: 60 nodes or 100 edges for a flowchart or
   state diagram; 20 participants or 150 messages for a sequence diagram; 40
   classes or entities, 80 relationships or 400 members or attributes for a class
-  or ER diagram; 120 values for a chart. So
+  or ER diagram. So
   does one whose drawing would need a canvas over 250,000 cells (a label
   thousands of characters long between many boxes), and one with an edge the
   router gives up on, rather than drawing it as a straight line through the
@@ -265,7 +245,7 @@ rebuild without changing what it runs.
 
 ## Renderers
 
-- Diagrams and charts: [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid)
+- Diagrams: [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid)
   1.1.3 (MIT, `hooks/vendor/LICENSE`), bundled into `hooks/vendor/mermaid-ascii.js`
   with the patches in `scripts/patches.mjs`:
   - a bounded edge search, a work budget across a drawing's searches, and a
@@ -276,8 +256,7 @@ rebuild without changing what it runs.
   - a node's or state's later text kept, as mermaid keeps it;
   - an ER relationship gap as wide as its label;
   - a routing row at least one cell tall, so a self-loop keeps its return;
-  - a chart's bars grown from the axis end nearest zero when zero lies off the
-    axis.
+  - the chart renderer left out of the bundle.
 
   The kind table, the left-to-right flip and the role colouring are adapted from
   [claude-mermaid](https://github.com/galElmalah/claude-mods) (Gal Elmalah, MIT,

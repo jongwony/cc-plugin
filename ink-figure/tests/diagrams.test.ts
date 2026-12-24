@@ -241,8 +241,23 @@ test('a fence closes on a run at least as long as its opener', () => {
 test('a kind the renderer does not draw, or a broken source, keeps its fence', () => {
   expect('error' in renderOf('pie title Pets\n  "Dogs" : 386')).toBe(true)
   expect(piecesOf('```mermaid\npie title Pets\n  "Dogs" : 386\n```', 94)).toBe(null)
-  expect(piecesOf('```mermaid\nxychart-beta\n  x-axis [a, b]\n  bar [1, 2]\n```', 94)).toBe(null)
   expect(piecesOf('```mermaid\ngraph TD\n  가[시작] --> 나[끝]\n```', 94)).toBe(null)
+})
+
+test('an xychart is not drawn: its fence stays as written', () => {
+  const chart = 'xychart-beta\n  x-axis [a, b]\n  line [1, 2]'
+  expect(renderOf(chart)).toEqual({ error: 'a diagram headed "xychart-beta" is not drawn' })
+  expect(piecesOf(`\`\`\`mermaid\n${chart}\n\`\`\``, 94)).toBe(null)
+})
+
+test('the reason for an undrawn header quotes whole characters, and a source with no header says so', () => {
+  expect(renderOf(`${'a'.repeat(39)}😀😀 x`)).toEqual({ error: `a diagram headed "${'a'.repeat(39)}😀" is not drawn` })
+  expect(renderOf('%% a comment')).toEqual({ error: 'no diagram header' })
+})
+
+test('a layout that draws over a wide character keeps the fence; the same one with short labels draws', () => {
+  expect(renderOf('classDiagram\n  A --> B : 길다란이름\n  C --> D : 요청 처리')).toEqual({ error: 'the layout drew over a wide character' })
+  expect('lines' in renderOf('classDiagram\n  A --> B : 가\n  C --> D : 나')).toBe(true)
 })
 
 test('an astral character one cell wide keeps the fence: the layout would give it two', () => {

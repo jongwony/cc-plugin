@@ -1,0 +1,175 @@
+// The item buttons (skills/morning-brief/assets/item-buttons.js) against a small stand-in for the page's DOM
+// and for the host's mcp and db. Nothing here reaches a connector.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import vm from "node:vm";
+
+const source = fs.readFileSync(new URL("../skills/morning-brief/assets/item-buttons.js", import.meta.url), "utf8");
+const A = "4c174d7d-715f-4d04-bb8b-45fbc73c5590", B = "7d0b6d0e-1a5a-45fc-93e6-a135974cc72e";
+const settle = () => new Promise(r => setTimeout(r, 5));
+
+class Node {
+  constructor(tag) { Object.assign(this, { tag, children: [], dataset: {}, attributes: {}, own: "" }); }
+  get firstChild() { return this.children[0]; }
+  get textContent() { return this.own + this.children.map(c => c.textContent).join("|"); }
+  set textContent(t) { this.own = t; this.children = []; }
+  append(...kids) { this.children.push(...kids); }
+  replaceChildren(...kids) { this.children = kids; }
+  setAttribute(k, v) { this.attributes[k] = v; }
+  addEventListener(_, f) { this.click = f; }
+  contains() { return false; }
+}
+
+// One load of the page: `store` outlives it, as the artifact's database does.
+const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, phone = false, view = true, cached = false, links = {} } = {}) => {
+  const slots = Object.keys(items).map(id => Object.assign(new Node("div"), { dataset: { buttons: id } }));
+  const note = new Node("p"), sent = [], listeners = {};
+  const tell = name => listeners[name]?.({ metadata: { fromCache: cached }, docs: Object.entries(store[name]).map(([id, d]) => ({ id, data: () => d })) });
+  const db = {
+    collection: name => ({ onSnapshot: next => { listeners[name] = next; setTimeout(() => tell(name)); } }),
+    doc: path => ({ set: async d => { const [c, id] = path.split("/"); store[c][id] = d; tell(c); } }),
+  };
+  const mcp = { callTool: async (...args) => { sent.push(args); return call?.(...args); } };
+  const page = vm.createContext({
+    console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, clearTimeout,
+    navigator: { userAgent: "" }, matchMedia: () => ({ matches: phone }),
+    document: { head: new Node("head"), createElement: t => new Node(t), querySelectorAll: q => q.includes("note") ? [note] : slots },
+    claude: { use: async name => view ? { mcp, db }[name] : null },
+  });
+  vm.runInContext(source, page);
+  const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", items } };
+  page.itemButtons(record);
+  await settle();
+  const row = (i = 0) => slots[i].children[0].children, find = label => row().find(n => n.textContent === label);
+  return {
+    store, sent, note, page, record, row, line: () => slots[0].children[1].textContent,
+    labels: () => row().map(n => n.textContent), off: () => row().map(n => n.attributes["aria-disabled"] === "true"),
+    press: async label => { find(label).click(); await settle(); },
+    answer: async d => { store.sessions["2026-12-24_water-plants"] = d; tell("sessions"); await settle(); },
+  };
+};
+const messages = p => p.sent.map(([, , a]) => [a.id, JSON.parse(a.text)]);
+
+test("without the setting the page is left alone", () => {
+  const page = vm.createContext({});
+  vm.runInContext(source, page);
+  page.itemButtons({ sessionLink: "x" });
+});
+
+test("a press sends only the brief, the item, the button and n, and then waits", async () => {
+  const p = await load();
+  assert.deepEqual(p.labels(), ["Start", "End"]);
+  await p.press("Start");
+  assert.deepEqual(p.sent[0].slice(0, 2), ["My agent", "send"]);
+  assert.deepEqual(messages(p), [["brief-2026-12-24-water-plants-start-1", { brief: "2026-12-24", item: "water-plants", button: "start", n: 1 }]]);
+  assert.deepEqual(p.labels(), ["Opening", "End"]);
+  assert.deepEqual(p.off(), [true, true]);
+  await p.press("Opening"); await p.press("End");
+  assert.equal(p.sent.length, 1);
+});
+
+test("a press outlives the page, and its answer turns the button into the session's", async () => {
+  const first = await load();
+  await first.press("Start");
+  const p = await load({ store: first.store });
+  assert.deepEqual(p.labels(), ["Opening", "End"]);
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  assert.deepEqual(p.off(), [false, false]);
+});
+
+test("two presses before the receipt send one message", async () => {
+  let done;
+  const p = await load({ call: () => new Promise(r => { done = r; }) });
+  p.row()[0].click(); p.row()[0].click(); await settle();
+  assert.equal(p.sent.length, 1);
+  assert.deepEqual(p.store.presses, {});
+  done(); await settle();
+  assert.equal(p.store.presses["2026-12-24_water-plants"].n, 1);
+});
+
+test("a message that was not taken leaves no press, says why, and goes out again under the same id", async () => {
+  let code = "server_not_connected";
+  const p = await load({ call: async () => { if (code) throw { code }; } });
+  await p.press("Start");
+  assert.match(p.line(), /Connect My agent/);
+  assert.deepEqual(p.store.presses, {});
+  code = "tool_error"; await p.press("Start");
+  assert.match(p.line(), /tool_error/);
+  code = ""; await p.press("Start");
+  assert.equal(new Set(p.sent.map(([, , a]) => a.id)).size, 1);
+  assert.deepEqual(p.labels(), ["Opening", "End"]);
+});
+
+test("every press after an answer takes the next n, whichever button it is", async () => {
+  const p = await load();
+  await p.press("Start");
+  await p.answer({ button: "start", n: 1, reason: "no room" });
+  assert.equal(p.line(), "Not done. no room");
+  await p.press("Start");
+  await p.answer({ button: "start", n: 2, sessionId: A });
+  await p.press("End");
+  assert.deepEqual(p.labels(), ["Open session", "Ending"]);
+  await p.answer({ button: "end", n: 3, reason: "work left", sessionId: A });
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.equal(p.line(), "Not done. work left");
+  await p.press("End");
+  await p.answer({ button: "end", n: 4, ended: true });
+  assert.deepEqual(p.labels(), ["Start"]);
+  assert.equal(p.line(), "Ended");
+  await p.press("Start");
+  assert.deepEqual(messages(p).map(([id]) => id.replace("brief-2026-12-24-water-plants-", "")), ["start-1", "start-2", "end-3", "end-4", "start-5"]);
+});
+
+test("an answer stands without its press, a day session's own included", async () => {
+  const key = "2026-12-24_water-plants";
+  for (const n of [0, 1]) {
+    const p = await load({ store: { presses: {}, sessions: { [key]: { button: "start", n, sessionId: A } } } });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    await p.press("End");
+    assert.equal(messages(p)[0][1].n, n + 1);
+  }
+});
+
+test("a session the brief names has the open button from the start, until the item is ended", async () => {
+  const items = { "water-plants": { start: true, end: true, session: B } };
+  const p = await load({ items });
+  assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + B);
+  await p.press("End");
+  await p.answer({ button: "end", n: 1, ended: true });
+  assert.deepEqual(p.labels(), ["Start"]);
+  await p.press("Start");
+  assert.deepEqual(p.labels(), ["Opening"].concat("End"));
+});
+
+test("a phone opens the phone's link, and a device with no link shows the session as text", async () => {
+  const items = { "water-plants": { start: true, end: false, session: B } };
+  assert.equal((await load({ items, phone: true })).row()[0].href, "https://phone.example/session/" + B);
+  const p = await load({ items, links: { sessionLink: "" } });
+  assert.deepEqual(p.labels(), []);
+  assert.equal(p.line(), "In session " + B);
+});
+
+test("what the database holds never becomes a link unless it is a full session id", async () => {
+  const p = await load({ store: { presses: {}, sessions: { "2026-12-24_water-plants": { button: "start", n: 1, sessionId: "javascript:alert(1)" } } } });
+  assert.deepEqual(p.labels(), ["Start", "End"]);
+  assert.match(p.line(), /Not done/);
+});
+
+test("nothing is sent before the store has answered, or in a view without it", async () => {
+  const early = await load({ cached: true });
+  await early.press("Start");
+  const none = await load({ view: false });
+  await none.press("Start");
+  assert.equal(early.sent.length + none.sent.length, 0);
+  assert.match(none.note.textContent, /do not work/);
+});
+
+test("another call draws again and subscribes to nothing twice", async () => {
+  const p = await load();
+  p.page.itemButtons(p.record);
+  await p.press("Start");
+  assert.equal(p.sent.length, 1);
+});

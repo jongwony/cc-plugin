@@ -23,7 +23,7 @@ class Node {
 }
 
 // One load of the page: `store` outlives it, as the artifact's database does.
-const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, cached = false, links = {} } = {}) => {
+const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, without, cached = false, links = {} } = {}) => {
   const slots = Object.keys(items).map(id => Object.assign(new Node("div"), { dataset: { buttons: id } }));
   const note = new Node("p"), sent = [], listeners = {}, errors = {}, writes = [];
   let subscriptions = 0;
@@ -37,7 +37,7 @@ const load = async ({ items = { "water-plants": { start: true, end: true } }, st
     console, setTimeout: (f, ms) => { const t = setTimeout(f, ms === 10000 ? ms : 0); t.unref(); return t; }, clearTimeout,
     navigator: { userAgent: "" }, matchMedia: () => ({ matches: phone }),
     document: { get activeElement() { return Node.active; }, head: new Node("head"), createElement: t => new Node(t), querySelectorAll: q => q.includes("note") ? [note] : slots },
-    claude: { use: async name => view ? { mcp, db }[name] : null },
+    claude: { use: async name => view && name !== without ? { mcp, db }[name] : null },
   });
   vm.runInContext(source, page);
   const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", items } };
@@ -324,4 +324,11 @@ test("a subscription the host could not set up again is taken up anew", async ()
   await settle();
   assert.equal(p.subscriptions(), 3);
   assert.deepEqual(p.off(), [false, false]);
+});
+
+test("a view without connectors still opens the sessions the store holds", async () => {
+  const p = await load({ without: "mcp", store: { presses: {}, sessions: { "2026-12-24_water-plants": { button: "start", n: 1, sessionId: A } } } });
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.deepEqual(p.off(), [false, true]);
+  assert.match(p.note.textContent, /do not work/);
 });

@@ -149,9 +149,11 @@ function itemButtons(record) {
   };
   const lose = () => { lost = true; clearTimeout(slow); note(L.unavailable); };
   wait();
-  Promise.all([use('mcp'), use('db')]).then(([m, d]) => {
-    mcp = m; db = d;
-    if (!mcp || !db) { lose(); return; }
+  use('mcp').then(m => { mcp = m; if (mcp) wait(); else lose(); drawAll(); });
+  /* The store alone opens the sessions there are, so it is followed whatever the connectors do. */
+  use('db').then(d => {
+    db = d;
+    if (!db) { lose(); return; }
     /* A snapshot from the cache can be older than what is drawn, so it changes nothing here; the store's own
        follows it. */
     const follow = (name, field) => db.collection(name).onSnapshot(snap => {

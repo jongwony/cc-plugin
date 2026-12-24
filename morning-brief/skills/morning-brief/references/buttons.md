@@ -14,7 +14,7 @@ Every such item has an id: at most 48 lowercase ASCII letters, digits and hyphen
 
 ## What was pressed
 
-At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today, and of the dates before it the answers that hold `ended`: no later brief carries what one of those ended. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
+At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today, and of the dates before it the items whose last press was answered with `ended`: no later brief carries those. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
 
 The documents of its latest date speak for an item, and the first of these that holds is what the brief says of it:
 

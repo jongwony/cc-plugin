@@ -24,7 +24,7 @@ An item is in the brief because this run verified it against its source's curren
 - `<personal area>`: the area of `<areas>` the user's instructions mark personal, recorded by the name those instructions give it, as they write it; `none` where no area is so marked.
 - `<mode>`: `rest` with `--rest`, `working` with `--working`; with neither, `rest` where today is a rest day and `working` otherwise, by `references/gathering.md` §Day kind. It is settled at step 0 and held for the whole run.
 - `<weather location>`: `${user_config.weather_location}` on the same test as `<dir>` — a city name, `lat,lon`, or `lat,lon,Label`; otherwise none, and the brief has no weather.
-- `<buttons>`: the connector's display name `${user_config.button_connector}` and its tool `${user_config.button_tool}`, set only where both are non-empty on the same test. Where it is not set, `references/buttons.md` is not read and nothing in it applies; where the page still declares a connector from an earlier setting, the run takes it out of the declaration once step 6 has published the page.
+- `<buttons>`: the connector's display name `${user_config.button_connector}` and its tool `${user_config.button_tool}`, set only where both are non-empty on the same test. Where it is not set, `references/buttons.md` is not read and nothing in it applies; where the page still declares `mcp` and `db` from an earlier setting, the run takes both out of the declaration once step 6 has published the page.
 - `--no-save` skips the page in steps 4 and 5, and steps 6 and 7.
 
 ## Dependency

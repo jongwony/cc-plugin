@@ -179,6 +179,12 @@ if [[ -n "$OUTPUT_FILE" ]]; then
   OUTPUT_FILE="$OUTPUT_DIR/$(basename -- "$OUTPUT_FILE")"
 fi
 
+# A relative home is resolved too, and the commands printed for the user name it
+# in full. One that does not exist stays codex's to report.
+if [[ -n "${CODEX_HOME:-}" && "$CODEX_HOME" != /* ]]; then
+  export CODEX_HOME="$PWD/$CODEX_HOME"
+fi
+
 # Resolve codex itself before the resume branch cd's below: PATH lookup happens
 # at exec time, so a relative PATH entry would be re-rooted at the new directory
 # and could hand the prompt to an entirely different binary.
@@ -202,6 +208,9 @@ if [[ -n "$DAEMON" ]]; then
   THREAD="${SETUP##*$'\n'}"
   EXEC_ARGS=(exec --remote "unix://$SOCKET" --skip-git-repo-check)
   [[ -n "$OUTPUT_FILE" ]] && EXEC_ARGS+=(--output-last-message "$OUTPUT_FILE")
+  # Each codex home has its own daemon and sessions.
+  HOME_PREFIX=""
+  [[ -n "${CODEX_HOME:-}" ]] && HOME_PREFIX="CODEX_HOME='"${CODEX_HOME//\'/\'\\\'\'}"' "
   # A turn outlives its client. Archiving shuts the session and its sub-agents
   # down; unarchiving makes it resumable again.
   stop() {
@@ -211,9 +220,9 @@ if [[ -n "$DAEMON" ]]; then
       wait $! || true
       if "$CODEX_BIN" archive --remote "unix://$SOCKET" "$THREAD" >&2; then
         "$CODEX_BIN" unarchive --remote "unix://$SOCKET" "$THREAD" >&2 ||
-          echo "Error: session $THREAD is stopped but archived; to resume it, first run: codex unarchive $THREAD" >&2
+          echo "Error: session $THREAD is stopped but archived; to resume it, first run: ${HOME_PREFIX}codex unarchive $THREAD" >&2
       else
-        echo "Error: the stop failed; to stop session $THREAD, run: codex archive $THREAD" >&2
+        echo "Error: the stop failed; to stop session $THREAD, run: ${HOME_PREFIX}codex archive $THREAD" >&2
       fi
     fi
     exit "$1"

@@ -12,6 +12,7 @@ import argparse
 import base64
 import json
 import os
+import shlex
 import socket
 import struct
 import subprocess
@@ -49,9 +50,11 @@ def daemon_socket(codex):
     if result.returncode != 0:
         lines = (result.stderr or result.stdout).strip().splitlines()
         reason = lines[-1].strip() if lines else f"exit {result.returncode}"
+        home = os.environ.get("CODEX_HOME")
+        prefix = f"CODEX_HOME={shlex.quote(home)} " if home else ""
         raise Failure(
             f"codex's daemon is not reachable ({reason}): if it is not running, start it "
-            "in your own terminal with `codex app-server daemon start`"
+            f"in your own terminal with `{prefix}codex app-server daemon start`"
         )
     try:
         info = json.loads(result.stdout)

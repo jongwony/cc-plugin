@@ -4,6 +4,8 @@ Runs tasks through the OpenAI Codex CLI (`codex exec`) from Claude Code. The ski
 
 Use: ask Claude to "run codex", "delegate to codex" or "codex resume".
 
+To run on another codex account, sign that account in under its own `CODEX_HOME` folder and tell Claude which folder to use. Claude then puts `CODEX_HOME=<folder>` in front of each command for that account. When you run a codex command for it yourself, use the same prefix.
+
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, each model's effort ladder and its service tiers. The ladder is codex's listing of a model's efforts; codex reports an effort the model rejects when the run starts.
 
 ## New in 3.6.12: open a run while it is going

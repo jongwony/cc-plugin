@@ -233,3 +233,64 @@ test("a store lost while the page runs holds the buttons and says so for good", 
   assert.deepEqual(p.off(), [true, true]);
   assert.match(p.note.textContent, /do not work/);
 });
+
+test("one n names one press of one button, a press whose receipt never came included", async () => {
+  let lost = true;
+  const p = await load({ call: async () => { if (lost) throw { code: "server_unavailable" }; } });
+  await p.press("Start");
+  await p.press("Start");
+  lost = false;
+  await p.press("End");
+  assert.deepEqual(messages(p).map(([, m]) => [m.button, m.n]), [["start", 1], ["start", 1], ["end", 2]]);
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  assert.deepEqual(p.labels(), ["Open session", "Ending"]);
+  assert.deepEqual(p.off(), [false, true]);
+  await p.answer({ button: "end", n: 2, ended: true });
+  assert.deepEqual(p.labels(), ["Start"]);
+});
+
+test("a late answer to a press whose receipt never came is that press's", async () => {
+  const p = await load({ call: async () => { throw { code: "upstream_error" }; } });
+  await p.press("Start");
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.equal(p.line(), "");
+  await p.press("End");
+  assert.equal(messages(p)[1][1].n, 2);
+});
+
+test("an answer with the press's n and the other button leaves the press waiting", async () => {
+  const key = "2026-12-24_water-plants";
+  const p = await load({ store: { presses: { [key]: { button: "end", n: 1 } }, sessions: { [key]: { button: "start", n: 1, sessionId: A } } } });
+  assert.deepEqual(p.labels(), ["Open session", "Ending"]);
+  await p.answer({ button: "start", n: 2, sessionId: B });
+  assert.deepEqual(p.off(), [false, false]);
+});
+
+test("a day session's session stands over a refusal, and the next press counts on from it", async () => {
+  const p = await load();
+  await p.press("Start");
+  await p.answer({ button: "start", n: 1, reason: "no room" });
+  await p.answer({ button: "start", n: 2, sessionId: A });
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.equal(p.line(), "");
+  await p.press("End");
+  assert.deepEqual(messages(p)[1], ["brief-2026-12-24-water-plants-end-3", { brief: "2026-12-24", item: "water-plants", button: "end", n: 3 }]);
+});
+
+test("a press written again does not replace a later one", async () => {
+  const key = "2026-12-24_water-plants";
+  let fail = true;
+  const p = await load({ write: () => { if (fail) { fail = false; throw new Error("busy"); } } });
+  await p.press("Start");
+  p.store.presses[key] = { button: "end", n: 2 };
+  p.tell("presses");
+  await new Promise(r => setTimeout(r, 1700));
+  assert.equal(p.store.presses[key].n, 2);
+});
+
+test("what the connector says of a refusal is shown", async () => {
+  const p = await load({ call: async () => { throw { code: "tool_error", message: "The connection has ended." }; } });
+  await p.press("Start");
+  assert.match(p.line(), /The connection has ended\./);
+});

@@ -2,14 +2,17 @@
    the [data-buttons-note] line; references/buttons.md states the record it reads, the message it sends and
    the two collections it keeps to. */
 
-/* What an item's press and answer say together: which press still waits, the session that has the item, and
-   the n its next press takes. */
-function itemButtonState(item, press, answer) {
+/* What an item's press, its answer and a press whose receipt never came (`unsent`) say together: which press
+   still waits, the session that has the item, and the n each button takes next. */
+function itemButtonState(item, press, answer, unsent) {
   'use strict';
   const full = id => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : '';
   const whole = d => d && Number.isInteger(d.n) && d.n >= 0 ? d : null;
   const p = whole(press), a = whole(answer);
-  const settled = !!a && (!p || a.n >= p.n);
+  const answers = q => !!a && (a.n > q.n || a.n === q.n && a.button === q.button);
+  const settled = !!a && (!p || answers(p));
+  const u = unsent && !answers(unsent) ? unsent : null;
+  const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
   const over = !!a && a.ended === true;
   const session = over ? '' : full(a ? a.sessionId : item.session);
   const failed = settled && !over && (!!a.reason || !full(a.sessionId));
@@ -20,7 +23,8 @@ function itemButtonState(item, press, answer) {
     session,
     failed,
     reason: failed && a.reason ? String(a.reason) : '',
-    n: p && !settled ? p.n : Math.max(p ? p.n : 0, a ? a.n : 0) + 1
+    unsent: u ? u.button : '',
+    n: { start: next('start'), end: next('end') }
   };
 }
 
@@ -58,7 +62,7 @@ function itemButtons(record) {
   const ready = () => !!mcp && !!db && read.presses && read.sessions;
   /* This page's own press stands until the store holds it or a later one. */
   const lastPress = s => s.sent && !(s.stored && s.stored.n >= s.sent.n) ? s.sent : s.stored;
-  const view = id => itemButtonState(set.items[id], lastPress(state[id]), state[id].answer);
+  const view = id => itemButtonState(set.items[id], lastPress(state[id]), state[id].answer, state[id].unsent);
   const clock = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); };
 
   document.head.append(make('style', { textContent: `
@@ -75,8 +79,8 @@ function itemButtons(record) {
   function draw(id) {
     const s = state[id], item = set.items[id], v = view(id);
     const busy = s.sending || v.waiting, off = !!busy || !ready();
-    /* What was said of a message that did not go out holds only while the next press is that same message. */
-    const unsent = s.unsent && s.unsent.n === v.n && !busy ? s.unsent.text : '';
+    /* What was said of a press whose receipt never came holds until its answer, beside its own button. */
+    const unsent = v.unsent && !busy && !(v.unsent === 'start' && v.session) ? s.unsent.text : '';
     const key = JSON.stringify([v, s.sending, unsent, off]);
     for (const slot of document.querySelectorAll('[data-buttons]')) {
       if (slot.dataset.buttons !== id || (slot.firstChild && s.drawn === key)) continue;
@@ -110,25 +114,28 @@ function itemButtons(record) {
   const note = text => document.querySelectorAll('[data-buttons-note]').forEach(n => { n.textContent = text; });
 
   async function press(id, button) {
-    const s = state[id], v = view(id);
+    const s = state[id], v = view(id), n = v.n[button];
     if (!ready() || s.sending || v.waiting) return;
-    s.sending = button; s.unsent = null; draw(id);
+    s.sending = button; draw(id);
     let sent = null;
     try {
       await mcp.callTool(set.connector, set.tool, {
-        text: JSON.stringify({ brief: set.date, item: id, button, n: v.n }),
-        id: `brief-${set.date}-${id}-${button}-${v.n}`
+        text: JSON.stringify({ brief: set.date, item: id, button, n }),
+        id: `brief-${set.date}-${id}-${button}-${n}`
       });
-      sent = s.sent = { button, n: v.n, pressedAt: new Date().toISOString() };
+      sent = s.sent = { button, n, pressedAt: new Date().toISOString() };
+      s.unsent = null;
     } catch (e) {
       const code = e && e.code || 'unknown';
-      s.unsent = { n: v.n, text: say(REMEDY[code] || 'unsent', { connector: set.connector, code }) };
+      const told = code === 'tool_error' && e.message ? ` ${e.message}` : '';
+      s.unsent = { button, n, text: say(REMEDY[code] || 'unsent', { connector: set.connector, code }) + told };
     }
     s.sending = ''; draw(id);
     if (!sent) return;
     /* The connector has the message: a press kept only by this page is lost with it, so a failed write is
-       tried once more. An item's presses are written one after another, in their order. */
-    const write = () => db.doc(`presses/${set.date}_${id}`).set(sent);
+       tried once more. An item's presses are written one after another, in their order, and
+       none over a later one another view has stored. */
+    const write = () => s.stored && s.stored.n > sent.n ? null : db.doc(`presses/${set.date}_${id}`).set(sent);
     s.kept = s.kept.then(write).catch(() => new Promise(r => setTimeout(r, 1500)).then(write)).catch(e => console.error('item-buttons: press not kept', e));
   }
 

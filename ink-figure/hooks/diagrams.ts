@@ -44,15 +44,7 @@ const headerOf = (source: string): string => {
 const withHeader = (source: string, header: { start: number; end: number }, line: string): string =>
   source.slice(0, header.start) + line + source.slice(header.end)
 
-// a kind that is not drawn goes by its header's first word, for the report to name; a
-// header that only starts like a drawn kind's name (`class A`) is no kind
-export const kindOf = (source: string): string => {
-  const header = headerOf(source)
-  const drawn = KINDS.find(([pattern]) => pattern.test(header))?.[1]
-  if (drawn) return drawn
-  const word = /^[a-z][\w-]{0,40}/i.exec(header)?.[0] ?? 'diagram'
-  return DRAWN_KINDS.has(word) ? 'diagram' : word
-}
+export const kindOf = (source: string): string => KINDS.find(([pattern]) => pattern.test(headerOf(source)))?.[1] ?? 'diagram'
 
 export const MAX_SOURCE_CHARS = 12_000
 
@@ -368,7 +360,7 @@ export const looseEndOf = (lines: readonly (readonly Segment[])[]): string | nul
 
 export const renderOf = (source: string, useAscii = false): Rendered => {
   const kind = kindOf(source)
-  if (!DRAWN_KINDS.has(kind)) return { error: `${kind} diagrams are not drawn` }
+  if (!DRAWN_KINDS.has(kind)) return { error: `a diagram headed "${/^\S{0,40}/.exec(headerOf(source))?.[0]}" is not drawn` }
   if (source.length > MAX_SOURCE_CHARS) return { error: `too big to draw (${source.length} characters)` }
   const composed = (kind === 'flowchart' ? trimmedLabels(directed(source)) : directed(source)).normalize('NFC')
   const unplaceable = unplaceableOf(composed)

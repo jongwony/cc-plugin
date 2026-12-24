@@ -23,7 +23,7 @@ sequence, classes, entities — it writes a ` ```mermaid ` fence; for a
 two-dimensional formula, a ` ```math ` fence. Numbers over time or across
 categories go to the host's chart tool, `mcp__easel__chart`, and where the session
 has none, to a table of bars on one stated scale; either way the reply itself states
-the values its judgment rests on. It keeps a picture
+the values the reader needs. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
 and names a focal node in one line of the reply, so the reader knows where to
 look before opening it (the terminal fallback draws no node styling either).

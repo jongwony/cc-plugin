@@ -360,7 +360,10 @@ export const looseEndOf = (lines: readonly (readonly Segment[])[]): string | nul
 
 export const renderOf = (source: string, useAscii = false): Rendered => {
   const kind = kindOf(source)
-  if (!DRAWN_KINDS.has(kind)) return { error: `a diagram headed "${/^\S{0,40}/.exec(headerOf(source))?.[0]}" is not drawn` }
+  if (!DRAWN_KINDS.has(kind)) {
+    const word = /^\S{1,40}/u.exec(headerOf(source))?.[0]
+    return { error: word ? `a diagram headed "${word}" is not drawn` : 'no diagram header' }
+  }
   if (source.length > MAX_SOURCE_CHARS) return { error: `too big to draw (${source.length} characters)` }
   const composed = (kind === 'flowchart' ? trimmedLabels(directed(source)) : directed(source)).normalize('NFC')
   const unplaceable = unplaceableOf(composed)

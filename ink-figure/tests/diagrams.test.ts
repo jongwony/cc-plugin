@@ -250,6 +250,11 @@ test('an xychart is not drawn: its fence stays as written', () => {
   expect(piecesOf(`\`\`\`mermaid\n${chart}\n\`\`\``, 94)).toBe(null)
 })
 
+test('the reason for an undrawn header quotes whole characters, and a source with no header says so', () => {
+  expect(renderOf(`${'a'.repeat(39)}😀😀 x`)).toEqual({ error: `a diagram headed "${'a'.repeat(39)}😀" is not drawn` })
+  expect(renderOf('%% a comment')).toEqual({ error: 'no diagram header' })
+})
+
 test('a layout that draws over a wide character keeps the fence; the same one with short labels draws', () => {
   expect(renderOf('classDiagram\n  A --> B : 길다란이름\n  C --> D : 요청 처리')).toEqual({ error: 'the layout drew over a wide character' })
   expect('lines' in renderOf('classDiagram\n  A --> B : 가\n  C --> D : 나')).toBe(true)

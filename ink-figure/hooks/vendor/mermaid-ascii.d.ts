@@ -4,5 +4,5 @@ export function renderMermaidAscii(text: string, options?: {
   paddingY?: number
   boxBorderPadding?: number
   colorMode?: 'none' | 'auto' | 'ansi16' | 'ansi256' | 'truecolor' | 'html'
-  theme?: Partial<Record<'fg' | 'border' | 'line' | 'arrow' | 'accent' | 'bg' | 'corner' | 'junction', string>>
+  theme?: Partial<Record<'fg' | 'border' | 'line' | 'arrow' | 'corner' | 'junction', string>>
 }): string

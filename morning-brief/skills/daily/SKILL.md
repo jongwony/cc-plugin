@@ -61,8 +61,8 @@ structure Observed where
     `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
 axiom dayKind : Context → DayKind
 
-/-- **Your judgment**: the user is using yesterday's day session, or its brief session where it has
-    no day session — its state is not idle, or the user wrote in it since its brief was saved. -/
+/-- **Your judgment**: the user is using yesterday's brief session or its day session — the
+    session's state is not idle, or the user wrote in it since that brief was saved. -/
 axiom previousInUse : Context → Bool
 
 def modeOf : DayKind → Mode
@@ -87,8 +87,8 @@ inductive Act
   | dropObsolete
   /-- retire yesterday's brief session and its day session -/
   | retirePrevious
-  /-- leave yesterday's day session, or its brief session where it has none, running and name it in
-      the report; retire the other -/
+  /-- leave each of those two the user is using running and name it in the report; retire the
+      rest -/
   | keepPrevious
   /-- a brief session for today, in this mode -/
   | spawn (mode : Mode)
@@ -161,7 +161,7 @@ end MorningBriefDaily
 - `recreate` — `CronCreate` it as under The recurring task, then `CronList`.
 - `dropObsolete` — `CronDelete` the task on another cron, then `CronList`.
 - `retirePrevious` / `keepPrevious` — yesterday's `brief::<date>` and `day::<date>` rows in `claude agents --json --all`: each audited and retired as `/stint` lays out, or left running.
-- `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt.
+- `spawn` — a session in the given mode, spawned as `/stint` lays out for the regular type (load it first), from the host's working directory, without `--worktree`, since it edits no repository: `-n` and `--remote-control` both `brief::<YYYY-MM-DD>`, `--model opus --effort medium`, the host's own permission mode, the brief below as its whole initial prompt.
 - `wake` — today's brief session, woken as `/stint` lays out under Resuming: a running one by `SendMessage`, one whose process is gone by a resume. The message is one line: today's brief is not finished; go on from where you stopped to your COMPLETION.
 - `scheduleCheck` — a one-shot `CronCreate` 90 minutes from now; where `CronList` already shows one with `checkPrompt` pending, that one stands.
 - `reportFailure` — a report to the user that today's brief is unfinished and where it stands; where something stopped it, what, at which step and when, with the error's kind or code, not its text. It holds nothing the brief session read from the user's sources.
@@ -170,14 +170,14 @@ end MorningBriefDaily
 
 The host fills its own address from `ListAgents` (`This session is <name> [<ref>]`), its own full session id from `$CLAUDE_CODE_SESSION_ID` (where that is empty, the parenthetical is left out), today's `<dir>/<YYYY-MM-DD>.md` path, this file's own path (`${CLAUDE_PLUGIN_ROOT}/skills/daily/SKILL.md`), and the spawn's mode as `--rest` or `--working`:
 
-> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief and answer for it to its end. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. Once the brief is saved, read §The day session of `<this file's path>` and open today's day session as it says. COMPLETION: the skill's saved brief file for today exists at `<path>`, and the day session's record shows its ready push accepted. Then do nothing further. The skill's own boundaries govern the making of the brief; opening the day session comes after it.
+> You were spawned by `<host's name [ref]>` (session id `<host's session id>`). On start, call ListAgents, read the exact `name [ref]` string for that peer, and send it one ACK with that string as `to` in SendMessage. GOAL: make today's morning brief and answer for it to its end. Invoke the skill through the Skill tool (`morning-brief:morning-brief` with the argument `<--rest or --working>`) and follow it fully; keep that mode for the whole run. Once the brief is saved, read §The day session of `<this file's path>` and open today's day session as it says. COMPLETION: the skill's saved brief file for today exists at `<path>`, and today's day session is READY, as it tells you. Then do nothing further. The skill's own boundaries govern the making of the brief; opening the day session comes after it.
 
 ## The day session
 
-The session the user spends the day in. The brief session opens it once the brief is saved, and it holds none of what the brief session read.
+The session the user spends the day in, a Stint of its own and not a session under the brief session. The brief session opens it once the brief is saved, and it holds none of what the brief session read.
 
 - One a day: where `claude agents --json --all` already lists `day::<YYYY-MM-DD>`, the brief session goes on with that one, woken as `/stint` lays out under Resuming where it stopped short of its READY.
 - Spawned as `/stint` lays out for the orchestrator type (load it first), from the brief session's working directory, in its own permission mode: `-n` and `--remote-control` both `day::<YYYY-MM-DD>`, the brief below as its whole initial prompt, with what `/stint` has an orchestrator's brief carry added to it. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
-- The brief session fills its own address and full session id, today's saved brief file, and the page's address from the `artifact-url` file beside it; where no page carries today's brief, step 2 is left out.
+- The brief session fills its own address and full session id, today's saved brief file, and the page's address from the `artifact-url` file beside it; where no page carries today's brief, step 2 and the page's link in step 4 are left out, and step 4 gives the saved file's path in the link's place.
 
-> You were spawned by `<brief session's name [ref]>` (session id `<brief session's id>`). On start, look up that peer in ListAgents and send it one ACK with SendMessage. GOAL: be the session the user runs today from: brief them on today's page, then divide the day's work among sessions. (1) Read today's brief at `<path>`, all but its recent-work block. (2) Tie today's page `<address>` to this session by publishing one edit to it with the artifact tool: this session's full id (`$CLAUDE_CODE_SESSION_ID`) in place of the empty value in `<meta name="day-session" content="">`, which the page holds exactly once. Take the page's version from its state and leave its content unread: the saved brief says the same. Publishing is what ties a page to a session, so that the user's shortcut for the session's latest artifact opens it; reading it does not. Where the edit is refused, go on and say so in (4). (3) Send the user the ready push: one push, at once and at the default priority, a notice and not a handoff, through the `ntfy-checkpoint` skill where installed and the user's own notification route otherwise. It says "brief ready" in the brief's language with the date, its tap opens this session in the Claude app, and it carries no brief content. (4) Reply with a short briefing on the page, in the brief's language: what is owed today, what waits on the user, and the page's link. READY: that push was accepted and that reply is written. Then wait for the user. What the brief does not say is in the record of the brief session above, by its id: look up the part a question needs, never the whole. This session ends on the user's word, or when the next morning's run retires it unused.
+> You were spawned by `<brief session's name [ref]>` (session id `<brief session's id>`). On start, look up that peer in ListAgents and send it one ACK with SendMessage. GOAL: be the session the user runs today from: brief them on today's page, then divide the day's work among sessions. (1) Read today's brief at `<path>`, all but its recent-work block. (2) Tie today's page `<address>` to this session by publishing one edit to it with the artifact tool: this session's full id (`$CLAUDE_CODE_SESSION_ID`) in place of the empty value in `<meta name="day-session" content="">`, which the page holds exactly once. Take the page's version from its state and leave its content unread: the saved brief says the same. Publishing is what ties a page to a session, so that the user's shortcut for the session's latest artifact opens it; reading it does not. Where the edit is refused, go on and say so in (4). (3) Send the user the ready push: one push, at once and at the default priority, a notice and not a handoff, through the `ntfy-checkpoint` skill where installed and the user's own notification route otherwise. It says "brief ready" in the brief's language with the date, its tap opens this session in the Claude app, and it carries no brief content. (4) Reply with a short briefing on the page, in the brief's language: what is owed today, what waits on the user, and the page's link. READY: that push was accepted and that reply is written. Tell the brief session so in one line with SendMessage, then wait for the user. What the brief does not say is in the record of the brief session above, by its id: look up the part a question needs, never the whole. This session ends on the user's word, or when the next morning's run retires it unused.

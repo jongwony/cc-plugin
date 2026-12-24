@@ -165,7 +165,7 @@ end MorningBriefRefreshBrief
 ## When
 
 - Only on the user's request, at a moment they pick — about once or twice a day. Nothing schedules it.
-- `handOff` — a session `refresh::<YYYY-MM-DD>-<HHMM>`, spawned as `/stint` lays out for the regular type (load it first), from this session's working directory. Its brief quotes the user's request with this session's id, has it invoke this skill, and ends with its §Reply sent to this session. This session gives the user that reply as its own `reply`, then retires that session as `/stint` lays out.
+- `handOff` — a session `refresh::<YYYY-MM-DD>-<HHMM>`, spawned as `/stint` lays out for the regular type (load it first), from this session's working directory. Its brief quotes, with this session's id, the user's request and what the user has told this session about where an item stands, has it invoke this skill, and ends with its §Reply sent to this session. This session answers to the user for that refresh: it gives them that reply, or what stopped it, as its own `reply`, then retires that session as `/stint` lays out.
 - Only once today's brief file exists. Before the morning brief, there is nothing to refresh.
 - Each refresh is one checkpoint. Refreshes stack through the day. The next morning's brief is a full new run; its Continuity reads the latest checkpoint only as candidates, and nothing carries over without that day's check.
 - A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block (`references/recent-work.md` §Saved), which yields no arrival, and a checkpoint marked superseded is read only as candidates.

@@ -27,8 +27,8 @@ theorem checkpoint_needs_brief_and_request {o : Observed} (h : Act.appendCheckpo
     o.briefSaved = true ∧ o.requested = true := by
   cases hb : o.briefSaved <;> cases hr : o.requested <;> simp_all [refresh]
 
-/-- In the day session a requested refresh is handed to a session of its own: this session neither
-    re-reads, publishes nor appends, and only replies with what comes back. -/
+/-- In the day session a requested refresh is handed off and replied to: this session does not
+    itself re-read, publish or append. -/
 theorem day_session_hands_off {o : Observed} (hb : o.briefSaved = true) (hr : o.requested = true)
     (hd : o.daySession = true) : refresh o = [.handOff, .reply] := by
   simp [refresh, hb, hr, hd]

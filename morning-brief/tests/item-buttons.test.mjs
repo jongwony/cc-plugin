@@ -7,7 +7,8 @@ import vm from "node:vm";
 
 const source = fs.readFileSync(new URL("../skills/morning-brief/assets/item-buttons.js", import.meta.url), "utf8");
 const A = "4c174d7d-715f-4d04-bb8b-45fbc73c5590", B = "7d0b6d0e-1a5a-45fc-93e6-a135974cc72e";
-const settle = () => new Promise(r => setTimeout(r, 5));
+/* Enough turns of the event loop for everything the stand-ins have queued; no clock decides it. */
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 
 class Node {
   constructor(tag) { Object.assign(this, { tag, children: [], dataset: {}, attributes: {}, own: "" }); }
@@ -28,12 +29,12 @@ const load = async ({ items = { "water-plants": { start: true, end: true } }, st
   let subscriptions = 0;
   const tell = (name, docs = store[name], fromCache = cached) => listeners[name]?.({ metadata: { fromCache }, docs: Object.entries(docs).map(([id, d]) => ({ id, data: () => d })) });
   const db = {
-    collection: name => ({ onSnapshot: (next, error) => { subscriptions++; listeners[name] = next; errors[name] = error; setTimeout(() => tell(name)); } }),
+    collection: name => ({ onSnapshot: (next, error) => { subscriptions++; listeners[name] = next; errors[name] = error; setImmediate(() => tell(name)); } }),
     doc: path => ({ set: async d => { const [c, id] = path.split("/"); writes.push(d.n); await write?.(d); store[c][id] = d; tell(c); } }),
   };
   const mcp = { callTool: async (...args) => { sent.push(args); return call?.(...args); } };
   const page = vm.createContext({
-    console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, clearTimeout,
+    console, setTimeout: (f, ms) => { const t = setTimeout(f, ms === 10000 ? ms : 0); t.unref(); return t; }, clearTimeout,
     navigator: { userAgent: "" }, matchMedia: () => ({ matches: phone }),
     document: { get activeElement() { return Node.active; }, head: new Node("head"), createElement: t => new Node(t), querySelectorAll: q => q.includes("note") ? [note] : slots },
     claude: { use: async name => view ? { mcp, db }[name] : null },
@@ -285,7 +286,7 @@ test("a press written again does not replace a later one", async () => {
   await p.press("Start");
   p.store.presses[key] = { button: "end", n: 2 };
   p.tell("presses");
-  await new Promise(r => setTimeout(r, 1700));
+  await new Promise(r => setTimeout(r, 50));
   assert.equal(p.store.presses[key].n, 2);
 });
 
@@ -313,4 +314,14 @@ test("a session the day session gives the item after one that finished takes the
   assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + B);
   await p.press("End");
   assert.equal(messages(p)[1][1].n, 3);
+});
+
+test("a subscription the host could not set up again is taken up anew", async () => {
+  const p = await load();
+  p.errors.sessions({ code: "unavailable" });
+  assert.deepEqual(p.off(), [true, true]);
+  await new Promise(r => setTimeout(r, 50));
+  await settle();
+  assert.equal(p.subscriptions(), 3);
+  assert.deepEqual(p.off(), [false, false]);
 });

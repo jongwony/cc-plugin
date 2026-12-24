@@ -14,14 +14,14 @@ Every such item has an id: at most 48 lowercase ASCII letters, digits and hyphen
 
 ## What was pressed
 
-At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
+At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today, and of the dates before it the answers that hold `ended`: no later brief carries what one of those ended. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
 
 The documents of its latest date speak for an item, and the first of these that holds is what the brief says of it:
 
 - **Not done, or not answered** — the press has no answer yet (§Message and documents), or the answer holds `reason`: the item says so, with the reason as the receiver's words, and is offered again, as §Which items gives it now.
-- **Ended** — the answer holds `ended`: the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity). Where nothing in its record since the press speaks against it, the item has no place, and the closing names it with what left the previous brief.
+- **Ended** — the answer holds `ended`: the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity). Where nothing in its record since the press speaks against it, the item has no place, and the closing names it among what left the previous brief, where that brief had it.
 - **Taken** — the answer names a session: the item stands as that session and the item's records show it now.
-- **Deferred** — the baseline offered **start**, neither collection holds a document for the item, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
+- **Deferred** — the baseline offered **start**, neither collection holds a document for the item from that brief on, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
 
 Where the database could not be read, no item is newly called deferred, a date already carried stays, and the closing says what was not read.
 

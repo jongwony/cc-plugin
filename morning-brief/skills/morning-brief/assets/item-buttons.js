@@ -161,7 +161,13 @@ function itemButtons(record) {
         ids.forEach(id => { state[id][field] = docs.get(`${set.date}_${id}`) || null; });
       }
       wait(); drawAll();
-    }, () => { read[name] = false; lose(); drawAll(); });
+    }, e => {
+      read[name] = false;
+      /* Any code but these leaves the store reachable by a new subscription, the dead one's only recovery. */
+      if (['revoked', 'resource_exhausted', 'invalid_argument'].includes(e && e.code)) lose();
+      else { wait(); setTimeout(() => follow(name, field), 15000); }
+      drawAll();
+    });
     follow('presses', 'stored');
     follow('sessions', 'answer');
   });

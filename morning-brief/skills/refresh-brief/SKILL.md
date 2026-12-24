@@ -47,7 +47,9 @@ axiom Context : Type
 axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
-    `requested` — the user asked for this refresh in their own turn; `pageable` — the host has an
+    `requested` — the user asked for this refresh, in their own turn here or in words another
+    session relays from their turn there; `daySession` — this session is the day session
+    (`morning-brief:daily` §The day session); `pageable` — the host has an
     artifact tool and the page at `<dir>/artifact-url`, shared with no one beyond its owner, declares
     the page contract and carries a record dated today whose mode, and in `rest` mode its personal area, match today's file's
     marker, a record or file without them counting as `working`, and whose record and file still
@@ -56,6 +58,7 @@ axiom Item : Type
 structure Observed where
   briefSaved : Bool
   requested  : Bool
+  daySession : Bool
   pageable   : Bool
 
 /-- When an item entered the brief; kept apart from where it stands now. -/
@@ -112,6 +115,8 @@ axiom misleads : Context → Item → Bool
 inductive Act
   /-- say why nothing runs: no brief today yet, or no request -/
   | decline
+  /-- the refresh runs in a session of its own, launched here (§When) -/
+  | handOff
   /-- re-read every item of the brief at its source, the day's occasions, and the weather -/
   | reread
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
@@ -133,9 +138,11 @@ inductive Act
   | appendCheckpoint
   | reply
 
-/-- One refresh. Nothing runs before today's brief exists or without the user's request. -/
+/-- One refresh. Nothing runs before today's brief exists or without the user's request, and the
+    day session reads and publishes nothing itself. -/
 def refresh (o : Observed) : List Act :=
   if !o.briefSaved || !o.requested then [.decline]
+  else if o.daySession then [.handOff, .reply]
   else
     let page := if o.pageable then [.updateRecord, .redraw, .publish] else []
     [.reread, .checkArrivals] ++ page.take 2 ++ [.selfCheck] ++ page.drop 2 ++
@@ -158,6 +165,7 @@ end MorningBriefRefreshBrief
 ## When
 
 - Only on the user's request, at a moment they pick — about once or twice a day. Nothing schedules it.
+- `handOff` — a session `refresh::<YYYY-MM-DD>-<HHMM>`, spawned as `/stint` lays out for the regular type (load it first), from this session's working directory. Its brief quotes the user's request with this session's id, has it invoke this skill, and ends with its §Reply sent to this session. This session gives the user that reply as its own `reply`, then retires that session as `/stint` lays out.
 - Only once today's brief file exists. Before the morning brief, there is nothing to refresh.
 - Each refresh is one checkpoint. Refreshes stack through the day. The next morning's brief is a full new run; its Continuity reads the latest checkpoint only as candidates, and nothing carries over without that day's check.
 - A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block (`references/recent-work.md` §Saved), which yields no arrival, and a checkpoint marked superseded is read only as candidates.

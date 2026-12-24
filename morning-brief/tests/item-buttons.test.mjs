@@ -18,23 +18,24 @@ class Node {
   replaceChildren(...kids) { this.children = kids; }
   setAttribute(k, v) { this.attributes[k] = v; }
   addEventListener(_, f) { this.click = f; }
-  contains() { return false; }
+  focus() { Node.active = this; }
 }
 
 // One load of the page: `store` outlives it, as the artifact's database does.
-const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, phone = false, view = true, cached = false, links = {} } = {}) => {
+const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, cached = false, links = {} } = {}) => {
   const slots = Object.keys(items).map(id => Object.assign(new Node("div"), { dataset: { buttons: id } }));
-  const note = new Node("p"), sent = [], listeners = {};
-  const tell = name => listeners[name]?.({ metadata: { fromCache: cached }, docs: Object.entries(store[name]).map(([id, d]) => ({ id, data: () => d })) });
+  const note = new Node("p"), sent = [], listeners = {}, errors = {}, writes = [];
+  let subscriptions = 0;
+  const tell = (name, docs = store[name], fromCache = cached) => listeners[name]?.({ metadata: { fromCache }, docs: Object.entries(docs).map(([id, d]) => ({ id, data: () => d })) });
   const db = {
-    collection: name => ({ onSnapshot: next => { listeners[name] = next; setTimeout(() => tell(name)); } }),
-    doc: path => ({ set: async d => { const [c, id] = path.split("/"); store[c][id] = d; tell(c); } }),
+    collection: name => ({ onSnapshot: (next, error) => { subscriptions++; listeners[name] = next; errors[name] = error; setTimeout(() => tell(name)); } }),
+    doc: path => ({ set: async d => { const [c, id] = path.split("/"); writes.push(d.n); await write?.(d); store[c][id] = d; tell(c); } }),
   };
   const mcp = { callTool: async (...args) => { sent.push(args); return call?.(...args); } };
   const page = vm.createContext({
     console, setTimeout: (f, ms) => { const t = setTimeout(f, ms); t.unref(); return t; }, clearTimeout,
     navigator: { userAgent: "" }, matchMedia: () => ({ matches: phone }),
-    document: { head: new Node("head"), createElement: t => new Node(t), querySelectorAll: q => q.includes("note") ? [note] : slots },
+    document: { get activeElement() { return Node.active; }, head: new Node("head"), createElement: t => new Node(t), querySelectorAll: q => q.includes("note") ? [note] : slots },
     claude: { use: async name => view ? { mcp, db }[name] : null },
   });
   vm.runInContext(source, page);
@@ -43,7 +44,7 @@ const load = async ({ items = { "water-plants": { start: true, end: true } }, st
   await settle();
   const row = (i = 0) => slots[i].children[0].children, find = label => row().find(n => n.textContent === label);
   return {
-    store, sent, note, page, record, row, line: () => slots[0].children[1].textContent,
+    store, sent, writes, note, page, record, row, tell, errors, subscriptions: () => subscriptions, line: () => slots[0].children[1].textContent,
     labels: () => row().map(n => n.textContent), off: () => row().map(n => n.attributes["aria-disabled"] === "true"),
     press: async label => { find(label).click(); await settle(); },
     answer: async d => { store.sessions["2026-12-24_water-plants"] = d; tell("sessions"); await settle(); },
@@ -62,7 +63,8 @@ test("a press sends only the brief, the item, the button and n, and then waits",
   assert.deepEqual(p.labels(), ["Start", "End"]);
   await p.press("Start");
   assert.deepEqual(p.sent[0].slice(0, 2), ["My agent", "send"]);
-  assert.deepEqual(messages(p), [["brief-2026-12-24-water-plants-start-1", { brief: "2026-12-24", item: "water-plants", button: "start", n: 1 }]]);
+  assert.equal(p.sent[0][2].id, "brief-2026-12-24-water-plants-start-1");
+  assert.equal(p.sent[0][2].text, '{"brief":"2026-12-24","item":"water-plants","button":"start","n":1}');
   assert.deepEqual(p.labels(), ["Opening", "End"]);
   assert.deepEqual(p.off(), [true, true]);
   await p.press("Opening"); await p.press("End");
@@ -169,7 +171,65 @@ test("nothing is sent before the store has answered, or in a view without it", a
 
 test("another call draws again and subscribes to nothing twice", async () => {
   const p = await load();
+  p.page.document.querySelectorAll("[data-buttons]")[0].replaceChildren();
   p.page.itemButtons(p.record);
+  assert.deepEqual(p.labels(), ["Start", "End"]);
+  assert.equal(p.subscriptions(), 2);
   await p.press("Start");
   assert.equal(p.sent.length, 1);
+});
+
+test("the word that no receipt came goes once the message has its answer", async () => {
+  const p = await load({ call: async () => { throw { code: "server_unavailable" }; } });
+  await p.press("Start");
+  assert.match(p.line(), /server_unavailable/);
+  await p.answer({ button: "start", n: 1, reason: "no room" });
+  assert.equal(p.line(), "Not done. no room");
+});
+
+test("a start refused after an end does not bring the ended session back", async () => {
+  const p = await load({ items: { "water-plants": { start: true, end: true, session: B } } });
+  await p.press("End");
+  await p.answer({ button: "end", n: 1, ended: true });
+  await p.press("Start");
+  await p.answer({ button: "start", n: 2, reason: "no room" });
+  assert.deepEqual(p.labels(), ["Start", "End"]);
+});
+
+test("a copy the store has not confirmed changes nothing and holds the buttons until it has", async () => {
+  const p = await load();
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  p.tell("sessions", {}, true);
+  assert.deepEqual(p.labels(), ["Open session", "End"]);
+  assert.deepEqual(p.off(), [false, true]);
+  p.tell("sessions");
+  assert.deepEqual(p.off(), [false, false]);
+});
+
+test("the store takes one press of an item at a time, in their order", async () => {
+  let done;
+  const p = await load({ write: d => d.n === 1 ? new Promise(r => { done = r; }) : null });
+  await p.press("Start");
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  await p.press("End");
+  assert.deepEqual(p.writes, [1]);
+  done(); await settle();
+  assert.deepEqual(p.writes, [1, 2]);
+  assert.equal(p.store.presses["2026-12-24_water-plants"].button, "end");
+});
+
+test("a redraw leaves the focus on the button that had it", async () => {
+  const p = await load({ call: async () => { throw { code: "tool_error" }; } });
+  p.row()[1].focus();
+  await p.press("End");
+  assert.equal(Node.active, p.row()[1]);
+  Node.active = null;
+});
+
+test("a store lost while the page runs holds the buttons and says so for good", async () => {
+  const p = await load();
+  p.errors.presses({ code: "revoked" });
+  p.tell("sessions");
+  assert.deepEqual(p.off(), [true, true]);
+  assert.match(p.note.textContent, /do not work/);
 });

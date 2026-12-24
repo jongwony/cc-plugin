@@ -11,7 +11,7 @@ function itemButtonState(item, press, answer) {
   const p = whole(press), a = whole(answer);
   const settled = !!a && (!p || a.n >= p.n);
   const over = !!a && a.ended === true;
-  const session = over ? '' : full(a && a.sessionId) || full(item.session);
+  const session = over ? '' : full(a ? a.sessionId : item.session);
   const failed = settled && !over && (!!a.reason || !full(a.sessionId));
   return {
     waiting: p && !settled ? p.button : '',
@@ -50,7 +50,7 @@ function itemButtons(record) {
   const base = (mobile ? record.phoneSessionLink : record.sessionLink) || '';
   const ids = Object.keys(set.items);
   const state = {};
-  ids.forEach(id => { state[id] = { stored: null, sent: null, answer: null, sending: '', error: '', drawn: '' }; });
+  ids.forEach(id => { state[id] = { stored: null, sent: null, answer: null, sending: '', unsent: null, kept: Promise.resolve(), drawn: '' }; });
   const read = { presses: false, sessions: false };
   let mcp = null, db = null;
 
@@ -75,13 +75,16 @@ function itemButtons(record) {
   function draw(id) {
     const s = state[id], item = set.items[id], v = view(id);
     const busy = s.sending || v.waiting, off = !!busy || !ready();
-    const key = JSON.stringify([v, s.sending, s.error, off]);
+    /* What was said of a message that did not go out holds only while the next press is that same message. */
+    const unsent = s.unsent && s.unsent.n === v.n && !busy ? s.unsent.text : '';
+    const key = JSON.stringify([v, s.sending, unsent, off]);
     for (const slot of document.querySelectorAll('[data-buttons]')) {
       if (slot.dataset.buttons !== id || (slot.firstChild && s.drawn === key)) continue;
       if (!slot.firstChild) slot.append(make('span', { className: 'ibt-row' }), make('span', { className: 'ibt-say', role: 'status' }));
-      const [row, line] = slot.children, focused = row.contains(document.activeElement);
+      const [row, line] = slot.children, focused = [...row.children].find(n => n === document.activeElement);
       const act = (button, main) => {
         const b = make('button', { type: 'button', className: main ? 'ibt ibt-main' : 'ibt', textContent: busy === button ? L[button === 'start' ? 'opening' : 'ending'] : L[button] });
+        b.dataset.act = button;
         b.setAttribute('aria-disabled', String(off));
         b.addEventListener('click', () => press(id, button));
         return b;
@@ -94,10 +97,11 @@ function itemButtons(record) {
       line.textContent = [
         v.session && !base ? say('held', { id: v.session }) : '',
         v.ended ? L.ended : '',
-        s.error || (v.failed ? say('failed', { reason: v.reason }).trim() : ''),
+        unsent || (v.failed ? say('failed', { reason: v.reason }).trim() : ''),
         v.waiting && clock(v.pressedAt) ? say('pressed', { time: clock(v.pressedAt) }) : ''
       ].filter(Boolean).join(' · ');
-      if (focused && row.firstChild) row.firstChild.focus();
+      const focus = focused && (kids.find(n => n.dataset.act === focused.dataset.act) || kids[0]);
+      if (focus) focus.focus();
     }
     s.drawn = key;
   }
@@ -108,37 +112,49 @@ function itemButtons(record) {
   async function press(id, button) {
     const s = state[id], v = view(id);
     if (!ready() || s.sending || v.waiting) return;
-    s.sending = button; s.error = ''; draw(id);
+    s.sending = button; s.unsent = null; draw(id);
+    let sent = null;
     try {
       await mcp.callTool(set.connector, set.tool, {
         text: JSON.stringify({ brief: set.date, item: id, button, n: v.n }),
         id: `brief-${set.date}-${id}-${button}-${v.n}`
       });
-      s.sent = { button, n: v.n, pressedAt: new Date().toISOString() };
+      sent = s.sent = { button, n: v.n, pressedAt: new Date().toISOString() };
     } catch (e) {
       const code = e && e.code || 'unknown';
-      s.error = say(REMEDY[code] || 'unsent', { connector: set.connector, code });
+      s.unsent = { n: v.n, text: say(REMEDY[code] || 'unsent', { connector: set.connector, code }) };
     }
     s.sending = ''; draw(id);
+    if (!sent) return;
     /* The connector has the message: a press kept only by this page is lost with it, so a failed write is
-       tried once more. */
-    const write = () => db.doc(`presses/${set.date}_${id}`).set(s.sent);
-    if (!s.error) await write().catch(() => new Promise(r => setTimeout(r, 1500)).then(write)).catch(e => console.error('item-buttons: press not kept', e));
+       tried once more. An item's presses are written one after another, in their order. */
+    const write = () => db.doc(`presses/${set.date}_${id}`).set(sent);
+    s.kept = s.kept.then(write).catch(() => new Promise(r => setTimeout(r, 1500)).then(write)).catch(e => console.error('item-buttons: press not kept', e));
   }
 
   drawAll();
   const use = name => typeof claude === 'undefined' ? Promise.resolve(null) : Promise.resolve(claude.use(name)).catch(() => null);
+  let slow = 0, lost = false;
+  const wait = () => {
+    if (lost) return;
+    if (ready()) { clearTimeout(slow); slow = 0; note(''); }
+    else if (!slow) slow = setTimeout(() => note(L.slow), 10000);
+  };
+  const lose = () => { lost = true; clearTimeout(slow); note(L.unavailable); };
+  wait();
   Promise.all([use('mcp'), use('db')]).then(([m, d]) => {
     mcp = m; db = d;
-    if (!mcp || !db) { note(L.unavailable); return; }
-    const slow = setTimeout(() => note(L.slow), 10000);
+    if (!mcp || !db) { lose(); return; }
+    /* A snapshot from the cache can be older than what is drawn, so it changes nothing here; the store's own
+       follows it. */
     const follow = (name, field) => db.collection(name).onSnapshot(snap => {
-      if (!snap.metadata.fromCache) read[name] = true;
-      if (ready()) { clearTimeout(slow); note(''); }
-      const docs = new Map(snap.docs.map(x => [x.id, x.data()]));
-      ids.forEach(id => { state[id][field] = docs.get(`${set.date}_${id}`) || null; });
-      drawAll();
-    }, () => { clearTimeout(slow); read[name] = false; note(L.unavailable); drawAll(); });
+      read[name] = !snap.metadata.fromCache;
+      if (read[name]) {
+        const docs = new Map(snap.docs.map(x => [x.id, x.data()]));
+        ids.forEach(id => { state[id][field] = docs.get(`${set.date}_${id}`) || null; });
+      }
+      wait(); drawAll();
+    }, () => { read[name] = false; lose(); drawAll(); });
     follow('presses', 'stored');
     follow('sessions', 'answer');
   });

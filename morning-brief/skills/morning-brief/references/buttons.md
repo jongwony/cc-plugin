@@ -39,7 +39,7 @@ Directly after each item with buttons, on a line of its own indented with the it
 
 The receiver relies on these; a change to them is a change on both sides.
 
-- The page calls the tool with `text`, the JSON `{"brief":"<YYYY-MM-DD>","item":"<id>","button":"start" or "end","n":<n>}`, and `id`, `brief-<YYYY-MM-DD>-<id>-<button>-<n>`, under which the connector takes a repeated message once. Nothing else of the item goes out.
+- The page calls the tool with `text`, exactly these four keys in this order as `JSON.stringify` writes them, `{"brief":"<YYYY-MM-DD>","item":"<id>","button":"start" or "end","n":<n>}`, and `id`, `brief-<YYYY-MM-DD>-<id>-<button>-<n>`, under which the connector takes a repeated message once. Nothing else of the item goes out.
 - `n` is one count for an item and a day, shared by both buttons: 1 at the first press, one more at each press after the last one has its answer, unchanged for a press repeated before it.
 - `presses/<YYYY-MM-DD>_<id>` — `{button, n, pressedAt}`, written by the page once the connector has taken the message.
 - `sessions/<YYYY-MM-DD>_<id>` — the receiver's answer, with the press's `button` and `n`: `sessionId`, a full session id, where a session has the item; `ended: true`; or `reason`, one line for the user, with `sessionId` where a session still has the item. The day session writes it with `n` 0.

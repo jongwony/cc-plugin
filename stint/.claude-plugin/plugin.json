@@ -1,7 +1,7 @@
 {
   "name": "stint",
   "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor, orchestrator or review-loop Stint, or stand up a routine that wakes on an event or a clock",
-  "version": "2.13.5",
+  "version": "2.13.6",
   "types": "./types/index.d.ts",
   "author": {
     "name": "Jongwon Choi",

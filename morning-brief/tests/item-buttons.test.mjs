@@ -294,3 +294,23 @@ test("what the connector says of a refusal is shown", async () => {
   await p.press("Start");
   assert.match(p.line(), /The connection has ended\./);
 });
+
+test("a refusal that names the session keeps the way to it, whichever button was pressed", async () => {
+  for (const button of ["Start", "End"]) {
+    const p = await load();
+    await p.press(button);
+    await p.answer({ button: button.toLowerCase(), n: 1, reason: "work left", sessionId: A });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    assert.equal(p.line(), "Not done. work left");
+  }
+});
+
+test("a session the day session gives the item after one that finished takes the button over", async () => {
+  const p = await load();
+  await p.press("Start");
+  await p.answer({ button: "start", n: 1, sessionId: A });
+  await p.answer({ button: "start", n: 2, sessionId: B });
+  assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + B);
+  await p.press("End");
+  assert.equal(messages(p)[1][1].n, 3);
+});

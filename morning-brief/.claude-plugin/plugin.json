@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools, every day — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, today's calendar and weather, the projects their work touched since the last morning, and on rest days the personal brief alone — in the user's language",
-  "version": "0.28.4",
+  "version": "0.29.14",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -31,6 +31,18 @@
       "type": "string",
       "title": "Phone session link prefix",
       "description": "Address that a Claude Code session's source link on the brief's page opens on a phone or tablet, with the full session id appended, e.g. https://<name>.<tailnet>.ts.net:8738/#/session/ for aiward's fleet page on the tailnet, which reads data only once fleet accepts tailnet reads without an access value (see the README); leave empty to show those links as text there",
+      "required": false
+    },
+    "button_connector": {
+      "type": "string",
+      "title": "Button connector",
+      "description": "Display name, as claude.ai shows it, of the connector the brief's page sends a pressed button through, to an agent of yours that opens or ends sessions (see the README); leave this or the tool empty for a page without buttons",
+      "required": false
+    },
+    "button_tool": {
+      "type": "string",
+      "title": "Button connector tool",
+      "description": "Name of that connector's tool that takes the message, called with text and id; leave this or the connector empty for a page without buttons",
       "required": false
     }
   },

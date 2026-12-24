@@ -7,7 +7,7 @@ Read from step 0 on where `<buttons>` is set (`SKILL.md` §Settings), by the `mo
 An item under To-dos, Push forward or Open, not today may carry buttons; nothing else in the brief does.
 
 - **start** — the item offers a next step this assistant can carry out from the item's records. That step is what the press hands over: it is written as the work to do and where it ends, it stands visible beside the button, and the page and the saved brief give it in the same words.
-- **session** — a session already has the item: one `claude agents --json --all` lists whose name holds the item's id, that `sessions/…` (§Message and documents) names for it, or that holds it by the reading `selection.md` §Promise items gives. The item then has the button that opens that session in place of **start**.
+- **session** — a session already has the item and has not finished what it was given of it: one `claude agents --json --all` lists whose name holds the item's id whole, that `sessions/…` (§Message and documents) names for it, or that holds it by the reading `selection.md` §Promise items gives. The item then has the button that opens that session in place of **start**.
 - **end** — the item has one of the two above, or its records show it as over or stale: a closable project, a line whose decision is put as a question. What shows it stands beside the item.
 
 Every such item has an id: at most 48 lowercase ASCII letters, digits and hyphens, unique in the brief, in general words that tell which work it is. The id leaves through the connector and is kept there, so it holds no name of a person or a customer, no amount, and nothing its source restricts. The same work keeps the id an earlier brief gave it. It is also the item's `data-item`.
@@ -16,16 +16,18 @@ Every such item has an id: at most 48 lowercase ASCII letters, digits and hyphen
 
 At step 0, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own.
 
-- **Taken** — its document names a session: the item stands as that session and the item's records show it now.
-- **Not done, or not answered** — the item says so, with the reason as the receiver's words, and is offered again.
-- **Ended** — the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity). Where nothing in its record since the press speaks against it, the item has no place, and the closing names it with what left the previous brief.
+The first of these that holds is what the brief says of the item:
+
+- **Not done, or not answered** — the press has no answer yet, its `n` above the answer's, or the answer holds `reason`: the item says so, with the reason as the receiver's words, and is offered again, as §Which items gives it now.
+- **Ended** — the answer holds `ended`: the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity). Where nothing in its record since the press speaks against it, the item has no place, and the closing names it with what left the previous brief.
+- **Taken** — the answer names a session: the item stands as that session and the item's records show it now.
 - **Deferred** — the baseline offered **start**, neither collection holds a document for the item, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
 
 Where the database could not be read, no item is newly called deferred, a date already carried stays, and the closing says what was not read.
 
 ## The saved brief
 
-Directly after each item with buttons, on a line of its own indented with the item's body: `<!-- morning-brief:item id="<id>" buttons="<start,end or either>" since="<YYYY-MM-DD>" -->`. `since` is that first brief's date, today's where the run starts over, and is left out without **start**. The line is in the saved file alone, never in the reply. The receiver finds the item by this line and takes the work from the item's text.
+Directly after each item with buttons, on a line of its own indented with the item's body: `<!-- morning-brief:item id="<id>" buttons="<start,end or either>" since="<YYYY-MM-DD>" -->`. `since` is that first brief's date, today's where the run starts over, and is left out without **start**. The line is in the saved file alone, never in the reply, and once there for an id: a checkpoint a rerun keeps as superseded loses its lines. The receiver finds the item by this line and takes the work from the item's text.
 
 ## The page
 
@@ -49,13 +51,13 @@ The receiver relies on these; a change to them is a change on both sides.
 
 ## Refresh
 
-- The merge writes `<buttons>` into the record in place of the values there. With `<buttons>` empty it takes `buttons` out of the record. On a page whose `data-brief-contract` does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
-- The two collections are read as in §What was pressed, for today: an ended item's press is the user's report of its standing, and a session it names goes into the item's `session`.
-- An item where `recedes` holds loses its buttons. An arrival with a next step to offer gets an id and buttons, and its entry in the checkpoint block holds that step and the line of §The saved brief.
+- The merge writes `<buttons>` into the record in place of the values there. With `<buttons>` empty it takes `buttons` out of the record, and the connector out of the page's declaration. On a page whose `data-brief-contract` does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
+- The two collections are read as in §What was pressed, for today: an `ended` answer is the user's report of the item's standing, and a session it names goes into the item's `session`.
+- An item where `recedes` holds loses its buttons, and one whose offered step the page rewords loses **start**: the saved brief, where the receiver reads the step, keeps the old one. Where the page draws buttons, an arrival with a next step to offer gets an id and buttons, and its entry in the checkpoint block holds that step and the line of §The saved brief.
 
 ## The day session
 
-Before it gives an item with a `morning-brief:item` line to a session, the day session reads that item's two documents for today.
+Before it gives an item with a `morning-brief:item` line to a session, the day session reads that item's two documents for the brief's day, and whether a session has the item, as §Which items reads it.
 
-- A press there, or a session id: the item is taken. It goes on with that session, or waits for the answer.
-- Neither: it opens the session, and then writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n: 0, sessionId}`, only where that document still does not exist. Where one now does, the item goes on in the session it names, and the one just opened is closed.
+- A session has it, or a press still waits for its answer: the item is taken. It goes on with that session, or waits for the answer.
+- Otherwise it opens the session, its name as §Message and documents says, and then writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n: 0, sessionId}`, only where that document still does not exist. Where one exists and names another session that has the item, the item goes on in that one, and the one just opened is closed; any other document stays as it is, and a later press finds the new session by its name.

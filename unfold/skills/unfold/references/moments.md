@@ -91,16 +91,17 @@ basis):
 4. Cull the draft under SKILL.md §Output discipline.
 5. On confirmation, or directly where standing authorization covers the
    write, post the comment on the chart's owner (§Shared).
-6. Then send aiward, the user's resident session, every decision posted,
-   whatever its weight: which ones matter is aiward's judgment. `<comment id>`
-   is the posted comment's full UUID, in lowercase. Where the command is
-   absent, nothing is sent and nothing is said of it; a failed send is named
-   in the report and leaves the decision as posted.
+6. Then send aiward, the user's resident session, every decision posted:
+   which ones matter is aiward's judgment. `<comment id>` is the posted
+   comment's full UUID, in lowercase. The heredoc goes out as written, so
+   this session's own full id and folder are filled in as values. Where the
+   command is absent, nothing is sent and nothing is said of it; a failed
+   send is named in the report and leaves the decision as posted.
 
 ```bash
 if command -v aiward-send >/dev/null; then
-  { printf '%s (%s, %s): ' "<session name>" "$CLAUDE_CODE_SESSION_ID" "$PWD"; cat <<'EOF'; } | aiward-send --event-id "decision-<comment id>" session -
-<the comment's URL> — <the decision line, as posted>
+  aiward-send --event-id "decision-<comment id>" session - <<'EOF'
+<session name> (<session id>, <cwd>): <the comment's URL> — <the decision line, as posted>
 EOF
 fi
 ```

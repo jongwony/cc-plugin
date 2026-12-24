@@ -90,8 +90,8 @@ Independent work needs something to start it. Route to exactly one.
 ## When Codex is on either end
 
 - **Read `references/codex.md` before creating a Codex session, and whenever Codex is the
-  creator, sender or recipient.** A Codex session that lives on over turns gets its channel with
-  aiward there. For existing sessions it covers lookup, delivery and the return route.
+  creator, sender or recipient.** For existing sessions it covers lookup, delivery and the
+  return route.
   A Codex creator launching a Claude worker uses the CLI launch check
   in place of the Claude peer handshake.
 

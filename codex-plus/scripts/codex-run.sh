@@ -179,6 +179,12 @@ if [[ -n "$OUTPUT_FILE" ]]; then
   OUTPUT_FILE="$OUTPUT_DIR/$(basename -- "$OUTPUT_FILE")"
 fi
 
+# A relative home is resolved too, and the commands printed for the user name it
+# in full. One that does not exist stays codex's to report.
+if [[ -n "${CODEX_HOME:-}" && "$CODEX_HOME" != /* ]]; then
+  export CODEX_HOME="$PWD/$CODEX_HOME"
+fi
+
 # Resolve codex itself before the resume branch cd's below: PATH lookup happens
 # at exec time, so a relative PATH entry would be re-rooted at the new directory
 # and could hand the prompt to an entirely different binary.

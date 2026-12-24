@@ -19,7 +19,7 @@ At step 0, and again just before step 6 publishes, since the page before it take
 What speaks for an item is its documents of the latest date that has any, where that is the date of its area's baseline (`selection.md` §Continuity) or later, or where they answer its last press with `ended`, whatever their date: no later brief carries that item. The first of these that holds is what the brief says of it:
 
 - **Not done, or not answered** — the press has no answer yet (§Message and documents), or the answer holds `reason`: the item says so, with the reason as the receiver's words, and is offered again, as §Which items gives it now.
-- **Ended** — the answer holds `ended`, the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity), and nothing in its record since the press speaks against it: the item has no place, and the closing names it among what left the previous brief, where that brief had it.
+- **Ended** — the answer holds `ended`, the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity), and nothing in its record since the press speaks against it: the item has no place.
 - **Taken** — the answer names a session: the item stands as that session and the item's records show it now.
 - **Deferred** — the baseline offered **start**, neither collection holds a document for the item of that brief's date or later, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
 
@@ -51,8 +51,8 @@ The receiver relies on these; a change to them is a change on both sides.
 
 ## Refresh
 
-- The merge writes `<buttons>` into the record in place of the values there. With `<buttons>` empty it takes `buttons` out of the record, and after publishing `mcp` and `db` out of the page's declaration. On a page whose `data-brief-contract` or record does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
-- The two collections are read as in §What was pressed, for today: **Ended** there is the user's report of the item's standing, and the session of **Taken** goes into the item's `session`.
+- The merge writes `<buttons>` into the record in place of the values there, and the publish treats the page's declaration as §The page says. With `<buttons>` empty it takes `buttons` out of the record, and after publishing `mcp` and `db` out of the page's declaration. On a page whose `data-brief-contract` or record does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
+- The two collections are read as in §What was pressed, for today: **Ended** there is the user's report of the item's standing, and each item's `session` is read again as §Which items reads it.
 - An item where `recedes` holds loses its buttons, and one whose offered step the page rewords loses **start**: the saved brief, where the receiver reads the step, keeps the old one. Where the page draws buttons, an arrival with a next step to offer gets an id and buttons, and its entry in the checkpoint block holds that step and the line of §The saved brief.
 
 ## The day session

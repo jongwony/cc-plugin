@@ -61,8 +61,8 @@ structure Observed where
     `${CLAUDE_PLUGIN_ROOT}/skills/morning-brief/references/gathering.md` §Day kind. -/
 axiom dayKind : Context → DayKind
 
-/-- **Your judgment**: the user is using yesterday's brief session or its day session — the
-    session's state is not idle, or the user wrote in it since that brief was saved. -/
+/-- **Your judgment**: the user is using yesterday's brief session or its day session — it
+    runs with a `status` other than `idle`, or the user wrote in it since that brief was saved. -/
 axiom previousInUse : Context → Bool
 
 def modeOf : DayKind → Mode
@@ -176,7 +176,7 @@ The host fills its own address from `ListAgents` (`This session is <name> [<ref>
 
 The session the user spends the day in, a Stint of its own and not a session under the brief session. The brief session opens it once the brief is saved, and it holds none of what the brief session read.
 
-- One a day: where `claude agents --json --all` already lists `day::<YYYY-MM-DD>`, the brief session goes on with that one, woken as `/stint` lays out under Resuming where it stopped short of its READY.
+- One a day: where `claude agents --json --all` already lists `day::<YYYY-MM-DD>`, the brief session goes on with that one, woken where it stopped short of its READY as `wake` in this file's §Acts wakes a session, the message naming its READY.
 - Spawned as `/stint` lays out for the orchestrator type (load it first), from the brief session's working directory, in its own permission mode: `-n` and `--remote-control` both `day::<YYYY-MM-DD>`, the brief below as its whole initial prompt, with what `/stint` has an orchestrator's brief carry added to it. `bridgeSessionId` in its `sessions/<pid>.json` is non-null, so the user can open it from the app.
 - The brief session fills its own address and full session id, today's saved brief file, and the page's address from the `artifact-url` file beside it; where no page carries today's brief, step 2 and the page's link in step 4 are left out, and step 4 gives the saved file's path in the link's place.
 

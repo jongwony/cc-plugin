@@ -33,8 +33,8 @@ carries records with their provenance and judges nothing. Each session:
                    and queued (sent mid-turn, with commandMode and humanTurn where recorded).
                    These are the record's fields; they do not establish who wrote a turn.
   prs              pull requests with a pr-link record in range
-  calls            mcp__ calls in range (ntfy left out): tool, time and the identifier keys of
-                   the input, never its body, result or outcome
+  calls            mcp__ calls in range (ntfy and quipu alert tools left out): tool, time and
+                   the identifier keys of the input, never its body, result or outcome
   scheduled_fires  its scheduled-task fires in range
   mentions         pull requests and issue keys named in its assistant text in range, and in
                    its first prompt where that prompt has a launch or subprocess source and falls
@@ -139,7 +139,7 @@ def id_keys(obj):
 def tool_call(c):
     """An mcp__ call as {tool, ids?}, ids where its input carries them; nothing else of it is read."""
     name, args = c.get('name') or '', c.get('input')
-    if not name.startswith('mcp__') or 'ntfy' in name:
+    if not name.startswith('mcp__') or 'ntfy' in name or name.split('__')[-1].startswith('quipu_'):
         return None
     ids = id_keys(args)
     return {'tool': name, 'ids': ids} if ids else {'tool': name}

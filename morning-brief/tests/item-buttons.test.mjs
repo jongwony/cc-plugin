@@ -332,3 +332,10 @@ test("a view without connectors still opens the sessions the store holds", async
   assert.deepEqual(p.off(), [false, true]);
   assert.match(p.note.textContent, /do not work/);
 });
+
+test("what the page says of its buttons stands when it is drawn again", async () => {
+  const p = await load({ view: false });
+  p.note.textContent = "";
+  p.page.itemButtons(p.record);
+  assert.match(p.note.textContent, /do not work/);
+});

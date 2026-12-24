@@ -14,14 +14,14 @@ Every such item has an id: at most 48 lowercase ASCII letters, digits and hyphen
 
 ## What was pressed
 
-At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool, for every brief date from the earliest baseline (`selection.md` §Continuity) to today, and of the dates before it the items whose last press was answered with `ended`: no later brief carries those. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
+At step 0, and again just before step 6 publishes, since the page before it takes presses until then, read `presses` and `sessions` in the database of the page at `<dir>/artifact-url`, through the artifact tool. An item was pressed where either collection holds a document for it with `n` of 1 or more; a `sessions` document with `n` 0 is the day session's own, with no press before it.
 
-The documents of its latest date speak for an item, and the first of these that holds is what the brief says of it:
+What speaks for an item is its documents of the latest date that has any, where that is the date of its area's baseline (`selection.md` §Continuity) or later, or where they answer its last press with `ended`, whatever their date: no later brief carries that item. The first of these that holds is what the brief says of it:
 
 - **Not done, or not answered** — the press has no answer yet (§Message and documents), or the answer holds `reason`: the item says so, with the reason as the receiver's words, and is offered again, as §Which items gives it now.
-- **Ended** — the answer holds `ended`: the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity). Where nothing in its record since the press speaks against it, the item has no place, and the closing names it among what left the previous brief, where that brief had it.
+- **Ended** — the answer holds `ended`, the user's report that the item is over, weighed as a tick is (`selection.md` §Continuity), and nothing in its record since the press speaks against it: the item has no place, and the closing names it among what left the previous brief, where that brief had it.
 - **Taken** — the answer names a session: the item stands as that session and the item's records show it now.
-- **Deferred** — the baseline offered **start**, neither collection holds a document for the item from that brief on, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
+- **Deferred** — the baseline offered **start**, neither collection holds a document for the item of that brief's date or later, no session has it, and it is offered again today. The item says that it is deferred and since when: the date of the first brief in the unbroken run that offered it without a press. An item with a due date in its records is never called deferred; it says its date.
 
 Where the database could not be read, no item is newly called deferred, a date already carried stays, and the closing says what was not read.
 
@@ -31,7 +31,7 @@ Directly after each item with buttons, on a line of its own indented with the it
 
 ## The page
 
-- The record holds `buttons`: `date`, the brief's day; `connector` and `tool`, the two values of `<buttons>`; `labels`, the module's own English ones put into `<language>`, every key and every `{…}` kept; and `items`, mapping each id to `{start, end, session}` — two booleans, and the full session id where a session has the item.
+- The record holds `buttons`: `date`, the brief's day; `connector` and `tool`, the two values of `<buttons>`; `labels`, the module's own English ones put into `<language>`, every key and every `{…}` kept; and `items`, mapping each id to `{start, end, session}` — two booleans, `start` true also where a session has the item and it still offers a step, since the module draws that button only while no session has the item; and the full session id where one has it.
 - `assets/item-buttons.js`, beside `references/`, draws the buttons, sends the message and follows the answers. It is copied and compared as `visual.md` §Sections says of the weather card's module. The renderer puts one empty `<div data-buttons="<id>"></div>` in each item outside any fold, after the step it hands over, and one empty `<p data-buttons-note></p>` under the index line, and calls `itemButtons(record)` once they are in the page. It draws no press or answer of its own.
 - The root's `data-brief-contract` also holds `buttons`.
 - The page declares, beside `assets`, `db` as `{}` and `mcp` as `{servers: [{server: "<connector>", tools: ["<tool>"]}]}`. Every publish of the page — this run's, a refresh's, the day session's edit — leaves the declaration as it stands, and sends it whole where the host's publish would otherwise drop it: the user's permission for the connector is tied to it. Only a changed setting changes it. After publishing, read it back.
@@ -51,7 +51,7 @@ The receiver relies on these; a change to them is a change on both sides.
 
 ## Refresh
 
-- The merge writes `<buttons>` into the record in place of the values there. With `<buttons>` empty it takes `buttons` out of the record, and after publishing `mcp` and `db` out of the page's declaration. On a page whose `data-brief-contract` does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
+- The merge writes `<buttons>` into the record in place of the values there. With `<buttons>` empty it takes `buttons` out of the record, and after publishing `mcp` and `db` out of the page's declaration. On a page whose `data-brief-contract` or record does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
 - The two collections are read as in §What was pressed, for today: **Ended** there is the user's report of the item's standing, and the session of **Taken** goes into the item's `session`.
 - An item where `recedes` holds loses its buttons, and one whose offered step the page rewords loses **start**: the saved brief, where the receiver reads the step, keeps the old one. Where the page draws buttons, an arrival with a next step to offer gets an id and buttons, and its entry in the checkpoint block holds that step and the line of §The saved brief.
 
@@ -61,4 +61,4 @@ Before it gives an item with a `morning-brief:item` line to a session, the day s
 
 - A session has it, or a press still waits for its answer: the item is taken. It goes on with that session, or waits for the answer.
 - The answer holds `ended`: the item is over, and goes to a session only where the user asks for it again.
-- Otherwise it opens the session, its name as §Message and documents says, and then reads the two documents again. Where a press now waits, it writes nothing: the receiver finds the session by its name. Where the answer has changed meanwhile, to `ended` or to another session that has the item, the item stands as that answer says, and the session just opened is closed. Otherwise, unless the answer already names that session, it writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n, sessionId}`, `n` as §Message and documents gives it, only where that document is still as it read it.
+- Otherwise it opens the session, its name as §Message and documents says, and then reads the two documents again. Where a press now waits, it writes nothing until that press has its answer; the session just opened may work meanwhile. Where the answer has changed since, to `ended` or to another session that has the item, the item stands as that answer says, and the session just opened is closed. Otherwise, unless the answer already names that session, it writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n, sessionId}`, `n` as §Message and documents gives it, only where that document is still as it last read it.

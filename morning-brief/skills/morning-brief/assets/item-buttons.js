@@ -110,8 +110,9 @@ function itemButtons(record) {
     s.drawn = key;
   }
   const drawAll = () => ids.forEach(draw);
-  itemButtons.redraw = drawAll;
-  const note = text => document.querySelectorAll('[data-buttons-note]').forEach(n => { n.textContent = text; });
+  let noted = '';
+  const note = text => { noted = text; document.querySelectorAll('[data-buttons-note]').forEach(n => { n.textContent = text; }); };
+  itemButtons.redraw = () => { drawAll(); note(noted); };
 
   async function press(id, button) {
     const s = state[id], v = view(id), n = v.n[button];

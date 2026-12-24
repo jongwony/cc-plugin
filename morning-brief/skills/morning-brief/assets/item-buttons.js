@@ -32,15 +32,20 @@ function itemButtons(record) {
   const L = Object.assign({
     start: 'Start', end: 'End', open: 'Open session', opening: 'Opening', ending: 'Ending', ended: 'Ended',
     held: 'In session {id}', pressed: 'pressed at {time}', failed: 'Not done. {reason}',
-    unsent: 'Not sent ({code}). You can press again.',
-    connect: 'Not sent. Connect {connector} in the Claude settings, then press again.',
-    denied: 'Not sent. This page was not allowed to use {connector}.',
+    unsent: 'No receipt came ({code}). You can press again; it counts once.',
+    connect: 'Not sent ({code}). Check that {connector} is connected in the Claude settings, then press again.',
+    denied: 'Not sent ({code}). This page is not allowed to use {connector}.',
     unavailable: 'The buttons do not work in this view.',
     slow: 'What was pressed has not loaded yet. The buttons work once it has.'
   }, set.labels);
   const say = (key, values) => L[key].replace(/\{(\w+)\}/g, (m, k) => values && k in values ? values[k] : m);
-  const CONNECT = ['server_not_connected', 'needs_reauth', 'selection_required', 'not_in_manifest'];
-  const DENIED = ['approval_required', 'blocked_by_policy'];
+  /* The host's error codes by what the user can do about them; any other code leaves it unknown whether the
+     connector took the message, and the same message id makes another press safe. */
+  const REMEDY = {
+    server_not_connected: 'connect', server_not_found: 'connect', needs_reauth: 'connect', selection_required: 'connect',
+    not_in_manifest: 'denied', approval_required: 'denied', consent_required: 'denied', blocked_by_policy: 'denied',
+    not_granted: 'unavailable', capability_disabled: 'unavailable', capability_removed: 'unavailable', held_export: 'unavailable'
+  };
   const mobile = matchMedia('(pointer: coarse)').matches || /iPhone|iPad|Android/.test(navigator.userAgent);
   const base = (mobile ? record.phoneSessionLink : record.sessionLink) || '';
   const ids = Object.keys(set.items);
@@ -112,7 +117,7 @@ function itemButtons(record) {
       s.sent = { button, n: v.n, pressedAt: new Date().toISOString() };
     } catch (e) {
       const code = e && e.code || 'unknown';
-      s.error = say(CONNECT.includes(code) ? 'connect' : DENIED.includes(code) ? 'denied' : 'unsent', { connector: set.connector, code });
+      s.error = say(REMEDY[code] || 'unsent', { connector: set.connector, code });
     }
     s.sending = ''; draw(id);
     /* The connector has the message: a press kept only by this page is lost with it, so a failed write is

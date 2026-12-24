@@ -91,10 +91,10 @@ test("two presses before the receipt send one message", async () => {
 });
 
 test("a message that was not taken leaves no press, says why, and goes out again under the same id", async () => {
-  let code = "server_not_connected";
+  let code = "server_not_found";
   const p = await load({ call: async () => { if (code) throw { code }; } });
   await p.press("Start");
-  assert.match(p.line(), /Connect My agent/);
+  assert.match(p.line(), /My agent is connected/);
   assert.deepEqual(p.store.presses, {});
   code = "tool_error"; await p.press("Start");
   assert.match(p.line(), /tool_error/);

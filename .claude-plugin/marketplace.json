@@ -147,11 +147,6 @@
       "description": "Send a message from any Claude Code session into a chat of the macOS Muse app (Meta), by default the side chat \"To Muse\", in the background through ocu, confirming arrival by Accessibility"
     },
     {
-      "name": "ntfy-checkpoint",
-      "source": "./ntfy-checkpoint",
-      "description": "Phone push at a set minute for a one-shot checkpoint, scheduled on ntfy ahead of time with no visible list — one ntfy MCP server per area, work and personal; a handoff goes through aiward where its sender is installed"
-    },
-    {
       "name": "findmy-location",
       "source": "./findmy-location",
       "tags": ["opt-in"],

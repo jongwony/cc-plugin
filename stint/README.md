@@ -71,7 +71,7 @@ reach for the clock only when nothing emits an event for the thing being watched
 a hand-rolled poller accumulates. A watch takes its own rounds when only this machine has what it
 reads or the way to deliver its report, such as a message to another session here.
 
-## Three types of Stint
+## Four types of Stint
 
 What you hand over decides the type, and the type decides how the session is started and what its
 brief has to say.
@@ -84,6 +84,8 @@ brief has to say.
   sessions and passes messages between them. It does none of that work itself and stays on the
   repository's main branch. If you gave it an end, it reports to you when it gets there and then asks
   to be retired; if not, it ends only when you say so.
+- **Review loop** drives one `/review-loop` over a change and reports the result to the session that
+  launched it. The review runs apart from the session whose change it reviews.
 
 The type also sets auto-compaction when the session starts, and your own setting does not change it.
 
@@ -92,6 +94,7 @@ The type also sets auto-compaction when the session starts, and your own setting
 | Regular | off | — |
 | Monitor | on | 400k tokens |
 | Orchestrator | on | 800k tokens |
+| Review loop | on | 600k tokens |
 
 The session compacts by itself a little before its context reaches the window. A session left idle for
 about an hour can compact earlier, from 200k.
@@ -104,7 +107,7 @@ The name shows what a session is in the session list:
 
 | Session | Name |
 |---|---|
-| Regular Stint | `stint::<topic>` |
+| Regular or review-loop Stint | `stint::<topic>` |
 | Monitor | `stint::monitor-<topic>` |
 | Orchestrator | `stint::orchestrator-<topic>` |
 | Session under another | `<topic>::<part>` |
@@ -137,6 +140,13 @@ session that already exists. The event and clock wakes are created by `RemoteTri
 and no CLI subcommand creates a routine, a schedule, or a webhook — so from Codex those route
 through a Claude session holding the tool, rather than through a CLI equivalent that does not
 exist.
+
+A Codex session that a Claude session creates on Codex's daemon to work over several turns gets a
+two-way channel with aiward, the resident session, in its first prompt. It reports with
+`aiward-send`, and aiward answers with `codex queue`, which opens a new turn in it. From about a
+minute after its last turn, a new turn runs with the sandbox of your own Codex settings, not the
+one the session was started with, so work that must keep a narrower sandbox gets no channel. A
+one-shot run whose caller collects the result answers that caller and gets none either.
 
 A Codex creator checks the live job in `claude agents --json` to confirm launch.
 For a reply, the sender includes a return address in the brief. The

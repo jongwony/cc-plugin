@@ -24,8 +24,10 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 
 - A result covers only what the command selected. Before an answer rests on a count, an absence or when something happened, say which span was read; page with `--cursor <cursor>` from the previous result where more is needed.
 - Finding what was said:
-  1. Read the window the request names, or else today and yesterday, ten at a time: `bee conversations list --limit 10 --json` lists each conversation with its time, `state` and `summary`. Pick the ones that match the user's intent by their summaries, and one without a summary by its time and `state`.
-  2. Answer from the utterances of each picked conversation (`bee conversations transcript <id>`, which leaves out the place it was recorded), not from a summary. A conversation not yet completed may carry provisional wording: say so when quoting it.
+  1. Read the window the request names, or else today and yesterday, ten at a time: `bee conversations list --limit 10 --json` lists each conversation with its time, `state` and `summary`. Pick the ones that match the user's intent by their summaries, and one without a summary by its time and `state`. A conversation that began before the window can hold speech inside it when it ended after the window began or has not ended yet.
+  2. Answer from the utterances of each picked conversation (`bee conversations transcript <id>`, which leaves out the place it was recorded), not from a summary. Read a conversation not yet completed as it stands, without waiting for it or asking the user to process it. It may carry provisional wording: say so when quoting it. Utterances can come back out of time order: put them in `spoken_at` order (`--json`) before reading.
+     - `CAPTURING` does not establish that recording is going on. Bee closes a conversation about 6 minutes after its last utterance, but one whose recording was cut off before that can stay `CAPTURING` until recording resumes: where the last utterance is more than 10 minutes old, the recording has likely stopped.
+     - Recording that resumes in a conversation left open adds to it, so one conversation can hold separate occasions: where a long gap parts the utterances, read each side as its own occasion, timed by its own utterances.
   3. Take the next page while the request is not yet answered, and say which span was read. Nothing matches → ask the user for a window, then read earlier time.
 - Utterances are a speech-recognition transcript and can misrecognize words: quote one only where the surrounding utterances support its wording, and as the transcript's.
 - An unconfirmed fact (`confirmed` false: `bee facts list` returns confirmed facts only, `--unconfirmed` the others) is not the user's word: where an answer or an act rests on one, say that it is unconfirmed.
@@ -35,6 +37,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 | What happened lately, across kinds | `bee activity`, `bee now` (recent conversations with utterances), `bee changed` |
 | Today | `bee today --context` (wearable context; its output also carries the calendar-and-email brief); without `--context`, calendar and email only |
 | Conversations | `bee conversations list`, `get <id>`, `transcript <id>`, `related <id>` |
+| Events as they happen | `bee stream --agent --types <types>` (`update-conversation` among them); what is sent while it is disconnected is lost |
 | A day's summary | `bee daily find <YYYY-MM-DD>`, `bee daily list`, `get <id>` |
 | Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`, `--since`/`--until`), `--neural` for semantic search over conversations |
 | Facts about the user | `bee facts list`, `search --query <text>`, `get <id>` |
@@ -47,6 +50,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 ## Writing
 
 - `bee facts create/update/confirm/delete` and `bee todos create/update/complete/delete/accept-suggestion/dismiss-suggestion` change the user's Bee data: run one only on the user's request for that change.
+- Ending a `CAPTURING` conversation now, so that Bee writes its summary, has no CLI command or developer API route: it is the `Process now` button on that conversation in the Bee app, the Mac app (`com.bee.desktop`) included. Press it only on the user's request; `state` reads `COMPLETED` once the summary is there, about a minute later.
 
 ## Privacy
 

@@ -22,7 +22,7 @@
     {
       "name": "stint",
       "source": "./stint",
-      "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor or orchestrator Stint, or stand up a routine that wakes on an event or a clock"
+      "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor, orchestrator or review-loop Stint, or stand up a routine that wakes on an event or a clock"
     },
     {
       "name": "pdf-split",
@@ -198,7 +198,7 @@
       "name": "prompt-jump",
       "source": "./prompt-jump",
       "tags": ["opt-in"],
-      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts"
+      "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
     }
   ]
 }

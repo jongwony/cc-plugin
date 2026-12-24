@@ -11,57 +11,56 @@ instance instNonemptyContext : Nonempty (type_of% @Context) := ⟨Unit⟩
 instance instNonemptyDayKind : Nonempty (type_of% @dayKind) := ⟨fun _ => .working⟩
 instance instNonemptyPreviousInUse : Nonempty (type_of% @previousInUse) := ⟨fun _ => false⟩
 
-/-- On a rest day with no saved brief and no live brief session, a firing spawns a rest
-    session with its deadline. -/
+/-- On a rest day with no brief session and no saved brief, a firing spawns a rest session with
+    its check. -/
 theorem fire_rest_day {c : Context} {o : Observed} (hr : modeOf (dayKind c) = .rest)
-    (hs : o.briefSaved = false) (ha : o.sessionAlive = false) :
-    Act.spawn .rest ∈ fire c o ∧ Act.scheduleDeadline deadlinePrompt ∈ fire c o := by
-  simp [fire, startBrief, hs, ha, hr]
+    (ht : o.today = .none) (hs : o.briefSaved = false) :
+    Act.spawn .rest ∈ fire c o ∧ Act.scheduleCheck checkPrompt ∈ fire c o := by
+  simp [fire, carry, startBrief, ht, hs, hr]
 
-/-- A firing starts no second brief once today's brief is saved: it only renews the task. -/
-theorem fire_after_saved (c : Context) {o : Observed} (h : o.briefSaved = true) :
-    fire c o = [.renew taskPrompt] := by
-  simp [fire, h]
+/-- At every moment, a brief session is spawned only where today has none and no brief is saved:
+    a session that stopped is never replaced by another. -/
+theorem spawn_only_where_none {c : Context} {o : Observed} {m : Mode}
+    (h : Act.spawn m ∈ fire c o ∨ Act.spawn m ∈ check c o ∨ Act.spawn m ∈ hostStart c o) :
+    o.today = .none ∧ o.briefSaved = false := by
+  rcases o with ⟨saved, today, cutoff, daily, weekday⟩
+  cases saved <;> cases today <;> cases cutoff <;> cases daily <;> cases weekday <;>
+    simp_all [fire, check, hostStart, carry, taskActs]
 
-/-- A firing starts no second brief while today's brief session is running: it only renews the
-    task. -/
-theorem fire_while_alive (c : Context) {o : Observed} (h : o.sessionAlive = true) :
-    fire c o = [.renew taskPrompt] := by
-  simp [fire, h]
+/-- A stopped brief session is reported and woken, with the next check scheduled: by the
+    recurring task at any time, by the check and the host's start before the cutoff. -/
+theorem stopped_is_woken (c : Context) {o : Observed} (h : o.today = .stopped) :
+    (Act.reportFailure ∈ fire c o ∧ Act.wake ∈ fire c o ∧
+        Act.scheduleCheck checkPrompt ∈ fire c o) ∧
+      (o.beforeCutoff = true →
+        (Act.reportFailure ∈ check c o ∧ Act.wake ∈ check c o ∧
+            Act.scheduleCheck checkPrompt ∈ check c o) ∧
+          (Act.reportFailure ∈ hostStart c o ∧ Act.wake ∈ hostStart c o ∧
+            Act.scheduleCheck checkPrompt ∈ hostStart c o)) := by
+  refine ⟨by simp [fire, carry, h], fun hb => ?_⟩
+  simp [check, hostStart, carry, h, hb]
 
-/-- Every brief session a firing spawns, in either mode, comes with its one-shot deadline. -/
-theorem fire_spawn_has_deadline {c : Context} {o : Observed} {m : Mode}
-    (h : Act.spawn m ∈ fire c o) :
-    Act.scheduleDeadline deadlinePrompt ∈ fire c o := by
-  unfold fire at *
-  split at h <;> simp_all [startBrief]
+/-- Before the cutoff, no moment leaves an unfinished brief without a check to come. -/
+theorem unfinished_keeps_check (c : Context) {o : Observed} (hb : o.beforeCutoff = true)
+    (hu : (o.today = .none ∧ o.briefSaved = false) ∨ o.today = .working ∨ o.today = .stopped) :
+    Act.scheduleCheck checkPrompt ∈ fire c o ∧ Act.scheduleCheck checkPrompt ∈ check c o ∧
+      Act.scheduleCheck checkPrompt ∈ hostStart c o := by
+  rcases hu with ⟨ht, hs⟩ | ht | ht <;> simp_all [fire, check, hostStart, carry, startBrief]
 
-/-- A saved brief of either mode takes the ready push while none went out, and nothing once one
-    did. -/
-theorem settle_saved {o : Observed} (h : o.briefSaved = true) :
-    settle o = if o.pushed then [] else [.pushReady] := by
-  simp [settle, h]
+/-- Once today's brief session has finished, a firing only renews the task, a check does nothing,
+    and the host's start only tends the task. -/
+theorem finished_is_left (c : Context) {o : Observed} (h : o.today = .finished) :
+    fire c o = [.renew taskPrompt] ∧ check c o = [] ∧ hostStart c o = taskActs o := by
+  simp [fire, check, hostStart, carry, h]
 
-/-- A failed first brief session whose mode can be read is respawned once, in that mode. -/
-theorem settle_respawns_in_mode {o : Observed} {m : Mode} (hs : o.briefSaved = false)
-    (hr : o.respawned = false) (hm : o.spawnedMode = some m) :
-    Act.spawn m ∈ settle o ∧ Act.scheduleDeadline deadlinePrompt ∈ settle o := by
-  simp [settle, hs, hr, hm]
-
-/-- A failed brief session whose mode cannot be read is reported, and nothing is spawned. -/
-theorem settle_unknown_mode {o : Observed} (hs : o.briefSaved = false)
-    (hm : o.spawnedMode = none) :
-    settle o = [.reportFailure] := by
-  simp [settle, hs, hm]
-
-/-- Settling never spawns a brief session a third time, in either mode: once one was respawned
-    today, a failed brief is reported and nothing is spawned. -/
-theorem settle_no_third_spawn {o : Observed} (h : o.respawned = true) (m : Mode) :
-    Act.spawn m ∉ settle o := by
-  unfold settle
-  split
-  · split <;> simp
-  · split <;> simp_all
+/-- From the cutoff on, a check reports a brief still unfinished and does nothing else, so the
+    day's checks end. -/
+theorem check_ends_at_cutoff (c : Context) {o : Observed} (h : o.beforeCutoff = false) :
+    ((o.today = .none ∧ o.briefSaved = false) ∨ o.today = .working ∨ o.today = .stopped →
+        check c o = [.reportFailure]) ∧
+      ((o.today = .none ∧ o.briefSaved = true) ∨ o.today = .finished → check c o = []) := by
+  rcases o with ⟨saved, today, cutoff, daily, weekday⟩
+  cases saved <;> cases today <;> simp_all [check]
 
 /-- Where an interrupted move left both tasks, the host drops the weekday task and creates no
     task. -/
@@ -69,7 +68,8 @@ theorem drop_obsolete_creates_none (c : Context) {o : Observed} (hd : o.dailyTas
     (hw : o.weekdayTask = true) (p : String) :
     Act.renew p ∉ hostStart c o ∧ Act.recreate p ∉ hostStart c o ∧
       Act.dropObsolete ∈ hostStart c o := by
-  simp [hostStart, taskActs, hd, hw, startBrief]
-  split <;> simp
+  rcases o with ⟨saved, today, cutoff, daily, weekday⟩
+  cases saved <;> cases today <;> cases cutoff <;>
+    simp_all [hostStart, check, taskActs, carry, startBrief] <;> split <;> simp
 
 end MorningBriefDaily

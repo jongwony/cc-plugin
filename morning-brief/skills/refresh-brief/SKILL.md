@@ -18,6 +18,7 @@ A refresh is a checkpoint on today's brief, made when the user asks for one. It 
 - `<language>`: `${user_config.language}` on the same test; otherwise the language of today's brief.
 - `<session link>` and `<phone session link>`: `${user_config.session_link}` and `${user_config.phone_session_link}` on the same test; otherwise none. The merge writes each into the page's record in place of the value there, so the redraw uses the current setting.
 - `<weather location>`: `${user_config.weather_location}` on the same test; otherwise none.
+- `<buttons>`: `${user_config.button_connector}` and `${user_config.button_tool}`, set only where both are non-empty on the same test. Where it is set, or the page's record holds `buttons`, `references/buttons.md` §Refresh adds to the reads, the merge and the checkpoint.
 - `<mode>` and `<personal area>`: read from the marker that opens today's file (`references/selection.md` §Continuity) before `<areas>` is settled; a file without one is `working`. In `rest` mode, `<areas>` is the personal area alone, and `references/selection.md` §Rest day governs every read, placement and line of this checkpoint.
 - `<areas>`, outside `rest` mode: the area parts today's brief has, with any part a checkpoint has added, in their order, each kept whether or not the `morning-brief` skill §Settings still names it. A brief without area parts is refreshed as one area: no area parts, no grouping by area, and no area shown on its arrivals or occasions, whatever §Settings names. Otherwise a new arrival's or occasion's area is read from that §Settings as `references/gathering.md` §Candidates states and matched to the part for the same area, however its heading is worded; where §Settings places its source in no area, the run estimates it into one of these parts, the part today's brief already put that source in, where it did, and one whose area has no part goes into a part for that area added after the others, appended to the record's `order`.
 
@@ -47,7 +48,9 @@ axiom Context : Type
 axiom Item : Type
 
 /-- What the session observes by a read: `briefSaved` — today's `<dir>/<YYYY-MM-DD>.md` exists;
-    `requested` — the user asked for this refresh in their own turn; `pageable` — the host has an
+    `requested` — the user asked for this refresh, in their own turn here or in words another
+    session relays from their turn there; `daySession` — this session is the day session
+    (`morning-brief:daily` §The day session); `pageable` — the host has an
     artifact tool and the page at `<dir>/artifact-url`, shared with no one beyond its owner, declares
     the page contract and carries a record dated today whose mode, and in `rest` mode its personal area, match today's file's
     marker, a record or file without them counting as `working`, and whose record and file still
@@ -56,6 +59,7 @@ axiom Item : Type
 structure Observed where
   briefSaved : Bool
   requested  : Bool
+  daySession : Bool
   pageable   : Bool
 
 /-- When an item entered the brief; kept apart from where it stands now. -/
@@ -112,6 +116,8 @@ axiom misleads : Context → Item → Bool
 inductive Act
   /-- say why nothing runs: no brief today yet, or no request -/
   | decline
+  /-- the refresh runs in a session of its own, launched here (§When) -/
+  | handOff
   /-- re-read every item of the brief at its source, the day's occasions, and the weather -/
   | reread
   /-- the full three-condition check on every arrival that could be a to-do and on every existing
@@ -133,9 +139,11 @@ inductive Act
   | appendCheckpoint
   | reply
 
-/-- One refresh. Nothing runs before today's brief exists or without the user's request. -/
+/-- One refresh. Nothing runs before today's brief exists or without the user's request, and the
+    day session reads and publishes nothing itself. -/
 def refresh (o : Observed) : List Act :=
   if !o.briefSaved || !o.requested then [.decline]
+  else if o.daySession then [.handOff, .reply]
   else
     let page := if o.pageable then [.updateRecord, .redraw, .publish] else []
     [.reread, .checkArrivals] ++ page.take 2 ++ [.selfCheck] ++ page.drop 2 ++
@@ -158,7 +166,7 @@ end MorningBriefRefreshBrief
 ## When
 
 - Only on the user's request, at a moment they pick — about once or twice a day. Nothing schedules it.
-- Only once today's brief file exists. Before the morning brief, there is nothing to refresh.
+- `handOff` — a session `refresh::<YYYY-MM-DD>-<HHMM>`, spawned as `/stint` lays out for the regular type (load it first), from this session's working directory, without `--worktree`, since it edits no repository. Its brief quotes, with this session's id, the user's request and what the user has told this session about where an item stands, has it invoke this skill, and ends with its §Reply sent to this session. This session answers to the user for that refresh: it gives them that reply, or what stopped it, as its own `reply`, then retires that session as `/stint` lays out.
 - Each refresh is one checkpoint. Refreshes stack through the day. The next morning's brief is a full new run; its Continuity reads the latest checkpoint only as candidates, and nothing carries over without that day's check.
 - A checkpoint is the block that opens with the marker `<!-- morning-brief:checkpoint HH:MM -->` (read start, reader's zone); any other block in today's file is read as a carrier pointing to records, except the recent-work block (`references/recent-work.md` §Saved), which yields no arrival, and a checkpoint marked superseded is read only as candidates.
 

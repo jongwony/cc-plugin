@@ -37,7 +37,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 | What happened lately, across kinds | `bee activity`, `bee now` (recent conversations with utterances), `bee changed` |
 | Today | `bee today --context` (wearable context; its output also carries the calendar-and-email brief); without `--context`, calendar and email only |
 | Conversations | `bee conversations list`, `get <id>`, `transcript <id>`, `related <id>` |
-| Events as they happen | `bee stream --json --types <types>` (`update-conversation` among them); what is sent while it is disconnected is lost |
+| Events as they happen | `bee stream --agent --types <types>` (`update-conversation` among them); what is sent while it is disconnected is lost |
 | A day's summary | `bee daily find <YYYY-MM-DD>`, `bee daily list`, `get <id>` |
 | Find something said | `bee search --query <text>` (keyword; `--filter`, `--sort`, `--since`/`--until`), `--neural` for semantic search over conversations |
 | Facts about the user | `bee facts list`, `search --query <text>`, `get <id>` |
@@ -50,7 +50,7 @@ Add `--json` for structured output; `--since` and `--until` take epoch milliseco
 ## Writing
 
 - `bee facts create/update/confirm/delete` and `bee todos create/update/complete/delete/accept-suggestion/dismiss-suggestion` change the user's Bee data: run one only on the user's request for that change.
-- Having Bee process a `CAPTURING` conversation now, which writes its summary, has no CLI command or developer API route: it is the `Process now` button on that conversation in the Bee app, the Mac app (`com.bee.desktop`) included. Press it only on the user's request; `state` reads `COMPLETED` once the summary is there, about a minute later.
+- Ending a `CAPTURING` conversation now, so that Bee writes its summary, has no CLI command or developer API route: it is the `Process now` button on that conversation in the Bee app, the Mac app (`com.bee.desktop`) included. Press it only on the user's request; `state` reads `COMPLETED` once the summary is there, about a minute later.
 
 ## Privacy
 

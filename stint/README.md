@@ -143,8 +143,9 @@ exist.
 
 A Codex session that a Claude session creates to work over several turns gets a two-way channel
 with aiward, the resident session, in its first prompt. It reports with `aiward-send`, and aiward
-answers with `codex queue`, which opens a new turn in it. A one-shot run whose caller collects the
-result answers that caller and gets no channel.
+answers with `codex queue`, which opens a new turn in it. A session woken later runs with the
+sandbox of your own Codex settings, not the one it was started with. A one-shot run whose
+caller collects the result answers that caller and gets no channel.
 
 A Codex creator checks the live job in `claude agents --json` to confirm launch.
 For a reply, the sender includes a return address in the brief. The

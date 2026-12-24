@@ -28,21 +28,21 @@ to reach, gets a two-way channel with aiward in its first prompt.
 A one-shot run whose caller collects the result answers its caller and gets no
 channel.
 
-- **Use it for work that may run under the user's own Codex settings.** Where
-  their `sandbox_mode` is `danger-full-access`, that takes the permission the
-  `codex-plus:codex` skill asks for before that sandbox. After the first run
-  ends, `codex queue --resume` opens a turn with the session's model and effort
+- **Use it only where a later turn works under the user's own Codex settings.**
+  `codex queue --resume` opens that turn with the session's model and effort
   kept. Once the daemon has let the session go, about a minute after its last
-  turn, that turn takes its sandbox, network access included, from those
-  settings, and a `-s read-only` session opens none (observed on 0.180.0). Work
-  that must keep a narrower sandbox gets no channel; its caller collects the
-  result.
+  turn, its sandbox and network access come from those settings (observed on
+  0.180.0). So the work must be allowed to run there, with the permission the
+  `codex-plus:codex` skill asks for where they say `danger-full-access`; a
+  command there must have network access, or its reports do not get out; and the
+  session must not be `-s read-only`, which does not open again. Work that fails
+  one of these gets no channel; its caller collects the result.
 - **Start it with `codex-run.sh --daemon` of the same skill, and give it later
-  turns with `codex queue --resume`.** A message queued during a run off Codex's
-  daemon opens no turn (observed on 0.180.0), so a run that skill keeps off the
-  daemon gets no channel, and a `-S` resume cuts the channel while it runs. The
-  creator stays until the first run ends: stopping the wrapper before then stops
-  the session.
+  turns with `codex queue --resume`**, with the return address below where you
+  need the result. A message queued during a run off Codex's daemon opens no
+  turn (observed on 0.180.0), so a run that skill keeps off the daemon gets no
+  channel, and a `-S` resume cuts the channel while it runs. The creator stays
+  until the first run ends: stopping the wrapper before then stops the session.
 - **Append the block below to the prompt.** Codex loads none of the user's
   rules, so the prompt is where the session learns the channel. Fill in
   `<aiward-send>`, the absolute path the user's rules give for a Codex session,

@@ -141,11 +141,12 @@ and no CLI subcommand creates a routine, a schedule, or a webhook — so from Co
 through a Claude session holding the tool, rather than through a CLI equivalent that does not
 exist.
 
-A Codex session that a Claude session creates to work over several turns gets a two-way channel
-with aiward, the resident session, in its first prompt. It reports with `aiward-send`, and aiward
-answers with `codex queue`, which opens a new turn in it. A session woken later runs with the
-sandbox of your own Codex settings, not the one it was started with. A one-shot run whose
-caller collects the result answers that caller and gets no channel.
+A Codex session that a Claude session creates on Codex's daemon to work over several turns gets a
+two-way channel with aiward, the resident session, in its first prompt. It reports with
+`aiward-send`, and aiward answers with `codex queue`, which opens a new turn in it. From about a
+minute after its last turn, a new turn runs with the sandbox of your own Codex settings, not the
+one the session was started with, so work that must keep a narrower sandbox gets no channel. A
+one-shot run whose caller collects the result answers that caller and gets none either.
 
 A Codex creator checks the live job in `claude agents --json` to confirm launch.
 For a reply, the sender includes a return address in the brief. The

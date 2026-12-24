@@ -36,10 +36,12 @@ source, answers its caller and gets no channel.
   turn, that turn takes its sandbox from those settings, and a `-s read-only`
   session opens none (observed on 0.180.0). Work that must keep a narrower
   sandbox gets no channel; its caller collects the result.
-- **Start it on Codex's daemon**, with `codex-run.sh --daemon` of the
-  same skill. A run that skill keeps off the daemon gets no channel: a message
-  queued while it runs opens no turn (observed on 0.180.0). The creator stays
-  until the first run ends: stopping the wrapper before then stops the session.
+- **Start it with `codex-run.sh --daemon` of the same skill, and give it later
+  turns with `codex queue --resume`.** A message queued during a run off Codex's
+  daemon opens no turn (observed on 0.180.0), so a run that skill keeps off the
+  daemon gets no channel, and a `-S` resume cuts the channel while it runs. The
+  creator stays until the first run ends: stopping the wrapper before then stops
+  the session.
 - **Append the block below to the prompt.** Codex loads none of the user's
   rules, so the prompt is where the session learns the channel. Fill in
   `<aiward-send>`, the absolute path the user's rules give for a Codex session,

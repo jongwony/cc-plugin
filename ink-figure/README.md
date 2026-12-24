@@ -22,8 +22,8 @@ reader's task is taking in relations at once — a graph, a flow, states, a
 sequence, classes, entities — it writes a ` ```mermaid ` fence; for a
 two-dimensional formula, a ` ```math ` fence. Numbers over time or across
 categories go to the host's chart tool, `mcp__easel__chart`, and where the session
-has none, or the reader is known to be somewhere its chart does not show, as over
-Remote Control, to a table of bars on one stated scale. It keeps a picture
+has none, to a table of bars on one stated scale; either way the reply itself states
+the values its judgment rests on. It keeps a picture
 small enough to hold (about 12 nodes, 24 at most), never draws box art by hand,
 and names a focal node in one line of the reply, so the reader knows where to
 look before opening it (the terminal fallback draws no node styling either).
@@ -193,6 +193,10 @@ publish the session's permission mode governs; a figure the reader cannot open
 there drawn — the session has no such means, the publish was declined or failed,
 or the surface does not draw it or does not open for the reader — stays in the
 reply as a fence, for the mod to draw in the terminal.
+
+A chart from `mcp__easel__chart` is not one of these figures: it shows only where Claude
+Code draws it, which over Remote Control is the terminal on the machine that runs the
+session, so a reader in the app has the values the reply states.
 
 A cloud session runs the plugins its environment's setup cache installed, so a new
 ink-figure version reaches cloud sessions only after the Setup script field changes

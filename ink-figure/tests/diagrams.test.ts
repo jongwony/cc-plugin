@@ -246,7 +246,8 @@ test('a kind the renderer does not draw, or a broken source, keeps its fence', (
 
 test('an xychart is not drawn: its fence stays as written', () => {
   const chart = 'xychart-beta\n  x-axis [a, b]\n  line [1, 2]'
-  expect(renderOf(chart)).toEqual({ error: 'diagram diagrams are not drawn' })
+  expect(renderOf(chart)).toEqual({ error: 'xychart-beta diagrams are not drawn' })
+  expect(renderOf('class A\n  A : name')).toEqual({ error: 'diagram diagrams are not drawn' })
   expect(piecesOf(`\`\`\`mermaid\n${chart}\n\`\`\``, 94)).toBe(null)
 })
 

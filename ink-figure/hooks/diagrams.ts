@@ -44,7 +44,15 @@ const headerOf = (source: string): string => {
 const withHeader = (source: string, header: { start: number; end: number }, line: string): string =>
   source.slice(0, header.start) + line + source.slice(header.end)
 
-export const kindOf = (source: string): string => KINDS.find(([pattern]) => pattern.test(headerOf(source)))?.[1] ?? 'diagram'
+// a kind that is not drawn goes by its header's first word, for the report to name; a
+// header that only starts like a drawn kind's name (`class A`) is no kind
+export const kindOf = (source: string): string => {
+  const header = headerOf(source)
+  const drawn = KINDS.find(([pattern]) => pattern.test(header))?.[1]
+  if (drawn) return drawn
+  const word = /^[a-z][\w-]{0,40}/i.exec(header)?.[0] ?? 'diagram'
+  return DRAWN_KINDS.has(word) ? 'diagram' : word
+}
 
 export const MAX_SOURCE_CHARS = 12_000
 

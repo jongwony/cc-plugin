@@ -1,11 +1,11 @@
 import type { ApiContentBlock, EngineInterface, Register } from 'claude-code'
-import { SERIES_COLOURS, type Role, type Segment } from './diagrams.ts'
+import type { Role, Segment } from './diagrams.ts'
 import { fencesOf, piecesOf, type MathPicture } from './figures.ts'
 import { INK, inkOf, type Ink } from './math.ts'
 import { DEFAULT_COLUMNS, INLINE_MARGIN, reportOf } from './report.ts'
 
 // Every ```mermaid and ```math fence Claude writes is drawn where the fence was, on
-// the terminal: a diagram or chart as box art built from Text elements, a formula as
+// the terminal: a diagram as box art built from Text elements, a formula as
 // an Image. AssistantMessage is the finest site a mod gets, so a reply holding a
 // figure is redrawn as a column of its own: Markdown for the prose around each
 // fence, the figure in the fence's place. A fence that will not draw stays as
@@ -22,7 +22,6 @@ const STYLE: Record<Role, { color?: string; dimColor?: boolean }> = {
   line: { dimColor: true },
   corner: { dimColor: true },
   arrow: { color: 'yellow' },
-  accent: { color: 'magenta' },
 }
 
 // the math ink for the current theme: read when the session starts, kept in step by
@@ -121,8 +120,7 @@ export const register: Register = on => {
     if (!pieces) return next(e)
     const { Box, Text, Markdown, Image } = $.ui.resolve(e)
 
-    const spanOf = ({ text, role, series }: Segment) =>
-      Text({ ...STYLE[role ?? 'text'], ...(series ? { color: SERIES_COLOURS[series - 1] } : {}), children: [text] })
+    const spanOf = ({ text, role }: Segment) => Text({ ...STYLE[role ?? 'text'], children: [text] })
     const diagram = ({ lines }: { lines: Segment[][] }) =>
       Box({
         flexDirection: 'column',

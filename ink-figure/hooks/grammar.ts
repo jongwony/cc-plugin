@@ -3,11 +3,10 @@
 // arrow as another, or lays two things over each other. So a fence is drawn only when
 // every statement belongs to the forms below, each shown by a test to draw what it
 // says; anything else keeps the whole fence as written. `labels` are the texts the
-// drawing must show whole, `categories` the x-axis names it must show in order, and
-// `chain` says a top-down drawing is safe at the compact vertical spacing: no edge
-// label, and no node with more than one edge in or out.
+// drawing must show whole, and `chain` says a top-down drawing is safe at the compact
+// vertical spacing: no edge label, and no node with more than one edge in or out.
 
-export type Admitted = { labels: string[]; categories: string[]; chain: boolean }
+export type Admitted = { labels: string[]; chain: boolean }
 export type Grammar = Admitted | { error: string }
 
 const ID = String.raw`[\p{L}\p{N}_]+`
@@ -88,7 +87,7 @@ const flowchartOf = (lines: string[]): Grammar => {
     return outside(line)
   }
   const labels = [...text.values(), ...edgeLabels].filter(l => l !== '')
-  return { labels, categories: [], chain: edgeLabels.length === 0 && !selfLoop && deg.chain() }
+  return { labels, chain: edgeLabels.length === 0 && !selfLoop && deg.chain() }
 }
 
 // state: `stateDiagram`/`stateDiagram-v2`; `direction LR|TB`; `A --> B` between
@@ -147,7 +146,7 @@ const stateOf = (lines: string[]): Grammar => {
   // a state with a description and no `state "…" as` name is drawn as its description
   const shown = [...names].filter(([id, name]) => name !== id || !described.has(id)).map(([, name]) => name)
   const labels = [...shown, ...texts, ...edgeLabels].filter(l => l !== '')
-  return { labels, categories: [], chain: edgeLabels.length === 0 && !selfLoop && deg.chain() }
+  return { labels, chain: edgeLabels.length === 0 && !selfLoop && deg.chain() }
 }
 
 // sequence: `participant A` or `participant A as text`; `A->>B: text` and
@@ -174,7 +173,7 @@ const sequenceOf = (lines: string[]): Grammar => {
     }
     return outside(line)
   }
-  return { labels: [...names.values(), ...texts], categories: [], chain: true }
+  return { labels: [...names.values(), ...texts], chain: true }
 }
 
 // class: `class A`, `class A { … }`, `A : member`; a member is `Type name` or `name`,
@@ -250,7 +249,7 @@ const classOf = (lines: string[]): Grammar => {
     }
     return outside(line)
   }
-  return { labels: [...classes, ...labels], categories: [], chain: true }
+  return { labels: [...classes, ...labels], chain: true }
 }
 
 // ER: a relationship `A ||--o{ B : label` (cardinalities `||`, `|o`, `}o`, `}|`
@@ -300,47 +299,7 @@ const erOf = (lines: string[]): Grammar => {
     }
     return outside(line)
   }
-  return { labels: [...entities, ...labels], categories: [], chain: true }
-}
-
-// xychart: `xychart` or `xychart-beta`, upright; a quoted `title`; `x-axis [a, "b c"]`
-// with no axis title; `y-axis min --> max` in integers with no axis title; one
-// `line` series of integers. No bars, second series, horizontal orientation,
-// axis title or fractional value.
-const INT = String.raw`-?\d{1,12}`
-const CHART_HEADER = /^xychart(?:-beta)?\s*$/
-const CHART_TITLE = /^title\s+"([^"]+)"$/
-const CATEGORY = String.raw`(?:${QUOTED}|[^\[\],"]*)`
-const CHART_X = new RegExp(String.raw`^x-axis\s*\[(\s*${CATEGORY}\s*(?:,\s*${CATEGORY}\s*)*)\]$`)
-const CATEGORIES = new RegExp(String.raw`\s*(${QUOTED}|[^,"]*?)\s*(?:,|$)`, 'gy')
-const CHART_Y = new RegExp(String.raw`^y-axis\s+${INT}\s*-->\s*${INT}$`)
-const CHART_LINE = new RegExp(String.raw`^line\s*\[\s*${INT}(?:\s*,\s*${INT})*\s*\]$`)
-
-const chartOf = (lines: string[]): Grammar => {
-  if (!CHART_HEADER.test(lines[0] ?? '')) return outside(lines[0] ?? '')
-  const labels: string[] = []
-  let categories: string[] = []
-  let series = 0
-  for (const line of lines.slice(1)) {
-    const title = CHART_TITLE.exec(line)
-    if (title) {
-      labels.push(title[1]!.trim())
-      continue
-    }
-    const x = CHART_X.exec(line)
-    if (x) {
-      categories = [...x[1]!.matchAll(CATEGORIES)].map(m => unquote(m[1]!)).slice(0, -1)
-      if (categories.some(c => c === '')) return outside(line)
-      continue
-    }
-    if (CHART_Y.test(line)) continue
-    if (CHART_LINE.test(line)) {
-      if (++series > 1) return { error: 'a second series' }
-      continue
-    }
-    return outside(line)
-  }
-  return { labels, categories, chain: true }
+  return { labels: [...entities, ...labels], chain: true }
 }
 
 const GRAMMARS: Record<string, (lines: string[]) => Grammar> = {
@@ -349,7 +308,6 @@ const GRAMMARS: Record<string, (lines: string[]) => Grammar> = {
   sequence: sequenceOf,
   class: classOf,
   er: erOf,
-  xychart: chartOf,
 }
 
 export const grammarOf = (source: string, kind: string): Grammar => {
@@ -357,16 +315,9 @@ export const grammarOf = (source: string, kind: string): Grammar => {
   return grammar ? grammar(statementsOf(source)) : { error: `${kind} diagrams are not drawn` }
 }
 
-const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-// what the drawing must show for the grammar to have drawn faithfully: every label
-// whole, and the categories in order on one row with space between them
+// what the drawing must show for the grammar to have drawn faithfully: every label whole
 export const faithfulTo = (admitted: Admitted, art: readonly string[]): string | null => {
   const all = art.join('\n')
   for (const label of admitted.labels) if (!all.includes(label)) return `the drawing lost "${label}"`
-  if (admitted.categories.length > 0) {
-    const row = new RegExp(String.raw`(?:^|\s)${admitted.categories.map(escaped).join(String.raw`\s+`)}(?:\s|$)`)
-    if (!art.some(line => row.test(line))) return 'the drawing ran the categories together'
-  }
   return null
 }

@@ -64,6 +64,17 @@ export const PATCHES = [
     find: "import { parseMermaid } from '../parser.ts'\n",
     replace: "import { parseMermaid } from '../parser.ts'\nimport { pathWork } from './pathfinder.ts'\n",
   },
+  // The xychart renderer stays out of the bundle: the hooks draw no chart.
+  {
+    file: /beautiful-mermaid\/src\/ascii\/index\.ts$/,
+    find: "import { renderXYChartAscii } from './xychart.ts'\n",
+    replace: '',
+  },
+  {
+    file: /beautiful-mermaid\/src\/ascii\/index\.ts$/,
+    find: "    case 'xychart':\n      return renderXYChartAscii(text, config, colorMode, theme)\n\n",
+    replace: '',
+  },
   {
     file: /beautiful-mermaid\/src\/ascii\/index\.ts$/,
     find: '  const diagramType = detectDiagramType(text)\n',
@@ -107,11 +118,6 @@ export const PATCHES = [
       '  const diagram = parseErDiagram(lines)\n',
       '[diagram.entities.length, 40, "entities"], [diagram.relationships.length, 80, "relationships"], ' +
         '[diagram.entities.reduce((n, e) => n + e.attributes.length, 0), 400, "attributes"]',
-    ],
-    [
-      /beautiful-mermaid\/src\/ascii\/xychart\.ts$/,
-      '  const chart = parseXYChart(lines)\n',
-      '[chart.series.length, 8, "series"], [getDataCount(chart), 120, "values per series"]',
     ],
   ].map(([file, find, caps]) => ({
     file,
@@ -286,23 +292,6 @@ export const PATCHES = [
       "  if (currentEntity) throw new Error('an entity left open')\n" +
       '  diagram.entities = [...entityMap.values()]\n',
   },
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: "      series.push({ type: 'line', data: parseNumericArray(lineMatch[1]!) })\n      continue\n    }\n  }\n",
-    replace:
-      "      series.push({ type: 'line', data: parseNumericArray(lineMatch[1]!) })\n      continue\n    }\n\n" +
-      '    if (/^(accTitle|accDescr)\\b/.test(line)) continue\n' +
-      '    throw new Error(`unparsed statement: ${line}`)\n  }\n',
-  },
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: "  return str.split(',').map(s => parseFloat(s.trim()))\n",
-    replace:
-      "  return str.split(',').map(s => {\n" +
-      '    const value = Number(s.trim())\n' +
-      '    if (s.trim() === \'\' || !Number.isFinite(value)) throw new Error(`not a number: ${s.trim()}`)\n' +
-      '    return value\n  })\n',
-  },
   // Activation bars are not drawn, so a message that opens or closes one throws.
   {
     file: /beautiful-mermaid\/src\/sequence\/parser\.ts$/,
@@ -313,48 +302,6 @@ export const PATCHES = [
     file: /beautiful-mermaid\/src\/sequence\/parser\.ts$/,
     find: "      const msg: Message = { from, to, label, lineStyle, arrowHead }\n      if (activationMark === '+') msg.activate = true\n      if (activationMark === '-') msg.deactivate = true\n",
     replace: "      if (activationMark) throw new Error(`activation not drawn: ${line}`)\n      const msg: Message = { from, to, label, lineStyle, arrowHead }\n",
-  },
-  // A y-axis that cannot be drawn, or a value off it, throws: the scale maps such a
-  // value to rows far off the canvas, and a line walks every one of them.
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: '  // Fallback y-axis range\n',
-    replace:
-      '  if (yAxis.range) {\n' +
-      '    const { min, max } = yAxis.range\n' +
-      "    if (!Number.isFinite(min) || !Number.isFinite(max) || !(max > min)) throw new Error('y-axis range cannot be drawn')\n" +
-      '    for (const s of series) for (const v of s.data) if (v < min || v > max) throw new Error(`value ${v} lies off the y-axis`)\n' +
-      '  }\n\n' +
-      '  // Fallback y-axis range\n',
-  },
-  // A double-quoted category name keeps its commas and spaces and is drawn without
-  // its quotes; a bare name splits on commas as before.
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: "      xAxis.categories = xCatMatch[2]!.split(',').map(s => s.trim())\n",
-    replace:
-      '      xAxis.categories = [...xCatMatch[2]!.matchAll(/\\s*("[^"]*"|[^,"]*?)\\s*(?:,|$)/gy)]\n' +
-      "        .slice(0, -1).map(m => m[1]!.replace(/^\"(.*)\"$/, '$1').trim())\n",
-  },
-  // Every series holds one value per category (or, with no categories, as many as the
-  // first series): the renderer plots that many and drops the rest.
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: '  // Auto-derive y-axis range from data if not specified\n',
-    replace:
-      '  const count = xAxis.categories?.length ?? series[0]?.data.length\n' +
-      '  for (const s of series) if (s.data.length !== count) throw new Error(`a ${s.type} series of ${s.data.length} values for ${count} categories`)\n\n' +
-      '  // Auto-derive y-axis range from data if not specified\n',
-  },
-  // Tick values come from a bounded walk: a range too narrow for its magnitude adds
-  // nothing per step.
-  {
-    file: /beautiful-mermaid\/src\/ascii\/xychart\.ts$/,
-    find: '  for (let v = start; v <= max + niceInterval * 0.001; v += niceInterval) {\n    ticks.push(Math.round(v * 1e10) / 1e10)\n  }\n',
-    replace:
-      '  for (let v = start; v <= max + niceInterval * 0.001; v += niceInterval) {\n' +
-      "    if (ticks.length >= 64 || !(v + niceInterval > v)) throw new Error('y-axis ticks cannot be laid out')\n" +
-      '    ticks.push(Math.round(v * 1e10) / 1e10)\n  }\n',
   },
   // A later definition of a node replaces its text and shape (the last wins); a state's
   // later description replaces its default name or adds a line under a given one.
@@ -402,39 +349,10 @@ export const PATCHES = [
       '    parseEdgeLine(line, graph, subgraphStack)\n  }\n\n' +
       "  if (subgraphStack.length > 0) throw new Error('a subgraph left open')\n  return graph\n",
   },
-  // A chart statement is read to its end: anything after it throws.
-  ...[
-    [String.raw`/^title\s+"([^"]+)"/`, String.raw`/^title\s+"([^"]+)"\s*$/`],
-    [String.raw`/^x-axis\s+(?:"([^"]*)"\s*)?\[([^\]]+)\]/`, String.raw`/^x-axis\s+(?:"([^"]*)"\s*)?\[([^\]]+)\]\s*$/`],
-    [String.raw`/^x-axis\s+(?:"([^"]*)"\s+)?(-?\d+(?:\.\d+)?)\s*-->\s*(-?\d+(?:\.\d+)?)/`, String.raw`/^x-axis\s+(?:"([^"]*)"\s+)?(-?\d+(?:\.\d+)?)\s*-->\s*(-?\d+(?:\.\d+)?)\s*$/`],
-    [String.raw`/^y-axis\s+(?:"([^"]*)"\s+)?(-?\d+(?:\.\d+)?)\s*-->\s*(-?\d+(?:\.\d+)?)/`, String.raw`/^y-axis\s+(?:"([^"]*)"\s+)?(-?\d+(?:\.\d+)?)\s*-->\s*(-?\d+(?:\.\d+)?)\s*$/`],
-    [String.raw`/^bar\s+\[([^\]]+)\]/`, String.raw`/^bar\s+\[([^\]]+)\]\s*$/`],
-    [String.raw`/^line\s+\[([^\]]+)\]/`, String.raw`/^line\s+\[([^\]]+)\]\s*$/`],
-  ].map(([from, to]) => ({ file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/, find: `line.match(${from})`, replace: `line.match(${to})` })),
-  {
-    file: /beautiful-mermaid\/src\/xychart\/parser\.ts$/,
-    find: "      if (/\\bhorizontal\\b/i.test(line)) horizontal = true\n",
-    replace:
-      "      if (!/^xychart(-beta)?(\\s+horizontal)?\\s*$/i.test(line)) throw new Error(`unparsed statement: ${line}`)\n" +
-      "      if (/\\bhorizontal\\b/i.test(line)) horizontal = true\n",
-  },
-  // A bar grows from zero, or from the axis end nearest zero when zero lies off the
-  // axis: a baseline off the canvas made the fill walk every row between.
-  {
-    file: /beautiful-mermaid\/src\/ascii\/xychart\.ts$/,
-    find: '    const baseRow = valueToRow(Math.max(0, yRange.min))\n',
-    replace: '    const baseRow = valueToRow(Math.min(yRange.max, Math.max(0, yRange.min)))\n',
-  },
-  {
-    file: /beautiful-mermaid\/src\/ascii\/xychart\.ts$/,
-    find: '    const baseCol = valueToCol(Math.max(0, yRange.min))\n',
-    replace: '    const baseCol = valueToCol(Math.min(yRange.max, Math.max(0, yRange.min)))\n',
-  },
   // Every canvas the drawing allocates, or grows to, stays within 250,000 cells.
   ...[
     [/beautiful-mermaid\/src\/ascii\/canvas\.ts$/, 'export function mkCanvas(x: number, y: number): Canvas {\n', '(x + 1) * (y + 1)'],
     [/beautiful-mermaid\/src\/ascii\/canvas\.ts$/, 'export function mkRoleCanvas(x: number, y: number): RoleCanvas {\n', '(x + 1) * (y + 1)'],
-    [/beautiful-mermaid\/src\/ascii\/xychart\.ts$/, 'function createCanvas(width: number, height: number): Canvas {\n', 'width * height'],
   ].map(([file, find, cells]) => ({
     file,
     find,

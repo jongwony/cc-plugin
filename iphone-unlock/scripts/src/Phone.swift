@@ -31,7 +31,7 @@ struct USBPhone: Phone {
 
     /// Stops unless the phone whose hardware UDID is `udid` is on USB. Returns the identifier CoreDevice knows it by.
     @discardableResult
-    static func attached(_ udid: String) throws -> UUID {
+    private static func attached(_ udid: String) throws -> UUID {
         let details = try devicectl(["device", "info", "details", "--device", udid])
         guard let id = (details["identifier"] as? String).flatMap(UUID.init) else { throw Stop("devicectl이 iPhone의 식별자를 주지 않았습니다.") }
         guard (details["connectionProperties"] as? [String: Any])?["transportType"] as? String == "wired" else {
@@ -44,7 +44,7 @@ struct USBPhone: Phone {
     }
 
     func locked() throws -> Bool {
-        guard let locked = try Self.lockState(udid)["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다.") }
+        guard let locked = try Self.devicectl(["device", "info", "lockState", "--device", udid])["passcodeRequired"] as? Bool else { throw Stop("iPhone의 잠금 상태를 읽지 못했습니다.") }
         return locked
     }
 
@@ -80,8 +80,6 @@ struct USBPhone: Phone {
     }
 
     func pause(_ seconds: Double) { usleep(UInt32(seconds * 1_000_000)) }
-
-    static func lockState(_ udid: String) throws -> [String: Any] { try devicectl(["device", "info", "lockState", "--device", udid]) }
 
     private static func devicectl(_ arguments: [String]) throws -> [String: Any] {
         let output = try run(["/usr/bin/xcrun", "devicectl"] + arguments + ["--quiet", "--json-output", "-"])

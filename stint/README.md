@@ -129,7 +129,7 @@ trigger id.
 
 What divides the boundary is tool versus shell. The tools belong to Claude Code alone:
 `ListAgents`, `SendMessage`, and `RemoteTrigger`. Everything reached by a CLI command — the
-spawn line, `--remote-control`, `claude agents --json`, `logs`, `attach`, `stop`, `rm`,
+spawn line, `--remote-control`, `claude agents --json`, `logs`, `attach`, `respawn`, `stop`, `rm`,
 `claude -p --cloud`, and reading the session registry — is shell, and Codex reaches all of it.
 
 That puts the three wake mechanisms on two sides. A session that drives its own rounds needs

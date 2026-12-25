@@ -207,9 +207,9 @@ What each type is, and what its brief states:
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when
   `CLAUDE_CONFIG_DIR` is unset) into `<alt-config>/.claude.json`; otherwise the user runs
   `claude` there once under `<alt-config>`.
-- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `stop`, `rm`
-  and `--resume … --bg` reach the job only through `<alt-config>`'s daemon; the ACK check reads
-  the jobId's row there, and `sessions/<pid>.json` is the same file on both sides.
+- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `respawn`,
+  `stop`, `rm` and `--resume … --bg` reach the job only through `<alt-config>`'s daemon; the ACK
+  check reads the jobId's row there, and `sessions/<pid>.json` is the same file on both sides.
 - **User-scope MCP servers live in `.claude.json`**, so the Stint starts without them. Add one
   to `<alt-config>` only where the work needs it.
 

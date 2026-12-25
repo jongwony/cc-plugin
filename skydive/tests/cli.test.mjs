@@ -248,6 +248,11 @@ test("the prompt to continue past the allowance holds the Return back, also wher
   assert.deepEqual([submit(ASK).reason, now().pressed], ["allowance_prompt", undefined]);
   world({ front: SKYDIVE, pausesAt: 0 });
   assert.deepEqual([fill(ASK).reason, now().draft], ["allowance_prompt", ASK]);
+  // It is named only where the request stands in the bar, taken in: else a Return there would send nothing.
+  world({ front: SKYDIVE, pausesAt: 0, refusesText: true });
+  assert.equal(fill(ASK).reason, "draft_not_accepted");
+  world({ front: SKYDIVE, pausesAt: 0 });
+  assert.deepEqual([submit(ASK).reason, now().pressed], ["draft_differs", undefined]);
 });
 
 test("a bar whose field a busy Mac leaves out of some answers is read again, and one that has none is said so", () => {

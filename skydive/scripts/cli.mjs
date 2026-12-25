@@ -149,8 +149,9 @@ const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
   String(all.count)\`)); } catch { return null; } };
 // Why Return must not be pressed now, or null. Which app is in front does not matter: the key is
 // posted to Skydive itself, and during a task the app being worked comes back to the front.
-// Return accepts the prompt to continue past the allowance, which is the user's to answer.
-const blocked = s => !s.bar ? "bar_not_open" : s.paused ? "allowance_prompt" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : null;
+// Return accepts the prompt to continue past the allowance, which is the user's to answer; it is named
+// last, so that it says that the text stands in the bar, taken in.
+const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : s.paused ? "allowance_prompt" : null;
 `;
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
@@ -282,7 +283,7 @@ if (command === "sent") {
     emit(s);`);
   if (!state.bar) out({ exit: 6, status: "not_ready", reason: "bar_not_open", state });
   if (state.draft === text) out({ exit: 4, status: "waiting", state });
-  // Another text there is the user's: whether they sent the one before it, a screenshot shows.
+  // The bar shows only that the request has left it: whether it was sent, a screenshot shows.
   out(state.draft ? { exit: 5, status: "draft_present", state } : { exit: 0, status: "sent", state });
 }
 

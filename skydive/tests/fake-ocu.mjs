@@ -62,7 +62,10 @@ const sky = {
     if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
     if (windowId !== 313 || w.launching || w.stale) return { matches: [] };
-    if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)], visited_nodes: 12 };
+    // Its parts still coming in, a window has its field and no label yet, and fewer nodes.
+    const growing = clock() < (w.growsUntil ?? 0), visited_nodes = growing ? 8 : 12;
+    if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)], visited_nodes };
+    if (growing) return { matches: [], truncated: false, visited_nodes };
     if (w.cutQuery) return { matches: [], truncated: true, visited_nodes: 12 };
     return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%", ...(clock() >= (w.pausesAt ?? Infinity) ? ["Paused at 76% weekly usage"] : [])].map(v => match(4, v)), visited_nodes: 12 };
   },

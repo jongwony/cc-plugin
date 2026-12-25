@@ -361,9 +361,14 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   and resume once that process has exited. For one that is to go on running, use `claude attach <jobId>` to join it.
   For delivery from Codex to a live idle job, see `references/codex.md` §Claude Code session.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
-  machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
-  where the `remoteControlAtStartup` setting is on, it reconnects under its old
-  `bridgeSessionId` and receives the messages queued for it. A title set in the Claude app is
+  machine is woken with `claude attach <jobId>`, or, from a shell with no terminal,
+  `claude respawn <jobId>`.** The stopped or finished session restarts and takes no turn, so
+  this is the wake for one whose last message already holds what the user comes to read or
+  answer; one whose last message does not is resumed as above and told to restate it. `respawn`
+  also restarts a running session, so read first that its row has no `pid`. Where the
+  `remoteControlAtStartup` setting is on or the spawn carried `--remote-control`, it reconnects
+  under its old `bridgeSessionId`: read that value once it runs, before giving the link. An
+  attached one receives the messages queued for it. A title set in the Claude app is
   not in the local record: find the session by its work — `aiTitle` / `away_summary` in
   `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of its
   `claude agents --json --all` row, stopped jobs included.

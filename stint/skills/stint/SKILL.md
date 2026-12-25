@@ -365,10 +365,11 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   `claude respawn <jobId>`.** The stopped or finished session restarts and takes a turn only on
   messages queued for it, so this is the wake for one whose last message already holds what the
   user comes to read or answer; one whose last message does not is resumed as above and told to
-  restate it. `respawn` also restarts a running session, so read first that its row has no
-  `pid`. Where the `remoteControlAtStartup` setting is on or the spawn carried
-  `--remote-control`, it reconnects under its old `bridgeSessionId`: read that value once it
-  runs, before giving the link. A title set in the Claude app is not in the local record: find
+  restate it. `respawn` also restarts a running session and, where the saved conversation is
+  gone, runs the first prompt again, so read first that its row has no `pid` and its transcript
+  is on disk. Where the `remoteControlAtStartup` setting is on or the spawn carried
+  `--remote-control`, it usually reconnects under its old `bridgeSessionId`: read that value once
+  it runs, before giving the link. A title set in the Claude app is not in the local record: find
   the session by its work — `aiTitle` / `away_summary` in
   `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of its
   `claude agents --json --all` row, stopped jobs included.

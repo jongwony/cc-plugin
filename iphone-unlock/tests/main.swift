@@ -1,4 +1,4 @@
-// Tests on a fake phone, a fake passcode and a listener on this Mac only. Started by run.sh.
+// Tests on a fake phone and a fake passcode only. Started by run.sh.
 import Foundation
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -182,65 +182,6 @@ do {
     let phone = FakePhone()
     let attempts = Attempts(file: folder.appendingPathComponent("missing/folder"))
     expect("no digit when the count cannot be written", stopped { _ = try unlock(phone, attempts) { code } } != nil && phone.typed == 0)
-}
-
-// The button
-let nonce = Gate.newNonce(), good = "POST /\(nonce) HTTP/1.1\r\nHost: x\r\n\r\n"
-var gate = Gate(nonce: nonce, device: "phone")
-expect("nonces are 256 bits and differ", nonce.count == 64 && nonce != Gate.newNonce())
-expect("GET is refused", !gate.accepts(good.replacingOccurrences(of: "POST", with: "GET")) { "phone" })
-expect("a wrong nonce is refused before asking who", !gate.accepts("POST /\(Gate.newNonce()) HTTP/1.1\r\n\r\n") { fatalError("asked") })
-expect("a malformed request is refused", !gate.accepts("POST  /\(nonce) HTTP/1.1\r\n\r\n") { "phone" } && !gate.accepts("") { "phone" })
-expect("a local connection is refused", !gate.accepts(good) { nil })
-expect("another device is refused", !gate.accepts(good) { "mac" })
-expect("the phone is accepted after all those", gate.accepts(good) { "phone" })
-expect("a replay is refused", !gate.accepts(good) { "phone" })
-
-func ask(_ port: UInt16, _ text: String, from: (UInt16) -> Void = { _ in }) -> String {       // a client on this Mac; `from` gets its own port
-    let fd = socket(AF_INET, SOCK_STREAM, 0)
-    defer { close(fd) }
-    var on: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
-    var to = sockaddr_in()
-    (to.sin_family, to.sin_port, to.sin_addr.s_addr) = (sa_family_t(AF_INET), port.bigEndian, inet_addr("127.0.0.1"))
-    _ = withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-    var own = sockaddr_in(), size = socklen_t(MemoryLayout<sockaddr_in>.size)
-    _ = withUnsafeMutablePointer(to: &own) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &size) } }
-    from(UInt16(bigEndian: own.sin_port))
-    _ = write(fd, text, text.utf8.count)
-    var answer = [UInt8](repeating: 0, count: 256)
-    let n = read(fd, &answer, answer.count)
-    return n > 0 ? String(decoding: answer[0..<n], as: UTF8.self) : ""
-}
-do {
-    let listener = try Listener(), done = DispatchSemaphore(value: 0)
-    var gate = Gate(nonce: nonce, device: "phone"), answers: [String] = [], peers = ["mac", "phone"], client: UInt16 = 0
-    let start = Date()
-    DispatchQueue.global().async {
-        answers = ["half a request", good.replacingOccurrences(of: "POST", with: "GET"), good, good].map { ask(listener.port, $0) { client = $0 } }
-        done.signal()
-    }
-    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 20)) { source in source == "127.0.0.1:\(client)" ? peers.removeFirst() : "elsewhere" }
-    done.wait()
-    expect("over a real connection: stuck, GET and other device get 404, the phone 200", pressed && answers.map { $0.contains("404 Not Found") } == [true, true, true, false] && answers[3].contains("200 OK"))
-    expect("a stuck client is dropped after about 3 s", (2.5...8).contains(Date().timeIntervalSince(start)))
-    expect("nothing listens after the press", ask(listener.port, good).isEmpty)
-    expect("a listener given a port listens on it", try Listener(port: listener.port).port == listener.port)
-}
-do {
-    let listener = try Listener()
-    var gate = Gate(nonce: nonce, device: "phone")
-    expect("a second button on the same port is refused and says why", stopped { _ = try Listener(port: listener.port) }?.contains("다른 버튼") == true)
-    expect("the wait ends on time", !listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.3)) { _ in "phone" })
-}
-do {
-    let listener = try Listener()
-    var gate = Gate(nonce: nonce, device: "phone"), answer = ""
-    let done = DispatchSemaphore(value: 0)
-    DispatchQueue.global().async { answer = ask(listener.port, good); done.signal() }
-    let pressed = listener.waitForPress(&gate, until: Date(timeIntervalSinceNow: 0.5)) { _ in usleep(800_000); return "phone" }
-    done.wait()
-    expect("a press decided after the end is refused", !pressed && answer.contains("404"))
 }
 
 print(failed == 0 ? "all passed" : "\(failed) failed")

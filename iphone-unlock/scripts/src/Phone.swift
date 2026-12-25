@@ -91,3 +91,15 @@ struct USBPhone: Phone {
         return result
     }
 }
+
+/// Runs a command and returns its output. A command that takes over 20 s is ended.
+func run(_ command: [String]) throws -> Data {
+    let process = Process(), output = Pipe()
+    process.executableURL = URL(fileURLWithPath: command[0])
+    process.arguments = Array(command.dropFirst())
+    (process.standardOutput, process.standardError, process.standardInput) = (output, FileHandle.nullDevice, FileHandle.nullDevice)
+    try process.run()
+    DispatchQueue.global().asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
+    defer { process.waitUntilExit() }
+    return output.fileHandleForReading.readDataToEndOfFile()
+}

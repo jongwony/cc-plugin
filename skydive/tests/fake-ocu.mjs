@@ -74,8 +74,9 @@ const execFileSync = (path, args) => {
   }
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
-  // Which app is in front takes so many ms to read.
+  // Which app is in front takes so many ms to read, and so does one listing of the windows, the nth.
   if (script.includes("frontmostApplication")) skew += w.slowFront ?? 0;
+  if (w.slowWindows && script.includes("CGWindowList")) { change(x => { x.slowWindows.nth--; }); if (w.slowWindows.nth === 1) skew += w.slowWindows.ms; }
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
   if (script.includes(").hide")) { change(x => { x.hidden = true; x.hides = (x.hides ?? 0) + 1; }); return ""; }
   if (script.includes("NSRunningApplication")) {

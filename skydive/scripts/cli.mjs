@@ -191,10 +191,10 @@ if (command === "open") {
       s = await look(); fronted ||= Boolean(s.frontmost);
       const now = Date.now();
       if ((s.bar && fronted) || now >= end) break;
-      try { shown = windows().length ? shown ?? now : null; } catch {}
+      try { shown = windows().length ? shown ?? Date.now() : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      const stuck = !s.bar && shown && now - shown >= 10000;
+      const stuck = !s.bar && shown && Date.now() - shown >= 10000;
       if (now - sent >= 3000 && (s.bar || stuck || now - sent >= 30000)) { ${opt.host ? "break; " : ""}if (off && stuck) await hide(); sent = launch(); shown = null; fronted = false; }
     }
     emit({ s, fronted });`);
@@ -253,7 +253,8 @@ if (command === "submit") {
   // Not answered at all, the run may still have pressed.
   if (!value) out({ exit: 7, status: "unconfirmed", reason: unreadable ?? reason, ...known });
   const { pressed, task, pressing, state } = value;
-  if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, state });
+  // The user can still send the text themselves, and it is then followed from the same number.
+  if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, ...known, state });
   // Whichever Return on this text made the record, Skydive has the text.
   if (task) out({ exit: 0, status: "taken", ...known, task, state });
   if (unreadable) out({ exit: 7, status: "unconfirmed", reason: unreadable, ...known, state });

@@ -18,11 +18,12 @@ flowchart TD
   N --> O[다른 작업이 없으면 open:<br/>Skydive를 켜고 커서를 막대에 둠.<br/>시작 화면을 캡처]
   H --> O
   O --> B[fill: 요청을 채움]
-  B --> C{캡처에 승인 요청이나 한도를 넘겨<br/>계속할지 묻는 안내가 없고,<br/>요청이 그대로 들어갔나?}
+  B --> C{캡처에 승인 요청이 없고,<br/>요청이 그대로 들어갔나?}
   C -->|아니오| X[Return을 누르지 않고 이유를 알림]
   X -->|막대에 사람의 글이나<br/>작업이 없으면| Q
   C -->|게스트: 예| D[submit: 게스트 안에서<br/>Return을 한 번 보냄]
-  C -->|쓰던 Mac: 예| U[사람이 Return을 누름.<br/>sent: 글이 막대에서<br/>나가기를 기다림]
+  D -->|한도를 넘겨 계속할지 묻는<br/>안내가 떠 있어 누르지 않음| X
+  C -->|쓰던 Mac: 예| U[그 안내가 떠 있으면 Return이<br/>계속하겠다는 답이 된다고 알리고<br/>사람에게 Return을 부탁함.<br/>sent: 글이 막대에서 나가기를 기다림]
   U --> E
   D -->|taken: Skydive의<br/>작업 기록이 생김| E[게스트: task로 끝났는지,<br/>캡처로 무엇을 묻는지 번갈아 봄.<br/>쓰던 Mac: 캡처로만 봄]
   D -->|답은 다르지만 기록이 있거나<br/>글이 막대에 없음| E
@@ -76,8 +77,8 @@ claude plugin update skydive@cc-plugin
 | `skydive open` | Skydive를 켬. Dock 아이콘을 누른 것처럼 막대를 열고 커서를 둠. 꺼져 있었다면 창이 뜨기를 기다렸다가 다시 열어 맨 앞에 세움. 꺼져 있던 Skydive를 켰는데 창만 뜨고 입력창이 계속 읽히지 않으면 숨겼다가 다시 엶. 작업 중에 열면 작업하던 앱이 곧 다시 맨 앞에 오지만 커서는 한동안 남음. 최대 60초. 작업 기록을 읽을 수 있는지도 알려 줌 |
 | `skydive fill --text-file <path\|-> [--over <path>]` | 요청을 채움. 다른 글이 있으면 건드리지 않음. `--over` 파일의 글과 똑같으면 바꿈(Claude가 넣었던 글을 고칠 때) |
 | `skydive submit --text-file <path\|->` | 게스트에서만 씀. 요청이 그대로 들어가 있고 한도를 넘겨 계속할지 묻는 안내가 없을 때만, 게스트 안에서 Skydive에 Return을 한 번 보냄. 다시 누르지 않음. 그 글의 기록이 생기면 `taken`, 기록 없이 글이 그대로 남아 있으면 `not_taken`, 어느 쪽인지 모르면 `unconfirmed`. 기록을 읽을 수 있으면 보내기 직전의 마지막 기록 번호를 `after`로 함께 알려 줌 |
-| `skydive task --text-file <path\|-> --after <번호> [--wait <초>]` | `after` 뒤에 생긴 기록 가운데 요청이 그 글과 똑같은 것을 읽어 끝났는지와 함께 보여 줌. 여럿이면 모두 끝나야 끝난 것이고, 일시정지(`paused`)는 끝난 것이 아님. `--wait`를 주면 기록이 생기고 끝날 때까지 기다림. 최대 90초. Skydive가 꺼져 있어도 됨 |
-| `skydive sent --text-file <path\|-> [--wait <초>]` | 쓰던 Mac에서만 씀. 요청이 막대에서 나가기를 기다림. 막대가 비면 `sent`, 요청이 그대로 남아 있으면 `waiting`, 다른 글이 들어 있으면 `draft_present`. 최대 90초 |
+| `skydive task --text-file <path\|-> --after <번호> [--wait <초>]` | `after` 뒤에 생긴 기록 가운데 요청이 그 글과 똑같은 것을 읽어 끝났는지와 함께 보여 줌. 여럿이면 모두 끝나야 끝난 것이고, 일시정지(`paused`)는 끝난 것이 아님. `--wait`를 주면 기록이 생기고 끝날 때까지 기다림. 최대 60초. Skydive가 꺼져 있어도 됨 |
+| `skydive sent --text-file <path\|-> [--wait <초>]` | 쓰던 Mac에서만 씀. 요청이 막대에서 나가기를 기다림. 막대가 비면 `sent`, 요청이 그대로 남아 있으면 `waiting`, 다른 글이 들어 있으면 `draft_present`. 최대 60초 |
 | `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
 
 모두 JSON 한 줄을 출력합니다. 기록은 작업이 끝났다는 것만 알려 주고 결과가 맞는지는 알려 주지 않습니다. 질문을 띄우고 기다리는 작업도 도는 작업과 똑같이 읽힙니다. 그래서 질문과 승인 요청과 결과는 Claude가 화면 캡처로 봅니다.

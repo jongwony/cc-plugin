@@ -125,7 +125,7 @@ test("task waits for the record and its end, no longer than asked, with Skydive 
   world({ front: SKYDIVE, draft: ASK, runs: 30000 });
   submit(ASK);
   assert.equal(task(ASK, 0, "--wait", "5").task.ended, false);
-  assert.equal(task(ASK, 0, "--wait", "90").task.ended, true);
+  assert.equal(task(ASK, 0, "--wait", "60").task.ended, true);
   world({ front: SKYDIVE, draft: ASK, runs: 60000 });
   submit(ASK);
   // A read that fails later in the wait is said, and at once.
@@ -134,7 +134,7 @@ test("task waits for the record and its end, no longer than asked, with Skydive 
   assert.equal(task(ASK, 0, "--wait", "60").status, "records_unreadable");
   assert.ok((now().skew ?? 0) - at < 12000);
   world({ tasks: [{ id: 54, request: ASK, state: "done", due: 0 }] });
-  for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "90").status, "no_record");
+  for (const [text, after] of [["Blue.", 0], [ASK, 54]]) assert.equal(task(text, after, "--wait", "60").status, "no_record");
   const known = { id: 54, title: "Numbers", state: "done", reason: "success", hidden: false, deactivated: 1797694000 };
   world({ off: true, tasks: [{ ...known, request: ASK, due: 0 }] });
   assert.deepEqual(task(ASK, 53).task, { ...known, ended: true }); // as Skydive wrote it, the request left out
@@ -169,7 +169,7 @@ test("a store of another shape is not read, and open and state say so", () => {
     }
   }
   world({ version: 5 });
-  assert.equal(task(ASK, 53, "--wait", "90").status, "records_unreadable");
+  assert.equal(task(ASK, 53, "--wait", "60").status, "records_unreadable");
   assert.equal(now().skew ?? 0, 0); // without waiting for an end it could not read
   // A record that is not Claude's is not looked into, so its shape changes nothing.
   world({ front: SKYDIVE, draft: ASK, tasks: [{ id: 1, status: "done", due: 0 }] });
@@ -213,6 +213,8 @@ test("open during a task takes the front from it once", () => {
 test("open leaves a Skydive that starts slowly alone until its window is there", () => {
   world({ off: true, slow: 14000 });
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
+  world({ off: true, slow: 29000 }); // a window that has only just come is not hidden
+  assert.deepEqual([call(["open"]).status, now().hides], ["open", undefined]);
 });
 
 test("on the user's own Mac no record is read, submit presses nothing, and sent waits for the user's Return", () => {
@@ -228,7 +230,7 @@ test("on the user's own Mac no record is read, submit presses nothing, and sent 
   // The bar empties on their Return, or holds what they typed since.
   for (const [text, status, exit] of [["", "sent", 0], ["Use the second one.", "draft_present", 5]]) {
     world({ front: SKYDIVE, draft: ASK, userTypes: { after: 3, text } });
-    const r = sent("--wait", "90");
+    const r = sent("--wait", "60");
     assert.deepEqual([r.status, r.exit, r.state.draft], [status, exit, text]);
     assert.ok(now().skew < 10000);
   }
@@ -304,10 +306,10 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     [["fill", "--text-file", short, "--over", long], /under 1000/], [["fill", "--text-file", short, "--over", path.join(dir, "none")], /ENOENT/],
     [["submit", "--text-file", short, "--return", "x"], /unexpected --return/], [["submit"], /--text-file is required/],
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
-    [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
+    [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "61"], /--wait takes/],
     [["task", "--text-file", short, "--after", "1", "--host"], /takes no --host/],
     [["submit", "--text-file", short, "--host"], /takes no --host/], [["sent", "--host"], /--text-file is required/],
-    [["sent", "--text-file", short], /needs --host/], [["sent", "--host", "--text-file", short, "--wait", "91"], /--wait takes/],
+    [["sent", "--text-file", short], /needs --host/], [["sent", "--host", "--text-file", short, "--wait", "61"], /--wait takes/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));

@@ -22,8 +22,8 @@ const USAGE = `usage: skydive state  <where>
                     sent waits until that text no longer stands in the bar
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
---wait <seconds>    returns when the record of that text has ended, or the text has left the bar, or
-                    after so many seconds, at most 90`;
+--wait <seconds>    goes on reading for so many seconds, at most 60, until the record of that text has
+                    ended, or the text has left the bar`;
 
 const out = obj => {
   fs.writeSync(1, JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -64,7 +64,8 @@ if (ALLOWED[command].includes("text-file")) {
   if (/[\u0000-\u001f\u007f]/.test(text)) usage("the text must be one line without control characters");
 }
 if (command === "task" && !/^\d{1,16}$/.test(opt.after ?? "")) usage("--after takes the number submit printed");
-if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 90) usage("--wait takes 0 to 90 seconds");
+// It is counted inside a run, which has 120 s in all; a busy guest took 55 s of one besides the wait.
+if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 60) usage("--wait takes 0 to 60 seconds");
 const wait = Number(opt.wait ?? 0);
 
 if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
@@ -193,7 +194,8 @@ if (command === "open") {
       try { shown = windows().length ? shown ?? now : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { ${opt.host ? "break; " : ""}if (off && !s.bar && shown) await hide(); sent = launch(); shown = null; fronted = false; }
+      const stuck = !s.bar && shown && now - shown >= 10000;
+      if (now - sent >= 3000 && (s.bar || stuck || now - sent >= 30000)) { ${opt.host ? "break; " : ""}if (off && stuck) await hide(); sent = launch(); shown = null; fronted = false; }
     }
     emit({ s, fronted });`);
   // In a run of its own, since the one above may take all the time a run has.

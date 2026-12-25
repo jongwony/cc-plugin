@@ -39,7 +39,7 @@ The skill that manages the guest supplies the screenshot and `--ocu <command>`, 
 
 ## Running a task
 
-1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, and a checkable end state, saving included where the result is to be kept. What the task must not do is named by its outcome — send, buy, post, sign in — not by a control: told not to submit a form, Skydive stopped to ask before a site's search button. No text to Skydive holds a password, token or code.
+1. **Write the request** as one line of under 1000 characters: what stays unchanged and where to stop, the app and document, and a checkable end state, saving included where the result is to be kept. What the task must not do is named by its outcome — send, buy, post, sign in — not by a control. No text to Skydive holds a password, token or code.
 2. **Turn Skydive on**: bring the guest up, run `open`, and capture the start: the screenshot and, where Claude can read it, the content the task will change.
 3. **`fill --text-file -`** with the request on stdin. `draft_present`: the bar holds another text. One that Claude put there is replaced with `--over <file>`, the file holding it.
 4. **Return**, in a guest: `submit --text-file -`, only where the bar is in the screenshot, no approval and no prompt to continue past the allowance stands, since Return accepts the allowance prompt and may accept an approval, and the text still has its ground: an answer, its question; a correction, step 5 gone through anew, the records without `--wait` and a screenshot. It presses Return once, in Skydive alone, and only with the bar holding exactly that text. Where it is not pressed and Claude's text still stands in the bar, tell the user.

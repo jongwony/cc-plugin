@@ -56,13 +56,15 @@ const sky = {
     // A busy Mac leaves the field out of so many answers, a stale window until it was hidden and shown.
     const left = load().fieldless;
     if (role === "AXTextArea" && windowId === 313 && left) { change(w => { w.fieldless--; }); return { matches: [] }; }
+    // Or it leaves every label out of so many answers, unmarked, the count of nodes still growing.
+    if (role === "AXStaticText" && windowId === 313 && load().labelless) { change(w => { w.labelless--; }); return { matches: [], truncated: false, visited_nodes: 5 }; }
     const w = load();
     if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
     if (windowId !== 313 || w.launching || w.stale) return { matches: [] };
-    if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };
-    if (w.cutQuery) return { matches: [], truncated: true };
-    return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%", ...(clock() >= (w.pausesAt ?? Infinity) ? ["Paused at 76% weekly usage"] : [])].map(v => match(4, v)) };
+    if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)], visited_nodes: 12 };
+    if (w.cutQuery) return { matches: [], truncated: true, visited_nodes: 12 };
+    return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%", ...(clock() >= (w.pausesAt ?? Infinity) ? ["Paused at 76% weekly usage"] : [])].map(v => match(4, v)), visited_nodes: 12 };
   },
   async pressKey(key) { if (key !== "Return") throw new Error("unexpected " + key); change(press); if (load().keyError) throw new Error(load().keyError); },
   // ocu can report an error on a value that landed.

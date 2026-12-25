@@ -229,7 +229,7 @@ test("on the user's own Mac no record is read, and submit presses Return as the 
   assert.deepEqual([seen(press()), now().took, now().released], [["sent", 0, undefined, 1, undefined], ASK, 1]);
   const held = [
     [{ front: TEXTEDIT }, "not_frontmost"], [{ leavesBeforeKey: true }, "not_frontmost"], [{ noKeys: true }, "no_key_permission"],
-    [{ slowKey: 31000 }, "too_late"], [{ pausesAt: 0 }, "allowance_prompt"], [{ draft: "" }, "draft_differs"], [{ off: true }, "bar_not_open"],
+    [{ slowKey: 6000 }, "too_late"], [{ pausesAt: 0 }, "allowance_prompt"], [{ draft: "" }, "draft_differs"], [{ off: true }, "bar_not_open"],
   ];
   for (const [w, reason] of held) {
     world({ front: SKYDIVE, draft: ASK, ...w });
@@ -276,6 +276,11 @@ test("a bar whose field a busy Mac leaves out of some answers is read again, and
     world({ front: SKYDIVE, draft: ASK, fieldless: 4 });
     assert.equal(act(), true);
   }
+  // Labels left out of an answer are read again before the prompt is taken for absent.
+  for (const [labelless, reason] of [[2, "allowance_prompt"], [99, "draft_not_accepted"]]) {
+    world({ front: SKYDIVE, draft: ASK, pausesAt: 0, labelless });
+    assert.deepEqual([submit(ASK).reason, now().pressed], [reason, undefined]);
+  }
   world({ front: SKYDIVE, draft: ASK, fieldless: 99 });
   assert.deepEqual([submit(ASK).reason, now().pressed], ["bar_not_open", undefined]);
 });
@@ -289,6 +294,8 @@ test("open hides and shows a Skydive it has started whose window goes on without
 
 test("open --host launches Skydive once, and leaves another try to the caller", () => {
   const open = () => call(["open", "--host"]);
+  world({ works: true }); // another app takes the front back, and submit's key would go there
+  assert.deepEqual([open().reason, now().opens], ["not_frontmost", 1]);
   world({ off: true });
   assert.deepEqual([open().status, now().opens], ["not_ready", 1]);
   assert.deepEqual([open().status, now().opens], ["open", 2]);

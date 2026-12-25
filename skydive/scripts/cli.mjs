@@ -118,8 +118,8 @@ const find = async (tries = 1) => {
   for (;;) {
     const ids = windows(); let failed = null;
     for (const windowId of ids) try {
-      const [field] = (await sky.query({ role: "AXTextArea", windowId })).matches;
-      if (field) return { windowId, field };
+      const { matches: [field], visited_nodes: nodes } = await sky.query({ role: "AXTextArea", windowId });
+      if (field) return { windowId, field, nodes };
     } catch (e) { failed = e; } // the overlay can close between the list and its query
     if (!ids.length || --tries <= 0) { if (failed) throw failed; return null; }
     await sleep(700);
@@ -127,19 +127,25 @@ const find = async (tries = 1) => {
 };
 const frontmost = () => jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)');
 // Which app is in front is read first: the bar is then the last thing looked at before a Return.
-const look = async tries => {
+const look = async (tries = 1) => {
   let front = null;
   try {
     front = frontmost();
-    const bar = await find(tries);
-    if (!bar) throw new Error("no bar with a text field on screen");
-    const { matches, truncated } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
-    const labels = matches.map(t => t.value ?? t.title ?? "");
-    const waiting = truncated || labels.includes(PLACEHOLDER); // a cut query shows no absence
+    // A read of part of the window shows no absence of a label. ocu marks one that it cut, but not one
+    // where the window had not told of all its parts yet: that one's count of nodes is still growing.
+    let bar, labels, part;
+    for (;; await sleep(700)) {
+      bar = await find(tries);
+      if (!bar) throw new Error("no bar with a text field on screen");
+      const { matches, truncated, visited_nodes } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
+      labels = matches.map(t => t.value || t.title || "");
+      part = truncated || visited_nodes !== bar.nodes;
+      if (!part || --tries <= 0) break;
+    }
     const draft = bar.field.value ?? "";
     // The placeholder stays listed while the bar has not taken the text in, even where the field's
     // value reads as the text: the cursor was not in the field when the text came.
-    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting,
+    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !part && !labels.includes(PLACEHOLDER),
       paused: labels.find(l => /^Paused at [0-9]+%/.test(l)) ?? null };
   } catch (e) { return { bar: false, front, reason: e.message }; }
 };
@@ -148,8 +154,8 @@ const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
   const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
   for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
   String(all.count)\`)); } catch { return null; } };
-// Why Return must not be pressed now, or null. Which app is in front does not matter: the key is
-// posted to Skydive itself, and during a task the app being worked comes back to the front.
+// Why Return must not be pressed now, or null. In a guest it does not matter which app is in front: the
+// key is posted to Skydive itself, and during a task the app being worked comes back to the front.
 // Return accepts the prompt to continue past the allowance, which is the user's to answer; it is named
 // last, so that it says that the text stands in the bar, taken in.
 const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : s.paused ? "allowance_prompt" : null;
@@ -178,7 +184,8 @@ if (command === "open") {
   // a field that takes no text. Where Skydive was quit, the first call only launches it: its window
   // comes after some 10 s, behind, and it is reopened once more. While a task works, the app it works in
   // is in front again a second or two later, the cursor staying in the field: having been in front since
-  // the last launch is enough. On the user's own Mac it is launched once, since the user can have quit it.
+  // the last launch is enough. On the user's own Mac it has to stand in front, where submit's key goes, and
+  // it is launched once, since the user can have quit it.
   const { s: state, fronted } = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
     // A window that goes on without its field shows it once the app has been hidden and shown again. That
@@ -188,7 +195,7 @@ if (command === "open") {
     const end = Date.now() + 60000; let sent = launch(), shown = null, fronted = false, s;
     for (;;) {
       for (const till = Date.now() + 1500; Date.now() < till; await sleep(100)) try { fronted ||= frontmost() === BUNDLE; } catch {}
-      s = await look(); fronted ||= Boolean(s.frontmost);
+      s = await look(); fronted = ${opt.host ? "" : "fronted || "}Boolean(s.frontmost);
       const now = Date.now();
       if ((s.bar && fronted) || now >= end) break;
       try { shown = windows().length ? shown ?? Date.now() : null; } catch {}
@@ -220,18 +227,20 @@ if (command === "fill") {
 }
 
 if (command === "submit" && opt.host) {
+  const began = Date.now();
   const { state: before, at, reason } = need(`
     const s = await look(5);
     emit({ state: s, at: Date.now(), reason: blocked(s) ?? (s.frontmost ? null : "not_frontmost") });`);
   if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
   // A key as the keyboard makes it, once: it goes to the app in front, so that is read right before. It is
-  // made here and not through ocu, whose child processes may post none.
+  // made here and not through ocu, whose child processes may post none. The bar was read in a run before
+  // it, and the allowance prompt has come up 3 s after a fill: the key goes within 5 s of that reading.
   const key = `
     ObjC.import("AppKit"); ObjC.import("CoreGraphics");
     ObjC.bindFunction("CGPreflightPostEventAccess", ["bool", []]);
     const post = down => { const e = $.CGEventCreateKeyboardEvent($(), 36, down); $.CGEventSetFlags(e, 0); $.CGEventPost($.kCGHIDEventTap, e); delay(0.05); };
     const front = () => ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
-    !$.CGPreflightPostEventAccess() ? "no_key_permission" : Date.now() > ${at + 30000} ? "too_late"
+    !$.CGPreflightPostEventAccess() ? "no_key_permission" : Date.now() > ${Math.min(began + 30000, at + 5000)} ? "too_late"
       : front() !== "com.openai.sky.dive" ? "not_frontmost" : (post(true), post(false), "pressed");`;
   const run = spawnSync("/bin/sh", ["-c", KEY_STAND_IN ?? "/usr/bin/osascript -l JavaScript -"], { input: key, encoding: "utf8", timeout: 15000 });
   const said = (run.stdout ?? "").trim();

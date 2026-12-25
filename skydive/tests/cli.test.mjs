@@ -222,14 +222,18 @@ test("on the user's own Mac no record is read, submit presses nothing, and sent 
   assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
   const refused = host(["submit", "--text-file", "-"], ASK);
   assert.deepEqual([refused.exit, /the user presses Return/.test(refused.reason), now().pressed], [2, true, undefined]);
-  const waiting = host(["sent", "--wait", "5"]);
+  const sent = (...more) => host(["sent", "--text-file", "-", ...more], ASK);
+  const waiting = sent("--wait", "5");
   assert.deepEqual([waiting.status, waiting.exit, waiting.state.draft], ["waiting", 4, ASK]);
-  fs.writeFileSync(file, JSON.stringify({ ...now(), userTypes: { after: 3, text: "" } })); // the bar empties on their Return
-  const at = now().skew;
-  assert.equal(host(["sent", "--wait", "90"]).status, "sent");
-  assert.ok(now().skew - at < 10000);
+  // The bar empties on their Return, or holds what they typed since.
+  for (const [text, status, exit] of [["", "sent", 0], ["Use the second one.", "draft_present", 5]]) {
+    world({ front: SKYDIVE, draft: ASK, userTypes: { after: 3, text } });
+    const r = sent("--wait", "90");
+    assert.deepEqual([r.status, r.exit, r.state.draft], [status, exit, text]);
+    assert.ok(now().skew < 10000);
+  }
   world({ off: true });
-  assert.equal(host(["sent"]).reason, "bar_not_open");
+  assert.equal(sent().reason, "bar_not_open");
   assert.equal(now().pressed, undefined);
 });
 
@@ -239,6 +243,9 @@ test("the prompt to continue past the allowance holds the Return back, also wher
   fs.writeFileSync(file, JSON.stringify({ ...now(), pausesAt: 0 }));
   const r = submit(ASK);
   assert.deepEqual([r.status, r.reason, r.state.paused, now().pressed], ["not_ready", "allowance_prompt", "Paused at 76% weekly usage", undefined]);
+  // It comes up while the app in front is read, which a busy Mac takes seconds over.
+  world({ front: SKYDIVE, draft: ASK, slowFront: 10000, pausesAt: Date.now() + 8000 });
+  assert.deepEqual([submit(ASK).reason, now().pressed], ["allowance_prompt", undefined]);
   world({ front: SKYDIVE, pausesAt: 0 });
   assert.deepEqual([fill(ASK).reason, now().draft], ["allowance_prompt", ASK]);
 });
@@ -252,9 +259,11 @@ test("a bar whose field a busy Mac leaves out of some answers is read again, and
   assert.deepEqual([submit(ASK).reason, now().pressed], ["bar_not_open", undefined]);
 });
 
-test("open hides and shows a Skydive whose window goes on without its field", () => {
-  world({ stale: true });
+test("open hides and shows a Skydive it has started whose window goes on without its field, and never one that ran before", () => {
+  world({ off: true, stale: true });
   assert.deepEqual([call(["open"]).status, now().opens, now().hides], ["open", 2, 1]);
+  world({ works: true, stale: true });
+  assert.deepEqual([call(["open"]).reason, now().hides], ["bar_not_open", undefined]);
 });
 
 test("open --host launches Skydive once, and leaves another try to the caller", () => {
@@ -292,7 +301,8 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
     [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
     [["task", "--text-file", short, "--after", "1", "--host"], /takes no --host/],
-    [["submit", "--text-file", short, "--host"], /takes no --host/], [["sent"], /needs --host/], [["sent", "--host", "--wait", "91"], /--wait takes/],
+    [["submit", "--text-file", short, "--host"], /takes no --host/], [["sent", "--host"], /--text-file is required/],
+    [["sent", "--text-file", short], /needs --host/], [["sent", "--host", "--text-file", short, "--wait", "91"], /--wait takes/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));

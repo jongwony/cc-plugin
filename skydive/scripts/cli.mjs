@@ -13,13 +13,13 @@ const USAGE = `usage: skydive state  <where>
        skydive fill   <where> --text-file <path|-> [--over <path>]
        skydive submit --ocu <command> --text-file <path|->
        skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
-       skydive sent   --host [--wait <seconds>]
+       skydive sent   --host --text-file <path|-> [--wait <seconds>]
        skydive quit   <where>
 <where> is one of
   --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
   --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, and
                     reads none of the records Skydive keeps; there the user presses Return, and
-                    sent waits until the text has left the bar
+                    sent waits until that text no longer stands in the bar
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    returns when the record of that text has ended, or the text has left the bar, or
@@ -33,7 +33,7 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["text-file", "after", "wait"], sent: ["wait"], quit: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["text-file", "after", "wait"], sent: ["text-file", "wait"], quit: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
@@ -125,25 +125,28 @@ const find = async (tries = 1) => {
   }
 };
 const frontmost = () => jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)');
+// Which app is in front is read first: the bar is then the last thing looked at before a Return.
 const look = async tries => {
+  let front = null;
   try {
+    front = frontmost();
     const bar = await find(tries);
     if (!bar) throw new Error("no bar with a text field on screen");
     const { matches, truncated } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
     const labels = matches.map(t => t.value ?? t.title ?? "");
     const waiting = truncated || labels.includes(PLACEHOLDER); // a cut query shows no absence
-    const front = frontmost();
     const draft = bar.field.value ?? "";
     // The placeholder stays listed while the bar has not taken the text in, even where the field's
     // value reads as the text: the cursor was not in the field when the text came.
     return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting,
       paused: labels.find(l => /^Paused at [0-9]+%/.test(l)) ?? null };
-  } catch (e) {
-    let front = null;
-    try { front = frontmost(); } catch {}
-    return { bar: false, front, reason: e.message };
-  }
+  } catch (e) { return { bar: false, front, reason: e.message }; }
 };
+// How many Skydives run, asked to quit first where \`act\`; null where a busy Mac did not say.
+const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
+  const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
+  for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
+  String(all.count)\`)); } catch { return null; } };
 // Why Return must not be pressed now, or null. Which app is in front does not matter: the key is
 // posted to Skydive itself, and during a task the app being worked comes back to the front.
 // Return accepts the prompt to continue past the allowance, which is the user's to answer.
@@ -176,7 +179,9 @@ if (command === "open") {
   // the last launch is enough. On the user's own Mac it is launched once, since the user can have quit it.
   const { s: state, fronted } = need(`
     const launch = () => { try { execFileSync("/usr/bin/open", ["-b", BUNDLE], { timeout: 15000 }); } catch {} return Date.now(); };
-    // A window that goes on without its field shows it once the app has been hidden and shown again.
+    // A window that goes on without its field shows it once the app has been hidden and shown again. That
+    // is done only to a Skydive this run has started: one that ran before can be at work on a task.
+    const off = apps(false) === 0;
     const hide = async () => { try { jxa(\`ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}").objectAtIndex(0).hide\`); } catch {} await sleep(400); };
     const end = Date.now() + 60000; let sent = launch(), shown = null, fronted = false, s;
     for (;;) {
@@ -187,7 +192,7 @@ if (command === "open") {
       try { shown = windows().length ? shown ?? now : null; } catch {}
       // Reopened while it starts, Skydive can go down again: once its field is there, or its window
       // has stood for 10 s without one, or nothing has come for 30 s.
-      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { ${opt.host ? "break; " : ""}if (!s.bar && shown) await hide(); sent = launch(); shown = null; fronted = false; }
+      if (now - sent >= 3000 && (s.bar || (shown && now - shown >= 10000) || now - sent >= 30000)) { ${opt.host ? "break; " : ""}if (off && !s.bar && shown) await hide(); sent = launch(); shown = null; fronted = false; }
     }
     emit({ s, fronted });`);
   // In a run of its own, since the one above may take all the time a run has.
@@ -271,22 +276,20 @@ if (command === "sent") {
     const end = Date.now() + ${wait * 1000}; let s;
     for (;;) {
       s = await look(5);
-      if ((s.bar && !s.draft) || Date.now() >= end) break;
+      if ((s.bar && s.draft !== text) || Date.now() >= end) break;
       await sleep(1000);
     }
     emit(s);`);
   if (!state.bar) out({ exit: 6, status: "not_ready", reason: "bar_not_open", state });
-  out(state.draft ? { exit: 4, status: "waiting", state } : { exit: 0, status: "sent", state });
+  if (state.draft === text) out({ exit: 4, status: "waiting", state });
+  // Another text there is the user's: whether they sent the one before it, a screenshot shows.
+  out(state.draft ? { exit: 5, status: "draft_present", state } : { exit: 0, status: "sent", state });
 }
 
 if (command === "quit") {
   // The ordinary quit, which the app may refuse or ask about; it is never forced.
   const { value, reason } = remote(`
     // A busy Mac can leave a call unanswered, so the app is asked again until one call has reached it.
-    const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
-      const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
-      for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
-      String(all.count)\`)); } catch { return null; } };
     const end = Date.now() + 20000; let ran = null, left = null;
     for (;;) {
       left = apps(ran === null) ?? left; ran ??= left;

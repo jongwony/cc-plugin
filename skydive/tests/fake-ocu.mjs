@@ -1,11 +1,14 @@
 // Stands in for ocu and for Skydive's bar, so that the program cli.mjs sends is itself run.
 // `node fake-ocu.mjs <world.json>` takes that program on stdin. It reaches no app; the one process it
 // starts is sqlite3, so that the program's own SQL runs, over an in-memory store made of `tasks`.
+// `node fake-ocu.mjs <world.json> key` stands in for osascript and the keyboard: it runs the script that
+// presses the own Mac's Return, and the key goes to the app in front.
 import { execFileSync as start } from "node:child_process";
 import fs from "node:fs";
+import vm from "node:vm";
 
 const SKYDIVE = "com.openai.sky.dive";
-const [file] = process.argv.slice(2);
+const [file, mode] = process.argv.slice(2);
 const load = () => JSON.parse(fs.readFileSync(file, "utf8"));
 const change = f => { const w = load(); f(w); fs.writeFileSync(file, JSON.stringify(w)); };
 
@@ -24,6 +27,23 @@ const press = w => {
   if (!w.unrecorded) w.tasks = [...(w.tasks ?? []), task];
   Object.assign(w, { took: w.draft, draft: "", front: "com.apple.TextEdit" });
 };
+if (mode === "key") {
+  change(w => { skew += w.slowKey ?? 0; if (w.leavesBeforeKey) w.front = "com.apple.TextEdit"; });
+  const $ = Object.assign(() => null, {
+    kCGHIDEventTap: "hid",
+    CGPreflightPostEventAccess: () => !load().noKeys,
+    NSWorkspace: { sharedWorkspace: { frontmostApplication: { get bundleIdentifier() { return load().front; } } } },
+    CGEventCreateKeyboardEvent: (source, code, down) => ({ code, down }),
+    CGEventSetFlags: (event, flags) => { event.flags = flags; },
+    CGEventPost: (tap, { code, down, flags }) => {
+      if (tap !== "hid" || code !== 36 || flags !== 0) throw new Error("not a plain Return from the keyboard");
+      change(w => { if (!down) w.released = (w.released ?? 0) + 1; else if (w.front === SKYDIVE) press(w); else w.stray = (w.stray ?? 0) + 1; });
+    },
+  });
+  const ObjC = { import() {}, bindFunction() {}, unwrap: v => v };
+  console.log(vm.runInNewContext(fs.readFileSync(0, "utf8"), { $, ObjC, delay: s => { skew += s * 1000; }, Date: { now: clock } }));
+  process.exit();
+}
 const settle = w => w.tasks?.forEach(t => { if (t.ends && clock() >= t.ends) t.state = "done"; });
 
 const match = (index, value) => ({ index, value, bounds: { x: 0, y: 0, w: 24, h: 20 } });

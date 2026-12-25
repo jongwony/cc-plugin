@@ -11,19 +11,17 @@ const HOST = "ocu js --timeout 120000 -";
 const USAGE = `usage: skydive state  <where>
        skydive open   <where>
        skydive fill   <where> --text-file <path|-> [--over <path>]
-       skydive submit --ocu <command> --text-file <path|->
+       skydive submit <where> --text-file <path|->
        skydive task   --ocu <command> --text-file <path|-> --after <n> [--wait <seconds>]
-       skydive sent   --host --text-file <path|-> [--wait <seconds>]
        skydive quit   <where>
 <where> is one of
   --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
   --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, and
-                    reads none of the records Skydive keeps; there the user presses Return, and
-                    sent waits until that text no longer stands in the bar
+                    reads none of the records Skydive keeps; submit presses a key of this Mac there,
+                    which goes to the app in front, and takes no --ocu beside it
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
---wait <seconds>    goes on reading for so many seconds, at most 60, until the record of that text has
-                    ended, or the text has left the bar`;
+--wait <seconds>    goes on reading for so many seconds, at most 60, until the record of that text has ended`;
 
 const out = obj => {
   fs.writeSync(1, JSON.stringify({ ok: obj.exit === 0, ...obj }) + "\n");
@@ -33,13 +31,12 @@ const usage = reason => out({ exit: 2, status: "usage", reason, usage: USAGE });
 
 const [command, ...rest] = process.argv.slice(2);
 if (command === "--help") { console.log(USAGE); process.exit(0); }
-const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["text-file", "after", "wait"], sent: ["text-file", "wait"], quit: [] };
+const ALLOWED = { state: [], open: [], fill: ["text-file", "over"], submit: ["text-file"], task: ["text-file", "after", "wait"], quit: [] };
 if (!Object.hasOwn(ALLOWED, command ?? "")) usage("unknown command");
 const opt = {};
 for (let i = 0; i < rest.length; i += 2) {
   if (rest[i] === "--host") {
     if (command === "task") usage("task reads the records, so it takes no --host");
-    if (command === "submit") usage("on the user's own Mac the user presses Return, so submit takes no --host: sent waits for it");
     opt.host = true; i--; continue;
   }
   const name = rest[i].replace(/^--/, "");
@@ -69,7 +66,10 @@ if (!/^\d+$/.test(opt.wait ?? "0") || Number(opt.wait ?? 0) > 60) usage("--wait 
 const wait = Number(opt.wait ?? 0);
 
 if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
-if (command === "sent" && !opt.host) usage("sent waits for the user's Return, so it needs --host");
+// The key is this Mac's own, so it never goes with an ocu that may reach elsewhere: a stand-in's included,
+// which brings one for the key too.
+const KEY_STAND_IN = process.env.SKYDIVE_KEY_STAND_IN || null;
+if (command === "submit" && opt.host && opt.ocu && !KEY_STAND_IN) usage("submit --host presses a key of this Mac, so it takes no --ocu");
 
 // Both parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store
 // Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is looked
@@ -219,6 +219,33 @@ if (command === "fill") {
   out(reason ? { exit: 6, status: "not_ready", reason, state } : { exit: 0, status: "ready", state });
 }
 
+if (command === "submit" && opt.host) {
+  const { state: before, at, reason } = need(`
+    const s = await look(5);
+    emit({ state: s, at: Date.now(), reason: blocked(s) ?? (s.frontmost ? null : "not_frontmost") });`);
+  if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
+  // A key as the keyboard makes it, once: it goes to the app in front, so that is read right before. It is
+  // made here and not through ocu, whose child processes may post none.
+  const key = `
+    ObjC.import("AppKit"); ObjC.import("CoreGraphics");
+    ObjC.bindFunction("CGPreflightPostEventAccess", ["bool", []]);
+    const post = down => { const e = $.CGEventCreateKeyboardEvent($(), 36, down); $.CGEventSetFlags(e, 0); $.CGEventPost($.kCGHIDEventTap, e); delay(0.05); };
+    const front = () => ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
+    !$.CGPreflightPostEventAccess() ? "no_key_permission" : Date.now() > ${at + 30000} ? "too_late"
+      : front() !== "com.openai.sky.dive" ? "not_frontmost" : (post(true), post(false), "pressed");`;
+  const run = spawnSync("/bin/sh", ["-c", KEY_STAND_IN ?? "/usr/bin/osascript -l JavaScript -"], { input: key, encoding: "utf8", timeout: 15000 });
+  const said = (run.stdout ?? "").trim();
+  if (["no_key_permission", "too_late", "not_frontmost"].includes(said)) out({ exit: 6, status: "not_ready", reason: said, state: before });
+  const { value: state, reason: unread } = remote(`
+    const end = Date.now() + 8000; let s;
+    do { await sleep(500); s = await look(); } while (!(s.bar && s.draft !== text) && Date.now() < end);
+    emit(s.bar ? s : await look(5));`);
+  if (said !== "pressed") out({ exit: 7, status: "unconfirmed", reason: `whether Return was pressed is unknown: ${[run.error?.message, run.stderr, said].map(t => t?.trim()).filter(Boolean).join(": ") || "no answer"}`, state });
+  if (!state?.bar) out({ exit: 7, status: "unconfirmed", reason: unread ?? state.reason, state });
+  if (state.draft === text) out({ exit: 7, status: "not_taken", state });
+  out(state.draft ? { exit: 7, status: "unconfirmed", reason: "the bar holds another text", state } : { exit: 0, status: "sent", state });
+}
+
 if (command === "submit") {
   // In a run of its own: nothing slow then stands between the last look at the bar and the Return, and
   // the number is there to follow the text by even where the run that presses gives no answer.
@@ -272,21 +299,6 @@ if (command === "task") {
     emit({ task, unread });`, RECORDS);
   if (unread) out({ exit: 9, status: "records_unreadable", reason: unread });
   out(task ? { exit: 0, status: "read", task } : { exit: 4, status: "no_record" });
-}
-
-if (command === "sent") {
-  const state = need(`
-    const end = Date.now() + ${wait * 1000}; let s;
-    for (;;) {
-      s = await look(5);
-      if ((s.bar && s.draft !== text) || Date.now() >= end) break;
-      await sleep(1000);
-    }
-    emit(s);`);
-  if (!state.bar) out({ exit: 6, status: "not_ready", reason: "bar_not_open", state });
-  if (state.draft === text) out({ exit: 4, status: "waiting", state });
-  // The bar shows only that the request has left it: whether it was sent, a screenshot shows.
-  out(state.draft ? { exit: 5, status: "draft_present", state } : { exit: 0, status: "sent", state });
 }
 
 if (command === "quit") {

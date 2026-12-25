@@ -19,8 +19,8 @@ const file = path.join(dir, "world.json");
 const fake = `"${process.execPath}" "${path.join(here, "fake-ocu.mjs")}" "${file}"`;
 const world = w => fs.writeFileSync(file, JSON.stringify({ front: TEXTEDIT, draft: "", ...w }));
 const now = () => JSON.parse(fs.readFileSync(file, "utf8"));
-const call = (args, input, ocu = fake) => {
-  const p = spawnSync(cli, [...args, "--ocu", ocu], { input, encoding: "utf8" });
+const call = (args, input, ocu = fake, more) => {
+  const p = spawnSync(cli, [...args, "--ocu", ocu], { input, encoding: "utf8", env: { ...process.env, SKYDIVE_KEY_STAND_IN: "", ...more } });
   const r = JSON.parse(p.stdout);
   assert.equal(p.status, r.exit);
   return r;
@@ -219,26 +219,38 @@ test("open leaves a Skydive that starts slowly alone until its window is there",
   assert.deepEqual([call(["open"]).status, now().hides], ["open", undefined]);
 });
 
-test("on the user's own Mac no record is read, submit presses nothing, and sent waits for the user's Return", () => {
+test("on the user's own Mac no record is read, and submit presses Return as the keyboard does, once, with Skydive in front", () => {
   const host = (args, input) => call([...args, "--host"], input);
+  const press = key => call(["submit", "--text-file", "-", "--host"], ASK, fake, { SKYDIVE_KEY_STAND_IN: key ?? `${fake} key` });
+  const seen = r => [r.status, r.exit, r.reason, now().pressed, now().stray];
   world({ front: SKYDIVE, storeError: "the store was reached" });
   for (const command of ["open", "state"]) assert.match(host([command]).state.records_reason, /^not read on the user's own Mac$/);
   assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
-  const refused = host(["submit", "--text-file", "-"], ASK);
-  assert.deepEqual([refused.exit, /the user presses Return/.test(refused.reason), now().pressed], [2, true, undefined]);
-  const sent = (...more) => host(["sent", "--text-file", "-", ...more], ASK);
-  const waiting = sent("--wait", "5");
-  assert.deepEqual([waiting.status, waiting.exit, waiting.state.draft], ["waiting", 4, ASK]);
-  // The bar empties on their Return, or holds what they typed since.
-  for (const [text, status, exit] of [["", "sent", 0], ["Use the second one.", "draft_present", 5]]) {
-    world({ front: SKYDIVE, draft: ASK, userTypes: { after: 3, text } });
-    const r = sent("--wait", "60");
-    assert.deepEqual([r.status, r.exit, r.state.draft], [status, exit, text]);
-    assert.ok(now().skew < 10000);
+  assert.deepEqual([seen(press()), now().took, now().released], [["sent", 0, undefined, 1, undefined], ASK, 1]);
+  const held = [
+    [{ front: TEXTEDIT }, "not_frontmost"], [{ leavesBeforeKey: true }, "not_frontmost"], [{ noKeys: true }, "no_key_permission"],
+    [{ slowKey: 31000 }, "too_late"], [{ pausesAt: 0 }, "allowance_prompt"], [{ draft: "" }, "draft_differs"], [{ off: true }, "bar_not_open"],
+  ];
+  for (const [w, reason] of held) {
+    world({ front: SKYDIVE, draft: ASK, ...w });
+    assert.deepEqual(seen(press()), ["not_ready", 6, reason, undefined, undefined], reason);
   }
-  world({ off: true });
-  assert.equal(sent().reason, "bar_not_open");
-  assert.equal(now().pressed, undefined);
+  world({ front: SKYDIVE, draft: ASK, deaf: true });
+  assert.deepEqual(seen(press()), ["not_taken", 7, undefined, 1, undefined]);
+  assert.ok(now().skew < 12000);
+  world({ front: SKYDIVE, draft: ASK, deaf: true, userTypes: { after: 2, text: "Use the second one." } });
+  assert.deepEqual(seen(press()), ["unconfirmed", 7, "the bar holds another text", 1, undefined]);
+  world({ front: SKYDIVE, draft: ASK, quitAt: Date.now() + 300 });
+  assert.deepEqual([press().status, now().pressed], ["unconfirmed", 1]);
+  for (const [key, pressed] of [[`${fake} key >/dev/null`, 1], ["echo broken >&2; exit 1", undefined]]) {
+    world({ front: SKYDIVE, draft: ASK });
+    const r = press(key);
+    assert.deepEqual([r.status, r.exit, now().pressed], ["unconfirmed", 7, pressed]);
+    assert.match(r.reason, /^whether Return was pressed is unknown: /);
+  }
+  // Without a stand-in for the key nothing reaches the keyboard of the Mac the tests run on.
+  world({ front: SKYDIVE, draft: ASK });
+  assert.deepEqual([host(["submit", "--text-file", "-"], ASK).status, now().pressed], ["usage", undefined]);
 });
 
 test("the prompt to continue past the allowance holds the Return back, also where it comes after the text is in", () => {
@@ -310,8 +322,7 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
     [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "61"], /--wait takes/],
     [["task", "--text-file", short, "--after", "1", "--host"], /takes no --host/],
-    [["submit", "--text-file", short, "--host"], /takes no --host/], [["sent", "--host"], /--text-file is required/],
-    [["sent", "--text-file", short], /needs --host/], [["sent", "--host", "--text-file", short, "--wait", "61"], /--wait takes/],
+    [["submit", "--text-file", short, "--host"], /takes no --ocu/], [["submit", "--host"], /--text-file is required/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));

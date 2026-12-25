@@ -33,13 +33,16 @@ const sky = {
     if (role === "AXTextArea" && windowId === 313) change(w => {
       if (w.userTypes && !--w.userTypes.after) { w.draft = w.userTypes.text; delete w.userTypes; }
     });
+    // A busy Mac leaves the field out of so many answers, a stale window until it was hidden and shown.
+    const left = load().fieldless;
+    if (role === "AXTextArea" && windowId === 313 && left) { change(w => { w.fieldless--; }); return { matches: [] }; }
     const w = load();
     if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
-    if (windowId !== 313 || w.launching) return { matches: [] };
+    if (windowId !== 313 || w.launching || w.stale) return { matches: [] };
     if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };
     if (w.cutQuery) return { matches: [], truncated: true };
-    return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%"].map(v => match(4, v)) };
+    return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%", ...(clock() >= (w.pausesAt ?? Infinity) ? ["Paused at 76% weekly usage"] : [])].map(v => match(4, v)) };
   },
   async pressKey(key) { if (key !== "Return") throw new Error("unexpected " + key); change(press); if (load().keyError) throw new Error(load().keyError); },
   // ocu can report an error on a value that landed.
@@ -64,6 +67,7 @@ const execFileSync = (path, args) => {
       x.opens = (x.opens ?? 0) + 1;
       if (x.off) Object.assign(x, { off: false, launching: true, up: clock() + (x.slow ?? 0) });
       else if (starting) x.off = true;
+      else if (x.hidden) Object.assign(x, { front: SKYDIVE, hidden: false, stale: false, launching: false });
       else Object.assign(x, { front: SKYDIVE, launching: false, back: x.works ? clock() + 900 : undefined });
     });
     return "";
@@ -71,6 +75,7 @@ const execFileSync = (path, args) => {
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
+  if (script.includes(").hide")) { change(x => { x.hidden = true; x.hides = (x.hides ?? 0) + 1; }); return ""; }
   if (script.includes("NSRunningApplication")) {
     if (script.includes("true &&") && !w.refusesQuit) change(x => {
       Object.assign(x, { off: true, draft: "" });
@@ -78,7 +83,7 @@ const execFileSync = (path, args) => {
     });
     return w.off ? "0" : "1";
   }
-  return script.includes("CGWindowList") ? (w.off || clock() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
+  return script.includes("CGWindowList") ? (w.off || w.hidden || clock() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
 };
 const modules = {
   "node:child_process": { execFileSync },

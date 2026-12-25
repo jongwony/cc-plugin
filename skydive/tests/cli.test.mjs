@@ -215,25 +215,46 @@ test("open leaves a Skydive that starts slowly alone until its window is there",
   assert.deepEqual([call(["open"]).status, now().opens], ["open", 2]);
 });
 
-test("--host reads no record, and submit goes by the field, with ocu's or the key's own error", () => {
-  const host = (args, input, ocu) => call([...args, "--host"], input, ocu);
-  for (const [w, status, reason, draft] of [
-    [{}, "unconfirmed", /no record is read/, ""],
-    [{ deaf: true }, "not_taken", undefined, ASK],
-    [{ deaf: true, keyError: "no key" }, "not_taken", /^no key$/, ASK],
-  ]) {
-    world({ front: SKYDIVE, storeError: "the store was reached", ...w });
-    for (const command of ["open", "state"]) assert.match(host([command]).state.records_reason, /^not read on the user's own Mac$/);
-    assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
-    const r = host(["submit", "--text-file", "-"], ASK);
-    assert.deepEqual([r.status, r.state.draft, r.after, now().pressed], [status, draft, undefined, 1]);
-    if (reason) assert.match(r.reason, reason);
-    else assert.equal(r.reason, undefined);
-    assert.equal(host(["quit"]).status, "quit");
+test("on the user's own Mac no record is read, submit presses nothing, and sent waits for the user's Return", () => {
+  const host = (args, input) => call([...args, "--host"], input);
+  world({ front: SKYDIVE, storeError: "the store was reached" });
+  for (const command of ["open", "state"]) assert.match(host([command]).state.records_reason, /^not read on the user's own Mac$/);
+  assert.equal(host(["fill", "--text-file", "-"], ASK).status, "ready");
+  const refused = host(["submit", "--text-file", "-"], ASK);
+  assert.deepEqual([refused.exit, /the user presses Return/.test(refused.reason), now().pressed], [2, true, undefined]);
+  const waiting = host(["sent", "--wait", "5"]);
+  assert.deepEqual([waiting.status, waiting.exit, waiting.state.draft], ["waiting", 4, ASK]);
+  fs.writeFileSync(file, JSON.stringify({ ...now(), userTypes: { after: 3, text: "" } })); // the bar empties on their Return
+  const at = now().skew;
+  assert.equal(host(["sent", "--wait", "90"]).status, "sent");
+  assert.ok(now().skew - at < 10000);
+  world({ off: true });
+  assert.equal(host(["sent"]).reason, "bar_not_open");
+  assert.equal(now().pressed, undefined);
+});
+
+test("the prompt to continue past the allowance holds the Return back, also where it comes after the text is in", () => {
+  world({ front: SKYDIVE, pausesAt: Date.now() + 60000 });
+  assert.deepEqual([fill(ASK).status, call(["state"]).state.paused], ["ready", null]);
+  fs.writeFileSync(file, JSON.stringify({ ...now(), pausesAt: 0 }));
+  const r = submit(ASK);
+  assert.deepEqual([r.status, r.reason, r.state.paused, now().pressed], ["not_ready", "allowance_prompt", "Paused at 76% weekly usage", undefined]);
+  world({ front: SKYDIVE, pausesAt: 0 });
+  assert.deepEqual([fill(ASK).reason, now().draft], ["allowance_prompt", ASK]);
+});
+
+test("a bar whose field a busy Mac leaves out of some answers is read again, and one that has none is said so", () => {
+  for (const act of [() => call(["state"]).state.bar, () => fill(ASK).ok, () => submit(ASK).ok]) {
+    world({ front: SKYDIVE, draft: ASK, fieldless: 4 });
+    assert.equal(act(), true);
   }
-  world({ front: SKYDIVE, draft: ASK });
-  const pressing = `p=$(cat); case "$p" in *pressKey*Return*) echo "ocu broke" >&2; exit 1;; esac; printf '%s' "$p" | ${fake}`;
-  assert.match(host(["submit", "--text-file", "-"], ASK, pressing).reason, /ocu broke$/);
+  world({ front: SKYDIVE, draft: ASK, fieldless: 99 });
+  assert.deepEqual([submit(ASK).reason, now().pressed], ["bar_not_open", undefined]);
+});
+
+test("open hides and shows a Skydive whose window goes on without its field", () => {
+  world({ stale: true });
+  assert.deepEqual([call(["open"]).status, now().opens, now().hides], ["open", 2, 1]);
 });
 
 test("open --host launches Skydive once, and leaves another try to the caller", () => {
@@ -253,7 +274,10 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   world({ busy: 2 });
   assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
-  assert.match(call(["state"], "", "echo no bridge >&2; exit 1").reason, /no bridge$/);
+  const said = ocu => call(["state"], "", ocu).reason;
+  assert.match(said("echo no bridge >&2; exit 1"), /no bridge$/);
+  assert.match(said("echo agent did not start >&2; seq 1 900 >&2; exit 1"), /^agent did not start/); // ocu's error, then its help
+  assert.match(said("echo guest 339ms >&2; seq 1 900; echo Error: no such query"), /^guest 339ms.*Error: no such query$/s);
 });
 
 test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {
@@ -268,6 +292,7 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     [["task", "--after", "1"], /--text-file is required/], [["task", "--text-file", short], /--after takes/],
     [["task", "--text-file", short, "--after", "1 OR 1"], /--after takes/], [["task", "--text-file", short, "--after", "1", "--wait", "91"], /--wait takes/],
     [["task", "--text-file", short, "--after", "1", "--host"], /takes no --host/],
+    [["submit", "--text-file", short, "--host"], /takes no --host/], [["sent"], /needs --host/], [["sent", "--host", "--wait", "91"], /--wait takes/],
   ]) {
     const r = call(args, "", `touch "${reached}"`);
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));

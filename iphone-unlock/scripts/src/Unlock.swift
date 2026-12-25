@@ -1,4 +1,4 @@
-// The unlock sequence and the failure count. Knows no device, Keychain or network, so tests run it on a fake phone.
+// The unlock sequence and the failure count. Knows no device or Keychain, so tests run it on a fake phone.
 import Foundation
 
 /// Why a run stopped. The message is shown to the user; it never holds the passcode.

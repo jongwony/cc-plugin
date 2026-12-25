@@ -207,9 +207,9 @@ What each type is, and what its brief states:
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when
   `CLAUDE_CONFIG_DIR` is unset) into `<alt-config>/.claude.json`; otherwise the user runs
   `claude` there once under `<alt-config>`.
-- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `stop`, `rm`
-  and `--resume … --bg` reach the job only through `<alt-config>`'s daemon; the ACK check reads
-  the jobId's row there, and `sessions/<pid>.json` is the same file on both sides.
+- **The job's commands take the same prefix.** `claude agents`, `logs`, `attach`, `respawn`,
+  `stop`, `rm` and `--resume … --bg` reach the job only through `<alt-config>`'s daemon; the ACK
+  check reads the jobId's row there, and `sessions/<pid>.json` is the same file on both sides.
 - **User-scope MCP servers live in `.claude.json`**, so the Stint starts without them. Add one
   to `<alt-config>` only where the work needs it.
 
@@ -361,10 +361,15 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   and resume once that process has exited. For one that is to go on running, use `claude attach <jobId>` to join it.
   For delivery from Codex to a live idle job, see `references/codex.md` §Claude Code session.
 - **An offline Remote Control row (`ListAgents`) for a background session that ran on this
-  machine is woken with `claude attach <jobId>`.** The stopped or finished session restarts;
-  where the `remoteControlAtStartup` setting is on, it reconnects under its old
-  `bridgeSessionId` and receives the messages queued for it. A title set in the Claude app is
-  not in the local record: find the session by its work — `aiTitle` / `away_summary` in
+  machine is woken with `claude attach <jobId>`, or, from a shell with no terminal,
+  `claude respawn <jobId>`.** The stopped or finished session restarts and takes a turn only on
+  messages queued for it, so this is the wake for one whose last message already holds what the
+  user comes to read or answer; one whose last message does not is resumed as above and told to
+  restate it. `respawn` also restarts a running session and, where the saved conversation is
+  gone, runs the first prompt again, so read first that its row has no `pid` and its transcript
+  is on disk. Where the `remoteControlAtStartup` setting is on or the spawn carried
+  `--remote-control`, it usually reconnects under its old `bridgeSessionId`: read that value once
+  it runs, before giving the link. Find the session by its work — `aiTitle` / `away_summary` in
   `<config>/projects/*/<sessionId>.jsonl` — and its jobId as the `id` of its
   `claude agents --json --all` row, stopped jobs included.
 - **A running session whose `bridgeSessionId` is null gets a bridge only from

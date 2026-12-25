@@ -2,23 +2,18 @@
 
 USB로 이 Mac에 연결된 시험 iPhone의 잠금을, iPhone을 만지지 않고 풉니다. 도구가 홈 버튼을 눌러 비밀번호 화면을 띄우고, 키체인에 저장해 둔 비밀번호를 숫자 키로 한 번 넣습니다.
 
-입력은 내가 동의할 때만 일어납니다. 동의하는 방법은 둘입니다.
-
-- 세션에서 하는 말: "잠금 풀어 줘"라고 시키거나, 풀어도 되는지 묻는 Claude에게 "네"라고 답합니다. 그러면 Claude가 `iphone-unlock unlock`을 실행합니다. 다른 세션이나 서브에이전트에 내 말을 그대로 전한 경우도 같습니다. 동의 한 번에 입력도 한 번입니다.
-- 내 iPhone에 온 푸시의 **잠금 풀기** 버튼
+입력은 내가 동의할 때만 일어납니다. 세션에서 "잠금 풀어 줘"라고 시키거나, 풀어도 되는지 묻는 Claude에게 "네"라고 답합니다. 그러면 Claude가 `iphone-unlock unlock`을 실행합니다. 다른 세션이나 서브에이전트에 내 말을 그대로 전한 경우도 같습니다. 동의 한 번에 입력도 한 번입니다.
 
 비밀번호는 도구가 키체인에서 직접 읽으므로 Claude와 대화에는 보이지 않습니다.
 
-Claude가 자기 지침 때문에 비밀번호 입력을 맡지 못할 때는 내가 시작합니다. 이 Mac의 터미널 앞에 있으면 `! iphone-unlock unlock`을 치고, Claude 앱이나 웹으로 보고 있으면 거기서는 `!` 줄이 실행되지 않으므로 푸시 버튼을 씁니다.
+Claude가 자기 지침 때문에 비밀번호 입력을 맡지 못할 때는 내가 시작합니다. 이 Mac의 터미널에서 `! iphone-unlock unlock`을 칩니다. Claude 앱이나 웹에서는 `!` 줄이 실행되지 않으므로, 이때는 Mac 앞에 있어야 풀 수 있습니다.
 
 ## 흐름
 
 ```mermaid
 flowchart TD
-  A["세션에서 동의<br/>Claude가 unlock 실행"] --> C
-  B["푸시의 버튼"] --> G{"내 iPhone이<br/>처음 누른 것인가"}
-  G -->|예| C{"잠겨 있고<br/>이어진 실패가 3번 미만인가"}
-  G -->|아니오| X["404, 아무 일도 없음"]
+  A["세션에서 동의<br/>Claude가 unlock 실행"] --> C{"잠겨 있고<br/>이어진 실패가 3번 미만인가"}
+  B["이 Mac의 터미널에서<br/>내가 ! 줄 실행"] --> C
   C -->|예| D["홈 버튼으로 깨움"]
   D --> E{"빈 비밀번호 화면인가"}
   E -->|예| F["키체인에서 비밀번호를 읽음"]
@@ -40,12 +35,11 @@ flowchart TD
 
 | 파일 | 하는 일 | 기대는 것 |
 |---|---|---|
-| `main.swift` | 명령 다섯 개(`store`, `check`, `unlock`, `button`, `version`)를 받아 나머지를 잇습니다. | |
+| `main.swift` | 명령 네 개(`store`, `check`, `unlock`, `version`)를 받아 나머지를 잇습니다. | |
 | `Unlock.swift` | 입력 순서와 실패 횟수. iPhone도 키체인도 모르므로 가짜 iPhone으로 시험할 수 있습니다. | |
 | `Screen.swift` | iPhone 화면 사진에서 글자를 읽고, 빈 비밀번호 화면인지 판정합니다. | Apple의 공개 기능 Vision |
 | `Phone.swift` | 잠금 상태·화면 켜짐·화면 사진을 읽고, 홈 버튼과 숫자 키를 보냅니다. | 읽기는 Xcode의 `devicectl`, 누르기는 **비공개** CoreDevice |
 | `Secret.swift` | 비밀번호를 키체인에 저장하고 읽습니다. | macOS 키체인 |
-| `Button.swift` | 한 번만 쓰는 주소를 열고, 푸시를 보내고, 누른 기기를 확인합니다. | `tailnet-inbound` 플러그인(그 안의 `tailscale`), ntfy.sh |
 
 ### 비공개 API
 
@@ -68,15 +62,11 @@ claude plugin install iphone-unlock@cc-plugin
 2. 플러그인 설정값을 넣습니다.
 
    ```bash
-   echo '{"device_udid":"<UDID>","button_device":"<StableID>","topic_command":"<토픽을 출력하는 명령>"}' \
+   echo '{"device_udid":"<UDID>"}' \
      | claude plugin configure iphone-unlock@cc-plugin --values-stdin
    ```
 
    `device_udid`는 시험 iPhone의 하드웨어 UDID로, `xcrun devicectl list devices`가 `(UDID)`라고 표시하는 값입니다. 이 표시는 Xcode 27부터 나오므로 Xcode 27 이상이 필요합니다.
-
-   `button_device`는 버튼을 누를 iPhone의 StableID입니다. `~/.local/tailnet-inbound/bin/tailscale --socket "$HOME/Library/Application Support/tailnet-inbound/tailscaled.sock" status --json`의 `Peer`에서 그 iPhone의 `ID`입니다. 그 iPhone의 ntfy 앱은 `topic_command`가 출력하는 토픽을 구독하고 있어야 푸시가 옵니다.
-
-   버튼을 쓰려면 `tailnet-inbound`가 쓰는 개인 tailnet의 ACL에서 버튼을 누를 iPhone이 이 Mac의 TCP 8791 포트에 닿게 허용합니다. `tailnet-inbound`는 필요한 포트만 열도록 ACL을 좁히라고 권합니다.
 
 3. 도구를 빌드합니다. Claude에게 시켜도 되고, 직접 할 때는 설치된 플러그인의 스크립트를 부릅니다. `~/.local/bin/iphone-unlock`에 놓입니다.
 
@@ -107,14 +97,6 @@ claude plugin install iphone-unlock@cc-plugin
 - 화면이 빈 비밀번호 화면으로 확인된 뒤에야 읽습니다.
 - **막지 못하는 것:** 이 Mac에서 내 계정으로 도는 프로그램은 같은 인증서로 서명한 도구를 만들거나 이 도구를 직접 실행할 수 있습니다. 키체인은 다른 프로그램이 우연히 읽는 것은 막지만, 내 계정을 쓰는 프로그램이 작정하면 막지 못합니다. Claude가 동의를 받고서만 `unlock`을 실행하는 것도 스킬의 규칙이지 기술적인 잠금이 아닙니다.
 
-## 버튼이 안전한 이유
-
-- 주소에는 푸시마다 새로 만든 256비트 값이 들어 있고, 한 번 쓰면 닫힙니다.
-- Mac은 `127.0.0.1`의 8791 포트에서만 듣고, 한 번에 버튼 하나만 엽니다. 밖에서는 개인 tailnet의 기기만 `tailnet-inbound`를 거쳐 닿습니다.
-- 주소를 알아도 설정해 둔 iPhone이 아니면 거절합니다. 어느 기기인지는 Tailscale에 물어 확인합니다. 이 Mac에서 보낸 요청도 거절합니다.
-- 푸시는 ntfy.sh를 거치므로 ntfy.sh는 주소를 볼 수 있습니다. 위 확인 때문에 주소만으로는 쓸 수 없습니다.
-- 버튼을 누를 iPhone이 잠겨 있으면 먼저 잠금을 풀어야 합니다. ntfy 앱의 소스를 보면 알림 버튼은 [앱을 앞으로 띄우는 방식](https://developer.apple.com/documentation/usernotifications/unnotificationactionoptions/foreground)으로 등록되고, Apple 문서에 따르면 이때 iOS가 잠금 해제를 요구합니다. 실제 잠긴 iPhone에서 재지는 않았습니다.
-
 ## 멈추는 경우
 
 입력은 빈 비밀번호 화면을 확인한 뒤에만 시작합니다. 다만 확인할 화면을 찍은 때부터 첫 숫자를 넣을 때까지 길게는 2초쯤 틈이 있습니다. 도구는 돌아가는 동안 아무도 iPhone을 만지지 않는다고 봅니다.
@@ -124,7 +106,7 @@ claude plugin install iphone-unlock@cc-plugin
 | 상황 | 하는 일 |
 |---|---|
 | 이미 풀려 있음 | 아무것도 누르지 않습니다. |
-| USB로 연결되어 있지 않음 | 아무것도 누르지 않고, 버튼 푸시도 보내지 않습니다. Wi-Fi로만 닿는 iPhone은 누구 손에 있는지 알 수 없습니다. iPhone에 붙는 데 시간이 걸리므로, 붙은 뒤에 한 번 더 확인합니다. |
+| USB로 연결되어 있지 않음 | 아무것도 누르지 않습니다. Wi-Fi로만 닿는 iPhone은 누구 손에 있는지 알 수 없습니다. iPhone에 붙는 데 시간이 걸리므로, 붙은 뒤에 한 번 더 확인합니다. |
 | 화면이 가로(StandBy) | 멈춥니다. |
 | 비밀번호 칸에 이미 숫자가 있음 | 멈춥니다. 화면이 꺼진 뒤 다시 해 봅니다. |
 | 여러 번 틀려 iPhone이 입력을 막아 둠 | 숫자판이 나오지 않으므로 홈을 몇 번 눌러 본 뒤 멈춥니다. |
@@ -133,8 +115,8 @@ claude plugin install iphone-unlock@cc-plugin
 | 입력 중에 iPhone이 풀림 | 숫자마다 넣기 직전에 잠김을 확인하고, 풀렸으면 남은 숫자를 넣지 않습니다. 확인과 숫자 사이의 1초 안팎에 풀리면 숫자 하나가 풀린 화면에 들어갈 수 있습니다. |
 | 이어서 3번 실패 | iPhone을 직접 풀고 `check`를 할 때까지 입력하지 않습니다. iOS가 입력을 막기 시작하기 전에 멈추려는 것입니다. `store`로 비밀번호를 다시 저장해도 횟수는 남습니다. 다시 저장한 비밀번호도 틀리면 iOS의 실패가 더 쌓이기 때문입니다. 도구는 자기가 넣은 횟수만 압니다. |
 | 숫자 키를 누른 뒤 떼지 못함 | 멈추고, 그 숫자가 들어갔는지 모른다고 말합니다. |
-| Claude가 동의를 받거나 버튼을 보낸 뒤 저장된 iPhone이 바뀜 | 아무것도 누르지 않습니다. |
-| 다른 실행이 진행 중 | 멈춥니다. 두 시작 방법이 같은 자물쇠를 씁니다. |
+| Claude가 동의를 받은 뒤 저장된 iPhone이 바뀜 | 아무것도 누르지 않습니다. |
+| 다른 실행이 진행 중 | 멈춥니다. Claude의 실행과 내가 친 `!` 줄이 같은 자물쇠를 씁니다. |
 
 ## 잰 것과 모르는 것
 
@@ -142,8 +124,7 @@ claude plugin install iphone-unlock@cc-plugin
 
 - `! iphone-unlock unlock` 한 줄로 첫 시도에 풀렸습니다.
 - 잠기고 꺼진 화면에서 홈 두 번으로 비밀번호 화면이 뜹니다. 도구로는 5~8초 걸립니다.
-- 새로 빌드한 도구는 첫 글자 인식에 약 17초가 걸립니다. 그래서 버튼을 누르기 전에 인식을 한 번 돌려 둡니다.
-- 셀룰러에 있는 iPhone에서 푸시 버튼(`http`)이 이 Mac에 닿습니다. 주소를 여는 방식(`view`)은 한 번 눌러도 요청이 두 번 와서 쓰지 않습니다.
+- 새로 빌드한 도구는 첫 글자 인식에 약 17초가 걸립니다. 그래서 홈 버튼을 누르기 전에 인식을 한 번 돌려 둡니다.
 - 사람이 보지 않는 동안 비밀번호 화면을 여러 번 띄우면 Face ID가 꺼지고 비밀번호를 요구합니다. 한 번 풀면 돌아옵니다.
 - Mac 화면이 잠긴 동안에도, 같은 인증서로 서명한 시험용 도구가 키체인의 연습용 항목을 읽고 iPhone의 버튼·키 입력 기능을 열었습니다. 이 Mac의 로그인 키체인은 시간이 지나도 잠기지 않게 되어 있습니다.
 
@@ -151,12 +132,9 @@ claude plugin install iphone-unlock@cc-plugin
 
 - 지금의 입력 순서로 풀리는지. 위의 첫 시도는 첫 숫자 앞에서 화면을 다시 읽고 숫자마다 화면이 켜져 있는지 보기 전의 도구로 쟀습니다.
 - Claude가 `unlock`을 실행해 풀리는지. 내가 친 `!` 줄로만 쟀습니다.
-- 푸시 버튼을 눌러 실제로 풀리는지. 누른 요청이 Mac에 닿는 것까지만, 고정 포트 8791이 아닌 임의의 포트로 쟀습니다.
 - iPhone을 다시 켠 뒤 한 번도 풀지 않은 상태, 오래 잠겨 있던 상태에서 되는지.
 - Mac 화면이 잠긴 동안 비밀번호를 넣어 실제로 풀리는지.
 - 영어 화면. 문구는 넣어 두었지만 실제 화면으로 재지 않았습니다.
-
-Mac이 잠자기에 들어가거나 재부팅으로 `tailnet-inbound`가 꺼지면 버튼은 닿지 않습니다.
 
 ## 시험
 

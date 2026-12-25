@@ -247,9 +247,6 @@ test("the prompt to continue past the allowance holds the Return back, also wher
   fs.writeFileSync(file, JSON.stringify({ ...now(), pausesAt: 0 }));
   const r = submit(ASK);
   assert.deepEqual([r.status, r.reason, r.state.paused, now().pressed], ["not_ready", "allowance_prompt", "Paused at 76% weekly usage", undefined]);
-  // The user continues and sends it themselves: its record is found from the number that submit printed.
-  fs.writeFileSync(file, JSON.stringify({ ...now(), tasks: [{ id: 54, request: ASK, state: "active", due: 0 }] }));
-  assert.equal(task(ASK, r.after).task.id, 54);
   // It comes up while the app in front is read, which a busy Mac takes seconds over.
   world({ front: SKYDIVE, draft: ASK, slowFront: 10000, pausesAt: Date.now() + 8000 });
   assert.deepEqual([submit(ASK).reason, now().pressed], ["allowance_prompt", undefined]);

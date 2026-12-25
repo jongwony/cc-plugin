@@ -253,8 +253,7 @@ if (command === "submit") {
   // Not answered at all, the run may still have pressed.
   if (!value) out({ exit: 7, status: "unconfirmed", reason: unreadable ?? reason, ...known });
   const { pressed, task, pressing, state } = value;
-  // The user can still send the text themselves, and it is then followed from the same number.
-  if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, ...known, state });
+  if (!pressed) out({ exit: 6, status: "not_ready", reason: value.reason, state });
   // Whichever Return on this text made the record, Skydive has the text.
   if (task) out({ exit: 0, status: "taken", ...known, task, state });
   if (unreadable) out({ exit: 7, status: "unconfirmed", reason: unreadable, ...known, state });

@@ -43,7 +43,7 @@ description: >
 - Exit 3 (`handshake_incomplete`): `missing` names the element the helper could not settle and `candidates` lists what it saw. Look at that window with OCU `query` on the returned `window_id` (with none returned, report the JSON), then rerun `handshake` with `--send-label <label>`, `--input-identifier <id>` or `--list-identifier <id>`. The hints are stored for the room.
 - Exit 9 `screen_locked`: with OCU Locked Use enabled, turn the display on (`caffeinate -u -t 120`, detached; wait 2 s), then one OCU `query` on KakaoTalk (`role: "AXWindow"`) opens the locked session; then retry the command once. If it is still locked, wait for a person to unlock the Mac.
 - A channel room (알림톡 from a business, e.g. a bank) has no input field: `handshake` exits 3 with `missing: ["input"]` and no hint settles it, so the helper cannot bind or `read` it. Read it with OCU `query` on that window (`window_id`, `role: "AXTextArea"`); each bubble's text is the match's `value`. Only bubbles the window has rendered are returned, and the Mac app holds an alimtalk's text only if it arrived while this Mac was signed in — the rest show "알림톡 도착 / 모바일에서 확인해 주세요." and their text is on the phone only.
-- When the helper cannot do something, report its JSON.
+- When the helper cannot do something, or the step an exit names ends in the same exit again, report its JSON.
 
 ## Sending and reading
 

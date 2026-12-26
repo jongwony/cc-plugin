@@ -228,22 +228,21 @@ public final class Engine {
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
     /// Text that the app says it took is this tool's, also where the read-back goes unanswered; where it
     /// reads back otherwise, what is there is removed, or recorded while it stays, so `clear` can remove
-    /// it. Text that the app says it did not take is this tool's only once it is read back. Where neither
-    /// the set nor the read-back is answered, the text may be there, so it is this tool's.
+    /// it. Text that the app does not say it took is this tool's only once it is read back.
     /// Runs under the room's lock, and writes the record only after the box: neither a wait for the lock nor
     /// a write to a file comes between a look at the box and the set that rests on it.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
-        let took = answered { b.input.setStringValue(text) }
+        let setReported = b.input.setStringValue(text)
         let back = answered { normalize(b.input.stringValue ?? "") }
         let landed = back == normalize(text)
         var left = false
-        if took == true, !landed, let altered = back, !altered.isEmpty {
+        if setReported, !landed, let altered = back, !altered.isEmpty {
             left = !normalize(try emptyBox(cmd, b, holding: altered)).isEmpty
         } else {
             // The box was empty, so what an earlier draft left in the record is over.
-            let ours = landed || (back == nil && took != false)
+            let ours = landed || (back == nil && setReported)
             try mutate(room, locked: true) { $0.draftText = ours ? text : nil }
             if landed { return "drafted" }
             guard let other = back else { throw try unanswered(cmd, b) }
@@ -252,7 +251,7 @@ public final class Engine {
             }
         }
         throw abort(cmd, .notVerified, "draft_mismatch",
-                    ["room": room, "set_reported": took ?? false, "input_left": left])
+                    ["room": room, "set_reported": setReported, "input_left": left])
     }
 
     /// Empties the box, which holds `own`, this tool's text, and gives what it reads afterwards. `own` is

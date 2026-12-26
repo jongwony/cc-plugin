@@ -15,7 +15,7 @@ description: >
 - `ocu` (open-computer-use) 1.1.5 or later on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
 - Node.js 18+ (`brew install node`).
 - Muse's UI language is Korean: the helper reads Muse's Korean labels.
-- On a locked Mac the run opens the session through ocu Locked Use, which locks the Mac again as the run ends. The look at the chat after a send then opens it anew: once `ocu locked-use status --json` reads locked, turn the display on (`caffeinate -u -t 120`, detached; wait 2 s) and make all its calls in one `ocu js` run.
+- On a locked Mac the run opens the session through ocu Locked Use, which locks the Mac again as the run ends. What follows a run, another run or the look at the chat, opens it anew, once `ocu locked-use status --json` reads locked. For the look, turn the display on (`caffeinate -u -t 120`, detached; wait 2 s) and make all its calls in one `ocu js` run.
 
 ## Direct messages to Muse
 

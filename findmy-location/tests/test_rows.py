@@ -408,6 +408,11 @@ class WholeRead(unittest.TestCase):
         code, result = self.read(self.WHOLE, self.PHONE + "\n" + self.LATER.replace("15 ", "16 "), self.PHONE + "\n" + self.LATER)
         self.assertEqual((code, result["rows"]), (0, [fl.row_text(self.PHONE), fl.row_text(self.LATER)]))
 
+    def test_the_line_about_the_focused_element_is_no_row(self):
+        focused = "\n\nThe focused UI element is %d" + self.PHONE[2:] + "."
+        code, result = self.read(*(self.WHOLE + focused % index for index in (13, 14, 15)))
+        self.assertEqual((code, result["rows"]), (0, self.BOTH))
+
     def test_a_cold_start_polls_on_while_the_list_is_empty_or_changing(self):
         fl.find_my_running.return_value = False
         live = self.WATCH.replace("Watch B", "Phone A")
@@ -417,7 +422,7 @@ class WholeRead(unittest.TestCase):
     def test_a_cold_start_whose_list_never_settles_is_an_error_with_focus_given_back(self):
         fl.find_my_running.return_value = False
         code, result = self.read("")
-        self.assertEqual((code, result["rows"], result["focus_restored"]), (3, [], True))
+        self.assertEqual((code, result["rows"], result["fresh"], result["focus_restored"]), (3, [], None, True))
         self.assertTrue(all(at < fl.FRESH_CAP_S for at in self.opens), self.opens)
 
 

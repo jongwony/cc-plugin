@@ -191,8 +191,8 @@ async function readableUrl(u) {
 
 // The sidebar row for the chat, read only when switching. A row ends
 // more than ROW_GAP left of the composer; the attach button stands closer.
-// A match without a position stays in: a second one refuses the run, and ocu
-// refuses to click a lone one.
+// A match without a position stays in: a second one refuses the run, and a lone
+// one is clicked where ocu then finds it.
 async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);

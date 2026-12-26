@@ -25,6 +25,17 @@ const call = (args, input, ocu = fake, more) => {
   assert.equal(p.status, r.exit);
   return r;
 };
+// quit --host takes no --ocu, and `by` stands in for what would reach the Skydive of the Mac the tests run
+// on: every such call has one. An `ocu` looked for on PATH is the one here, which leaves `reached`.
+const bin = path.join(dir, "bin"), reached = path.join(dir, "ocu-reached");
+fs.mkdirSync(bin);
+fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
+const quitHost = (by = fake, ...more) => {
+  const p = spawnSync(cli, ["quit", "--host", ...more], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SKYDIVE_QUIT_STAND_IN: by } });
+  const r = JSON.parse(p.stdout);
+  assert.equal(p.status, r.exit);
+  return r;
+};
 const fill = text => call(["fill", "--text-file", "-"], text);
 const submit = (text, ocu) => call(["submit", "--text-file", "-"], text, ocu);
 const task = (text, after, ...more) => call(["task", "--text-file", "-", "--after", String(after), ...more], text);
@@ -289,14 +300,45 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   world({ busy: 2 });
   assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
+  world({ off: true, noProcessList: true });
+  assert.equal(call(["quit"]).reason, "the Mac did not say whether Skydive runs");
   const said = ocu => call(["state"], "", ocu).reason;
   assert.match(said("echo no bridge >&2; exit 1"), /no bridge$/);
   assert.match(said("echo agent did not start >&2; seq 1 900 >&2; exit 1"), /^agent did not start/); // ocu's error, then its help
   assert.match(said("echo guest 339ms >&2; seq 1 900; echo Error: no such query"), /^guest 339ms.*Error: no such query$/s);
 });
 
+test("quit says that Skydive is gone only once its process has ended too, and asks it once", () => {
+  world({ lingers: 5000 });
+  assert.deepEqual([call(["quit"]).status, now().asked, now().skew >= 5000], ["quit", 1, true]);
+  world({ lingers: 60000 });
+  assert.deepEqual([call(["quit"]).reason, now().asked], ["Skydive ran when last seen", 1]);
+});
+
+test("quit on the user's own Mac goes without ocu, so that one that does not answer leaves no Skydive on", () => {
+  world({ front: SKYDIVE });
+  assert.deepEqual([quitHost().status, now().off, quitHost().status], ["quit", true, "already_quit"]);
+  world({ refusesQuit: true });
+  assert.deepEqual([quitHost().status, now().asked], ["quit_unconfirmed", 1]);
+  assert.equal(quitHost("exit 1").status, "quit_unconfirmed");
+  assert.deepEqual([quitHost(`touch "${reached}"`, "--ocu", `touch "${reached}"`).status, fs.existsSync(reached)], ["usage", false]);
+});
+
+test("what quit --host sends runs in node alone, and calls osascript and pgrep only", () => {
+  const program = path.join(dir, "program.mjs");
+  world({});
+  quitHost(`cat > "${program}"; exit 1`);
+  const sent = fs.readFileSync(program, "utf8");
+  // An app that nobody has stands in for Skydive.
+  const none = sent.replaceAll("com.openai.sky.dive", "invalid.no.such.app").replaceAll('"Skydive"', '"no-such-process"');
+  const p = spawnSync(process.execPath, ["--input-type=module", "-"], { input: none, encoding: "utf8" });
+  assert.match(p.stdout, /^@@SKYDIVE \{"ran":false,"runs":false\}$/m, p.stderr);
+  assert.deepEqual([...new Set(sent.match(/\/usr\/bin\/\w+/g))].sort(), ["/usr/bin/osascript", "/usr/bin/pgrep"]);
+  assert.doesNotMatch(sent, /cua/);
+});
+
 test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {
-  const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
+  const long = path.join(dir, "long"), short = path.join(dir, "short");
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(short, ASK);
   for (const [args, reason] of [
@@ -313,9 +355,6 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
   }
   // Should one of them get through, it meets a stub and not the ocu of the Mac the tests run on.
-  const bin = path.join(dir, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short], ["task", "--text-file", short, "--after", "1"]])
     assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu or --host is required");

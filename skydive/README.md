@@ -79,7 +79,7 @@ claude plugin update skydive@cc-plugin
 | `skydive fill --text-file <path\|-> [--over <path>]` | 요청을 채움. 다른 글이 있으면 건드리지 않음. `--over` 파일의 글과 똑같으면 바꿈(Claude가 넣었던 글을 고칠 때) |
 | `skydive submit --text-file <path\|->` | 요청이 그대로 들어가 있을 때만 Return을 한 번 보냄. 다시 누르지 않음. 게스트에서는 Skydive에만 보냄. 그 글의 기록이 생기면 `taken`, 기록 없이 글이 그대로 남아 있으면 `not_taken`, 어느 쪽인지 모르면 `unconfirmed`. 기록을 읽을 수 있으면 보내기 직전의 마지막 기록 번호를 `after`로 함께 알려 줌. 쓰던 Mac에서는 키보드로 누르는 것과 같은 키를 Skydive가 맨 앞에 있을 때만 보냄. 막대가 비면 `sent`, 글이 그대로 남아 있으면 `not_taken`, 모르면 `unconfirmed`, 키를 보낼 권한이 없으면 누르지 않고 `no_key_permission` |
 | `skydive task --text-file <path\|-> --after <번호> [--wait <초>]` | `after` 뒤에 생긴 기록 가운데 요청이 그 글과 똑같은 것을 읽어 끝났는지와 함께 보여 줌. 여럿이면 모두 끝나야 끝난 것이고, 일시정지(`paused`)는 끝난 것이 아님. `--wait`를 주면 기록이 생기고 끝날 때까지 기다림. 최대 60초. Skydive가 꺼져 있어도 됨 |
-| `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 꺼진 것을 확인하지 못하면 `quit_unconfirmed` |
+| `skydive quit` | Skydive를 끔. 도는 작업도 멈춤. 강제로 끄지는 않으며, 실행 중인 앱 목록과 프로세스 목록 양쪽에서 사라져야 꺼진 것으로 봄. 확인하지 못하면 `quit_unconfirmed` |
 
 모두 JSON 한 줄을 출력합니다. 기록은 작업이 끝났다는 것만 알려 주고 결과가 맞는지는 알려 주지 않습니다. 질문을 띄우고 기다리는 작업도 도는 작업과 똑같이 읽힙니다. 그래서 질문과 승인 요청과 결과는 Claude가 화면 캡처로 봅니다.
 
@@ -92,7 +92,7 @@ claude plugin update skydive@cc-plugin
 `skydive` 명령에는 모두 일하는 곳을 붙입니다. 빠지면 아무것도 하지 않고 끝납니다.
 
 - **게스트:** `--ocu <명령>`. 게스트에서 ocu 코드를 실행하는 명령으로, 한 번에 120초까지 돌 수 있어야 합니다.
-- **쓰던 Mac:** `--host`. 이 Mac의 ocu로 실행합니다. 작업 기록을 읽어도 된다는 허락은 게스트에 한한 것이라 기록을 읽지 않고, 들어갔는지와 끝났는지를 캡처로 봅니다. 그래서 `task`에는 붙일 수 없습니다. Claude Code의 샌드박스 안에서는 ocu가 켜지지 않아 샌드박스 밖에서 실행합니다. `open`은 한 번 실행할 때 Skydive를 한 번만 켭니다. 꺼져 있던 Skydive는 두 번 실행해야 막대가 준비됩니다.
+- **쓰던 Mac:** `--host`. 이 Mac의 ocu로 실행합니다. `quit`만은 ocu를 거치지 않으므로 ocu가 응답하지 않아도 Skydive를 끌 수 있습니다. 작업 기록을 읽어도 된다는 허락은 게스트에 한한 것이라 기록을 읽지 않고, 들어갔는지와 끝났는지를 캡처로 봅니다. 그래서 `task`에는 붙일 수 없습니다. Claude Code의 샌드박스 안에서는 ocu가 켜지지 않아 샌드박스 밖에서 실행합니다. `open`은 한 번 실행할 때 Skydive를 한 번만 켭니다. 꺼져 있던 Skydive는 두 번 실행해야 막대가 준비됩니다.
 
 ## 시험
 
@@ -100,7 +100,7 @@ claude plugin update skydive@cc-plugin
 node --test skydive/tests/
 ```
 
-ocu에 보내는 코드를 Skydive를 흉내 낸 대역에서 실행합니다. 실제 Skydive는 움직이지 않고, 쓰던 Mac의 Return도 대역이 받습니다. 작업 기록을 읽는 코드는 메모리에 만든 데이터베이스에서 돌려 보므로 `sqlite3`가 있어야 합니다. macOS에는 들어 있습니다.
+ocu에 보내는 코드를 Skydive를 흉내 낸 대역에서 실행합니다. 실제 Skydive는 움직이지 않고, 쓰던 Mac의 Return과 `quit`도 대역이 받습니다. 작업 기록을 읽는 코드는 메모리에 만든 데이터베이스에서 돌려 보므로 `sqlite3`가 있어야 합니다. macOS에는 들어 있습니다.
 
 ## 사용
 

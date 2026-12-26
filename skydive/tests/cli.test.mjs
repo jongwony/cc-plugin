@@ -240,7 +240,7 @@ test("on the user's own Mac no record is read, and submit presses Return as the 
   assert.ok(now().skew < 12000);
   world({ front: SKYDIVE, draft: ASK, deaf: true, userTypes: { after: 2, text: "Use the second one." } });
   assert.deepEqual(seen(press()), ["unconfirmed", 7, "the bar holds another text", 1, undefined]);
-  world({ front: SKYDIVE, draft: ASK, quitAt: Date.now() + 300 });
+  world({ front: SKYDIVE, draft: ASK, quitsAfterKey: true });
   assert.deepEqual([press().status, now().pressed], ["unconfirmed", 1]);
   for (const [key, pressed] of [[`${fake} key >/dev/null`, 1], ["echo broken >&2; exit 1", undefined]]) {
     world({ front: SKYDIVE, draft: ASK });

@@ -42,6 +42,7 @@ if (mode === "key") {
   });
   const ObjC = { import() {}, bindFunction() {}, unwrap: v => v };
   console.log(vm.runInNewContext(fs.readFileSync(0, "utf8"), { $, ObjC, delay: s => { skew += s * 1000; }, Date: { now: clock } }));
+  if (load().quitsAfterKey) change(w => { w.off = true; });
   process.exit();
 }
 const settle = w => w.tasks?.forEach(t => { if (t.ends && clock() >= t.ends) t.state = "done"; });

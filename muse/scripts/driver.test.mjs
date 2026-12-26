@@ -177,6 +177,10 @@ test("send: a long value cut short stops before the press", async () => {
   const m = new Muse({ store: v => v.slice(0, 900) }), r = await send(m, LONG);
   assert.deepEqual([r.exit, m.presses], [6, 0]);
 });
+test("send: a text cut to the length ocu reads stops before the press", async () => {
+  const m = new Muse({ store: v => v.slice(0, 1000) }), r = await send(m, LONG);
+  assert.deepEqual([r.exit, r.status, m.presses], [6, "draft_not_seen", 0]);
+});
 test("send: a chat changed after the text was set stops before the press", () =>
   stopsBeforePress(new Muse({ onSet() { this.open = "Other"; } }), "draft_not_seen"));
 test("send: Muse answering after the text was set stops before the press", () =>
@@ -192,6 +196,17 @@ test("send: a press with no sign of arrival ends 7", async () => {
   for (const onPress of [() => {}, function () { this.value = ""; }, function () { this.open = "Other"; this.value = ""; this.answering = true; }, () => { throw new Error("press failed"); }]) {
     const m = new Muse({ onPress }), r = await send(m);
     assert.deepEqual([r.exit, r.status, r.phase, m.presses], [7, "send_unconfirmed", "returned", 1]);
+  }
+});
+test("send: text already in the chat is no sign of arrival", async () => {
+  const lost = function () { this.value = ""; };
+  const history = [...Array.from({ length: 20 }, (_, i) => `older ${i}`), "first line"];
+  for (const over of [
+    { bubbles: history, value: "left\nover\nin\nfour" },
+    { onSet() { this.bubbles.push("first line"); } },
+  ]) {
+    const m = new Muse({ ...over, onPress: lost }), r = await send(m);
+    assert.deepEqual([r.exit, r.matches_before, m.presses], [7, 1, 1]);
   }
 });
 test("send: too little budget left sets nothing", async () => {
@@ -214,6 +229,23 @@ test("another text area beside the composer does not hide it", async () => {
   m.extra.push(area("Edit"));
   assert.equal((await send(m)).exit, 0);
 });
+test("a lone text area without the main thread's title is not its composer", async () => {
+  for (const title of ["Edit", undefined]) {
+    const m = new Muse({ open: MAIN, areas: [{ ...area(title, 934), composer: true }] }), r = await send(m, "first line", { chat: MAIN });
+    assert.deepEqual([r.exit, r.status], [4, "selection_failed"]);
+    untouched(m);
+  }
+});
+test("a stop button or a composer without a position ends 9", async () => {
+  for (const over of [
+    { extra: [{ role: "AXButton", title: "중지" }] },
+    { areas: [{ role: "AXTextArea", title: `Message in ${SIDE}`, composer: true }] },
+  ]) {
+    const m = new Muse(over), r = await send(m);
+    assert.deepEqual([r.exit, r.status], [9, "composer_not_found"]);
+    untouched(m);
+  }
+});
 test("a query that stops early ends 9", async () => {
   const r = await check(new Muse({ stop: "node_limit" }));
   assert.deepEqual([r.exit, r.status], [9, "query_truncated"]);
@@ -222,6 +254,14 @@ test("a missing or repeated row ends 10", async () => {
   for (const [rows, status] of [[[MAIN, `${SIDE} 2`], "chat_not_found"], [[MAIN, SIDE, SIDE], "chat_not_unique"]]) {
     const m = new Muse({ open: MAIN, rows }), r = await send(m);
     assert.deepEqual([r.exit, r.status], [10, status]);
+    assert.deepEqual(m.clicks, []);
+    untouched(m);
+  }
+});
+test("the composer's own button is no chat row", async () => {
+  for (const command of ["check", "send"]) {
+    const m = new Muse({ value: "left over" }), r = await run(m, { command, text: "first line", chat: "보내기" });
+    assert.deepEqual([r.exit, r.status], [10, "chat_not_found"]);
     assert.deepEqual(m.clicks, []);
     untouched(m);
   }

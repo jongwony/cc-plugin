@@ -12,7 +12,7 @@ description: >
 ## Prerequisites
 
 - macOS with Muse (`/Applications/Muse.app`, `com.meta.endo`) running, its main window on screen in the current Space and no other Muse window open; the helper does not launch it.
-- `ocu` (open-computer-use) on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
+- `ocu` (open-computer-use) 1.1.4 or later on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
 - Node.js 18+ (`brew install node`).
 - Muse's UI language is Korean: the helper reads Muse's Korean labels.
 - On a locked Mac the run opens the session through ocu Locked Use and leaves it unlocked until the Mac's own auto-lock.
@@ -34,7 +34,7 @@ description: >
 - `check [--chat '<name>']` selects the chat and reports `composer_state` without changing it; it returns only once the composer has settled.
 - `--wait <seconds>` (send only, at most 240) waits that long for Muse to finish an answer before giving up with `composer_busy`.
 - Desktop Muse is not used by a person (choi's premise); the helper is its only user and has no guard against a person using desktop Muse during a run.
-- The message replaces whatever the target chat's composer holds, so a draft in it is discarded; the JSON's `draft_seen` says whether there was one.
+- The message replaces whatever the target chat's composer holds, so a draft in it is discarded; the JSON's `draft_seen`, where present, says whether there was one.
 - Chat names must be unique in the sidebar. When switching, a row matches by its exact name or the name plus Muse's unread badge and two or more rendered matching rows refuse (exit 10); an incomplete sidebar query exits 9 first; a chat scrolled out of view is not seen. With the chat already open, the helper does not check for a namesake.
 
 ## Exit codes

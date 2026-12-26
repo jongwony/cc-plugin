@@ -112,8 +112,9 @@ async function url() {
 async function buttonsBeside(box, label) {
   const r = await app.query({ text: label, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the "${label}" button stopped early (${why(r)}); the composer's state could not be read`);
-  return r.matches.filter(({ title, bounds: b }) => title === label && b && box
-    && b.x >= box.x && b.y + b.h >= box.y - BESIDE_MARGIN && b.y <= box.y + box.h + BESIDE_MARGIN);
+  const named = r.matches.filter(m => m.title === label);
+  if (named.some(m => !m.bounds)) throw new Stop(9, "composer_not_found", `a "${label}" button has no position, so it could not be placed beside the composer or elsewhere`);
+  return named.filter(({ bounds: b }) => b.x >= box.x && b.y + b.h >= box.y - BESIDE_MARGIN && b.y <= box.y + box.h + BESIDE_MARGIN);
 }
 
 async function composer() {
@@ -127,9 +128,11 @@ async function composer() {
       { candidates: r.matches.map(m => m.title ?? null) });
   }
   const { index, bounds, title = "", value = "" } = found[0];
+  if (!bounds) throw new Stop(9, "composer_not_found", "the composer has no position, so the buttons beside it could not be told from others");
   const running = (await buttonsBeside(bounds, STOP_BUTTON)).length > 0;
   const state = value ? (running ? "draft_running" : "draft") : running ? "running" : "empty";
-  return { index, bounds, title, value: value ?? "", state };
+  // cut: ocu may have cut the value (VALUE_LIMIT); a query that ended "complete" cut nothing.
+  return { index, bounds, title, value: value ?? "", state, cut: r.stop_reason !== "complete" };
 }
 
 const isSide = () => req.chat !== MAIN_CHAT;
@@ -147,8 +150,8 @@ function placeOf(pageUrl) {
 
 function isTarget(title, pageUrl) {
   const place = placeOf(pageUrl);
-  if (!isSide()) return place === "main" && !title.startsWith(SIDE_PREFIX);
-  return title === `${SIDE_PREFIX}${req.chat}` && !!place?.startsWith("thread:");
+  return isSide() ? title === `${SIDE_PREFIX}${req.chat}` && !!place?.startsWith("thread:")
+    : title === MAIN_TITLE && place === "main";
 }
 
 // Same chat as the one selected: the composer's title fits it, and the page is
@@ -183,11 +186,12 @@ async function readableUrl(u) {
   return u;
 }
 
-// The sidebar row for the chat, read only when switching.
-async function sidebarRow() {
+// The sidebar row for the chat, read only when switching. A row ends left of the
+// composer, so the composer's own buttons are never taken for one.
+async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
-  const rows = r.matches.filter(m => isChatRow(m.title));
+  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && b && b.x + b.w <= box.x);
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
       `expected one sidebar chat named "${req.chat}", saw ${rows.length}`, { rows: rows.map(m => m.title) });
@@ -205,7 +209,7 @@ async function select() {
   // read before its click, so the row index it returns is the one clicked.
   u = await readableUrl(await url());
   const fromPlace = placeOf(u);
-  const row = await sidebarRow();
+  const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
@@ -239,13 +243,17 @@ async function select() {
 // otherwise it is null and proves nothing.
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
-// Hits level with the composer or below it are left out: the composer shows its
-// own draft as a static text there.
-async function count(fragment, box) {
+// The composer shows its own text, or its title while empty, as one static text
+// inside its box: that one is left out, and every other hit counts wherever it
+// stands, since the composer's height differs between the two counts.
+async function count(fragment, c) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
     if (r.stop_reason !== "complete" || r.matches.length >= COUNT_LIMIT) return null;
-    const hits = r.matches.filter(m => collapse(m.value).includes(fragment) && !(m.bounds && box && m.bounds.y >= box.y));
+    const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
+    const own = hits.findIndex(({ value, bounds: b }) => b && b.y < c.bounds.y + c.bounds.h && b.y + b.h > c.bounds.y
+      && collapse(value) === collapse(c.value || c.title));
+    if (own >= 0) hits.splice(own, 1);
     return { n: hits.length, hits };
   } catch { return null; }
 }
@@ -270,14 +278,11 @@ const isAnswering = st => st === "running" || st === "draft_running";
 
 // Run immediately before each act of send(). The awaited AX reads come first,
 // the page and then the composer; then the chat and the composer state are
-// compared and the caller is checked alive. `waited` says that an answer was
-// waited out here.
+// compared and the caller is checked alive.
 async function guard(pinned, allowed, what) {
   let u = await url();
   let c = await composer();
-  let waited = false;
   while (phase === null && isAnswering(c.state) && Date.now() < waitUntil) {
-    waited = true;
     await sleep(1000);
     u = await url();
     c = await composer();
@@ -290,7 +295,7 @@ async function guard(pinned, allowed, what) {
   }
   if (!allowed.includes(c.state)) throw busy(c, what);
   requireCaller(`before ${what}`);
-  return { ...c, waited };
+  return c;
 }
 
 // Every run, already-open or switched, send or check, waits until the
@@ -325,9 +330,9 @@ async function settleComposer(c, deadline, pinned) {
 }
 
 // The composer holds the request's text: exactly, or, where ocu cut the value,
-// as its beginning. ocu's setValue compares the whole value itself and throws
-// where it differs.
-const holdsText = value => value === req.text || (value.length >= VALUE_LIMIT && req.text.startsWith(value));
+// as its beginning. ocu's setValue (1.1.4 or later) compares the whole value
+// itself and throws where it differs.
+const holdsText = ({ value, cut }) => value === req.text || (cut && value.length >= VALUE_LIMIT && req.text.startsWith(value));
 
 async function send() {
   const sel = await select();
@@ -345,13 +350,7 @@ async function send() {
   const OCU_START_MS = 3000;
   const timeLeft = () => (req.budgetMs ?? Infinity) - OCU_START_MS - (Date.now() - T0);
 
-  // The baseline count precedes the text, and is taken again when an answer was
-  // waited out after it.
-  let before;
-  do {
-    before = await count(fragment, c.bounds);
-    c = await guard(pinned, ["empty", "draft"], "setting the text");
-  } while (c.waited);
+  c = await guard(pinned, ["empty", "draft"], "setting the text");
   const need = FILL_MS + CONFIRM_RESERVE_MS;
   if (timeLeft() < need) {
     throw new Stop(9, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, setting the text and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
@@ -368,16 +367,18 @@ async function send() {
     await sleep(200);
     try {
       c = await composer();
-      holds = holdsText(c.value);
+      holds = holdsText(c);
       button = (await buttonsBeside(c.bounds, SEND_BUTTON)).length === 1;
     } catch (e) { if (!(e instanceof Stop)) throw e; }
   } while (!(holds && button) && Date.now() < settleBy);
 
+  // Counted as late as the guard allows, so history that rendered meanwhile is in it.
+  const before = await count(fragment, c);
   // The last reads before the press: the page, the composer, the send button.
   c = await guard(pinned, ["draft"], "sending");
   const buttons = await buttonsBeside(c.bounds, SEND_BUTTON);
-  if (!holdsText(c.value) || buttons.length !== 1) {
-    throw new Stop(6, "draft_not_seen", `${holdsText(c.value) ? `expected one "${SEND_BUTTON}" button beside the composer, saw ${buttons.length}` : "the composer does not hold the text as given"}; the send button was not pressed`,
+  if (!holdsText(c) || buttons.length !== 1) {
+    throw new Stop(6, "draft_not_seen", `${holdsText(c) ? `expected one "${SEND_BUTTON}" button beside the composer, saw ${buttons.length}` : "the composer does not hold the text as given"}; the send button was not pressed`,
       { composer_state: c.state, composer_title: c.title });
   }
   requireCaller("before sending");
@@ -385,7 +386,7 @@ async function send() {
     throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil(CONFIRM_RESERVE_MS / 1000)} s; the send button was not pressed and the composer holds the text`);
   }
   setPhase("returned");
-  // The button's own AX press: it needs no focus and has no coordinate fallback.
+  // An AX action: it needs no focus and sends no mouse event.
   await app.click(buttons[0].index, { clickMethod: "accessibility" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and
   // there is a sign of a new message: Muse is answering, or the first line's
@@ -397,7 +398,7 @@ async function send() {
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
     if (!samePlace(c2.title, u2, pinned)) continue;
-    const after = await count(fragment, c2.bounds);
+    const after = await count(fragment, c2);
     const rose = !!(before && after && after.n > before.n);
     if (c2.state === "empty" && !rose) continue;
     return {

@@ -63,7 +63,7 @@ description: >
 | -- | -- | -- |
 | 0 | ok, drafted, sent, cleared, located, already_open, captured | continue |
 | 2 | usage, out_exists | fix the arguments; for out_exists give a new `--out` path |
-| 3 | handshake_incomplete | OCU read-only look, rerun handshake with hints |
+| 3 | handshake_incomplete | see Binding a room |
 | 4 | handshake_again | rerun handshake; use the new `window_id`; `reason` says why |
 | 5 | input_busy, person_active, input_changed, not_own_text, open_busy | leave the input as is; retry after a few seconds (open_busy: after `retry_after_seconds`); ask the person if it persists |
 | 6 | draft_mismatch, send_button_disabled, clear_failed | nothing was sent; for draft_mismatch the box may hold text, so ask the person |

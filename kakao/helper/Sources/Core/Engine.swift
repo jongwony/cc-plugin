@@ -287,25 +287,30 @@ public final class Engine {
         var body: [String: Any] = [
             "room": room, "window_id": Int(window), "marker": marker(for: msgs), "total_rows": msgs.count,
         ]
-        var picked = Array(msgs.suffix(limit))
+        var picked = msgs
         var more: String?
-        if let a = after, let found = messages(after: a, in: msgs) {
+        let position = after.map { place($0, in: msgs) }
+        if case .at(let i, let ambiguous)? = position {
             body["marker_found"] = true
-            if found.ambiguous { body["marker_ambiguous"] = true }
+            if ambiguous { body["marker_ambiguous"] = true }
             // Page forward: the oldest new rows first; the marker ends at the last row returned.
-            picked = Array(found.rows.prefix(limit))
-            if found.rows.count > limit {
+            picked = Array(msgs[i...].prefix(limit))
+            if msgs.count - i > limit {
                 more = "newer"
-                body["marker"] = marker(for: Array(msgs[..<(msgs.count - found.rows.count + limit)]))
+                body["marker"] = marker(for: Array(msgs[..<(i + limit)]))
             }
         } else {
             if let a = after {
                 body["marker_found"] = false
-                if place(a, in: msgs) == .repeating { body["marker_ambiguous"] = true }
+                if position == .repeating { body["marker_ambiguous"] = true }
                 // The rows loaded now end earlier than the marker did: the view moved back in history.
                 if listJumpedBack(from: a, to: msgs) { body["list_jumped"] = true }
             }
-            if msgs.count > limit { more = "older" }
+            // Rows that only repeat each other come back whole: a page cut there would leave rows out.
+            if position != .repeating, msgs.count > limit {
+                picked = Array(msgs.suffix(limit))
+                more = "older"
+            }
         }
         if let m = more {
             body["limited"] = true

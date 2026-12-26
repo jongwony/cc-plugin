@@ -657,45 +657,71 @@ test("read: more new rows than --limit pages forward without losing any") {
     expect(seen == ["n1", "n2", "n3", "n4", "n5"], "paged: \(seen)")
 }
 
-test("marker: recorded position wins; shorter tails and the earliest match when the top moved") {
-    let rows = ["x", "y", "x", "y"].map { Message(texts: [$0]) }
-    let three = marker(for: [Message(texts: ["q"]), Message(texts: ["x"]), Message(texts: ["y"])])
-    expect(messages(after: three, in: rows)?.rows.count == 2, "q left the loaded rows: placed by its last rows x,y")
-    expect(messages(after: marker(for: [Message(texts: ["q"])]), in: rows) == nil, "no row of the marker is loaded")
-    let two = marker(for: Array(rows.prefix(2)))
-    expect(two.hasPrefix("v2.2.") && two.split(separator: "-").count == 2, "end=2, two row hashes: \(two)")
-    expect(messages(after: two, in: rows)?.rows.count == 2, "recorded position, not the latest occurrence")
-    // An older row loaded at the top moves every index by one: x,y now ends at 3 and at 5.
-    let grown = [Message(texts: ["w"])] + rows
-    let found = messages(after: two, in: grown)
-    expect(found?.rows.map(\.text) == ["x", "y"] && found?.ambiguous == true, "nearest: \(String(describing: found))")
-    expect(messages(after: marker(for: []), in: rows)?.rows.count == 4, "empty-list marker returns all")
-    expect(messages(after: "garbage", in: rows) == nil, "malformed")
-    // A marker of 0.3.5 and earlier carries the first row's hash there: rows may repeat once, none goes missing.
-    let old = "v2.3.\(fnv1a64("x")).\(["y", "x"].map(fnv1a64).joined(separator: "-"))"
-    expect(messages(after: old, in: rows)?.rows.count == 1, "older marker still placed by its last rows")
+func rows(_ texts: [String]) -> [Message] { texts.map { Message(texts: [$0]) } }
+
+test("marker: recorded position wins; the marker's last three rows and the earliest match when the top moved") {
+    let now = rows(["x", "y", "z", "x", "y", "z"])
+    expect(place(marker(for: rows(["q", "x", "y", "z"])), in: now) == .at(3, ambiguous: true), "q left the loaded rows: placed by its last rows")
+    expect(place(marker(for: rows(["q", "r", "s"])), in: now) == .lost, "no row of the marker is loaded")
+    let three = marker(for: Array(now.prefix(3)))
+    expect(three.hasPrefix("v2.3.") && three.split(separator: "-").count == 3, "end=3, three row hashes: \(three)")
+    expect(place(three, in: now) == .at(3, ambiguous: false), "recorded position, not the latest occurrence")
+    // An older row loaded at the top moves every index by one: x,y,z now ends at 4 and at 7.
+    expect(place(three, in: rows(["w"]) + now) == .at(4, ambiguous: true), "nearest")
+    expect(place(marker(for: []), in: now) == .at(0, ambiguous: false), "empty-list marker returns all")
+    expect(place("garbage", in: now) == .lost, "malformed")
+    // A marker of 0.3.5 and earlier carries the first row's hash in the digest's place.
+    let old = "v2.4.\(fnv1a64("w")).\(["x", "y", "z"].map(fnv1a64).joined(separator: "-"))"
+    expect(place(old, in: rows(["w"]) + now) == .at(4, ambiguous: true), "older marker placed by its last rows")
+    expect(place("v2.2.\(fnv1a64("x")).\(["x", "y"].map(fnv1a64).joined(separator: "-"))", in: now) == .lost, "older marker with two rows")
+}
+
+test("read: fewer than three of the marker's rows do not place it → the loaded rows come back, no new one is left out") {
+    for (start, now) in [(["a", "b", "ok"], ["y", "ok"]), (["a", "b", "ok"], ["ok", "b", "ok"]), (["ok"], ["y", "ok"])] {
+        let e = makeEnv(messages: start)
+        handshake(e)
+        let m = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 30)).body["marker"] as? String ?? ""
+        e.room.table.children.removeAll()
+        for t in now { e.room.append(t) }
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
+        expect(texts(o) == now && o.body["marker_found"] as? Bool == false, "\(start) → \(now): \(o.json)")
+    }
+}
+
+test("read --limit: a page that ends among repeating rows leaves no later row out") {
+    let e = makeEnv(messages: ["ok"])
+    handshake(e)
+    var m = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 1)).body["marker"] as? String
+    for t in ["ok", "b", "c", "d"] { e.room.append(t) }
+    var seen: [String] = []
+    for _ in 0..<6 {
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 1))
+        seen += texts(o)
+        m = o.body["marker"] as? String
+        expect(o.body["more"] as? String != "older", o.json)
+        if o.body["more"] == nil { break }
+    }
+    expect(seen == ["ok", "ok", "ok", "b", "c", "d"], "a repeat, but nothing missing: \(seen)")
 }
 
 test("read: rows leaving the top as new ones arrive (only near-screen rows are loaded)") {
-    let e = makeEnv(messages: ["a", "b", "c", "d"])
+    let e = makeEnv(messages: ["a", "b", "c", "d", "e"])
     handshake(e)
     let m = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 30)).body["marker"] as? String ?? ""
     e.room.table.children.removeFirst(2)       // a, b scrolled out of the loaded rows
-    e.room.append("e")
     e.room.append("f")
+    e.room.append("g")
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
     let texts = (o.body["messages"] as? [[String: Any]] ?? []).map { $0["text"] as? String ?? "" }
-    expect(o.body["marker_found"] as? Bool == true && texts == ["e", "f"], o.json)
+    expect(o.body["marker_found"] as? Bool == true && texts == ["f", "g"], o.json)
 }
 
 test("marker: with the top shifted and repeated rows, rows repeat rather than go missing") {
-    let start = ["a", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }
-    let m = marker(for: start)
-    let shifted = ["ㅋ", "ㅋ", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }   // a gone, two new ㅋ
+    let m = marker(for: rows(["a", "ㅋ", "ㅋ", "ㅋ"]))
+    let shifted = rows(["ㅋ", "ㅋ", "ㅋ", "ㅋ", "ㅋ"])       // a gone, two new ㅋ
     expect(place(m, in: shifted) == .repeating, "\(place(m, in: shifted))")
-    let kept = ["b", "ㅋ", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }        // a gone, b above them still loaded
-    let found = messages(after: marker(for: ["a", "b", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }), in: kept)
-    expect(found?.rows.count == 1 && found?.ambiguous == true, "\(String(describing: found))")
+    let kept = place(marker(for: rows(["a", "b", "ㅋ", "ㅋ", "ㅋ"])), in: rows(["b", "ㅋ", "ㅋ", "ㅋ", "ㅋ"]))   // a gone, b still loaded
+    expect(kept == .at(4, ambiguous: true), "\(kept)")
 }
 
 func texts(_ o: Outcome) -> [String] {
@@ -749,6 +775,21 @@ test("send: marker lost after the press and an identical bubble already there �
     }
     let o = send(e, "ok")
     expect(o.exit == .sendUnconfirmed && o.body["text_appeared"] as? Bool == false, o.json)
+}
+
+test("send: an earlier row changes and equal bubbles are already there → not confirmed; one more of them → confirmed") {
+    for arrives in [false, true] {
+        let e = makeEnv(messages: ["a", "picture", "ok", "ok", "ok", "ok"])
+        handshake(e)
+        e.room.button.onPress = { [unowned room = e.room] in
+            room.input.stringValue = ""
+            (((room.table.children[1] as! FakeNode).children[0] as! FakeNode).children[0] as! FakeNode).stringValue = "deleted"
+            if arrives { room.append("ok") }
+            return true
+        }
+        let o = send(e, "ok")
+        expect(o.exit == (arrives ? .ok : .sendUnconfirmed) && o.body["text_appeared"] as? Bool == arrives, o.json)
+    }
 }
 
 test("send: a counter change on the last bubble does not hide a real send") {

@@ -131,7 +131,8 @@ enum Place: Equatable {
     /// The rows before the position only repeat each other: rows that left the top and equal ones
     /// that arrived would look the same.
     case repeating
-    /// None of the marker's last rows is loaded, or the marker is malformed.
+    /// The marker's last rows are not all loaded side by side, there are fewer than 3 of them, or
+    /// the marker is malformed.
     case lost
 }
 
@@ -145,7 +146,7 @@ private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
 ///
 /// The window loads only rows near the screen, so rows leave the top as new ones arrive. The recorded
 /// index holds while every row before it is unchanged. Otherwise the marker's last 3 rows are looked
-/// for, then its last 2, then its last 1, and the earliest match wins, so rows repeat rather than go missing.
+/// for together, and the earliest match wins, so rows repeat rather than go missing.
 func place(_ marker: String, in msgs: [Message]) -> Place {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 4 || parts.count == 5, parts[0] == "v2", let end = Int(parts[1]), end >= 0 else { return .lost }
@@ -156,20 +157,10 @@ func place(_ marker: String, in msgs: [Message]) -> Place {
     if end <= hashes.count, digest(hashes[..<end]) == parts[2] {
         return onlyRepeats(hashes[..<end]) ? .repeating : .at(end, ambiguous: false)
     }
-    for j in stride(from: tail.count, through: 1, by: -1) {
-        let want = Array(tail.suffix(j))
-        guard hashes.count >= j else { continue }
-        let hits = (j...hashes.count).filter { Array(hashes[($0 - j)..<$0]) == want }
-        guard let first = hits.first else { continue }
-        return onlyRepeats(hashes[..<first]) ? .repeating : .at(first, ambiguous: hits.count > 1)
-    }
-    return .lost
-}
-
-/// Rows after the marker's position, or nil when it cannot be placed.
-func messages(after marker: String, in msgs: [Message]) -> (rows: [Message], ambiguous: Bool)? {
-    guard case .at(let i, let ambiguous) = place(marker, in: msgs) else { return nil }
-    return (Array(msgs[i...]), ambiguous)
+    guard tail.count == markerWindow, hashes.count >= markerWindow else { return .lost }
+    let hits = (markerWindow...hashes.count).filter { hashes[($0 - markerWindow)..<$0].elementsEqual(tail) }
+    guard let first = hits.first else { return .lost }
+    return onlyRepeats(hashes[..<first]) ? .repeating : .at(first, ambiguous: hits.count > 1)
 }
 
 /// A row shows `sent`: its body equals it, or some body text is its cut-off beginning.
@@ -190,10 +181,10 @@ func rowShows(_ m: Message, sent: String) -> Bool {
 }
 
 /// `sent` appeared after the press: in a row after the pre-press position, or, when that position
-/// is lost, as one more row showing it than before. A matching bubble already there never counts.
+/// is not certain, as one more row showing it than before. A matching bubble already there never counts.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
-    if let found = messages(after: marker(for: before), in: after) {
-        return found.rows.contains { rowShows($0, sent: sent) }
+    if case .at(let i, ambiguous: false) = place(marker(for: before), in: after) {
+        return after[i...].contains { rowShows($0, sent: sent) }
     }
     return after.filter { rowShows($0, sent: sent) }.count > before.filter { rowShows($0, sent: sent) }.count
 }

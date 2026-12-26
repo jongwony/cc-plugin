@@ -228,38 +228,38 @@ public final class Engine {
     /// Text that the app says it took is this tool's, also where the read-back goes unanswered; where it
     /// reads back otherwise, what is there is removed, or recorded while it stays, so `clear` can remove
     /// it. Text that the app says it did not take is this tool's only once it is read back.
-    /// Runs under the room's lock, so that no wait for it comes between the look at the box and the set.
+    /// Runs under the room's lock, and writes the record only after the box: neither a wait for the lock nor
+    /// a write to a file comes between a look at the box and the set that rests on it.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
-        try mutate(room, locked: true) { $0.draftText = nil }     // an empty box holds no earlier draft
         let setReported = b.input.setStringValue(text)
-        let read = answered { b.input.stringValue ?? "" }
-        let landed = read.map { normalize($0) == normalize(text) } ?? false
-        if setReported || landed { try mutate(room, locked: true) { $0.draftText = text } }
-        if landed { return "drafted" }
-        guard let back = read else { throw try unanswered(cmd, b) }
-        guard setReported || normalize(back).isEmpty else {
-            throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(back).count])
-        }
-        var left = back
-        if normalize(back).isEmpty {
-            try mutate(room, locked: true) { $0.draftText = nil }
+        let back = answered { normalize(b.input.stringValue ?? "") }
+        let landed = back == normalize(text)
+        var left = false
+        if setReported, !landed, let altered = back, !altered.isEmpty {
+            left = !normalize(try emptyBox(cmd, b, holding: altered)).isEmpty
         } else {
-            try mutate(room, locked: true) { $0.draftText = back }
-            left = try emptyBox(cmd, b, holding: back)
+            // The box was empty, so what an earlier draft left in the record is over.
+            try mutate(room, locked: true) { $0.draftText = landed || (setReported && back == nil) ? text : nil }
+            if landed { return "drafted" }
+            guard let other = back else { throw try unanswered(cmd, b) }
+            guard other.isEmpty else {
+                throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": other.count])
+            }
         }
-        let cleared = normalize(left).isEmpty
         throw abort(cmd, .notVerified, "draft_mismatch",
-                    ["room": room, "set_reported": setReported, "input_left": !cleared])
+                    ["room": room, "set_reported": setReported, "input_left": left])
     }
 
-    /// Empties the box, which holds `own`, this tool's recorded text, and gives what it reads afterwards.
-    /// The record ends once something else is read there.
+    /// Empties the box, which holds `own`, this tool's text, and gives what it reads afterwards. `own` is
+    /// the record until something else is read there.
     func emptyBox(_ cmd: String, _ b: Bound, holding own: String) throws -> String {
         _ = b.input.setStringValue("")
-        let left = try inputText(cmd, b)
-        if normalize(left) != normalize(own) { try mutate(b.state.room, locked: true) { $0.draftText = nil } }
+        let read = answered { b.input.stringValue ?? "" }
+        let stays = read.map { normalize($0) == normalize(own) } ?? true
+        try mutate(b.state.room, locked: true) { $0.draftText = stays ? own : nil }
+        guard let left = read else { throw try unanswered(cmd, b) }
         return left
     }
 

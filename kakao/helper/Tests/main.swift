@@ -871,6 +871,45 @@ test("send without text: a draft placed while its first look waits for the room'
     expect(o?.exit != .draftChanged && e.room.button.pressCount == 1, o?.json ?? "none")
 }
 
+test("draft: no file is written between a look at the box and the set that rests on it") {
+    let e = makeEnv()
+    handshake(e)
+    var s = e.store.load(roomTitle)!
+    s.draftText = "earlier"
+    try e.store.save(s)
+    var seen: [String?] = []
+    e.room.input.onSet = { n, t in
+        seen.append(e.store.load(roomTitle)?.draftText)
+        n.stringValue = String(t.prefix(3))
+        return true
+    }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
+    expect(o.body["status"] as? String == "draft_mismatch" && o.body["input_left"] as? Bool == false, o.json)
+    expect(seen == ["earlier", "earlier"], "\(seen)")
+    expect(e.store.load(roomTitle)?.draftText == nil, "nothing left in the box")
+}
+
+test("draft: altered text whose removal is not read back is recorded as it stood") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, t in
+        if t.isEmpty { e.driver.silenceValue(n) } else { n.stringValue = String(t.prefix(3)) }
+        return true
+    }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
+    expect(o.exit == .handshakeAgain && e.store.load(roomTitle)?.draftText == "abc", o.json)
+}
+
+test("read: a row whose parts stop answering is asked no further") {
+    let e = makeEnv()
+    handshake(e)
+    let row = e.room.table.children[0] as! FakeNode
+    row.children = (0..<5).map { _ in FakeNode("AXGroup") }
+    for c in row.children { e.driver.silence(c as! FakeNode, reads: 99) }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .handshakeAgain && e.driver.unansweredReads == 2, "one per walk: \(e.driver.unansweredReads)")
+}
+
 // MARK: read
 
 test("marker: two texts whose hashes end alike are two texts") {

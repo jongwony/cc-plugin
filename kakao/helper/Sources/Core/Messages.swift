@@ -68,7 +68,7 @@ func endsWithEllipsis(_ s: String) -> Bool {
 }
 
 /// Rows of the message list, top to bottom. A row without body text is skipped.
-/// Ends early once `usable` no longer holds after a child's role or a row.
+/// Ends early once `usable` no longer holds.
 func messages(in list: UINode, while usable: () -> Bool = { true }) -> [Message] {
     let kids = list.children
     let rows = kids.filter { usable() && $0.role == "AXRow" }
@@ -78,7 +78,7 @@ func messages(in list: UINode, while usable: () -> Bool = { true }) -> [Message]
         var texts: [String] = []
         var areas: [String] = []
         // A text element's value already holds its whole text; its children (links, runs) are not read.
-        for v in walk(row, maxNodes: 300, maxDepth: 20, prune: { textRoles.contains($0.role ?? "") }).visited {
+        for v in walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited {
             guard let role = v.node.role, textRoles.contains(role) else { continue }
             let s = v.node.stringValue ?? v.node.title ?? ""
             guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }

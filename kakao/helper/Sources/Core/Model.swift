@@ -25,6 +25,7 @@ public struct WindowInfo {
     public let windowID: UInt32?
     public let title: String?
     /// The app's focused window (AXFocusedWindow), which is not the same as frontmost on screen.
+    /// Also true where the app does not answer which window that is.
     public let isFocused: Bool
     public let isMinimized: Bool
     public let node: UINode

@@ -113,7 +113,8 @@ func describe(_ v: Visited) -> [String: Any] {
 
 func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String],
                   while usable: () -> Bool = { true }) -> ElementSet {
-    let (all, truncated) = walk(window, while: usable, prune: { listRoles.contains($0.role ?? "") })
+    let (visited, truncated) = walk(window, while: usable, prune: { listRoles.contains($0.role ?? "") })
+    let all = usable() ? visited : []
 
     let inputs = all.filter(isInputCandidate)
     let inputPick = inputs.filter { v in

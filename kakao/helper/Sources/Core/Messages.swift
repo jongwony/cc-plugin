@@ -102,7 +102,7 @@ func normalize(_ s: String) -> String {
 /// How many rows before a position name it once the rows above them have changed.
 let markerWindow = 8
 
-private func rowHash(_ m: Message) -> String { String(fnv1a64(m.body.joined(separator: "\u{1F}")).suffix(8)) }
+private func rowHash(_ m: Message) -> String { fnv1a64(m.body.joined(separator: "\u{1F}")) }
 
 /// Every row from the first loaded one up to a position.
 private func digest(_ hashes: ArraySlice<String>) -> String { fnv1a64(hashes.joined(separator: "-")) }

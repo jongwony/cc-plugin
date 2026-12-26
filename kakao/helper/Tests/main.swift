@@ -715,7 +715,7 @@ test("send: a draft that leaves the box before the press → unconfirmed, not pr
     handshake(e)
     (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "" }   // a person sends it
     let o = send(e, "mine")
-    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && e.room.button.pressCount == 0, o.json)
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && o.body["text_appeared"] == nil && e.room.button.pressCount == 0, o.json)
     expect(e.store.load(roomTitle)?.draftText == nil, "gone from the box")
     e.room.input.stringValue = "mine"
     e.room.table.children.forEach { ($0 as! FakeNode).onChildren = nil }
@@ -731,21 +731,11 @@ test("send without text: an empty box ends the record of a draft that was in it"
     expect(send(e, nil).body["status"] as? String == "no_draft" && e.store.load(roomTitle)?.draftText == nil, "ended")
 }
 
-test("a list of windows that does not answer is not one without the room") {
-    let e = makeEnv()
-    handshake(e)
-    for act in [Command.handshake(room: roomTitle, hints: Hints()), .read(room: roomTitle, window: windowID, after: nil, limit: 5), .locate(room: roomTitle)] {
-        e.driver.silentWindows = 1
-        let o = e.engine.run(act)
-        expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
-    }
-}
-
-test("elements: a window that stops answering ends the search at the first read") {
+test("elements: a window that stops answering ends each of two searches at the first read") {
     let e = makeEnv()
     for c in e.room.window.children { e.driver.silence(c as! FakeNode, reads: 99) }
     _ = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
-    expect(e.driver.unansweredReads == 1, "\(e.driver.unansweredReads)")
+    expect(e.driver.unansweredReads == 2, "\(e.driver.unansweredReads)")
 }
 
 test("send: a newer draft's record is not dropped, and a record that cannot be written does not hide the press") {
@@ -775,10 +765,11 @@ test("shot: an element that does not answer does not stop a capture; an input bo
     let e = makeEnv()
     handshake(e)
     let out = (NSTemporaryDirectory() as NSString).appendingPathComponent("kakao-\(UUID().uuidString).png")
-    e.driver.silence(e.room.window.children[1] as! FakeNode)
+    e.driver.silence(e.room.window.children[1] as! FakeNode, reads: 99)
     let o = e.engine.run(.shot(room: roomTitle, window: windowID, out: out))
-    expect(o.exit == .ok, o.json)
-    e.driver.silenceSettable(e.room.input)
+    expect(o.exit == .ok && e.driver.unansweredReads == 0, "asks none of them: \(o.json)")
+    e.driver.silence(e.room.window.children[1] as! FakeNode, reads: 0)
+    e.driver.silenceSettable(e.room.input, reads: 2)
     let h = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
     expect(h.exit == .handshakeAgain && h.body["reason"] as? String == "element_unanswered", h.json)
 }
@@ -789,11 +780,13 @@ test("read and handshake: a part of the window that does not answer is not taken
     let areas = e.room.window.children.map { $0 as! FakeNode }
     let other = FakeRoom(messages: ["elsewhere"])
     e.room.window.children = areas + [other.table]
-    e.driver.silence(areas[0])                 // the room's own list, beside another one
+    e.driver.silence(areas[0], reads: 2)       // the room's own list, beside another one
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
     expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered" && o.body["messages"] == nil, o.json)
     e.room.window.children = areas
-    e.driver.silence(areas[1])                 // the input box's part
+    e.driver.silence(areas[1])                 // the input box's part, for a moment
+    expect(e.engine.run(.handshake(room: roomTitle, hints: Hints())).exit == .ok, "answers in the second search")
+    e.driver.silence(areas[1], reads: 2)
     let h = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
     expect(h.exit == .handshakeAgain && h.body["reason"] as? String == "element_unanswered", h.json)
 }
@@ -864,7 +857,25 @@ test("clear: a draft placed while clear waits for the room's lock keeps its reco
     expect(o?.body["status"] as? String == "cleared" && e.room.input.stringValue == "", o?.json ?? "none")
 }
 
+test("send without text: a draft placed while its first look waits for the room's lock is sent, not disowned") {
+    let e = makeEnv()
+    handshake(e)
+    var s = e.store.load(roomTitle)!
+    s.lastSendAt = e.clock.now()
+    try e.store.save(s)
+    let o = try whileLocked(e, { send(e, nil) }) {
+        e.room.input.stringValue = "mine"
+        s.draftText = "mine"
+        try e.store.save(s)
+    }
+    expect(o?.exit != .draftChanged && e.room.button.pressCount == 1, o?.json ?? "none")
+}
+
 // MARK: read
+
+test("marker: two texts whose hashes end alike are two texts") {
+    expect(place(marker(for: rows(["Order 0107700346 confirmed"])), in: rows(["Order 3327143490 confirmed"])) == nil, "another row")
+}
 
 test("read: marker returns only newer rows; unknown marker returns all") {
     let e = makeEnv(messages: ["a", "b", "c"])

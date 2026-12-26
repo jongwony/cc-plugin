@@ -92,8 +92,8 @@ public final class Engine {
 
     /// The app's windows, or the locked-screen outcome when two or more windows all report one
     /// of the app's own names as their title (what AX shows while the screen is locked).
-    func appWindows(_ cmd: String, _ room: String) throws -> [WindowInfo] {
-        guard let wins = answered({ driver.windows() }) else { throw try unanswered(cmd, room) }
+    func appWindows(_ cmd: String) throws -> [WindowInfo] {
+        let wins = driver.windows()
         let names = driver.appNames()
         if wins.count >= 2, let first = wins[0].title, names.contains(first), wins.allSatisfy({ $0.title == first }) {
             throw abort(cmd, .unavailable, "screen_locked", ["reason": "every window reports the app's name as its title"])
@@ -112,13 +112,13 @@ public final class Engine {
             throw again(cmd, room, "app_version_changed",
                         ["handshake_version": state.appVersion, "kakao_version": version])
         }
-        guard let w = try appWindows(cmd, room).first(where: { $0.windowID == window }) else {
+        guard let w = try appWindows(cmd).first(where: { $0.windowID == window }) else {
             throw again(cmd, room, "window_not_found")
         }
         guard w.title == room else {
             throw again(cmd, room, "title_mismatch", ["title": w.title ?? NSNull()])
         }
-        let els = needs.isEmpty ? findElements(in: w.node, hints: state.hints, defaultSendLabels: config.defaultSendLabels)
+        let els = needs.isEmpty ? findElements(in: w.node, hints: state.hints, defaultSendLabels: config.defaultSendLabels) { false }
             : try elements(cmd, room, w, state.hints)
         let missing = els.missing.filter { needs.contains($0) }
         guard missing.isEmpty else {
@@ -127,14 +127,16 @@ public final class Engine {
         return Bound(state: state, window: w, elements: els)
     }
 
-    /// The window's elements. Throws where one left a read unanswered: what it hides could be the
-    /// element that is missing, or a second one beside the one found.
+    /// The window's elements. Throws where one left a read unanswered in two searches in a row: what it
+    /// hides could be the element that is missing, or a second one beside the one found.
     func elements(_ cmd: String, _ room: String, _ w: WindowInfo, _ hints: Hints) throws -> ElementSet {
-        let before = driver.unansweredReads
-        guard let els = answered({
-            findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels) { driver.unansweredReads == before }
-        }) else { throw try unanswered(cmd, room) }
-        return els
+        for _ in 0..<2 {
+            let before = driver.unansweredReads
+            if let els = answered({
+                findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels) { driver.unansweredReads == before }
+            }) { return els }
+        }
+        throw try unanswered(cmd, room)
     }
 
     /// Throws unless the window still answers with the room's title and the Mac does not read locked.
@@ -268,7 +270,7 @@ public final class Engine {
         if cur.isEmpty {
             try? mutate(b.state.room, locked: true) { $0.draftText = nil }
             throw abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
-                "room": b.state.room, "press_reported": false, "input_cleared": true, "text_appeared": false,
+                "room": b.state.room, "press_reported": false, "input_cleared": true,
                 "reason": "the draft left the box before the press",
             ])
         }
@@ -278,10 +280,10 @@ public final class Engine {
     }
 
     /// For `send` without text: the input must hold this tool's recorded draft, or any text with `acceptEdited`.
-    func existingDraft(_ cmd: String, _ b: Bound, acceptEdited: Bool, locked: Bool) throws -> String {
+    func existingDraft(_ cmd: String, _ b: Bound, acceptEdited: Bool) throws -> String {
         let cur = try inputText(cmd, b)
         guard !normalize(cur).isEmpty else {
-            try mutate(b.state.room, locked: locked) { $0.draftText = nil }
+            try mutate(b.state.room, locked: true) { $0.draftText = nil }
             throw abort(cmd, .draftChanged, "no_draft", ["room": b.state.room])
         }
         let rec = b.state.draftText
@@ -298,7 +300,7 @@ public final class Engine {
         let cmd = "handshake"
         let version = try runningVersion(cmd)
         let hints = given.over(store.load(room)?.hints)
-        let wins = try appWindows(cmd, room)
+        let wins = try appWindows(cmd)
         let matches = wins.filter { $0.title == room }
         guard matches.count == 1 else {
             throw abort(cmd, .roomNotUnique, "room_not_unique",
@@ -389,11 +391,13 @@ public final class Engine {
     func send(_ room: String, _ window: UInt32, _ text: String?, _ acceptEdited: Bool) throws -> Outcome {
         let cmd = "send"
         let all: Set<String> = ["input", "send_button", "message_list"]
-        // Only when a wait lies ahead: fail fast now; the same checks run again under the lock.
+        // Only when a wait lies ahead: fail fast now; the same checks run again after it.
         if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
-            let b = try resolve(cmd, room, window, needs: all)
-            try checkPresence(cmd, b)
-            if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, acceptEdited: acceptEdited, locked: false) }
+            try store.withLock(room) {
+                let b = try resolve(cmd, room, window, needs: all)
+                try checkPresence(cmd, b)
+                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, acceptEdited: acceptEdited) }
+            }
         }
 
         var bound: Bound?
@@ -414,7 +418,7 @@ public final class Engine {
             if let t = text {
                 placedNow = try placeDraft(cmd, b, t) == "drafted"
             } else {
-                expected = try existingDraft(cmd, b, acceptEdited: acceptEdited, locked: true)
+                expected = try existingDraft(cmd, b, acceptEdited: acceptEdited)
             }
             try confirmDraft(cmd, b, expected)
             // The app enables the button a moment after the value changes.

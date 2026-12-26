@@ -131,6 +131,10 @@ public final class Engine {
     func confirmStillReadable(_ cmd: String, _ b: Bound) throws {
         clock.sleep(config.lockReportDelay)
         _ = try runningVersion(cmd)
+        try confirmTitle(cmd, b)
+    }
+
+    func confirmTitle(_ cmd: String, _ b: Bound) throws {
         guard let title = answered({ b.window.node.title }) else { throw elementUnanswered(cmd, b) }
         guard title == b.state.room else {
             throw again(cmd, b.state.room, "title_mismatch", ["title": title ?? NSNull()])
@@ -201,9 +205,9 @@ public final class Engine {
     }
 
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
-    /// On a mismatch, whatever the set left in the box is this tool's: it is removed, or recorded as
-    /// this tool's draft so `clear` can remove it. Text that the app says it took is recorded before the
-    /// read-back, which could go unanswered; text that it says it did not take, only once it is read back.
+    /// Text that the app says it took is this tool's, recorded before the read-back, which could go
+    /// unanswered; where it reads back otherwise, what is there is removed, or recorded so `clear` can
+    /// remove it. Text that the app says it did not take is this tool's only once it is read back.
     /// Runs under the room's lock, so that no wait for it comes between the look at the box and the set.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
@@ -212,8 +216,11 @@ public final class Engine {
         if setReported { try mutate(room, locked: true) { $0.draftText = text } }
         let back = try inputText(cmd, b)
         if normalize(back) == normalize(text) {
-            try mutate(room, locked: true) { $0.draftText = text }
+            if !setReported { try mutate(room, locked: true) { $0.draftText = text } }
             return "drafted"
+        }
+        guard setReported || normalize(back).isEmpty else {
+            throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(back).count])
         }
         var left = back
         if !normalize(back).isEmpty {
@@ -363,9 +370,7 @@ public final class Engine {
                 expected = try existingDraft(cmd, b, acceptEdited: acceptEdited)
             }
             let cur = try inputText(cmd, b)
-            guard b.window.node.title == room else {
-                throw again(cmd, room, "title_mismatch", ["title": b.window.node.title ?? NSNull()])
-            }
+            try confirmTitle(cmd, b)
             guard normalize(cur) == normalize(expected) else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(cur).count])
             }

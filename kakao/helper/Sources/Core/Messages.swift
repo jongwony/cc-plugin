@@ -172,13 +172,10 @@ func rowShows(_ m: Message, sent: String) -> Bool {
 
 /// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
 /// they did while all of them are unchanged, otherwise at the last place where the newest 8 stand
-/// together, or where those of them that are still loaded start the list. Where neither is found,
-/// nothing is confirmed.
+/// together. Where they stand nowhere, nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
     let old = before.map(\.body), now = after.map(\.body)
-    if now.starts(with: old) { return after[old.count...].contains { rowShows($0, sent: sent) } }
-    let together = ends(of: Array(old.suffix(markerWindow)), in: now).last ?? 0
-    let scrolled = (1...old.count).last { now.starts(with: old.suffix($0)) } ?? 0
-    let end = max(together, scrolled)
-    return end > 0 && after[end...].contains { rowShows($0, sent: sent) }
+    guard let end = now.starts(with: old) ? old.count : ends(of: Array(old.suffix(markerWindow)), in: now).last
+    else { return false }
+    return after[end...].contains { rowShows($0, sent: sent) }
 }

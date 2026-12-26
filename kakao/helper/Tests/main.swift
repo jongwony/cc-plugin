@@ -654,6 +654,24 @@ test("draft: text that the app did not take and that is not read back is not rec
            && e.store.load(roomTitle)?.draftText == "mine", "read back: recorded all the same")
 }
 
+test("draft: other text in the box after a set that the app did not take is a person's → left alone, not recorded") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, _ in n.stringValue = "a person's text"; return false }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    expect(o.exit == .inputBusy && o.body["status"] as? String == "input_changed" && e.room.input.setCount == 1, o.json)
+    expect(e.room.input.stringValue == "a person's text" && e.store.load(roomTitle)?.draftText == nil, "untouched")
+}
+
+test("send: a title that does not answer once the draft is placed is not a changed one") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceTitle(e.room.window); return true }
+    let o = send(e, "mine")
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered"
+           && o.body["draft_recorded"] as? Bool == true && e.room.button.pressCount == 0, o.json)
+}
+
 test("an app that stops answering altogether → element_unanswered, with the draft it leaves; no other title is claimed") {
     let e = makeEnv()
     handshake(e)
@@ -929,19 +947,15 @@ test("send: an older row with the same text, loaded at the top after the press, 
     expect(o.exit == .sendUnconfirmed && o.body["text_appeared"] as? Bool == false, o.json)
 }
 
-test("send: a bubble that pushes the top row out of a short list is confirmed; an equal one already there is not") {
-    for arrives in [false, true] {
-        let e = makeEnv(messages: ["a", "b", "ok", "c", "d", "e"])
-        handshake(e)
-        e.room.button.onPress = { [unowned room = e.room] in
-            room.input.stringValue = ""
-            room.table.children.removeFirst()
-            if arrives { room.append("ok") }
-            return true
-        }
-        let o = send(e, "ok")
-        expect(o.exit == (arrives ? .ok : .sendUnconfirmed), o.json)
+test("send: a row changes and the first row equals the last one, which shows the text → not confirmed") {
+    let e = makeEnv(messages: ["ok", "picture", "c", "ok"])
+    handshake(e)
+    e.room.button.onPress = { [unowned room = e.room] in
+        room.input.stringValue = ""
+        (((room.table.children[1] as! FakeNode).children[0] as! FakeNode).children[0] as! FakeNode).stringValue = "deleted"
+        return true
     }
+    expect(send(e, "ok").exit == .sendUnconfirmed, "an old bubble")
 }
 
 test("send: equal bubbles alone in the room → one more of them confirms it") {

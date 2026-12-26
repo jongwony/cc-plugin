@@ -79,7 +79,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 ## State
 
-`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends, drafts and clears in the same room; a send holds it through its wait for the interval. Nothing keeps running between commands.
+`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends, drafts and clears in the same room; a send holds it from its wait for the interval to its press. Nothing keeps running between commands.
 
 ## Checks
 
@@ -118,7 +118,7 @@ What the run showed:
 - A bubble is cut at 500 visible characters and ends with `…`. Its full-view control is an untitled `AXButton` under the bubble.
 - The unread counter is not an element of its own: it is prefixed to the time label (`"1\n오후 10:25"`), so it stays in `labels` and out of the message text. The other party's name is a label too.
 - Nothing in the tree marks a bubble as sent by this account or by the other party.
-- While the screen is locked, AX reports every KakaoTalk window under the app's name and the window-id call fails for every window; one `read` in that state returned old rows instead of new ones. The helper now stops with exit 9 `screen_locked` in that state: a `handshake` run with the screen still locked (login window in front) returned exactly that. `read` adds `list_jumped: true` when its marker is not placed and the newest time loaded is earlier than the marker's.
+- While the screen is locked, AX reports every KakaoTalk window under the app's name and the window-id call fails for every window; one `read` in that state returned old rows instead of new ones. The helper now stops with exit 9 `screen_locked` in that state: a `handshake` run with the screen still locked (login window in front) returned exactly that. `read` adds `list_jumped: true` when its marker is not placed and the newest time loaded is earlier than the marker's by 12 hours or less.
 - With OCU Locked Use enabled and the display on, one read-only OCU call (`get_app_state` on KakaoTalk) opened the locked session; right after it the login window was no longer in front, titles and ids read normally, and handshakes returned 0. The ocu-agent plugin of that date carried a hook, since removed, that ran `caffeinate -u` before each OCU tool call.
 - `read` stays slower in a chat of long bubbles (about 2.4 s for 29 loaded rows) than in a short one (0.4 s); the cost grows with the AX calls per row.
 - A closed chat window could be reopened from the main window through OCU, with its `sky_click` method (search field, friends tab, double-click on the row); default clicks did nothing in the background.

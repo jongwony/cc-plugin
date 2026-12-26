@@ -38,7 +38,11 @@ class OcuError(Exception):
 
 
 class ReadFailed(OcuError):
-    """`ocu js` ran and exited with an error."""
+    """`ocu js` ran and gave no rows that count as read."""
+
+
+class Unsettled(ReadFailed):
+    """No two reads in a row showed the same rows, so none is known to be whole."""
 
 
 def row_text(line):
@@ -118,6 +122,8 @@ def read_rows():
         lines = json.loads(payload[-1]) if payload else None
     except ValueError:
         lines = None
+    if isinstance(lines, dict) and lines.get("unsettled"):
+        raise Unsettled(str(lines["unsettled"]))
     if isinstance(lines, dict) and lines.get("error"):
         raise OcuError("Find My AX read failed: " + str(lines["error"]))
     if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
@@ -151,15 +157,23 @@ def is_fresh(rows, device):
 
 
 def wait_for_rows(result, device):
-    """Read the rows once Find My has updated: poll until the device's row is fresh, or wait the fixed time when no device is named."""
+    """Read the rows once Find My has updated: poll until the device's row is fresh, or wait the fixed time when no device is named.
+
+    A list still changing is polled on; one that has not settled by the last read is the error."""
     if not device:
         time.sleep(REFRESH_WAIT_S)
         return read_rows()
     deadline = time.monotonic() + FRESH_CAP_S
     while True:
-        rows = read_rows()
+        rows, unsettled = [], None
+        try:
+            rows = read_rows()
+        except Unsettled as exc:
+            unsettled = exc
         result["fresh"] = is_fresh(rows, device)
         if result["fresh"] or time.monotonic() + FRESH_POLL_S >= deadline:
+            if unsettled:
+                raise unsettled
             return rows
         time.sleep(FRESH_POLL_S)
 

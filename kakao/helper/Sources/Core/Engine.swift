@@ -126,8 +126,8 @@ public final class Engine {
         return Bound(state: state, window: w, elements: els)
     }
 
-    /// Throws unless the window still answered, unlocked, after everything read before this call:
-    /// an element that stopped answering reads as empty, not as an error.
+    /// Throws unless the window still answers with the room's title and the Mac does not read locked.
+    /// Call it after the last element read and before its result is returned.
     func confirmStillReadable(_ cmd: String, _ b: Bound) throws {
         let title = b.window.node.title
         if title != b.state.room { clock.sleep(config.lockReportDelay) }

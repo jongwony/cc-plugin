@@ -34,11 +34,13 @@ the session has neither, say so and open no page.
 `loop/about`
 - `title` — the heading.
 - `hours` — how far back the picture reaches; 24 where absent. Set it to the
-  stretch the user looks back over in one visit.
+  stretch the user looks back over in one visit; a longer one stacks the marks
+  up at its right edge.
 - `note` — what this loop's `done` stands for, in a sentence, and anything else
   a reader needs to read the times right.
 
-`items/<id>` — one piece of work, under an id that never changes
+`items/<id>` — one piece of work, under an id that never changes and holds no
+`/`
 - `mark` — the label on the picture, five characters or fewer; the id where
   absent.
 - `what` — what it changes for the user, in one plain clause.

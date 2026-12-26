@@ -99,7 +99,10 @@ const HOUR = 36e5, ZONE = 9 * HOUR;   // Korean time, whatever the device's zone
 const LEVELS = [['high', '높음', '알아 둘 것'], ['normal', '보통', '써 보면 달라진 것'], ['low', '낮음', '안쪽만 바뀐 것']];
 const wall = t => new Date(t + ZONE).toISOString();
 const stamp = t => wall(t).slice(5, 16).replace('T', ' ');
-const near = (t, now) => wall(t).slice(0, 10) === wall(now).slice(0, 10) ? wall(t).slice(11, 16) : `${+wall(t).slice(8, 10)}일 ${wall(t).slice(11, 16)}`;
+const near = (t, now) => {
+  const a = wall(t), b = wall(now), clock = a.slice(11, 16);
+  return a.slice(0, 10) === b.slice(0, 10) ? clock : `${a.slice(0, 7) === b.slice(0, 7) ? '' : `${+a.slice(5, 7)}월 `}${+a.slice(8, 10)}일 ${clock}`;
+};
 const span = ms => {
   const m = Math.max(0, Math.floor(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
   return d ? `${d}일${h ? ` ${h}시간` : ''}` : h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
@@ -137,7 +140,7 @@ const state = (p, now) => [p.done && `${p.done.t ? near(p.done.t, now) + ' ' : '
 
 const map = (shown, now) => {
   const from = now - hours() * HOUR, w = $('map').clientWidth - 36, lines = [], marks = [];
-  const size = s => Math.max(30, [...s].reduce((n, c) => n + (c > '\u2e80' ? 13 : 8.4), 13));
+  const size = s => Math.max(30, [...s].reduce((n, c) => n + (c > '\u2e80' ? 13 : /[A-Z…]/.test(c) ? 11 : 8.4), 13));
   const W = Math.max(40, ...shown.map(p => size(p.mark))), ROW = 28;
   const x = t => W / 2 + 1 + (t - from) / (now - from) * (w - W - 2);
   const held = document.activeElement?.closest?.('#map .m')?.dataset.id;
@@ -165,22 +168,22 @@ const map = (shown, now) => {
     y += h;
     lines.push(svg('line', {x1: 0, x2: w, y1: y, y2: y}));
   }
-  const step = HOUR * ([6, 12, 24, 48, 168].find(n => n / hours() * (w - W) >= 48) || 720);
+  const step = HOUR * ([1, 3, 6, 12, 24, 48, 168].find(n => n >= hours() / 7 && n / hours() * (w - W) >= 48) || 720);
   for (let t = Math.ceil((from + ZONE) / step) * step - ZONE; t < now; t += step) {
     const hour = +wall(t).slice(11, 13);
     lines.push(svg('line', {class: 'v', x1: x(t), x2: x(t), y1: 4, y2: y + 6}));
-    if (x(now) - x(t) > 44) lines.push(svg('text', {x: x(t), y: y + 20, 'text-anchor': 'middle'}, hour ? `${hour}시` : `${+wall(t).slice(8, 10)}일`));
+    if (x(now) - x(t) > 44) lines.push(svg('text', {x: x(t), y: y + 20, 'text-anchor': 'middle'}, hour ? `${hour}시` : step > 24 * HOUR ? `${+wall(t).slice(5, 7)}/${+wall(t).slice(8, 10)}` : `${+wall(t).slice(8, 10)}일`));
   }
   lines.push(svg('line', {class: 'now', x1: x(now), x2: x(now), y1: 4, y2: y + 6}), svg('text', {x: x(now), y: y + 20, 'text-anchor': 'middle'}, '지금'));
   $('map').setAttribute('height', y + 26);
   $('map').replaceChildren(...lines, ...marks);
-  if (held) (marks.find(g => g.dataset.id === held) || $('all')).focus();
+  if (held) (marks.find(g => g.dataset.id === held) || $('all')).focus({preventScroll: true});
 };
 
 const top3 = (shown, now) => $('top').replaceChildren(...LEVELS.flatMap(([key, , title]) => {
   const rows = shown.filter(p => p.level === key).sort((a, b) => !!b.waits - !!a.waits || (ended(a) === ended(b) ? byMark(a, b) : ended(b) - ended(a)));
   return rows.length ? [make('section', key, make('h2', '', title), ...rows.map(p => key === 'high'
-    ? make('p', '', make('b', '', p.waits?.text || p.why || p.what), make('span', '', named(p), ` · ${state(p, now)} · ${p.what}`))
+    ? make('p', '', make('b', '', p.waits?.text || p.why || p.what), make('span', '', named(p), ` · ${state(p, now)}${p.waits || p.why ? ` · ${p.what}` : ''}`))
     : make('p', '', named(p), ` · ${state(p, now)} · `, make('b', '', p.what))))] : [];
 }));
 

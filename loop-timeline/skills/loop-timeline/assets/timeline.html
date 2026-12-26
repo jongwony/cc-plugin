@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>루프 타임라인</title>
+<meta name="claude:search" content="계속 도는 루프가 한 일을 보여 주는 읽기 전용 타임라인. 맨 위 그림은 가로가 시각, 세로가 알아야 하는 정도이고, 작업 하나가 표시 하나다. 표시를 누르면 그 작업만 보이고, 전체 보기 버튼으로 되돌린다. 그 아래에 작업마다 있었던 일을 시각과 함께 적는다. 작업 일지, 변경 기록, 상황판.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131416);--ink:light-dark(#1b1c1e,#e9e9ea);--soft:light-dark(#5e6268,#a0a4aa);--line:light-dark(#dcdee1,#2e3136);--wait:light-dark(#a8420a,#ffa468)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:20px 16px 32px;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1{margin:0;font-size:21px;line-height:1.3}
+h2{margin:32px 0 0;padding-bottom:8px;border-bottom:1px solid var(--ink);font-size:15px;line-height:1.4}
+h3,p,dl,dd{margin:0}
+#read,footer{color:var(--soft);font-size:14px}
+#read{margin-top:4px}
+footer{margin-top:32px}
+article{padding:16px 0;border-bottom:1px solid var(--line)}
+h3{font-size:16px;font-weight:600;line-height:1.5}
+a{color:inherit;text-decoration-color:var(--soft);text-underline-offset:3px}
+.no{margin-bottom:2px;font-size:14px;font-variant-numeric:tabular-nums}
+.wait{margin-top:6px;color:var(--wait)}
+.facts{margin-top:10px;font-size:14px}
+.facts div{display:grid;grid-template-columns:5.9em minmax(0,1fr);gap:0 10px;padding:2px 0}
+dt{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+summary{margin-top:32px;min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+summary::before{content:"▸";margin-right:8px;color:var(--soft)}
+[open]>summary::before{content:"▾"}
+#map{display:block;width:100%;margin-top:18px;overflow:visible}
+#map line{stroke:var(--line)}
+#map .v{stroke-dasharray:3 4}
+#map .now{stroke:var(--soft)}
+#map text{fill:var(--soft);font-size:13px}
+#map .m{cursor:pointer}
+#map .m rect{fill:var(--ink);stroke:var(--ink);stroke-width:2}
+#map .m text{fill:var(--bg);font-weight:700;text-anchor:middle}
+#map .high rect{fill:var(--wait);stroke:var(--wait)}
+#map .open rect{fill:var(--bg)}
+#map .open text{fill:var(--ink)}
+#map .open.high text{fill:var(--wait)}
+#map .m .hit{fill:transparent;stroke:none}
+#map .dim{opacity:.3}
+#all{min-height:44px;margin-top:10px;padding:0 18px;border:1px solid var(--ink);border-radius:22px;background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+#all[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--wait);outline-offset:2px}
+#top h2{margin-top:24px;border:0;padding:0}
+#top .high h2{color:var(--wait);font-size:18px}
+#top p{margin-top:10px}
+#top .high b{font-size:17px;line-height:1.45}
+#top .normal,#top .low{color:var(--soft);font-size:14px}
+#top .normal p,#top .low p{margin-top:4px}
+#top .normal b{color:var(--ink);font-weight:400}
+#top .low h2{font-size:14px;font-weight:400}
+#top .low b{font-weight:400}
+#top span{display:block}
+[hidden]{display:none!important}
+@media(min-width:900px){
+article{display:grid;grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr);gap:0 28px}
+.no{margin:0;line-height:24px}
+.facts{margin:0}
+}
+</style>
+</head>
+<body>
+<h1 id="title">루프 타임라인</h1>
+<p id="read" role="status">불러오는 중</p>
+<div id="view" hidden>
+<svg id="map" role="group" aria-label="가로는 시각, 세로는 알아야 하는 정도"></svg>
+<button id="all" type="button" aria-pressed="true">전체 보기</button>
+<div id="top" aria-live="polite"></div>
+<main id="list"></main>
+</div>
+<footer>
+<p>그림은 <span id="span">최근 24시간</span>이다. 위로 갈수록 알아야 하는 것이고, 속이 빈 것은 아직 끝나지 않은 것이다. 표시를 누르면 그것만 보인다. 높낮이는 루프를 맡은 Claude가 정한다.</p>
+<p id="note"></p>
+</footer>
+<script>
+{
+/* The page holds no data. It reads two places of its own db, and a loop's session writes them (SKILL.md, The data):
+     loop/about   title, hours, note
+     items/<id>   mark, what, level, why, link, state, waits {since, text}, done {t, text}, facts {time: text}  */
+const $ = id => document.getElementById(id);
+const make = (tag, cls, ...kids) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  e.append(...kids);
+  return e;
+};
+const svg = (tag, at, text) => {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in at) e.setAttribute(k, at[k]);
+  if (text != null) e.textContent = text;
+  return e;
+};
+
+const HOUR = 36e5, ZONE = 9 * HOUR;   // Korean time, whatever the device's zone
+const LEVELS = [['high', '높음', '알아 둘 것'], ['normal', '보통', '써 보면 달라진 것'], ['low', '낮음', '안쪽만 바뀐 것']];
+const wall = t => new Date(t + ZONE).toISOString();
+const stamp = t => wall(t).slice(5, 16).replace('T', ' ');
+const near = (t, now) => wall(t).slice(0, 10) === wall(now).slice(0, 10) ? wall(t).slice(11, 16) : `${+wall(t).slice(8, 10)}일 ${wall(t).slice(11, 16)}`;
+const span = ms => {
+  const m = Math.max(0, Math.floor(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d}일${h ? ` ${h}시간` : ''}` : h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
+};
+
+/* One stored item as the page uses it. A time that cannot be read is NaN and shows as unknown. */
+const read = (id, d) => {
+  const text = v => v == null ? '' : String(v);
+  const pair = (v, k) => v && typeof v === 'object' && v.text ? {t: Date.parse(v[k]), text: text(v.text)} : null;
+  const done = pair(d.done, 't'), waits = done ? null : pair(d.waits, 'since');
+  const facts = Object.entries(d.facts && typeof d.facts === 'object' ? d.facts : {}).map(([t, x]) => ({t: Date.parse(t), text: text(x)}));
+  if (done) facts.push(done);
+  facts.sort((a, b) => (a.t || Infinity) - (b.t || Infinity) || 0);
+  return {id, mark: text(d.mark || id), what: text(d.what), why: text(d.why), state: text(d.state), done, waits, facts,
+    link: /^https:\/\//.test(d.link) ? d.link : '', level: waits ? 'high' : LEVELS.some(l => l[0] === d.level) ? d.level : 'normal'};
+};
+
+let about = {}, items = null, only = null, width = 0;   // only: the id of the one item shown; null shows all
+const hours = () => about.hours > 0 ? +about.hours : 24;
+const byMark = (a, b) => b.mark.localeCompare(a.mark, 'ko', {numeric: true});
+const ended = p => p.done ? p.done.t || 0 : Infinity;
+const named = p => {
+  if (!p.link) return document.createTextNode(p.mark);
+  const a = make('a', '', p.mark);
+  a.href = p.link;
+  return a;
+};
+const state = (p, now) => [p.done && `${p.done.t ? near(p.done.t, now) + ' ' : ''}${p.done.text}`, p.waits && '기다리는 중', p.state].filter(Boolean).join(' · ') || '진행 중';
+
+const map = (shown, now) => {
+  const from = now - hours() * HOUR, w = $('map').clientWidth - 36, lines = [], marks = [];
+  const size = s => Math.max(30, [...s].reduce((n, c) => n + (c > '\u2e80' ? 13 : 8.4), 13));
+  const W = Math.max(30, ...shown.map(p => size(p.mark))), ROW = 28;
+  const x = t => W / 2 + 1 + (t - from) / (now - from) * (w - W - 2);
+  const held = document.activeElement?.closest?.('#map .m')?.dataset.id;
+  let y = 4;
+  lines.push(svg('line', {x1: 0, x2: w, y1: y, y2: y}));
+  for (const [key, name] of LEVELS) {
+    const rows = [], here = shown.filter(p => p.level === key).map(p => ({p, at: x(Math.min(ended(p), now))})).sort((a, b) => a.at - b.at || -byMark(a.p, b.p));
+    for (const m of here) {
+      m.row = rows.findIndex(end => m.at - end >= W + 3);
+      if (m.row < 0) m.row = rows.length;
+      rows[m.row] = m.at;
+    }
+    const h = Math.max(2, rows.length) * ROW + 12, pad = (h - rows.length * ROW) / 2;
+    for (const {p, at, row} of here) {
+      const mid = y + pad + (row + .5) * ROW, own = size(p.mark);
+      const g = svg('g', {class: `m ${key}${p.done ? '' : ' open'}${only && only !== p.id ? ' dim' : ''}`, role: 'button', tabindex: 0,
+        'data-id': p.id, 'aria-pressed': only === p.id, 'aria-label': `${p.mark} ${state(p, now)} ${p.what}`});
+      g.append(svg('rect', {x: at - own / 2, y: mid - 11, width: own, height: 22, rx: 11}), svg('text', {x: at, y: mid + 4.5}, p.mark),
+        svg('rect', {class: 'hit', x: at - Math.max(22, own / 2), y: mid - ROW / 2, width: Math.max(44, own), height: ROW}));
+      g.onclick = () => { only = p.id; show(); };
+      g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.onclick(); } };
+      marks.push(g);
+    }
+    lines.push(svg('text', {x: w + 8, y: y + h / 2 + 5}, name));
+    y += h;
+    lines.push(svg('line', {x1: 0, x2: w, y1: y, y2: y}));
+  }
+  const step = HOUR * ([6, 12, 24, 48, 168].find(n => n / hours() * (w - W) >= 48) || 720);
+  for (let t = Math.ceil((from + ZONE) / step) * step - ZONE; t < now; t += step) {
+    const hour = +wall(t).slice(11, 13);
+    lines.push(svg('line', {class: 'v', x1: x(t), x2: x(t), y1: 4, y2: y + 6}));
+    if (x(now) - x(t) > 44) lines.push(svg('text', {x: x(t), y: y + 20, 'text-anchor': 'middle'}, hour ? `${hour}시` : `${+wall(t).slice(8, 10)}일`));
+  }
+  lines.push(svg('line', {class: 'now', x1: x(now), x2: x(now), y1: 4, y2: y + 6}), svg('text', {x: x(now), y: y + 20, 'text-anchor': 'middle'}, '지금'));
+  $('map').setAttribute('height', y + 26);
+  $('map').replaceChildren(...lines, ...marks);
+  if (held) marks.find(g => g.dataset.id === held)?.focus();
+};
+
+const top3 = (shown, now) => $('top').replaceChildren(...LEVELS.flatMap(([key, , title]) => {
+  const rows = shown.filter(p => p.level === key).sort((a, b) => !!b.waits - !!a.waits || (ended(a) === ended(b) ? byMark(a, b) : ended(b) - ended(a)));
+  return rows.length ? [make('section', key, make('h2', '', title), ...rows.map(p => key === 'high'
+    ? make('p', '', make('b', '', p.waits?.text || p.why || p.what), make('span', '', named(p), ` · ${state(p, now)} · ${p.what}`))
+    : make('p', '', named(p), ` · ${state(p, now)} · `, make('b', '', p.what))))] : [];
+}));
+
+const block = (p, now) => {
+  const what = make('div', '', make('h3', '', p.what));
+  if (p.waits) what.append(make('p', 'wait', `기다리는 것: ${p.waits.text}`));
+  if (p.waits?.t) what.append(make('p', 'wait', `${stamp(p.waits.t)}부터 ${span(now - p.waits.t)}째`));
+  if (p.state) what.append(make('p', '', p.state));
+  return make('article', '', make('p', 'no', named(p)), what,
+    make('dl', 'facts', ...p.facts.map(f => make('div', '', make('dt', '', f.t ? stamp(f.t) : '시각 모름'), make('dd', '', f.text)))));
+};
+
+const list = (all, now) => {
+  const from = now - hours() * HOUR, unfolded = $('list').querySelector('details')?.open;
+  const old = only ? [] : all.filter(p => p.done && ended(p) < from), rest = all.filter(p => !old.includes(p));
+  const out = [
+    ['기다리는 것', rest.filter(p => p.waits).sort((a, b) => (a.waits.t || 0) - (b.waits.t || 0))],
+    ['진행 중인 것', rest.filter(p => !p.done && !p.waits).sort(byMark)],
+    ['끝난 것', rest.filter(p => p.done).sort((a, b) => ended(b) - ended(a))],
+  ].filter(g => g[1].length).map(([title, ps]) => make('section', '', make('h2', '', title), ...ps.map(p => block(p, now))));
+  if (old.length) {
+    const box = make('details', '', make('summary', '', `그 전에 끝난 것 ${old.length}개`), ...old.sort((a, b) => ended(b) - ended(a)).map(p => block(p, now)));
+    box.open = !!unfolded;
+    out.push(box);
+  }
+  $('list').replaceChildren(...out);
+};
+
+const show = () => {
+  if (!items) return;
+  const now = Date.now(), n = hours();
+  if (!items.some(p => p.id === only)) only = null;
+  const shown = items.filter(p => ended(p) >= now - n * HOUR), picked = ps => only ? ps.filter(p => p.id === only) : ps;
+  const last = Math.max(...items.flatMap(p => p.facts.map(f => f.t)).filter(t => t <= now));
+  $('title').textContent = document.title = String(about.title || '루프 타임라인');
+  $('note').textContent = String(about.note || '');
+  $('span').textContent = n % 24 ? `최근 ${n}시간` : n === 24 ? '최근 24시간' : `최근 ${n / 24}일`;
+  $('read').textContent = !items.length ? '아직 적은 일이 없다.' : `${last > 0 ? `마지막 일은 ${near(last, now)}, ${span(now - last)} 전. ` : ''}시각은 모두 한국 시간이다.`;
+  $('view').hidden = !items.length;
+  $('all').setAttribute('aria-pressed', !only);
+  map(shown, now);
+  top3(picked(shown), now);
+  list(picked(items), now);
+};
+$('all').onclick = () => { only = null; show(); };
+const sized = new ResizeObserver(() => { if ($('map').clientWidth !== width) { width = $('map').clientWidth; show(); } });
+sized.observe($('map'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
+
+(async () => {
+  const say = text => { if (!items) $('read').textContent = text; };
+  const late = setTimeout(() => say('자료가 아직 오지 않았다. 오는 대로 보인다.'), 1e4);
+  const failed = e => { clearTimeout(late); say(`자료를 읽지 못했다. (${e.code || e.message || e})`); };
+  try {
+    const db = await window.claude?.use('db');
+    if (!db) return failed({code: '이 화면은 자료를 읽을 수 없다. claude.ai에 로그인해 연다'});
+    db.doc('loop/about').onSnapshot(s => { about = s.data() || {}; show(); }, failed);
+    db.collection('items').limit(1000).onSnapshot(s => {
+      if (s.metadata.fromCache && s.empty) return;
+      clearTimeout(late);
+      items = s.docs.map(d => read(d.id, d.data()));
+      show();
+    }, failed);
+  } catch (e) { failed(e); }
+})();
+}
+</script>
+</body>
+</html>

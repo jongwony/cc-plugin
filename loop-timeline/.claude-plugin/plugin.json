@@ -1,0 +1,9 @@
+{
+  "name": "loop-timeline",
+  "description": "Gives a standing loop one private timeline page the user takes in at a glance — each piece of the loop's work is a mark, time runs across, and how much the user needs to know runs upwards — opened from a fixed template and kept up with one database write per event, without republishing the page",
+  "version": "0.1.0",
+  "author": {
+    "name": "Jongwon Choi",
+    "url": "https://github.com/jongwony"
+  }
+}

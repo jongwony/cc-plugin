@@ -44,6 +44,6 @@ description: >
 - 4 — `selection_failed`: composer unchanged; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
 - 5 — composer unchanged. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (the composer did not show the text or its send button, the open chat changed, or Muse started answering), `typing_failed`, `budget_exhausted`: the send button was not pressed; the composer may hold the text, which the next `send` replaces.
-- 7 — `send_unconfirmed`: the send button was pressed, or its press failed, and delivery is uncertain. Do not send again; `check`, then look for the text in the chat.
+- 7 — `send_unconfirmed`: the send button was or may have been pressed, and delivery is uncertain. Do not send again; `check`, then look for the text in the chat.
 - 9 — composer unchanged; act on `reason`. `unavailable`, `screen_locked`, `muse_not_running` (these two need a person), `composer_not_found`, `query_truncated`, `budget_exhausted` (before the text was set), `ocu_error`, `ocu_failed`, `helper_error`, `interrupted` (a signal ended the run before the text was set).
 - 10 — `chat_not_found`, `chat_not_unique`: the sidebar must hold exactly one chat with that name. Ask choi.

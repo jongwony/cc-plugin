@@ -18,9 +18,9 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, stop: "complete",
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete",
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
-      store: v => v, onSet() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
+      store: v => v, onSet() {}, onUrl() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
     this.handles = new Map();
   }
@@ -32,7 +32,7 @@ class Muse {
     return [
       ...this.rows.map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
       ...this.bubbles.map((value, i) => ({ role: "AXStaticText", value, bounds: { x: 428, y: 100 + 40 * i, w: 400, h: 30 } })),
-      ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value ? { value: this.value } : {}), bounds: box, composer: true }]),
+      ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
       { role: "AXStaticText", value: this.value || title, bounds: { ...box, y: box.y + 3 } },
       button("파일 첨부", 388),
       ...(this.answering ? [button("중지", 1098)] : this.value && this.sendButton ? [{ ...button("보내기", 1098), send: true }] : []),
@@ -55,7 +55,7 @@ class Muse {
         const long = all.some(e => [e.title, e.value].some(s => s?.length > 1000));
         return { matches, stop_reason: this.stop !== "complete" ? this.stop : long ? "text_limit" : "complete" };
       },
-      getAXState: async () => { this.now += 100; return `HTML 콘텐츠, URL: ${URLS[this.open]}\n`; },
+      getAXState: async () => { this.now += 100; this.onUrl(); return `HTML 콘텐츠, URL: ${URLS[this.open]}\n`; },
       setValue: async (index, text) => {
         assert.ok(this.handles.get(index).composer, "setValue went to another element");
         this.now += 400;
@@ -162,9 +162,16 @@ test("send: --wait waits the answer out", async () => {
 });
 test("send: a 중지 button elsewhere is not Muse answering", async () => {
   const at = (x, y) => ({ role: "AXButton", title: "중지", bounds: { x, y, w: 32, h: 32 } });
-  const m = new Muse({ extra: [at(700, 300), at(120, 930)] });
-  assert.equal((await check(m)).composer_state, "empty");
-  assert.equal((await send(m)).exit, 0);
+  for (const extra of [[at(700, 300), at(120, 930)], [at(700, 900)]]) {
+    const m = new Muse({ extra });
+    assert.equal((await check(m)).composer_state, "empty");
+    assert.equal((await send(m)).exit, 0);
+  }
+});
+test("send: a 보내기 button in the chat just above the composer is not its own", async () => {
+  const m = new Muse({ extra: [{ role: "AXButton", title: "보내기", bounds: { x: 700, y: 900, w: 60, h: 32 } }] });
+  const r = await send(m);
+  assert.deepEqual([r.exit, m.presses], [0, 1]);
 });
 
 const stopsBeforePress = async (m, status, opts) => {
@@ -207,6 +214,15 @@ test("send: text already in the chat is no sign of arrival", async () => {
   ]) {
     const m = new Muse({ ...over, onPress: lost }), r = await send(m);
     assert.deepEqual([r.exit, r.matches_before, m.presses], [7, 1, 1]);
+  }
+});
+test("send: the text still or again in the composer is no sign of arrival", async () => {
+  for (const over of [
+    { onPress() { this.omitValue = true; } },
+    { onPress() { this.value = ""; }, onUrl() { if (this.presses) this.value = "first line"; } },
+  ]) {
+    const m = new Muse(over), r = await send(m);
+    assert.deepEqual([r.exit, r.status, m.presses, m.bubbles], [7, "send_unconfirmed", 1, []]);
   }
 });
 test("send: too little budget left sets nothing", async () => {
@@ -258,9 +274,15 @@ test("a missing or repeated row ends 10", async () => {
     untouched(m);
   }
 });
+test("a second row without a position still ends 10", async () => {
+  const m = new Muse({ open: MAIN, extra: [{ role: "AXButton", title: SIDE }] }), r = await send(m);
+  assert.deepEqual([r.exit, r.status], [10, "chat_not_unique"]);
+  assert.deepEqual(m.clicks, []);
+  untouched(m);
+});
 test("the composer's own button is no chat row", async () => {
-  for (const command of ["check", "send"]) {
-    const m = new Muse({ value: "left over" }), r = await run(m, { command, text: "first line", chat: "보내기" });
+  for (const chat of ["보내기", "파일 첨부"]) for (const command of ["check", "send"]) {
+    const m = new Muse({ value: "left over" }), r = await run(m, { command, text: "first line", chat });
     assert.deepEqual([r.exit, r.status], [10, "chat_not_found"]);
     assert.deepEqual(m.clicks, []);
     untouched(m);

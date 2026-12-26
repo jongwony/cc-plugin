@@ -22,7 +22,8 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_TITLE = "메시지 보내기";
 const SEND_BUTTON = "보내기";
 const STOP_BUTTON = "중지";
-// How far above or below the composer's box a button still counts as beside it.
+// How far above or below the composer's box a button still counts as beside it,
+// and how far left of it a sidebar row has to end.
 const BESIDE_MARGIN = 24;
 // A sidebar row's title is the chat name, or the name followed by an unread
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
@@ -107,14 +108,15 @@ async function url() {
 }
 
 // The window's buttons with exactly this title that stand beside the composer:
-// starting no further left than it, and vertically at its box, which grows
-// upward with a tall draft while the buttons stay at its bottom.
+// right of its box, and vertically at it. The box grows upward with a tall draft
+// while the buttons stay at its bottom; a button in the chat above it starts
+// within its width.
 async function buttonsBeside(box, label) {
   const r = await app.query({ text: label, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the "${label}" button stopped early (${why(r)}); the composer's state could not be read`);
   const named = r.matches.filter(m => m.title === label);
   if (named.some(m => !m.bounds)) throw new Stop(9, "composer_not_found", `a "${label}" button has no position, so it could not be placed beside the composer or elsewhere`);
-  return named.filter(({ bounds: b }) => b.x >= box.x && b.y + b.h >= box.y - BESIDE_MARGIN && b.y <= box.y + box.h + BESIDE_MARGIN);
+  return named.filter(({ bounds: b }) => b.x >= box.x + box.w && b.y + b.h >= box.y - BESIDE_MARGIN && b.y <= box.y + box.h + BESIDE_MARGIN);
 }
 
 async function composer() {
@@ -136,6 +138,8 @@ async function composer() {
 }
 
 const isSide = () => req.chat !== MAIN_CHAT;
+// The composer's title in the requested chat, also its placeholder while empty.
+const targetTitle = () => (isSide() ? `${SIDE_PREFIX}${req.chat}` : MAIN_TITLE);
 
 // Where a page is: a side chat by its thread id, the main thread by origin and
 // path `/`; query and fragment are ignored for both.
@@ -150,8 +154,7 @@ function placeOf(pageUrl) {
 
 function isTarget(title, pageUrl) {
   const place = placeOf(pageUrl);
-  return isSide() ? title === `${SIDE_PREFIX}${req.chat}` && !!place?.startsWith("thread:")
-    : title === MAIN_TITLE && place === "main";
+  return title === targetTitle() && (isSide() ? !!place?.startsWith("thread:") : place === "main");
 }
 
 // Same chat as the one selected: the composer's title fits it, and the page is
@@ -186,12 +189,14 @@ async function readableUrl(u) {
   return u;
 }
 
-// The sidebar row for the chat, read only when switching. A row ends left of the
-// composer, so the composer's own buttons are never taken for one.
+// The sidebar row for the chat, read only when switching. A row ends
+// more than BESIDE_MARGIN left of the composer; the attach button stands closer.
+// A match without a position stays in: a second one refuses the run, and ocu
+// refuses to click a lone one.
 async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
-  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && b && b.x + b.w <= box.x);
+  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && !(b && b.x + b.w >= box.x - BESIDE_MARGIN));
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
       `expected one sidebar chat named "${req.chat}", saw ${rows.length}`, { rows: rows.map(m => m.title) });
@@ -244,15 +249,16 @@ async function select() {
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
 // The composer shows its own text, or its title while empty, as one static text
-// inside its box: that one is left out, and every other hit counts wherever it
-// stands, since the composer's height differs between the two counts.
-async function count(fragment, c) {
+// at its box: that one is left out, whatever value was last read, since ocu can
+// omit the value and Muse can restore the text. Every other hit counts wherever
+// it stands, since the composer's height differs between the two counts.
+async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
     if (r.stop_reason !== "complete" || r.matches.length >= COUNT_LIMIT) return null;
     const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
-    const own = hits.findIndex(({ value, bounds: b }) => b && b.y < c.bounds.y + c.bounds.h && b.y + b.h > c.bounds.y
-      && collapse(value) === collapse(c.value || c.title));
+    const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
+      && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
     if (own >= 0) hits.splice(own, 1);
     return { n: hits.length, hits };
   } catch { return null; }
@@ -373,7 +379,7 @@ async function send() {
   } while (!(holds && button) && Date.now() < settleBy);
 
   // Counted as late as the guard allows, so history that rendered meanwhile is in it.
-  const before = await count(fragment, c);
+  const before = await count(fragment, c.bounds);
   // The last reads before the press: the page, the composer, the send button.
   c = await guard(pinned, ["draft"], "sending");
   const buttons = await buttonsBeside(c.bounds, SEND_BUTTON);
@@ -398,7 +404,7 @@ async function send() {
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
     if (!samePlace(c2.title, u2, pinned)) continue;
-    const after = await count(fragment, c2);
+    const after = await count(fragment, c2.bounds);
     const rose = !!(before && after && after.n > before.n);
     if (c2.state === "empty" && !rose) continue;
     return {

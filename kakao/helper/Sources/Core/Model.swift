@@ -134,6 +134,9 @@ public struct Config {
     public var enableTimeout: Double = 3.0
     public var enablePoll: Double = 0.1
     public var personIdleThreshold: Double = 2.0
+    /// How long a failed read waits before asking for the lock state: elements stop answering
+    /// a moment before the session reports the lock.
+    public var lockReportDelay: Double = 0.25
     public var defaultSendLabels: [String] = ["전송", "보내기", "Send"]
     /// The main window's header text while its chat tab shows (the friends tab shows another).
     public var chatTabHeaders: [String] = ["채팅", "Chats"]

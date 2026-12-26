@@ -375,6 +375,44 @@ test("screen locked: reported as such by the app state or by every window titled
     expect(e.engine.run(.handshake(room: roomTitle, hints: Hints())).exit == .roomNotUnique, "one window titled with the app name")
 }
 
+/// The window stops answering once a walk reaches row `i`: that row and the later ones read as empty.
+func stopAnswering(_ e: Env, atRow i: Int, titleToo: Bool, then: @escaping () -> Void = {}) {
+    let rows = e.room.table.children.map { $0 as! FakeNode }
+    rows[i].onChildren = {
+        for r in rows[i...] { r.onChildren = nil; r.children = [] }
+        if titleToo { e.room.window.title = nil }
+        then()
+    }
+}
+
+test("read: the lock falls during the walk → screen_locked, no rows and no marker") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    stopAnswering(e, atRow: 1, titleToo: false) { e.driver.state = .screenLocked }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .unavailable && o.body["status"] as? String == "screen_locked", o.json)
+    expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+}
+
+test("read: elements stop answering before the lock is reported → screen_locked, no rows and no marker") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    stopAnswering(e, atRow: 1, titleToo: true)
+    e.clock.onSleep = { e.driver.state = .screenLocked }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .unavailable && o.body["status"] as? String == "screen_locked", o.json)
+    expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+}
+
+test("read: the window goes away during the walk, no lock → exit 4, no rows and no marker") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    stopAnswering(e, atRow: 1, titleToo: true)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "title_mismatch", o.json)
+    expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+}
+
 test("read: unread counter prefixed to the time label stays out of the text and the marker") {
     let e = makeEnv(messages: [])
     e.room.append("hello", labels: ["1\n오후 10:25", "someone"])

@@ -9,7 +9,13 @@ final class FakeNode: UINode {
     var stringValue: String?
     var isEnabled = true
     var isValueSettable: Bool
-    var children: [UINode]
+    /// Runs before each read of `children`, to change the tree in the middle of a walk.
+    var onChildren: (() -> Void)?
+    private var kids: [UINode]
+    var children: [UINode] {
+        get { onChildren?(); return kids }
+        set { kids = newValue }
+    }
     var onSet: ((FakeNode, String) -> Bool)?
     var onPress: (() -> Bool)?
     var setCount = 0
@@ -26,7 +32,7 @@ final class FakeNode: UINode {
         self.identifier = id
         self.stringValue = value
         self.isValueSettable = settable
-        self.children = children
+        self.kids = children
     }
 
     func setStringValue(_ text: String) -> Bool {

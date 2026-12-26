@@ -68,22 +68,25 @@ func endsWithEllipsis(_ s: String) -> Bool {
 }
 
 /// Rows of the message list, top to bottom. A row without body text is skipped.
-func messages(in list: UINode) -> [Message] {
+/// Ends early once `usable` no longer holds.
+func messages(in list: UINode, while usable: () -> Bool = { true }) -> [Message] {
     let kids = list.children
-    let rows = kids.filter { $0.role == "AXRow" }
+    let rows = kids.filter { usable() && $0.role == "AXRow" }
+    guard usable() else { return [] }
     var out: [Message] = []
     for row in (rows.isEmpty ? kids : rows) {
         var texts: [String] = []
         var areas: [String] = []
         // A text element's value already holds its whole text; its children (links, runs) are not read.
-        for v in walk(row, maxNodes: 300, maxDepth: 20, prune: { textRoles.contains($0.role ?? "") }).visited {
-            guard let role = v.node.role, textRoles.contains(role) else { continue }
+        for v in walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited {
+            guard usable(), let role = v.node.role, textRoles.contains(role) else { continue }
             let s = v.node.stringValue ?? v.node.title ?? ""
             guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             texts.append(s)
             if role == "AXTextArea" { areas.append(s) }
         }
         let m = Message(texts: texts, body: areas.isEmpty ? nil : areas)
+        guard usable() else { break }
         if !m.body.isEmpty { out.append(m) }
     }
     return out
@@ -96,52 +99,58 @@ func normalize(_ s: String) -> String {
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-let markerWindow = 3
+/// How many rows before a position name it once the rows above them have changed.
+let markerWindow = 8
 
 private func rowHash(_ m: Message) -> String { fnv1a64(m.body.joined(separator: "\u{1F}")) }
 
+/// Every row from the first loaded one up to a position.
+private func digest(_ hashes: ArraySlice<String>) -> String { fnv1a64(hashes.joined(separator: "-")) }
+
 /// Opaque marker for a position in the list:
-/// "v2.<end index>.<hash of the first loaded row>.<hashes of up to 3 rows before end, '-'-joined>"
+/// "v3.<end index>.<digest of all loaded rows before it>.<hashes of up to 8 rows before end, '-'-joined>"
 /// plus ".<minutes after midnight of the newest time label>" when one is loaded.
 func marker(for msgs: [Message]) -> String {
-    let k = min(markerWindow, msgs.count)
-    if k == 0 { return "v2.0.0." }
-    let tail = msgs[(msgs.count - k)...].map(rowHash).joined(separator: "-")
+    let hashes = msgs.map(rowHash)
     let time = latestMinutes(msgs).map { ".\($0)" } ?? ""
-    return "v2.\(msgs.count).\(rowHash(msgs[0])).\(tail)\(time)"
+    return "v3.\(msgs.count).\(digest(hashes[...])).\(hashes.suffix(markerWindow).joined(separator: "-"))\(time)"
 }
 
 /// The marker could not be placed and the newest loaded time is earlier than the marker's: the
-/// view moved back in history. A gap over 12 hours is read as a day change, not a jump.
+/// view may have moved back in history. A gap over 12 hours is read as a day change, not a jump.
 func listJumpedBack(from marker: String, to msgs: [Message]) -> Bool {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 5, let then = Int(parts[4]), let now = latestMinutes(msgs) else { return false }
     return now < then && then - now <= 12 * 60
 }
 
-/// Rows after the marker's position, or nil when it cannot be placed.
+/// The rows are one group of rows, two or more times over; the last time may be cut.
+private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
+    guard hashes.count >= 2 else { return false }
+    return (1...(hashes.count / 2)).contains { hashes.dropFirst($0).elementsEqual(hashes.dropLast($0)) }
+}
+
+/// The marker's position among the rows loaded now, or nil where they do not settle it.
 ///
-/// The window loads only rows near the screen, so rows leave the top as new ones arrive. Placement
-/// tries the marker's last 3 rows, then its last 2, then its last 1. Among matching positions,
-/// the recorded index wins while the first loaded row is unchanged; otherwise the earliest wins,
-/// so rows repeat rather than go missing. `ambiguous` is true when that earliest choice was among several.
-func messages(after marker: String, in msgs: [Message]) -> (rows: [Message], ambiguous: Bool)? {
+/// The window loads only rows near the screen, so rows leave the top as new ones arrive. The recorded
+/// index holds while every row before it is unchanged; otherwise the marker's last 8 rows place it
+/// where they stand together, unless even the last 3 of them stand anywhere else. Rows that only repeat
+/// each other settle nothing: ones that left the top and equal ones that arrived look the same.
+func place(_ marker: String, in msgs: [Message]) -> Int? {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
-    guard parts.count == 4 || parts.count == 5, parts[0] == "v2", let end = Int(parts[1]), end >= 0 else { return nil }
-    let tail = parts[3].split(separator: "-").map(String.init)
-    if tail.isEmpty { return end == 0 ? (msgs, false) : nil }
-    guard tail.count <= markerWindow, end >= tail.count else { return nil }
+    guard parts.count == 4 || parts.count == 5, parts[0] == "v3", let end = Int(parts[1]), end >= 0 else { return nil }
     let hashes = msgs.map(rowHash)
-    let topUnchanged = hashes.first == String(parts[2])
-    for j in stride(from: tail.count, through: 1, by: -1) {
-        let want = Array(tail.suffix(j))
-        guard hashes.count >= j else { continue }
-        let hits = (j...hashes.count).filter { Array(hashes[($0 - j)..<$0]) == want }
-        guard let first = hits.first else { continue }
-        let exact = topUnchanged && hits.contains(end)
-        return (Array(msgs[(exact ? end : first)...]), hits.count > 1 && !exact)
-    }
-    return nil
+    if end <= hashes.count, digest(hashes[..<end]) == parts[2] { return onlyRepeats(hashes[..<end]) ? nil : end }
+    let tail = parts[3].split(separator: "-").map(String.init)
+    guard tail.count == markerWindow else { return nil }
+    let hits = ends(of: tail.suffix(3), in: hashes)
+    return hits.count == 1 && ends(of: tail[...], in: hashes) == hits ? hits[0] : nil
+}
+
+/// Every position in `all` that `part` ends at.
+private func ends<T: Equatable>(of part: ArraySlice<T>, in all: [T]) -> [Int] {
+    guard all.count >= part.count else { return [] }
+    return (part.count...all.count).filter { all[($0 - part.count)..<$0].elementsEqual(part) }
 }
 
 /// A row shows `sent`: its body equals it, or some body text is its cut-off beginning.
@@ -161,11 +170,20 @@ func rowShows(_ m: Message, sent: String) -> Bool {
     return false
 }
 
-/// `sent` appeared after the press: in a row after the pre-press position, or, when that position
-/// is lost, as one more row showing it than before. A matching bubble already there never counts.
+/// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
+/// they did while all of them are unchanged, otherwise where the newest 3, which stood in one place alone,
+/// do so again with the old rows above them, up to 8, unchanged. Where the newest 3 repeat, they end at the
+/// last place where the newest 8 stand together, and no earlier than they did while the first row is the
+/// same. Where none of these holds, nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
-    if let found = messages(after: marker(for: before), in: after) {
-        return found.rows.contains { rowShows($0, sent: sent) }
+    let old = before.map(\.body), now = after.map(\.body)
+    let shows = { (end: Int) in after.dropFirst(end).contains { rowShows($0, sent: sent) } }
+    if now.starts(with: old) { return shows(old.count) }
+    let newest = ends(of: old.suffix(3), in: now)
+    if ends(of: old.suffix(3), in: old).count == 1, old.count >= 3, newest.count == 1,
+        now[..<newest[0]].suffix(markerWindow) == old.suffix(min(newest[0], markerWindow)) {
+        return shows(newest[0])
     }
-    return after.filter { rowShows($0, sent: sent) }.count > before.filter { rowShows($0, sent: sent) }.count
+    guard let end = ends(of: old.suffix(markerWindow), in: now).last else { return false }
+    return shows(now.first == old.first ? max(end, old.count) : end)
 }

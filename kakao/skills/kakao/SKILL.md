@@ -43,15 +43,18 @@ description: >
 - Exit 3 (`handshake_incomplete`): `missing` names the element the helper could not settle and `candidates` lists what it saw. Look at that window with OCU `query` on the returned `window_id` (with none returned, report the JSON), then rerun `handshake` with `--send-label <label>`, `--input-identifier <id>` or `--list-identifier <id>`. The hints are stored for the room.
 - Exit 9 `screen_locked`: with OCU Locked Use enabled, turn the display on (`caffeinate -u -t 120`, detached; wait 2 s), then one OCU `query` on KakaoTalk (`role: "AXWindow"`) opens the locked session; then retry the command once. If it is still locked, wait for a person to unlock the Mac.
 - A channel room (알림톡 from a business, e.g. a bank) has no input field: `handshake` exits 3 with `missing: ["input"]` and no hint settles it, so the helper cannot bind or `read` it. Read it with OCU `query` on that window (`window_id`, `role: "AXTextArea"`); each bubble's text is the match's `value`. Only bubbles the window has rendered are returned, and the Mac app holds an alimtalk's text only if it arrived while this Mac was signed in — the rest show "알림톡 도착 / 모바일에서 확인해 주세요." and their text is on the phone only.
-- When the helper cannot do something, report its JSON.
+- When the helper cannot do something, or the step an exit names ends in the same exit again, report its JSON.
 
 ## Sending and reading
 
 - Default: `send --text <text>` drafts, verifies, presses the window's send button and confirms the text appeared. It waits out the room's minimum interval itself (`waited_seconds`; default 20 s, `KAKAO_MIN_INTERVAL`). `status: "sent"` decides; `press_reported: false` beside it only means the app answered the press with an error.
+- The text of a `draft`, or of a `send` that did not end in `sent`, may be in the box, or a person may have sent it since. Before sending the same text again, `read` and look for it.
 - Draft for a person to approve: `draft --text <text>`, wait for the person, then `send` without `--text`. If the person edited the draft, `send` returns exit 8; add `--accept-edited` only once the person approved the edited text. `clear` removes a draft this tool placed.
-- `read` returns `messages` (oldest first; `text` is the message, `labels` the counters, times and names beside it) and a `marker`; pass the marker back as `--after` to get only newer rows.
+- `read` returns `messages` (oldest first; `text` is the message, `labels` the counters, times and names beside it) and a `marker`; pass the marker back as `--after` for the rows after it.
 - `read` sees only the rows the window has loaded, around what is on screen; the tool never scrolls, so history beyond them is out of reach. Read often enough that new rows arrive before older ones leave.
-- `more: "newer"`: read again with the returned marker for the rest. `more: "older"`: loaded rows beyond `--limit` were left out; raise `--limit`. `marker_found: false`: the marker's rows left the loaded rows, so rows in between may have been missed and the rows loaded now come back instead; with `list_jumped: true` those rows are older than the marker, not new. `marker_ambiguous: true`: some returned rows may repeat earlier ones. `truncated: true`: the bubble ends in "…" and is cut; its full text is not reachable through this tool.
+- `more: "newer"`: read again with the returned marker for the rest. `more: "older"`: loaded rows beyond `--limit` were left out; raise `--limit`.
+- `marker_found: false`: the marker's place among the loaded rows is not certain, so all of them come back, whatever `--limit` says: some may have come back before, and others may have been missed in between; say what stays uncertain about which rows are new. With `list_jumped: true` the newest time among them is earlier than the marker's, so they may all be older rows.
+- `truncated: true`: the bubble ends in "…" and is cut; its full text is not reachable through this tool.
 
 ## Showing the result
 

@@ -1,20 +1,53 @@
 import Foundation
 
 final class FakeNode: UINode {
-    var role: String?
+    private let ownRole: String?
+    var role: String? { answers(&silentRole) ? ownRole : nil }
     var subrole: String?
-    var title: String?
+    private var ownTitle: String?
+    var title: String? {
+        get { answers(&silentTitle) ? ownTitle : nil }
+        set { ownTitle = newValue }
+    }
     var nodeDescription: String?
     var identifier: String?
-    var stringValue: String?
-    var isEnabled = true
-    var isValueSettable: Bool
+    private var value: String?
+    var stringValue: String? {
+        get { answers(&silentValue) && answers(&silent) ? value : nil }
+        set { value = newValue }
+    }
+    private var enabled = true
+    var isEnabled: Bool {
+        get { answers(&silentEnabled) && enabled }
+        set { enabled = newValue }
+    }
+    private var settable: Bool
+    var isValueSettable: Bool { answers(&silentSettable) && settable }
     /// Runs before each read of `children`, to change the tree in the middle of a walk.
     var onChildren: (() -> Void)?
     private var kids: [UINode]
     var children: [UINode] {
-        get { onChildren?(); return kids }
+        get { onChildren?(); return answers(&silent) ? kids : [] }
         set { kids = newValue }
+    }
+    /// The next so many reads of `children` or `stringValue` get no answer; `onSilent` runs for each.
+    var silent = 0
+    /// The same for `stringValue` alone, so that a walk past the node does not use it up.
+    var silentValue = 0
+    /// The same for `role` alone.
+    var silentRole = 0
+    /// The same for `title` alone.
+    var silentTitle = 0
+    /// The same for `isValueSettable` alone.
+    var silentSettable = 0
+    /// The same for `isEnabled` alone.
+    var silentEnabled = 0
+    var onSilent: (() -> Void)?
+    private func answers(_ left: inout Int) -> Bool {
+        guard left > 0 else { return true }
+        left -= 1
+        onSilent?()
+        return false
     }
     var onSet: ((FakeNode, String) -> Bool)?
     var onPress: (() -> Bool)?
@@ -26,12 +59,12 @@ final class FakeNode: UINode {
 
     init(_ role: String, title: String? = nil, desc: String? = nil, id: String? = nil,
          value: String? = nil, settable: Bool = false, children: [FakeNode] = []) {
-        self.role = role
-        self.title = title
+        self.ownRole = role
+        self.ownTitle = title
         self.nodeDescription = desc
         self.identifier = id
-        self.stringValue = value
-        self.isValueSettable = settable
+        self.value = value
+        self.settable = settable
         self.kids = children
     }
 
@@ -103,6 +136,33 @@ final class FakeDriver: AppDriver {
     var cg: Int?
     var idle: Double? = 100
     var names: Set<String> = ["KakaoTalk", "카카오톡"]
+    var unansweredReads = 0
+
+    /// `node` leaves its next `reads` reads unanswered, as one does that times out or is gone.
+    func silence(_ node: FakeNode, reads: Int = 1) {
+        node.silent = reads
+        node.onSilent = { [unowned self] in self.unansweredReads += 1 }
+    }
+    func silenceValue(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentValue = reads
+    }
+    func silenceRole(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentRole = reads
+    }
+    func silenceTitle(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentTitle = reads
+    }
+    func silenceSettable(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentSettable = reads
+    }
+    func silenceEnabled(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentEnabled = reads
+    }
 
     func appState() -> AppState { state }
     func appNames() -> Set<String> { names }

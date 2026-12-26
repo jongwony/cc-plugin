@@ -25,6 +25,7 @@ public struct WindowInfo {
     public let windowID: UInt32?
     public let title: String?
     /// The app's focused window (AXFocusedWindow), which is not the same as frontmost on screen.
+    /// Also true where the app does not answer which window that is.
     public let isFocused: Bool
     public let isMinimized: Bool
     public let node: UINode
@@ -47,7 +48,15 @@ public enum AppState {
     case running(version: String, frontmost: Bool)
 }
 
+/// Whether an attribute read that ended in `axError` leaves open what the element holds. Success is an
+/// answer, and so is an attribute that is unsupported (-25205) or has no value (-25212).
+public func leavesUnanswered(_ axError: Int32) -> Bool { ![0, -25205, -25212].contains(axError) }
+
 public protocol AppDriver {
+    /// How many attribute reads elements have left unanswered so far. Such a read gives nil or an
+    /// empty list, as an absent attribute does; a rise in this count tells the two apart. Descriptions
+    /// and identifiers, which ordinary elements may fail to give, are not counted.
+    var unansweredReads: Int { get }
     func appState() -> AppState
     /// The app's own names (display, bundle and localized), which its windows report as their
     /// title while the screen is locked.

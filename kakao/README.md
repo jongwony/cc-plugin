@@ -20,7 +20,7 @@ flowchart TD
   C -->|yes| B
   C -->|no: exit 7| RR[read first, never resend blindly]
   R --> B
-  B -->|exit 4: window reopened, title or version changed| H
+  B -->|exit 4: window reopened, title or version changed, or an element did not answer| H
 ```
 
 Each command re-checks the window before acting: the stored window id still exists, its title is still the room, the app version is unchanged, and the needed elements are there. Otherwise it stops with exit 4 and the session handshakes again.
@@ -42,7 +42,7 @@ All commands print one JSON object with `ok`, `status`, `exit` and `command`.
 | Command | What it does |
 | -- | -- |
 | `handshake --room <title> [hints]` | Finds exactly one KakaoTalk window with that title, its CGWindowID, the input box (value settable), the send button and the message list. Records the KakaoTalk version. |
-| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and never enter the marker. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Only rows the window has loaded are seen; the tool never scrolls. When the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` says why. |
+| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and do not decide where the marker stands. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Where the marker's place among the loaded rows is not certain, every loaded row comes back whatever the limit, with `marker_found: false`. Only rows the window has loaded are seen; the tool never scrolls. When an element goes on leaving its read unanswered, or the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` and `reason` say why. |
 | `draft --room <title> --window <id> --text <text>` | Puts the text into an empty input box and reads it back. |
 | `send --room <title> --window <id> [--text <text>] [--accept-edited]` | With text: draft, then press. Without: press for the draft already in the box. Then confirms the text appeared and the box emptied. |
 | `clear --room <title> --window <id>` | Empties the input box only when it holds exactly the draft this tool placed. |
@@ -58,10 +58,10 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 0 | done |
 | 2 | usage error |
 | 3 | handshake incomplete — `missing` and `candidates` show what was not settled |
-| 4 | handshake again — the window, title, version or an element changed |
+| 4 | handshake again — the window, title, version or an element changed, or an element did not answer |
 | 5 | input busy — text this tool did not place, or a person is typing in that window |
 | 6 | not verified — nothing was sent |
-| 7 | send unconfirmed — the button was pressed but the result is unknown |
+| 7 | send unconfirmed — the button was pressed, or the draft left the box before that, and the result is unknown |
 | 8 | draft changed — the box does not hold this tool's draft |
 | 9 | unavailable — no permission, app not running, no toolchain, or the screen is locked (`screen_locked`) |
 | 10 | room not unique — zero or several windows (or, for `locate`, chat-list rows) carry the title |
@@ -70,16 +70,16 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 - **No keyboard, no raising, no coordinates.** If the send button cannot be found, the send fails; it never falls back to Return. The open step clicks a named element, not a point.
 - **One room opens at a time.** `locate` takes an app-wide lease that its room's handshake releases (or that expires after 60 s), so another session's scroll cannot move the row between a locate and its double-click.
-- **Other people's text is left alone.** If the input box holds text this tool did not place, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft reads back wrong, the tool removes its own result, or records it so `clear` can.
-- **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window, and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
-- **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared after the pre-press position. A matching bubble that was already there never counts.
+- **Other people's text is left alone.** If the input box holds text this tool did not place, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
+- **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window (or KakaoTalk does not answer which one is), and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
+- **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared below the ones that were there before the press. Rows are known by their text alone, so where the earlier ones changed, left the list or read alike meanwhile, a sent message can end as not confirmed (exit 7), and, more rarely, an older bubble with the same text can be taken for the new one.
 - **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call.
 - **Per-room minimum interval.** `send` waits until at least 20 seconds (`KAKAO_MIN_INTERVAL`, `--min-interval`) have passed since the last send in that room, then re-checks the window before pressing.
 - **One room, one session.** The tool does not stop two sessions from binding the same room; that is how it is meant to be run.
 
 ## State
 
-`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends in the same room. Nothing keeps running between commands.
+`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends, drafts and clears in the same room; a send holds it from its wait for the interval to its press. Nothing keeps running between commands.
 
 ## Checks
 
@@ -116,9 +116,9 @@ What the run showed:
 - The input box is a settable `AXTextArea` in its own scroll area below the table; its description differs by room type, which the role-based search does not depend on. The send button is an `AXButton` titled `전송`.
 - Only rows near the screen exist in the AX tree, so `read` covers what is loaded, not the whole history.
 - A bubble is cut at 500 visible characters and ends with `…`. Its full-view control is an untitled `AXButton` under the bubble.
-- The unread counter is not an element of its own: it is prefixed to the time label (`"1\n오후 10:25"`), so it stays in `labels` and out of the marker. The other party's name is a label too.
+- The unread counter is not an element of its own: it is prefixed to the time label (`"1\n오후 10:25"`), so it stays in `labels` and out of the message text. The other party's name is a label too.
 - Nothing in the tree marks a bubble as sent by this account or by the other party.
-- While the screen is locked, AX reports every KakaoTalk window under the app's name and the window-id call fails for every window; one `read` in that state returned old rows instead of new ones. The helper now stops with exit 9 `screen_locked` in that state: a `handshake` run with the screen still locked (login window in front) returned exactly that. `read` adds `list_jumped: true` when the rows it returns end earlier than its marker.
+- While the screen is locked, AX reports every KakaoTalk window under the app's name and the window-id call fails for every window; one `read` in that state returned old rows instead of new ones. The helper now stops with exit 9 `screen_locked` in that state: a `handshake` run with the screen still locked (login window in front) returned exactly that. `read` adds `list_jumped: true` when its marker is not placed and the newest time loaded is earlier than the marker's by 12 hours or less.
 - With OCU Locked Use enabled and the display on, one read-only OCU call (`get_app_state` on KakaoTalk) opened the locked session; right after it the login window was no longer in front, titles and ids read normally, and handshakes returned 0. The ocu-agent plugin of that date carried a hook, since removed, that ran `caffeinate -u` before each OCU tool call.
 - `read` stays slower in a chat of long bubbles (about 2.4 s for 29 loaded rows) than in a short one (0.4 s); the cost grows with the AX calls per row.
 - A closed chat window could be reopened from the main window through OCU, with its `sky_click` method (search field, friends tab, double-click on the row); default clicks did nothing in the background.
@@ -128,7 +128,7 @@ What the run showed:
 
 - Pressing a cut bubble's full-view control, and what it opens.
 - The time-based `list_jumped` signal.
-- A `read` during which the Mac locks (tested with fakes only).
+- A `read` during which the Mac locks, and one during which an element does not answer (tested with fakes only).
 - Opening the locked session with OCU `query` instead of `get_app_state` (seen with other apps).
 - Whether a new bubble shows up in the loaded rows when the window is scrolled up; if not, `send` reports exit 7.
 - Whether AX reaches a window on another Space or a minimized window.

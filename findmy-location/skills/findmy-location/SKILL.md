@@ -26,8 +26,10 @@ It prints one JSON line; `rows` holds Find My's device-list rows as the app show
 - `fresh: false` means the primary's row still showed no location when the wait ended. When it reads `일시 정지됨`, or is older than the task can use, run the script once more with `--refresh`, which waits in front the same way. Focus returns to the app that was in front (`focus_restored: false` means it did not; tell the user Find My may still be in front).
 - Report the place, the distance and how long ago it was seen. When no row gives a recent location, say so; do not reuse an earlier reading.
 - `status: error` — reading Find My failed; `message` says how. Report it rather than retrying unchanged.
-- On a locked Mac (`locked_session: true`) the script does the whole unlock itself: it reads `ocu locked-use status`, turns the display on (`caffeinate -u`), lets Open Computer Use's Locked Use open the session for the read, and on "could not observe a protected GUI session becoming unlocked" wakes the display again and retries once. When Locked Use refuses the read, as it does while another ocu run holds the session or the Mac is locking again, the script waits for the lock and retries once too. Add no wake, unlock or relock step around it; Locked Use, from its version 1.1.5 on, locks the Mac again as each read ends.
-- Either error in `message` is therefore already the second failure. Report it with the lock state, the last `Display is turned` line of `pmset -g log`, the power source and the lid state.
+- On a locked Mac (`locked_session: true`) the script does the whole unlock itself: it turns the display on (`caffeinate -u`) and lets Open Computer Use's Locked Use open the session for the read. Add no wake, unlock or relock step around it; Locked Use, from its version 1.1.5 on, locks the Mac again as each read ends.
+- Where Locked Use is available, the script itself repeats a read once when Locked Use did not open the session or refused the read, or when the Mac reads locked after the read failed; the error in `message` is then the second one.
+  - "could not observe a protected GUI session becoming unlocked" → report it with the lock state, the last `Display is turned` line of `pmset -g log`, the power source and the lid state.
+  - Another Locked Use error → report it and ask the user to unlock the Mac; run the script again while it is unlocked.
 
 ## Privacy
 

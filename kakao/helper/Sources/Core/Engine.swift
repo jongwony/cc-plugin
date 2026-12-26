@@ -129,9 +129,9 @@ public final class Engine {
     /// Throws unless the window still answers with the room's title and the Mac does not read locked.
     /// Call it after the last element read and before its result is returned.
     func confirmStillReadable(_ cmd: String, _ b: Bound) throws {
-        let title = b.window.node.title
-        if title != b.state.room { clock.sleep(config.lockReportDelay) }
+        clock.sleep(config.lockReportDelay)
         _ = try runningVersion(cmd)
+        let title = b.window.node.title
         guard title == b.state.room else {
             throw again(cmd, b.state.room, "title_mismatch", ["title": title ?? NSNull()])
         }

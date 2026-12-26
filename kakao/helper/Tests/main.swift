@@ -404,6 +404,16 @@ test("read: elements stop answering before the lock is reported → screen_locke
     expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
 }
 
+test("read: the title still answers and the lock is reported a moment later → screen_locked, no rows and no marker") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    stopAnswering(e, atRow: 1, titleToo: false)
+    e.clock.onSleep = { e.driver.state = .screenLocked }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .unavailable && o.body["status"] as? String == "screen_locked", o.json)
+    expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+}
+
 test("read: the window goes away during the walk, no lock → exit 4, no rows and no marker") {
     let e = makeEnv(messages: ["one", "two", "three"])
     handshake(e)

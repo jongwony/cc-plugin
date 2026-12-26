@@ -134,7 +134,7 @@ public struct Config {
     public var enableTimeout: Double = 3.0
     public var enablePoll: Double = 0.1
     public var personIdleThreshold: Double = 2.0
-    /// Seconds between a window that stopped answering and the question whether the Mac is locked.
+    /// Seconds between the last element read and the question whether the Mac is locked.
     public var lockReportDelay: Double = 0.25
     public var defaultSendLabels: [String] = ["전송", "보내기", "Send"]
     /// The main window's header text while its chat tab shows (the friends tab shows another).

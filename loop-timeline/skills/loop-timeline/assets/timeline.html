@@ -65,11 +65,11 @@ article{display:grid;grid-template-columns:4.2em minmax(0,1fr) minmax(0,1fr);gap
 </head>
 <body>
 <h1 id="title">루프 타임라인</h1>
-<p id="read" role="status">불러오는 중</p>
+<p id="read">불러오는 중</p>
 <div id="view" hidden>
 <svg id="map" role="group" aria-label="가로는 시각, 세로는 알아야 하는 정도"></svg>
 <button id="all" type="button" aria-pressed="true">전체 보기</button>
-<div id="top" aria-live="polite"></div>
+<div id="top"></div>
 <main id="list"></main>
 </div>
 <footer>
@@ -105,22 +105,28 @@ const span = ms => {
   return d ? `${d}일${h ? ` ${h}시간` : ''}` : h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`;
 };
 
-/* One stored item as the page uses it. A time that cannot be read is NaN and shows as unknown. */
+/* A time is ISO 8601 with an offset; anything else is NaN and shows as unknown. */
+const time = v => /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)$/.test(v) ? Date.parse(v) : NaN;
+const text = v => typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+const isMap = v => v && typeof v === 'object' && !Array.isArray(v);
+
+/* One stored item as the page uses it. What waits on the user keeps an item open, also after it was done. */
 const read = (id, d) => {
-  const text = v => v == null ? '' : String(v);
-  const pair = (v, k) => v && typeof v === 'object' && v.text ? {t: Date.parse(v[k]), text: text(v.text)} : null;
-  const done = pair(d.done, 't'), waits = done ? null : pair(d.waits, 'since');
-  const facts = Object.entries(d.facts && typeof d.facts === 'object' ? d.facts : {}).map(([t, x]) => ({t: Date.parse(t), text: text(x)}));
-  if (done) facts.push(done);
+  const done = isMap(d.done) ? {t: time(d.done.t), text: text(d.done.text) || '끝남'} : null;
+  const waits = isMap(d.waits) && text(d.waits.text) ? {t: time(d.waits.since), text: text(d.waits.text)} : null;
+  const facts = Object.entries(isMap(d.facts) ? d.facts : {}).map(([t, x]) => ({t: time(t), text: text(x)}));
+  if (done && !facts.some(f => f.t === done.t && f.text === done.text)) facts.push(done);
   facts.sort((a, b) => (a.t || Infinity) - (b.t || Infinity) || 0);
-  return {id, mark: text(d.mark || id), what: text(d.what), why: text(d.why), state: text(d.state), done, waits, facts,
-    link: /^https:\/\//.test(d.link) ? d.link : '', level: waits ? 'high' : LEVELS.some(l => l[0] === d.level) ? d.level : 'normal'};
+  const mark = text(d.mark) || id;
+  return {id, mark: mark.length > 8 ? mark.slice(0, 7) + '…' : mark, what: text(d.what), why: text(d.why), state: text(d.state), done, waits, facts,
+    open: !done || !!waits, link: /^https:\/\//.test(d.link) ? d.link : '',
+    level: waits ? 'high' : LEVELS.some(l => l[0] === d.level) ? d.level : 'normal'};
 };
 
-let about = {}, items = null, only = null, width = 0;   // only: the id of the one item shown; null shows all
-const hours = () => about.hours > 0 ? +about.hours : 24;
+let about = {}, items = null, only = null, width = 0, broken = false;   // only: the id of the one item shown; null shows all
+const hours = () => about.hours >= 1 && about.hours <= 8760 ? +about.hours : 24;
 const byMark = (a, b) => b.mark.localeCompare(a.mark, 'ko', {numeric: true});
-const ended = p => p.done ? p.done.t || 0 : Infinity;
+const ended = p => p.open ? Infinity : p.done.t || 0;   // 0: done at a time nobody wrote down
 const named = p => {
   if (!p.link) return document.createTextNode(p.mark);
   const a = make('a', '', p.mark);
@@ -132,7 +138,7 @@ const state = (p, now) => [p.done && `${p.done.t ? near(p.done.t, now) + ' ' : '
 const map = (shown, now) => {
   const from = now - hours() * HOUR, w = $('map').clientWidth - 36, lines = [], marks = [];
   const size = s => Math.max(30, [...s].reduce((n, c) => n + (c > '\u2e80' ? 13 : 8.4), 13));
-  const W = Math.max(30, ...shown.map(p => size(p.mark))), ROW = 28;
+  const W = Math.max(40, ...shown.map(p => size(p.mark))), ROW = 28;
   const x = t => W / 2 + 1 + (t - from) / (now - from) * (w - W - 2);
   const held = document.activeElement?.closest?.('#map .m')?.dataset.id;
   let y = 4;
@@ -147,10 +153,10 @@ const map = (shown, now) => {
     const h = Math.max(2, rows.length) * ROW + 12, pad = (h - rows.length * ROW) / 2;
     for (const {p, at, row} of here) {
       const mid = y + pad + (row + .5) * ROW, own = size(p.mark);
-      const g = svg('g', {class: `m ${key}${p.done ? '' : ' open'}${only && only !== p.id ? ' dim' : ''}`, role: 'button', tabindex: 0,
-        'data-id': p.id, 'aria-pressed': only === p.id, 'aria-label': `${p.mark} ${state(p, now)} ${p.what}`});
+      const g = svg('g', {class: `m ${key}${p.open ? ' open' : ''}${only && only !== p.id ? ' dim' : ''}`, role: 'button', tabindex: 0,
+        'data-id': p.id, 'aria-pressed': only === p.id, 'aria-label': `${name}, ${p.mark}, ${state(p, now)}, ${p.what}`});
       g.append(svg('rect', {x: at - own / 2, y: mid - 11, width: own, height: 22, rx: 11}), svg('text', {x: at, y: mid + 4.5}, p.mark),
-        svg('rect', {class: 'hit', x: at - Math.max(22, own / 2), y: mid - ROW / 2, width: Math.max(44, own), height: ROW}));
+        svg('rect', {class: 'hit', x: at - W / 2 - 1.5, y: mid - ROW / 2, width: W + 3, height: ROW}));
       g.onclick = () => { only = p.id; show(); };
       g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); g.onclick(); } };
       marks.push(g);
@@ -168,7 +174,7 @@ const map = (shown, now) => {
   lines.push(svg('line', {class: 'now', x1: x(now), x2: x(now), y1: 4, y2: y + 6}), svg('text', {x: x(now), y: y + 20, 'text-anchor': 'middle'}, '지금'));
   $('map').setAttribute('height', y + 26);
   $('map').replaceChildren(...lines, ...marks);
-  if (held) marks.find(g => g.dataset.id === held)?.focus();
+  if (held) (marks.find(g => g.dataset.id === held) || $('all')).focus();
 };
 
 const top3 = (shown, now) => $('top').replaceChildren(...LEVELS.flatMap(([key, , title]) => {
@@ -189,11 +195,11 @@ const block = (p, now) => {
 
 const list = (all, now) => {
   const from = now - hours() * HOUR, unfolded = $('list').querySelector('details')?.open;
-  const old = only ? [] : all.filter(p => p.done && ended(p) < from), rest = all.filter(p => !old.includes(p));
+  const old = only ? [] : all.filter(p => !p.open && p.done.t < from), rest = all.filter(p => !old.includes(p));
   const out = [
     ['기다리는 것', rest.filter(p => p.waits).sort((a, b) => (a.waits.t || 0) - (b.waits.t || 0))],
     ['진행 중인 것', rest.filter(p => !p.done && !p.waits).sort(byMark)],
-    ['끝난 것', rest.filter(p => p.done).sort((a, b) => ended(b) - ended(a))],
+    ['끝난 것', rest.filter(p => !p.open).sort((a, b) => ended(b) - ended(a))],
   ].filter(g => g[1].length).map(([title, ps]) => make('section', '', make('h2', '', title), ...ps.map(p => block(p, now))));
   if (old.length) {
     const box = make('details', '', make('summary', '', `그 전에 끝난 것 ${old.length}개`), ...old.sort((a, b) => ended(b) - ended(a)).map(p => block(p, now)));
@@ -206,13 +212,14 @@ const list = (all, now) => {
 const show = () => {
   if (!items) return;
   const now = Date.now(), n = hours();
-  if (!items.some(p => p.id === only)) only = null;
-  const shown = items.filter(p => ended(p) >= now - n * HOUR), picked = ps => only ? ps.filter(p => p.id === only) : ps;
-  const last = Math.max(...items.flatMap(p => p.facts.map(f => f.t)).filter(t => t <= now));
-  $('title').textContent = document.title = String(about.title || '루프 타임라인');
-  $('note').textContent = String(about.note || '');
+  const shown = items.filter(p => ended(p) >= now - n * HOUR);
+  if (!shown.some(p => p.id === only)) only = null;
+  const picked = ps => only ? ps.filter(p => p.id === only) : ps;
+  const last = items.flatMap(p => [...p.facts.map(f => f.t), p.waits?.t]).reduce((a, t) => t <= now && t > a ? t : a, 0);
+  $('title').textContent = document.title = text(about.title) || '루프 타임라인';
+  $('note').textContent = text(about.note);
   $('span').textContent = n % 24 ? `최근 ${n}시간` : n === 24 ? '최근 24시간' : `최근 ${n / 24}일`;
-  $('read').textContent = !items.length ? '아직 적은 일이 없다.' : `${last > 0 ? `마지막 일은 ${near(last, now)}, ${span(now - last)} 전. ` : ''}시각은 모두 한국 시간이다.`;
+  $('read').textContent = (broken ? '새 일을 받지 못하고 있다. 페이지를 다시 열면 이어진다. ' : '') + (!items.length ? '아직 적은 일이 없다.' : `${last > 0 ? `마지막 일은 ${near(last, now)}, ${span(now - last)} 전. ` : ''}시각은 모두 한국 시간이다.`);
   $('view').hidden = !items.length;
   $('all').setAttribute('aria-pressed', !only);
   map(shown, now);
@@ -223,21 +230,28 @@ $('all').onclick = () => { only = null; show(); };
 const sized = new ResizeObserver(() => { if ($('map').clientWidth !== width) { width = $('map').clientWidth; show(); } });
 sized.observe($('map'));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) show(); });
+/* The clock moves on without a write; a reader's selected text or focused link is left alone. */
+setInterval(() => { if (!document.hidden && getSelection().isCollapsed && !document.activeElement.closest('#top, #list')) show(); }, 6e4);
 
 (async () => {
   const say = text => { if (!items) $('read').textContent = text; };
   const late = setTimeout(() => say('자료가 아직 오지 않았다. 오는 대로 보인다.'), 1e4);
-  const failed = e => { clearTimeout(late); say(`자료를 읽지 못했다. (${e.code || e.message || e})`); };
+  const failed = e => { clearTimeout(late); broken = true; say(`자료를 읽지 못했다. (${e.code || e.message || e})`); show(); };
+  /* 'unavailable' ends a listener that a fresh one can replace; any other error is final. */
+  const follow = (ref, next) => ref.onSnapshot(s => { broken = false; next(s); }, e => {
+    failed(e);
+    if (e.code === 'unavailable') setTimeout(() => follow(ref, next), 3e4);
+  });
   try {
     const db = await window.claude?.use('db');
     if (!db) return failed({code: '이 화면은 자료를 읽을 수 없다. claude.ai에 로그인해 연다'});
-    db.doc('loop/about').onSnapshot(s => { about = s.data() || {}; show(); }, failed);
-    db.collection('items').limit(1000).onSnapshot(s => {
+    follow(db.doc('loop/about'), s => { about = s.data() || {}; show(); });
+    follow(db.collection('items'), s => {
       if (s.metadata.fromCache && s.empty) return;
       clearTimeout(late);
       items = s.docs.map(d => read(d.id, d.data()));
       show();
-    }, failed);
+    });
   } catch (e) { failed(e); }
 })();
 }

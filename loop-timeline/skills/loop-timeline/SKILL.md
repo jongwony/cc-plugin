@@ -19,9 +19,9 @@ the session has neither, say so and open no page.
 
 ## Open the page, once per loop
 
-1. Copy `assets/timeline.html` to `index.html` in a folder the tool accepts
-   (the job's temporary folder or the working folder) and publish it as a new
-   artifact, titled for the loop.
+1. Publish `assets/timeline.html` as the `index.html` of a new artifact, titled
+   for the loop. Where the tool refuses the plugin's folder, publish a copy
+   from a new folder under the job's temporary folder or the working folder.
 2. Declare `{"db": {"rules": [{"path": "", "read": "view", "write": "admin"}]}}`
    on it.
 3. Write `loop/about` and one `items/<id>` for each piece of work the picture's
@@ -47,11 +47,13 @@ the session has neither, say so and open no page.
 - `link` — an `https` address where the work is recorded.
 - `state` — where it stands now, in a few words.
 - `waits` — `{"since": <time>, "text": <what waits on the user>}`, only while
-  it waits. It puts the item on `high` by itself.
+  it waits. It puts the item on `high` and keeps it open by itself, a done one
+  included.
 - `done` — `{"t": <time>, "text": <what happened>}`; absent while it is open.
   The mark stands at this time, and an open item's at now.
-- `facts` — `{<time>: <what happened>}`. `done` is added to the list by the
-  page. A key that is not a time shows as a fact whose time is unknown.
+- `facts` — `{<time>: <what happened>}`, one text per time: two facts of the
+  same second go in one text. `done` is added to the list by the page. A key
+  that is not a time shows as a fact whose time is unknown.
 
 Times are ISO 8601 with an offset. The page's own words and its clock are
 Korean; write the text fields to match.
@@ -95,4 +97,5 @@ records it in the loop's own state:
 ## When the template changes
 
 Publish the installed `assets/timeline.html` over the page's `index.html` at
-the same slug. The data and the declaration stay.
+the same slug. The data stays. Read the declaration back, and declare it again
+where the publish dropped it.

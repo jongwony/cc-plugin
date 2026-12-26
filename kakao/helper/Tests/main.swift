@@ -794,7 +794,7 @@ test("read and handshake: a part of the window that does not answer is not taken
 test("send: a title that does not answer once the draft is placed is not a changed one") {
     let e = makeEnv()
     handshake(e)
-    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceTitle(e.room.window); return true }
+    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceTitle(e.room.window, reads: 2); return true }
     let o = send(e, "mine")
     expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered"
            && o.body["draft_recorded"] as? Bool == true && e.room.button.pressCount == 0, o.json)
@@ -869,6 +869,37 @@ test("send without text: a draft placed while its first look waits for the room'
         try e.store.save(s)
     }
     expect(o?.exit != .draftChanged && e.room.button.pressCount == 1, o?.json ?? "none")
+}
+
+test("draft: a set that the app does not answer leaves the text recorded, as it may still arrive") {
+    for readsBack in [false, true] {
+        let e = makeEnv()
+        handshake(e)
+        e.room.input.onSet = { n, _ in
+            e.driver.unansweredReads += 1
+            if !readsBack { e.driver.silenceValue(n) }
+            return false
+        }
+        let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+        expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == true, o.json)
+        e.room.input.onSet = nil
+        e.room.input.stringValue = "mine"      // it arrives
+        expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "cleared", "its own")
+    }
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, _ in e.driver.unansweredReads += 1; n.stringValue = "a person's text"; return false }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    expect(o.body["status"] as? String == "input_changed" && e.store.load(roomTitle)?.draftText == nil, o.json)
+    expect(e.room.input.stringValue == "a person's text", "left alone")
+}
+
+test("read: a title that answers the second time does not cost the rows") {
+    let e = makeEnv(messages: ["a"])
+    handshake(e)
+    (e.room.table.children[0] as! FakeNode).onChildren = { e.driver.silenceTitle(e.room.window) }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .ok && (o.body["messages"] as? [[String: Any]])?.count == 1, o.json)
 }
 
 test("draft: no file is written between a look at the box and the set that rests on it") {

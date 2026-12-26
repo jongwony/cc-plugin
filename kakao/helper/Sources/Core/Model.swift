@@ -11,7 +11,8 @@ public protocol UINode: AnyObject {
     var isEnabled: Bool { get }
     var isValueSettable: Bool { get }
     var children: [UINode] { get }
-    /// Sets the element's value attribute. No focus change, no key events.
+    /// Sets the element's value attribute. No focus change, no key events. False where the app refuses, and
+    /// where it does not answer, which counts in `unansweredReads` as a read does: it may still take the text.
     func setStringValue(_ text: String) -> Bool
     /// Performs the element's press action. No pointer events.
     func press() -> Bool

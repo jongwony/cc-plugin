@@ -45,7 +45,9 @@ final class AXNode: UINode {
     }
 
     func setStringValue(_ text: String) -> Bool {
-        AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
+        let error = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
+        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        return error == .success
     }
 
     func press() -> Bool {

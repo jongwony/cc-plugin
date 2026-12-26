@@ -111,18 +111,21 @@ func describe(_ v: Visited) -> [String: Any] {
     return d
 }
 
-func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String],
+let allElements: Set<String> = ["input", "send_button", "message_list"]
+
+/// Only the elements in `needs` are looked for; the others stay empty and their candidates are not asked.
+func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String], needs: Set<String> = allElements,
                   while usable: () -> Bool = { true }) -> ElementSet {
     let (visited, truncated) = walk(window, while: usable, prune: { listRoles.contains($0.role ?? "") })
     let all = usable() ? visited : []
 
-    let inputs = all.filter(isInputCandidate)
+    let inputs = needs.contains("input") ? all.filter(isInputCandidate) : []
     let inputPick = inputs.filter { v in
         v.node.isValueSettable && (hints.inputIdentifier.map { v.node.identifier == $0 } ?? true)
     }.map(\.node)
 
     let labels = Set((hints.sendLabels ?? defaultSendLabels).compactMap { trimmed($0) })
-    let sendPick = all.filter { b in
+    let sendPick = !needs.contains("send_button") ? [] : all.filter { b in
         b.node.role == "AXButton"
             && [b.node.title, b.node.nodeDescription, b.node.identifier].contains { trimmed($0).map(labels.contains) ?? false }
     }.map(\.node)

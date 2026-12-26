@@ -871,20 +871,20 @@ test("send without text: a draft placed while its first look waits for the room'
     expect(o?.exit != .draftChanged && e.room.button.pressCount == 1, o?.json ?? "none")
 }
 
-test("draft: a set that the app does not answer leaves the text recorded, as it may still arrive") {
-    for readsBack in [false, true] {
+test("draft: a set without an answer is this tool's where the box is not read, and not where it reads empty or otherwise") {
+    for boxRead in [false, true] {
         let e = makeEnv()
         handshake(e)
         e.room.input.onSet = { n, _ in
             e.driver.unansweredReads += 1
-            if !readsBack { e.driver.silenceValue(n) }
+            if !boxRead { e.driver.silenceValue(n) }
             return false
         }
         let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
-        expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == true, o.json)
+        expect(o.exit == (boxRead ? .notVerified : .handshakeAgain) && (e.store.load(roomTitle)?.draftText == "mine") == !boxRead, o.json)
         e.room.input.onSet = nil
-        e.room.input.stringValue = "mine"      // it arrives
-        expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "cleared", "its own")
+        e.room.input.stringValue = "mine"      // the draft where the box was not read, a person's where it was empty
+        expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == (boxRead ? "not_own_text" : "cleared"), "whose")
     }
     let e = makeEnv()
     handshake(e)
@@ -892,6 +892,20 @@ test("draft: a set that the app does not answer leaves the text recorded, as it 
     let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
     expect(o.body["status"] as? String == "input_changed" && e.store.load(roomTitle)?.draftText == nil, o.json)
     expect(e.room.input.stringValue == "a person's text", "left alone")
+}
+
+test("elements: one that a command does not need stops it no more than before") {
+    let e = makeEnv(messages: ["a"])
+    handshake(e)
+    e.driver.silenceSettable(e.room.input, reads: 99)
+    e.driver.silenceTitle(e.room.button, reads: 99)
+    let r = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(r.exit == .ok && e.driver.unansweredReads == 0, r.json)
+    e.driver.silenceSettable(e.room.input, reads: 0)
+    e.driver.silenceTitle(e.room.button, reads: 99)
+    let d = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    expect(d.exit == .ok, d.json)
+    expect(e.engine.run(.send(room: roomTitle, window: windowID, text: nil, acceptEdited: false)).exit == .handshakeAgain, "send needs the button")
 }
 
 test("read: a title that answers the second time does not cost the rows") {

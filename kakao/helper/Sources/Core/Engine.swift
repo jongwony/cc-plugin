@@ -119,7 +119,7 @@ public final class Engine {
             throw again(cmd, room, "title_mismatch", ["title": w.title ?? NSNull()])
         }
         let els = needs.isEmpty ? findElements(in: w.node, hints: state.hints, defaultSendLabels: config.defaultSendLabels) { false }
-            : try elements(cmd, room, w, state.hints)
+            : try elements(cmd, room, w, state.hints, needs)
         let missing = els.missing.filter { needs.contains($0) }
         guard missing.isEmpty else {
             throw again(cmd, room, "element_missing", ["missing": missing, "walk_truncated": els.truncated])
@@ -127,13 +127,14 @@ public final class Engine {
         return Bound(state: state, window: w, elements: els)
     }
 
-    /// The window's elements. Throws where one left a read unanswered in two searches in a row: what it
-    /// hides could be the element that is missing, or a second one beside the one found.
-    func elements(_ cmd: String, _ room: String, _ w: WindowInfo, _ hints: Hints) throws -> ElementSet {
+    /// The window's elements that the command needs. Throws where one that could be among them left a read
+    /// unanswered in two searches in a row: what it hides could be the element that is missing, or a
+    /// second one beside the one found.
+    func elements(_ cmd: String, _ room: String, _ w: WindowInfo, _ hints: Hints, _ needs: Set<String>) throws -> ElementSet {
         for _ in 0..<2 {
             let before = driver.unansweredReads
             if let els = answered({
-                findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels) { driver.unansweredReads == before }
+                findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels, needs: needs) { driver.unansweredReads == before }
             }) { return els }
         }
         throw try unanswered(cmd, room)
@@ -227,8 +228,8 @@ public final class Engine {
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
     /// Text that the app says it took is this tool's, also where the read-back goes unanswered; where it
     /// reads back otherwise, what is there is removed, or recorded while it stays, so `clear` can remove
-    /// it. Text that the app says it did not take is this tool's only once it is read back. Where the app
-    /// does not say, the text may still arrive, so it is this tool's unless other text is there.
+    /// it. Text that the app says it did not take is this tool's only once it is read back. Where neither
+    /// the set nor the read-back is answered, the text may be there, so it is this tool's.
     /// Runs under the room's lock, and writes the record only after the box: neither a wait for the lock nor
     /// a write to a file comes between a look at the box and the set that rests on it.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
@@ -242,10 +243,10 @@ public final class Engine {
             left = !normalize(try emptyBox(cmd, b, holding: altered)).isEmpty
         } else {
             // The box was empty, so what an earlier draft left in the record is over.
-            let pending = back == nil ? took != false : took == nil && back == ""
-            try mutate(room, locked: true) { $0.draftText = landed || pending ? text : nil }
+            let ours = landed || (back == nil && took != false)
+            try mutate(room, locked: true) { $0.draftText = ours ? text : nil }
             if landed { return "drafted" }
-            guard let other = back, !pending else { throw try unanswered(cmd, b) }
+            guard let other = back else { throw try unanswered(cmd, b) }
             guard other.isEmpty else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": other.count])
             }
@@ -313,7 +314,7 @@ public final class Engine {
             throw abort(cmd, .roomNotUnique, "room_not_unique", ["room": room, "matches": 1, "cg_matches": n])
         }
         let w = matches[0]
-        let els = try elements(cmd, room, w, hints)
+        let els = try elements(cmd, room, w, hints, allElements)
         var missing = els.missing
         if w.windowID == nil { missing.insert("window_id", at: 0) }
         var body: [String: Any] = [
@@ -392,11 +393,10 @@ public final class Engine {
 
     func send(_ room: String, _ window: UInt32, _ text: String?, _ acceptEdited: Bool) throws -> Outcome {
         let cmd = "send"
-        let all: Set<String> = ["input", "send_button", "message_list"]
         // Only when a wait lies ahead: fail fast now; the same checks run again after it.
         if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
             try store.withLock(room) {
-                let b = try resolve(cmd, room, window, needs: all)
+                let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
                 if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, acceptEdited: acceptEdited) }
             }
@@ -414,7 +414,7 @@ public final class Engine {
                 let w = last + config.minInterval - clock.now()
                 if w > 0 { clock.sleep(w); waited = w }
             }
-            let b = try resolve(cmd, room, window, needs: all)
+            let b = try resolve(cmd, room, window, needs: allElements)
             try checkPresence(cmd, b)
             var placedNow = false
             if let t = text {

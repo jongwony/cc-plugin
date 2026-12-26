@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -26,6 +27,13 @@ MAP_PIN = "40 generic element Description: Phone A,지도 핀 ID: VKPointFeature
 
 def ocu_output(lines):
     return "help text [] ignored\n" + fl.MARKER + json.dumps(lines, ensure_ascii=False) + "\n"
+
+
+def ioreg_says(locked):
+    """JavaScript that stands in for what read_rows.mjs reads the lock state from; locked is an expression. Another user's session stays locked."""
+    return ("import cp from 'node:child_process';\nimport { syncBuiltinESMExports } from 'node:module';\n"
+            "cp.execFileSync = () => '\"IOConsoleUsers\" = ({\"kCGSSessionOnConsoleKey\"=No,\"CGSSessionScreenIsLocked\"=Yes},"
+            "{\"kCGSSessionOnConsoleKey\"=Yes,\"CGSSessionScreenIsLocked\"=' + (" + locked + " ? 'Yes' : 'No') + '})';\nsyncBuiltinESMExports();\n")
 
 
 def isolate(test, running=True):
@@ -341,6 +349,116 @@ class Retry(unittest.TestCase):
         self.assertLess(second[-1] - second[0], fl.FRESH_CAP_S)
 
 
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class WholeRead(unittest.TestCase):
+    """main() over the real read_rows.mjs, run in node: each getAXState answers with the next state, or fails with an exception's text."""
+    PHONE = "13 텍스트 Description: Phone A, 발견된 위치 없음 ID: ListEntityRow-ListEntityRow"
+    WATCH = "15 텍스트 Description: Watch B, 6.3km, 집 · 지금 ID: ListEntityRow-ListEntityRow"
+    LATER = WATCH.replace("지금", "1분 전")
+    WHOLE = PHONE + "\n" + WATCH
+    BOTH = [fl.row_text(PHONE), fl.row_text(WATCH)]
+
+    def setUp(self):
+        self.now, self.opens = [0.0], []
+        mock.patch.object(fl.time, "monotonic", side_effect=lambda: self.now[0]).start()
+        mock.patch.object(fl.time, "sleep", side_effect=lambda s: self.now.__setitem__(0, self.now[0] + s)).start()
+        mock.patch.object(fl, "wake_display").start()
+        self.status = mock.patch.object(fl, "locked_use_status", return_value=("unlocked", True, None)).start()
+        mock.patch.object(fl, "run_bounded", side_effect=lambda cmd: ("com.example.Front", None) if cmd[0] == "osascript" else ("", None)).start()
+        isolate(self)
+
+    def read(self, *states, argv=("--device", "Phone A"), locks=0):
+        """The states go on from one `ocu js` run to the next, and the last one repeats. The Mac locks during the read numbered locks of the first run."""
+        states, real = list(states), subprocess.run
+
+        def ocu(cmd, **_):
+            prelude = (
+                ioreg_says("reads >= %d" % locks if locks and not self.opens else "false") +
+                "const states = " + json.dumps([{"error": str(s)} if isinstance(s, Exception) else {"text": s} for s in states]) + ";\n"
+                "let reads = 0;\n"
+                "globalThis.nodeRepl = { write: s => process.stdout.write(s) };\n"
+                "globalThis.cua = { getApp: async () => ({ getAXState: async () => {\n"
+                "  const s = states[Math.min(reads++, states.length - 1)];\n"
+                "  if (s.error) { console.log('Error: ' + s.error); process.exitCode = 1; throw new Error(s.error); }\n"
+                "  return s.text; } }) };\n"
+                "process.on('exit', () => process.stderr.write('READS ' + reads + ';'));\n"
+            )
+            done = real(["node", "--input-type=module", "-e", prelude + fl.READ.read_text()], capture_output=True, text=True, timeout=30)
+            del states[:min(int(re.search(r"READS (\d+);", done.stderr)[1]), len(states) - 1)]
+            self.opens.append(self.now[0])
+            return subprocess.CompletedProcess(cmd, done.returncode, done.stdout, "")
+        with mock.patch.object(fl.subprocess, "run", side_effect=ocu):
+            return run_main(argv)
+
+    def test_a_list_cut_short_is_not_given_as_the_whole_one(self):
+        for cut in (self.PHONE, self.WATCH, "", self.PHONE + "\n15 텍스트 ID: ListEntityRow-ListEntityRow"):
+            with self.subTest(cut=cut):
+                code, result = self.read(cut, self.WHOLE)
+                self.assertEqual((code, result["rows"]), (0, self.BOTH))
+
+    def test_a_list_cut_short_with_the_session_gone_is_an_error_without_rows(self):
+        for after in (["", ""], [ValueError("Apple event error -10005: cgWindowNotFound")], [ValueError("Locked Use is unavailable.")]):
+            with self.subTest(after=after):
+                code, result = self.read(self.PHONE, *after)
+                self.assertEqual((code, result["status"], result["rows"]), (3, "error", []))
+
+    def test_a_cut_read_is_made_again_once_the_mac_reads_locked(self):
+        self.status.side_effect = [("unlocked", True, None)] + [("locked", True, None)] * 5
+        code, result = self.read(self.PHONE, "", "", self.WHOLE)
+        self.assertEqual((code, result["rows"], len(self.opens)), (0, self.BOTH, 2))
+
+    def test_a_mac_that_locked_is_not_read_again_until_the_wait_for_the_lock_is_over(self):
+        """At any read, the last included: a list then still filling, or one that agrees only because the lock cut it."""
+        fl.find_my_running.return_value = False
+        for states in ([self.PHONE], ["", self.PHONE, ""], ["", self.PHONE, self.PHONE]):
+            with self.subTest(states=states):
+                self.opens.clear()
+                self.status.side_effect = [("unlocked", True, None)] + [("locked", True, None)] * 5
+                code, result = self.read(*states, self.WHOLE, argv=("--device", "Watch B"), locks=len(states))
+                self.assertEqual((code, result["rows"], result["locked_session"]), (0, self.BOTH, True))
+                self.assertGreaterEqual(self.opens[1] - self.opens[0], fl.RELOCK_SETTLE_S)
+
+    def test_a_list_without_rows_is_an_error(self):
+        code, result = self.read("")
+        self.assertEqual((code, result["rows"]), (3, []))
+        self.assertIn("empty or differed", result["message"])
+
+    def test_a_row_that_moves_on_between_reads_is_read_once_it_stands(self):
+        code, result = self.read(self.WHOLE, self.PHONE + "\n" + self.LATER.replace("15 ", "16 "), self.PHONE + "\n" + self.LATER)
+        self.assertEqual((code, result["rows"]), (0, [fl.row_text(self.PHONE), fl.row_text(self.LATER)]))
+
+    def test_two_equal_reads_with_another_between_them_do_not_agree(self):
+        code, result = self.read(self.PHONE, self.WHOLE, self.PHONE)
+        self.assertEqual((code, result["rows"]), (3, []))
+
+    def test_a_row_is_kept_whatever_characters_its_text_holds(self):
+        odd = self.WATCH.replace("집", "집\r동")
+        code, result = self.read(self.PHONE + "\n" + odd)
+        self.assertEqual((code, result["rows"]), (0, [fl.row_text(self.PHONE), fl.row_text(odd)]))
+
+    def test_the_line_about_the_focused_element_is_no_row(self):
+        focused = "\n\nThe focused UI element is %d" + self.PHONE[2:] + "."
+        code, result = self.read(*(self.WHOLE + focused % index for index in (13, 14, 15)))
+        self.assertEqual((code, result["rows"]), (0, self.BOTH))
+
+    def test_a_cold_start_polls_on_while_the_list_is_empty_or_changing(self):
+        fl.find_my_running.return_value = False
+        live = self.WATCH.replace("Watch B", "Phone A")
+        code, result = self.read("", "", "", self.PHONE, self.WATCH, self.LATER, live, argv=("--device", "Phone A"))
+        self.assertEqual((code, result["fresh"], result["rows"], len(self.opens)), (0, True, [fl.row_text(live)], 3))
+
+    def test_a_poll_that_fails_leaves_no_freshness_from_the_one_before(self):
+        fl.find_my_running.return_value = False
+        code, result = self.read(self.WHOLE, self.WHOLE, ValueError("noWindowsAvailable"))
+        self.assertEqual((code, result["rows"], result["fresh"]), (3, [], None))
+
+    def test_a_cold_start_whose_list_never_settles_is_an_error_with_focus_given_back(self):
+        fl.find_my_running.return_value = False
+        code, result = self.read("")
+        self.assertEqual((code, result["rows"], result["fresh"], result["focus_restored"]), (3, [], None, True))
+        self.assertTrue(all(at < fl.FRESH_CAP_S for at in self.opens), self.opens)
+
+
 class Lifecycle(unittest.TestCase):
     def setUp(self):
         mock.patch.object(fl, "locked_use_status", return_value=("unlocked", True, None)).start()
@@ -496,6 +614,7 @@ class Freshness(unittest.TestCase):
 class Extractor(unittest.TestCase):
     def run_js(self, state):
         prelude = (
+            ioreg_says("false") +
             "const out = [];\n"
             "globalThis.nodeRepl = { write: s => out.push(s) };\n"
             "globalThis.cua = { getApp: async () => ({ getAXState: async () => " + state + " }) };\n"

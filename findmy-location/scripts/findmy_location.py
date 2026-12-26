@@ -165,12 +165,12 @@ def wait_for_rows(result, device):
         return read_rows()
     deadline = time.monotonic() + FRESH_CAP_S
     while True:
-        unsettled = None
+        result["fresh"], unsettled = None, None
         try:
             rows = read_rows()
             result["fresh"] = is_fresh(rows, device)
         except Unsettled as exc:
-            result["fresh"], unsettled = None, exc
+            unsettled = exc
         if result["fresh"] or time.monotonic() + FRESH_POLL_S >= deadline:
             if unsettled:
                 raise unsettled

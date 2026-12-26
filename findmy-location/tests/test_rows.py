@@ -408,6 +408,15 @@ class WholeRead(unittest.TestCase):
         code, result = self.read(self.WHOLE, self.PHONE + "\n" + self.LATER.replace("15 ", "16 "), self.PHONE + "\n" + self.LATER)
         self.assertEqual((code, result["rows"]), (0, [fl.row_text(self.PHONE), fl.row_text(self.LATER)]))
 
+    def test_two_equal_reads_with_another_between_them_do_not_agree(self):
+        code, result = self.read(self.PHONE, self.WHOLE, self.PHONE)
+        self.assertEqual((code, result["rows"]), (3, []))
+
+    def test_a_row_is_kept_whatever_characters_its_text_holds(self):
+        odd = self.WATCH.replace("집", "집\r동")
+        code, result = self.read(self.PHONE + "\n" + odd)
+        self.assertEqual((code, result["rows"]), (0, [fl.row_text(self.PHONE), fl.row_text(odd)]))
+
     def test_the_line_about_the_focused_element_is_no_row(self):
         focused = "\n\nThe focused UI element is %d" + self.PHONE[2:] + "."
         code, result = self.read(*(self.WHOLE + focused % index for index in (13, 14, 15)))
@@ -418,6 +427,11 @@ class WholeRead(unittest.TestCase):
         live = self.WATCH.replace("Watch B", "Phone A")
         code, result = self.read("", "", "", self.PHONE, self.WATCH, self.LATER, live, argv=("--device", "Phone A"))
         self.assertEqual((code, result["fresh"], result["rows"], len(self.opens)), (0, True, [fl.row_text(live)], 3))
+
+    def test_a_poll_that_fails_leaves_no_freshness_from_the_one_before(self):
+        fl.find_my_running.return_value = False
+        code, result = self.read(self.WHOLE, self.WHOLE, ValueError("noWindowsAvailable"))
+        self.assertEqual((code, result["rows"], result["fresh"]), (3, [], None))
 
     def test_a_cold_start_whose_list_never_settles_is_an_error_with_focus_given_back(self):
         fl.find_my_running.return_value = False

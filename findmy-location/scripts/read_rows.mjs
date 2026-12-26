@@ -5,7 +5,7 @@ let before = null, payload = null;
 for (let i = 0; i < READS && !payload; i++) {
   const st = await app.getAXState({ emit: false, includeScreenshot: false });
   if (typeof st !== "string") { payload = { error: "getAXState returned " + typeof st + ", not text" }; break; }
-  const rows = st.split("\n").map(l => l.trim()).filter(l => /^\d+.* ID: ListEntityRow/.test(l));
+  const rows = st.split("\n").map(l => l.trim()).filter(l => /^\d/.test(l) && l.includes(" ID: ListEntityRow"));
   const shown = JSON.stringify(rows.map(l => l.replace(/^\d+ /, "")));
   if (rows.length && shown === before) payload = rows;
   before = shown;

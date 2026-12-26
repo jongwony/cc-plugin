@@ -39,8 +39,8 @@ description: >
 
 ## After a send
 
-- `sent` is the helper's reading of the screen, not proof of delivery. In a later step, once the run has ended, read the chat the message went to with ocu's `query` on `com.meta.endo`, acting on nothing, for the beginning and the end of the message as Muse shows them. Report it delivered only when both stand in the chat itself, not in the composer.
-- Where they do not, or after exit 7, do not send again: look once more a little later, then tell choi what was and was not seen.
+- `sent` is the helper's reading of the screen, not proof of delivery. As soon as the run has ended, before Muse's answer pushes the message out of view, read the chat yourself, acting on nothing: ocu's `query` on `com.meta.endo`, once for a few words from the message's beginning and once for a few from its end, each from inside one line and free of link and markdown. `query` finds only what is on screen, within the first 1000 characters of an element; read the end of a longer paragraph with `getAXState` and `textLimit: "max"`. Report the message delivered only when both stand in the chat itself, not in the composer.
+- Not finding them means not seen, not undelivered: look once more, tell choi what was and was not seen, and do not send again, after exit 7 either.
 
 ## Exit codes
 
@@ -49,6 +49,6 @@ description: >
 - 4 — `selection_failed`: composer unchanged; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
 - 5 — composer unchanged. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).
 - 6 — `draft_not_seen` (the composer did not show the text or its send button, the open chat changed, or Muse started answering), `typing_failed`, `budget_exhausted`: the send button was not pressed; the composer may hold the text, which the next `send` replaces.
-- 7 — `send_unconfirmed`: the send button was or may have been pressed, and delivery is uncertain. `check` with the same `--chat`, then go on as §After a send says.
+- 7 — `send_unconfirmed`: the send button was or may have been pressed, and delivery is uncertain. Look at once as §After a send says; where another chat is open, `check` with the same `--chat` opens the right one first.
 - 9 — composer unchanged; act on `reason`. `unavailable`, `screen_locked`, `muse_not_running` (these two need a person), `composer_not_found`, `query_truncated`, `budget_exhausted` (before the text was set), `ocu_error`, `ocu_failed`, `helper_error`, `interrupted` (a signal ended the run before the text was set).
 - 10 — `chat_not_found`, `chat_not_unique`: the sidebar must hold exactly one chat with that name. Ask choi.

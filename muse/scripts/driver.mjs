@@ -166,8 +166,9 @@ const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { re
 
 // The first reads of a run, before any click: right after ocu Locked Use opens
 // the session, a query can stop with "ax_error" (or the AX read can throw) and
-// succeed when read again. These and the polls that wait, for an answer to end
-// or the composer to settle, are the reads retried; nothing is retried around an act.
+// succeed when read again. These and the wait for an answer to end are read again
+// after either; the poll that lets the composer settle reads again only after a
+// query that stopped early. Nothing is retried around an act.
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))

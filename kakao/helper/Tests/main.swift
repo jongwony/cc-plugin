@@ -455,9 +455,18 @@ test("read: rows go unanswered as the lock falls → screen_locked") {
     expect(o.exit == .unavailable && o.body["status"] as? String == "screen_locked", o.json)
 }
 
-test("AX errors: an attribute that is absent is an answer; a timeout or a dead element is none") {
-    expect([-25204, -25202, -25211].allSatisfy(leavesUnanswered), "no answer")
-    expect([0, -25200, -25205, -25212].allSatisfy { !leavesUnanswered($0) }, "ordinary")
+test("read: an app that stops answering while the rows' roles are asked for ends each walk at the first one") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    for r in e.room.table.children { e.driver.silenceRole(r as! FakeNode, reads: 99) }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+    expect(e.driver.unansweredReads == 2, "one per walk: \(e.driver.unansweredReads)")
+}
+
+test("AX errors: an attribute that is absent is an answer; a timeout, a failure or a dead element is none") {
+    expect([-25204, -25202, -25211, -25200].allSatisfy(leavesUnanswered), "no answer")
+    expect([0, -25205, -25212].allSatisfy { !leavesUnanswered($0) }, "ordinary")
 }
 
 test("send: rows that do not answer → not pressed before, unconfirmed after") {
@@ -466,7 +475,7 @@ test("send: rows that do not answer → not pressed before, unconfirmed after") 
     e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 99)
     let o = send(e, "ok")
     expect(o.exit == .handshakeAgain && e.room.button.pressCount == 0, o.json)
-    expect(e.store.load(roomTitle)?.draftText == "ok", "the draft left in the box is recorded")
+    expect(e.store.load(roomTitle)?.draftText == "ok" && o.body["draft_recorded"] as? Bool == true, "the draft left in the box is recorded, and said: \(o.json)")
     e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 0)
     e.room.wireWorkingSend()
     let working = e.room.button.onPress!
@@ -572,6 +581,7 @@ test("draft and send: text in a box that does not answer is neither overwritten 
         e.driver.silenceValue(e.room.input)
         let o = act()
         expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+        expect(o.body["draft_recorded"] as? Bool == false, o.json)
         expect(e.room.input.stringValue == "a person's text" && e.room.input.setCount == 0 && e.room.button.pressCount == 0, "untouched")
     }
 }
@@ -583,6 +593,31 @@ test("send: a box that does not answer after the press is no empty box → uncon
     let o = send(e, "mine")
     expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false, o.json)
     expect(e.store.load(roomTitle)?.draftText == "mine", "recorded")
+}
+
+test("send: a person edits the box while the rows before the press are read → not pressed") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "mine, half edited" }
+    let o = send(e, "mine")
+    expect(o.exit == .inputBusy && o.body["status"] as? String == "input_changed" && e.room.button.pressCount == 0, o.json)
+    expect(e.room.input.stringValue == "mine, half edited", "left as it is")
+}
+
+test("send: the box and the bubble seen in different looks after the press confirm it together") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    let working = e.room.button.onPress!
+    e.room.button.onPress = {
+        _ = working()
+        e.driver.silence(e.room.table, reads: 2)                                   // the first look: no rows
+        e.clock.onSleep = { e.driver.silenceValue(e.room.input, reads: 99) }       // the later ones: no box
+        return true
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .ok && e.room.button.pressCount == 1, o.json)
 }
 
 // MARK: read

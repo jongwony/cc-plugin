@@ -25,6 +25,7 @@ public struct WindowInfo {
     public let windowID: UInt32?
     public let title: String?
     /// The app's focused window (AXFocusedWindow), which is not the same as frontmost on screen.
+    /// Also true where the app does not answer which window that is.
     public let isFocused: Bool
     public let isMinimized: Bool
     public let node: UINode
@@ -48,9 +49,10 @@ public enum AppState {
 }
 
 /// AX errors after which an element's absence from a result says nothing: it timed out or could not
-/// be asked (-25204), is gone (-25202), or the API is off (-25211). An attribute that is unsupported
-/// (-25205) or has no value (-25212), and the general failure (-25200), come up in ordinary walks.
-public func leavesUnanswered(_ axError: Int32) -> Bool { [-25204, -25202, -25211].contains(axError) }
+/// be asked (-25204), is gone (-25202), the API is off (-25211), or the read failed in general (-25200;
+/// KakaoTalk's windows give it for AXDescription alone, which no read that acts on the count asks for).
+/// An attribute that is unsupported (-25205) or has no value (-25212) is absent, which is an answer.
+public func leavesUnanswered(_ axError: Int32) -> Bool { [-25204, -25202, -25211, -25200].contains(axError) }
 
 public protocol AppDriver {
     /// How many attribute reads elements have left unanswered so far. Such a read gives nil or an

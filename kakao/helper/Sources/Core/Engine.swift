@@ -154,9 +154,10 @@ public final class Engine {
     }
 
     /// The outcome for a read left unanswered; a lock or a window that is gone is named instead.
+    /// `draft_recorded`: the input box may still hold this tool's draft.
     func unanswered(_ cmd: String, _ b: Bound) throws -> Abort {
         try confirmStillReadable(cmd, b)
-        return again(cmd, b.state.room, "element_unanswered")
+        return again(cmd, b.state.room, "element_unanswered", ["draft_recorded": store.load(b.state.room)?.draftText != nil])
     }
 
     /// A person may be using this very window: the app is frontmost, this window is its focused
@@ -366,6 +367,9 @@ public final class Engine {
             // The app enables the button a moment after the value changes.
             let enableDeadline = clock.now() + config.enableTimeout
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
+            guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+            before = rows
+            // The last look at the box, after the walk over the rows and right before the press.
             let settled = try inputText(cmd, b)
             guard normalize(settled) == normalize(expected) else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(settled).count])
@@ -379,8 +383,6 @@ public final class Engine {
                 }
                 throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
             }
-            guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
-            before = rows
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
             pressReported = b.sendButton.press()
             bound = b
@@ -392,8 +394,9 @@ public final class Engine {
         var appeared = false
         while true {
             // After the press an unanswered read is no confirmation, and never a reason to send again.
-            inputCleared = answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false
-            appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
+            // What one look saw stays seen.
+            inputCleared = inputCleared || (answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false)
+            appeared = appeared || (loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false)
             if (inputCleared && appeared) || clock.now() >= deadline { break }
             clock.sleep(config.pollInterval)
         }

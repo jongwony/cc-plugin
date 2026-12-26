@@ -125,13 +125,15 @@ final class AXAppDriver: AppDriver {
         guard let app else { return [] }
         let pid = app.processIdentifier
         let axApp = AXNode(AXUIElementCreateApplication(pid))
+        let before = AXNode.unanswered
         let focused = axApp.attr(kAXFocusedWindowAttribute)
+        let focusUnknown = AXNode.unanswered != before
         guard let wins = axApp.attr(kAXWindowsAttribute) as? [AXUIElement] else { return [] }
         // The CoreGraphics list is read only if the private call fails for some window.
         var cg: [[String: Any]]?
         return wins.map { w in
             let node = AXNode(w)
-            let isFocused = focused.map { CFEqual($0, w) } ?? false
+            let isFocused = focused.map { CFEqual($0, w) } ?? focusUnknown
             let id = windowID(of: w, title: node.title) {
                 if cg == nil { cg = self.cgWindows(pid: pid) }
                 return cg!

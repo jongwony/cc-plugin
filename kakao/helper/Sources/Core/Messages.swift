@@ -68,10 +68,11 @@ func endsWithEllipsis(_ s: String) -> Bool {
 }
 
 /// Rows of the message list, top to bottom. A row without body text is skipped.
-/// Ends early once `usable` no longer holds after a row.
+/// Ends early once `usable` no longer holds after a child's role or a row.
 func messages(in list: UINode, while usable: () -> Bool = { true }) -> [Message] {
     let kids = list.children
-    let rows = kids.filter { $0.role == "AXRow" }
+    let rows = kids.filter { usable() && $0.role == "AXRow" }
+    guard usable() else { return [] }
     var out: [Message] = []
     for row in (rows.isEmpty ? kids : rows) {
         var texts: [String] = []

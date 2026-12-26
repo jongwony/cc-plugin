@@ -1,7 +1,8 @@
 import Foundation
 
 final class FakeNode: UINode {
-    var role: String?
+    private let ownRole: String?
+    var role: String? { answers(&silentRole) ? ownRole : nil }
     var subrole: String?
     var title: String?
     var nodeDescription: String?
@@ -24,6 +25,8 @@ final class FakeNode: UINode {
     var silent = 0
     /// The same for `stringValue` alone, so that a walk past the node does not use it up.
     var silentValue = 0
+    /// The same for `role` alone.
+    var silentRole = 0
     var onSilent: (() -> Void)?
     private func answers(_ left: inout Int) -> Bool {
         guard left > 0 else { return true }
@@ -41,7 +44,7 @@ final class FakeNode: UINode {
 
     init(_ role: String, title: String? = nil, desc: String? = nil, id: String? = nil,
          value: String? = nil, settable: Bool = false, children: [FakeNode] = []) {
-        self.role = role
+        self.ownRole = role
         self.title = title
         self.nodeDescription = desc
         self.identifier = id
@@ -128,6 +131,10 @@ final class FakeDriver: AppDriver {
     func silenceValue(_ node: FakeNode, reads: Int = 1) {
         silence(node, reads: 0)
         node.silentValue = reads
+    }
+    func silenceRole(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentRole = reads
     }
 
     func appState() -> AppState { state }

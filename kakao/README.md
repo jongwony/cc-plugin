@@ -70,7 +70,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 - **No keyboard, no raising, no coordinates.** If the send button cannot be found, the send fails; it never falls back to Return. The open step clicks a named element, not a point.
 - **One room opens at a time.** `locate` takes an app-wide lease that its room's handshake releases (or that expires after 60 s), so another session's scroll cannot move the row between a locate and its double-click.
-- **Other people's text is left alone.** If the input box holds text this tool did not place, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft reads back wrong, the tool removes its own result, or records it so `clear` can.
+- **Other people's text is left alone.** If the input box holds text this tool did not place, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft reads back wrong, the tool removes its own result, or records it so `clear` can.
 - **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window, and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
 - **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared after the pre-press position. A matching bubble that was already there never counts.
 - **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call.

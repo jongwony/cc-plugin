@@ -527,6 +527,64 @@ test("clear: only the recorded draft is removed") {
     expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "nothing_to_clear", "nothing")
 }
 
+test("clear and draft: a box that does not answer is not taken for an empty one; the draft in it stays recorded") {
+    let e = makeEnv()
+    handshake(e)
+    func recorded() -> String? { e.store.load(roomTitle)?.draftText }
+    func unanswered(_ o: Outcome) -> Bool { o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered" }
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+
+    e.driver.silenceValue(e.room.input)
+    let first = e.engine.run(.clear(room: roomTitle, window: windowID))
+    expect(unanswered(first) && recorded() == "mine" && e.room.input.stringValue == "mine", first.json)
+
+    // The set does not land either, and the read-back gets no answer.
+    e.room.input.onSet = { n, _ in e.driver.silenceValue(n); return false }
+    let back = e.engine.run(.clear(room: roomTitle, window: windowID))
+    expect(unanswered(back) && recorded() == "mine" && e.room.input.stringValue == "mine", back.json)
+    e.room.input.onSet = nil
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "cleared", "still its own")
+
+    // The text lands in the box, and the read-back gets no answer.
+    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceValue(n); return true }
+    let placed = e.engine.run(.draft(room: roomTitle, window: windowID, text: "next"))
+    expect(unanswered(placed) && recorded() == "next", placed.json)
+    e.room.input.onSet = nil
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "cleared", "its own")
+}
+
+test("draft: a mismatch whose removal cannot be read back leaves what was there recorded") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, t in
+        if t.isEmpty { e.driver.silenceValue(n); return false }
+        n.stringValue = String(t.prefix(3)); return true
+    }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
+    expect(o.exit == .handshakeAgain && e.store.load(roomTitle)?.draftText == "abc", o.json)
+}
+
+test("draft and send: text in a box that does not answer is neither overwritten nor pressed over") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.stringValue = "a person's text"
+    for act in [{ e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine")) }, { send(e, "mine") }, { send(e, nil) }] {
+        e.driver.silenceValue(e.room.input)
+        let o = act()
+        expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+        expect(e.room.input.stringValue == "a person's text" && e.room.input.setCount == 0 && e.room.button.pressCount == 0, "untouched")
+    }
+}
+
+test("send: a box that does not answer after the press is no empty box → unconfirmed, the draft stays recorded") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.button.onPress = { e.room.append("mine"); e.driver.silenceValue(e.room.input, reads: 99); return true }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false, o.json)
+    expect(e.store.load(roomTitle)?.draftText == "mine", "recorded")
+}
+
 // MARK: read
 
 test("read: marker returns only newer rows; unknown marker returns all") {

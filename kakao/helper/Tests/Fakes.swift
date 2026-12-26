@@ -8,7 +8,7 @@ final class FakeNode: UINode {
     var identifier: String?
     private var value: String?
     var stringValue: String? {
-        get { answers() ? value : nil }
+        get { answers(&silentValue) && answers(&silent) ? value : nil }
         set { value = newValue }
     }
     var isEnabled = true
@@ -17,15 +17,17 @@ final class FakeNode: UINode {
     var onChildren: (() -> Void)?
     private var kids: [UINode]
     var children: [UINode] {
-        get { onChildren?(); return answers() ? kids : [] }
+        get { onChildren?(); return answers(&silent) ? kids : [] }
         set { kids = newValue }
     }
     /// The next so many reads of `children` or `stringValue` get no answer; `onSilent` runs for each.
     var silent = 0
+    /// The same for `stringValue` alone, so that a walk past the node does not use it up.
+    var silentValue = 0
     var onSilent: (() -> Void)?
-    private func answers() -> Bool {
-        guard silent > 0 else { return true }
-        silent -= 1
+    private func answers(_ left: inout Int) -> Bool {
+        guard left > 0 else { return true }
+        left -= 1
         onSilent?()
         return false
     }
@@ -122,6 +124,10 @@ final class FakeDriver: AppDriver {
     func silence(_ node: FakeNode, reads: Int = 1) {
         node.silent = reads
         node.onSilent = { [unowned self] in self.unansweredReads += 1 }
+    }
+    func silenceValue(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentValue = reads
     }
 
     func appState() -> AppState { state }

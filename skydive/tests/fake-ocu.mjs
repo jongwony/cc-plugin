@@ -1,11 +1,14 @@
 // Stands in for ocu and for Skydive's bar, so that the program cli.mjs sends is itself run.
 // `node fake-ocu.mjs <world.json>` takes that program on stdin. It reaches no app; the one process it
 // starts is sqlite3, so that the program's own SQL runs, over an in-memory store made of `tasks`.
+// `node fake-ocu.mjs <world.json> key` stands in for osascript and the keyboard: it runs the script that
+// presses the own Mac's Return, and the key goes to the app in front.
 import { execFileSync as start } from "node:child_process";
 import fs from "node:fs";
+import vm from "node:vm";
 
 const SKYDIVE = "com.openai.sky.dive";
-const [file] = process.argv.slice(2);
+const [file, mode] = process.argv.slice(2);
 const load = () => JSON.parse(fs.readFileSync(file, "utf8"));
 const change = f => { const w = load(); f(w); fs.writeFileSync(file, JSON.stringify(w)); };
 
@@ -24,6 +27,24 @@ const press = w => {
   if (!w.unrecorded) w.tasks = [...(w.tasks ?? []), task];
   Object.assign(w, { took: w.draft, draft: "", front: "com.apple.TextEdit" });
 };
+if (mode === "key") {
+  change(w => { skew += w.slowKey ?? 0; if (w.leavesBeforeKey) w.front = "com.apple.TextEdit"; });
+  const $ = Object.assign(() => null, {
+    kCGHIDEventTap: "hid",
+    CGPreflightPostEventAccess: () => !load().noKeys,
+    NSWorkspace: { sharedWorkspace: { frontmostApplication: { get bundleIdentifier() { return load().front; } } } },
+    CGEventCreateKeyboardEvent: (source, code, down) => ({ code, down }),
+    CGEventSetFlags: (event, flags) => { event.flags = flags; },
+    CGEventPost: (tap, { code, down, flags }) => {
+      if (tap !== "hid" || code !== 36 || flags !== 0) throw new Error("not a plain Return from the keyboard");
+      change(w => { if (!down) w.released = (w.released ?? 0) + 1; else if (w.front === SKYDIVE) press(w); else w.stray = (w.stray ?? 0) + 1; });
+    },
+  });
+  const ObjC = { import() {}, bindFunction() {}, unwrap: v => v };
+  console.log(vm.runInNewContext(fs.readFileSync(0, "utf8"), { $, ObjC, delay: s => { skew += s * 1000; }, Date: { now: clock } }));
+  if (load().quitsAfterKey) change(w => { w.off = true; });
+  process.exit();
+}
 const settle = w => w.tasks?.forEach(t => { if (t.ends && clock() >= t.ends) t.state = "done"; });
 
 const match = (index, value) => ({ index, value, bounds: { x: 0, y: 0, w: 24, h: 20 } });
@@ -33,10 +54,13 @@ const sky = {
     if (role === "AXTextArea" && windowId === 313) change(w => {
       if (w.userTypes && !--w.userTypes.after) { w.draft = w.userTypes.text; delete w.userTypes; }
     });
+    // A busy Mac leaves the field out of so many answers, a stale window until it was hidden and shown.
+    const left = load().fieldless;
+    if (role === "AXTextArea" && windowId === 313 && left) { change(w => { w.fieldless--; }); return { matches: [] }; }
     const w = load();
     if (w.overlayGone && windowId === 400) throw new Error("cgWindowNotFound");
     // 400 is the overlay over the whole screen. A launched bar has no field until it is reopened.
-    if (windowId !== 313 || w.launching) return { matches: [] };
+    if (windowId !== 313 || w.launching || w.stale) return { matches: [] };
     if (role === "AXTextArea") return { matches: [match(1, w.draft || undefined)] };
     if (w.cutQuery) return { matches: [], truncated: true };
     return { matches: [...(w.draft && !w.refusesText ? [] : ["Control computer"]), "Weekly usage · 11%"].map(v => match(4, v)) };
@@ -64,13 +88,18 @@ const execFileSync = (path, args) => {
       x.opens = (x.opens ?? 0) + 1;
       if (x.off) Object.assign(x, { off: false, launching: true, up: clock() + (x.slow ?? 0) });
       else if (starting) x.off = true;
+      else if (x.hidden) Object.assign(x, { front: SKYDIVE, hidden: false, stale: false, launching: false });
       else Object.assign(x, { front: SKYDIVE, launching: false, back: x.works ? clock() + 900 : undefined });
     });
     return "";
   }
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
+  // Which app is in front takes so many ms to read, and so does one listing of the windows, the nth.
+  if (script.includes("frontmostApplication")) skew += w.slowFront ?? 0;
+  if (w.slowWindows && script.includes("CGWindowList")) { change(x => { x.slowWindows.nth--; }); if (w.slowWindows.nth === 1) skew += w.slowWindows.ms; }
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
+  if (script.includes(").hide")) { change(x => { x.hidden = true; x.hides = (x.hides ?? 0) + 1; }); return ""; }
   if (script.includes("NSRunningApplication")) {
     if (script.includes("true &&") && !w.refusesQuit) change(x => {
       Object.assign(x, { off: true, draft: "" });
@@ -78,7 +107,7 @@ const execFileSync = (path, args) => {
     });
     return w.off ? "0" : "1";
   }
-  return script.includes("CGWindowList") ? (w.off || clock() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
+  return script.includes("CGWindowList") ? (w.off || w.hidden || clock() < (w.up ?? 0) ? "[]" : "[400,313]") : w.front;
 };
 const modules = {
   "node:child_process": { execFileSync },

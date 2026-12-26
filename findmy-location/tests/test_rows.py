@@ -210,6 +210,56 @@ class UnobservedRetry(unittest.TestCase):
         self.wake.assert_not_called()
 
 
+class RefusedRetry(unittest.TestCase):
+    HELD = subprocess.CompletedProcess([], 1, "", "Error: Locked Use belongs to another connection; GUI access is unavailable.")
+    CLOSING = subprocess.CompletedProcess([], 1, "", "Error: Locked Use is unavailable. Enable and validate it in Open Computer Use settings.")
+    PEER = subprocess.CompletedProcess([], 1, "", "Error: peerUnavailable(57)")
+    OK = subprocess.CompletedProcess([], 0, ocu_output([LIST_ROW]), "")
+
+    def setUp(self):
+        self.now = [0.0]
+        mock.patch.object(fl.time, "monotonic", side_effect=lambda: self.now[0]).start()
+        self.sleep = mock.patch.object(fl.time, "sleep", side_effect=lambda s: self.now.__setitem__(0, self.now[0] + s)).start()
+        self.wake = mock.patch.object(fl, "wake_display").start()
+        self.status = mock.patch.object(fl, "locked_use_status", return_value=("locked", True, None)).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def reads(self, *outcomes):
+        return mock.patch.object(fl.subprocess, "run", side_effect=list(outcomes))
+
+    def test_a_refused_read_is_repeated_once(self):
+        for refusal in (self.HELD, self.CLOSING, self.PEER):
+            with self.subTest(refusal.stderr), self.reads(refusal, self.OK) as run:
+                self.assertEqual(fl.read_rows(), [fl.row_text(LIST_ROW)])
+                self.assertEqual(run.call_count, 2)
+        self.wake.assert_called_with(force=True)
+
+    def test_a_second_refusal_is_the_error(self):
+        with self.reads(self.HELD, self.CLOSING) as run, self.assertRaisesRegex(fl.OcuError, "is unavailable"):
+            fl.read_rows()
+        self.assertEqual(run.call_count, 2)
+
+    def test_the_wait_ends_when_the_mac_reads_locked(self):
+        self.status.side_effect = [("unlocked", True, None), None, ("locked", True, None)]
+        with self.reads(self.HELD, self.OK):
+            fl.read_rows()
+        self.assertEqual(self.status.call_count, 3)
+        self.assertEqual(self.now[0], 2 * fl.RELOCK_POLL_S + fl.RELOCK_SETTLE_S)
+
+    def test_the_wait_ends_at_the_cap_when_the_mac_never_reads_locked(self):
+        self.status.return_value = ("unlocked", True, None)
+        with self.reads(self.HELD, self.OK) as run:
+            fl.read_rows()
+        self.assertEqual(run.call_count, 2)
+        self.assertLessEqual(self.now[0], fl.RELOCK_WAIT_S + fl.RELOCK_SETTLE_S)
+        self.assertGreaterEqual(self.now[0], fl.RELOCK_WAIT_S - fl.RELOCK_POLL_S)
+
+    def test_an_unobserved_unlock_after_a_refusal_is_the_error(self):
+        with self.reads(self.HELD, UnobservedRetry.UNOBSERVED) as run, self.assertRaisesRegex(fl.OcuError, "could not observe"):
+            fl.read_rows()
+        self.assertEqual(run.call_count, 2)
+
+
 class Lifecycle(unittest.TestCase):
     def setUp(self):
         mock.patch.object(fl, "locked_use_status", return_value=("unlocked", True, None)).start()

@@ -22,6 +22,10 @@ SHORT_TIMEOUT_S = 5
 WAKE = ["caffeinate", "-u", "-t", "120"]
 WAKE_SETTLE_S = 2
 UNOBSERVED = "could not observe a protected GUI session becoming unlocked"
+REFUSED = ("Locked Use", "peerUnavailable")
+RELOCK_WAIT_S = 45
+RELOCK_POLL_S = 1
+RELOCK_SETTLE_S = 6
 LOCK_PATH = pathlib.Path.home() / "Library" / "Caches" / "findmy-location" / "session.lock"
 LOCK_WAIT_S = 180
 LOCK_POLL_S = 1
@@ -65,6 +69,17 @@ def wake_display(force=False):
     time.sleep(WAKE_SETTLE_S)
 
 
+def wait_for_relock():
+    """After Locked Use refused a read: wait until the Mac reads locked, at most RELOCK_WAIT_S, then until Locked Use takes a new run."""
+    deadline = time.monotonic() + RELOCK_WAIT_S
+    while True:
+        status = locked_use_status()
+        if (status and status[0] == "locked") or time.monotonic() + RELOCK_POLL_S >= deadline:
+            break
+        time.sleep(RELOCK_POLL_S)
+    time.sleep(RELOCK_SETTLE_S)
+
+
 def ocu_js(args, retried=False):
     try:
         proc = subprocess.run(["ocu", "js", *args], capture_output=True, text=True, timeout=30)
@@ -74,7 +89,9 @@ def ocu_js(args, retried=False):
         raise OcuError("ocu js could not start: %s" % exc)
     if proc.returncode != 0:
         tail = (proc.stderr.strip() or proc.stdout.strip())[-200:]
-        if UNOBSERVED in tail and not retried:
+        if not retried and any(text in tail for text in (UNOBSERVED, *REFUSED)):
+            if UNOBSERVED not in tail:
+                wait_for_relock()
             wake_display(force=True)
             return ocu_js(args, retried=True)
         raise OcuError("ocu js exited %d: %s" % (proc.returncode, tail or "no output"))

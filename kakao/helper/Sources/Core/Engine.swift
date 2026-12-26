@@ -118,12 +118,21 @@ public final class Engine {
         guard w.title == room else {
             throw again(cmd, room, "title_mismatch", ["title": w.title ?? NSNull()])
         }
-        let els = findElements(in: w.node, hints: state.hints, defaultSendLabels: config.defaultSendLabels)
+        let els = try elements(cmd, room, w, state.hints)
         let missing = els.missing.filter { needs.contains($0) }
         guard missing.isEmpty else {
             throw again(cmd, room, "element_missing", ["missing": missing, "walk_truncated": els.truncated])
         }
         return Bound(state: state, window: w, elements: els)
+    }
+
+    /// The window's elements. Throws where one left a read unanswered: what it hides could be the
+    /// element that is missing, or a second one beside the one found.
+    func elements(_ cmd: String, _ room: String, _ w: WindowInfo, _ hints: Hints) throws -> ElementSet {
+        if let els = answered({ findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels) }) { return els }
+        clock.sleep(config.lockReportDelay)
+        _ = try runningVersion(cmd)
+        throw elementUnanswered(cmd, room)
     }
 
     /// Throws unless the window still answers with the room's title and the Mac does not read locked.
@@ -135,7 +144,7 @@ public final class Engine {
     }
 
     func confirmTitle(_ cmd: String, _ b: Bound) throws {
-        guard let title = answered({ b.window.node.title }) else { throw elementUnanswered(cmd, b) }
+        guard let title = answered({ b.window.node.title }) else { throw elementUnanswered(cmd, b.state.room) }
         guard title == b.state.room else {
             throw again(cmd, b.state.room, "title_mismatch", ["title": title ?? NSNull()])
         }
@@ -158,14 +167,14 @@ public final class Engine {
     }
 
     /// `draft_recorded`: the input box may still hold this tool's draft.
-    func elementUnanswered(_ cmd: String, _ b: Bound) -> Abort {
-        again(cmd, b.state.room, "element_unanswered", ["draft_recorded": store.load(b.state.room)?.draftText != nil])
+    func elementUnanswered(_ cmd: String, _ room: String) -> Abort {
+        again(cmd, room, "element_unanswered", ["draft_recorded": store.load(room)?.draftText != nil])
     }
 
-    /// The outcome for a read left unanswered; a lock or a window that is gone is named instead.
+    /// The outcome for a read left unanswered; a lock or a changed title is named instead.
     func unanswered(_ cmd: String, _ b: Bound) throws -> Abort {
         try confirmStillReadable(cmd, b)
-        return elementUnanswered(cmd, b)
+        return elementUnanswered(cmd, b.state.room)
     }
 
     /// A person may be using this very window: the app is frontmost, this window is its focused
@@ -212,6 +221,7 @@ public final class Engine {
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
+        try mutate(room, locked: true) { $0.draftText = nil }     // an empty box holds no earlier draft
         let setReported = b.input.setStringValue(text)
         if setReported { try mutate(room, locked: true) { $0.draftText = text } }
         let back = try inputText(cmd, b)
@@ -263,7 +273,7 @@ public final class Engine {
             throw abort(cmd, .roomNotUnique, "room_not_unique", ["room": room, "matches": 1, "cg_matches": n])
         }
         let w = matches[0]
-        let els = findElements(in: w.node, hints: hints, defaultSendLabels: config.defaultSendLabels)
+        let els = try elements(cmd, room, w, hints)
         var missing = els.missing
         if w.windowID == nil { missing.insert("window_id", at: 0) }
         var body: [String: Any] = [
@@ -370,7 +380,6 @@ public final class Engine {
                 expected = try existingDraft(cmd, b, acceptEdited: acceptEdited)
             }
             let cur = try inputText(cmd, b)
-            try confirmTitle(cmd, b)
             guard normalize(cur) == normalize(expected) else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(cur).count])
             }
@@ -379,7 +388,9 @@ public final class Engine {
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
             guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
             before = rows
-            // The last look at the box, after the walk over the rows and right before the press.
+            // The last looks before the press, after the walk over the rows, which can take seconds.
+            _ = try runningVersion(cmd)
+            try confirmTitle(cmd, b)
             let settled = try inputText(cmd, b)
             guard normalize(settled) == normalize(expected) else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(settled).count])
@@ -416,8 +427,9 @@ public final class Engine {
             "waited_seconds": (waited * 10).rounded() / 10,
             "press_reported": pressReported, "input_cleared": inputCleared, "text_appeared": appeared,
         ]
+        // Seen empty, the box holds the draft no longer, whether or not the bubble was seen.
+        if inputCleared { try mutate(room) { $0.draftText = nil } }
         guard inputCleared && appeared else { return outcome(cmd, .sendUnconfirmed, "send_unconfirmed", body) }
-        try mutate(room) { $0.draftText = nil }
         return outcome(cmd, .ok, "sent", body)
     }
 

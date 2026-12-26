@@ -663,6 +663,54 @@ test("draft: other text in the box after a set that the app did not take is a pe
     expect(e.room.input.stringValue == "a person's text" && e.store.load(roomTitle)?.draftText == nil, "untouched")
 }
 
+test("send: the title changes or the Mac locks while the rows before the press are read → not pressed") {
+    for lock in [false, true] {
+        let e = makeEnv()
+        handshake(e)
+        (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room, unowned driver = e.driver] in
+            if lock { driver.state = .screenLocked } else { room.window.title = "Another room" }
+        }
+        let o = send(e, "mine")
+        expect(o.body[lock ? "status" : "reason"] as? String == (lock ? "screen_locked" : "title_mismatch")
+               && e.room.button.pressCount == 0, o.json)
+    }
+}
+
+test("send: a box seen empty after the press ends the draft's record, also where the bubble is not seen") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.button.onPress = { [unowned room = e.room] in room.input.stringValue = ""; return true }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == true, o.json)
+    e.room.input.stringValue = "mine"          // a person types the same
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "not_own_text", "a person's")
+}
+
+test("draft: an earlier draft's record does not outlive the empty box it is placed into") {
+    let e = makeEnv()
+    handshake(e)
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "first"))
+    e.room.input.stringValue = ""              // a person sent it
+    e.room.input.onSet = { n, _ in e.driver.silenceValue(n); return false }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "next"))
+    expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
+}
+
+test("read and handshake: a part of the window that does not answer is not taken for one without a list or a box") {
+    let e = makeEnv()
+    handshake(e)
+    let areas = e.room.window.children.map { $0 as! FakeNode }
+    let other = FakeRoom(messages: ["elsewhere"])
+    e.room.window.children = areas + [other.table]
+    e.driver.silence(areas[0])                 // the room's own list, beside another one
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered" && o.body["messages"] == nil, o.json)
+    e.room.window.children = areas
+    e.driver.silence(areas[1])                 // the input box's part
+    let h = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
+    expect(h.exit == .handshakeAgain && h.body["reason"] as? String == "element_unanswered", h.json)
+}
+
 test("send: a title that does not answer once the draft is placed is not a changed one") {
     let e = makeEnv()
     handshake(e)

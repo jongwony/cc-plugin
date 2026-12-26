@@ -14,10 +14,10 @@ final class AXNode: UINode {
 
     init(_ element: AXUIElement) { self.element = element }
 
-    func attr(_ name: String) -> CFTypeRef? {
+    func attr(_ name: String, counted: Bool = true) -> CFTypeRef? {
         var v: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, name as CFString, &v)
-        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        if counted && leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
         return error == .success ? v : nil
     }
 
@@ -26,8 +26,8 @@ final class AXNode: UINode {
     var role: String? { cachedRole }
     var subrole: String? { attr(kAXSubroleAttribute) as? String }
     var title: String? { attr(kAXTitleAttribute) as? String }
-    var nodeDescription: String? { attr(kAXDescriptionAttribute) as? String }
-    var identifier: String? { attr(kAXIdentifierAttribute) as? String }
+    var nodeDescription: String? { attr(kAXDescriptionAttribute, counted: false) as? String }
+    var identifier: String? { attr(kAXIdentifierAttribute, counted: false) as? String }
     var stringValue: String? { attr(kAXValueAttribute) as? String }
     // An element that does not report AXEnabled counts as disabled.
     var isEnabled: Bool { (attr(kAXEnabledAttribute) as? Bool) ?? false }

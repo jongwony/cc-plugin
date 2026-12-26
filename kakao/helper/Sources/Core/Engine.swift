@@ -271,6 +271,7 @@ public final class Engine {
         } else {
             if let a = after {
                 body["marker_found"] = false
+                if place(a, in: msgs) == .repeating { body["marker_ambiguous"] = true }
                 // The rows loaded now end earlier than the marker did: the view moved back in history.
                 if listJumpedBack(from: a, to: msgs) { body["list_jumped"] = true }
             }

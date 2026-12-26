@@ -561,6 +561,9 @@ test("marker: recorded position wins; shorter tails and the earliest match when 
     expect(found?.rows.map(\.text) == ["x", "y"] && found?.ambiguous == true, "nearest: \(String(describing: found))")
     expect(messages(after: marker(for: []), in: rows)?.rows.count == 4, "empty-list marker returns all")
     expect(messages(after: "garbage", in: rows) == nil, "malformed")
+    // A marker of 0.3.5 and earlier carries the first row's hash there: rows may repeat once, none goes missing.
+    let old = "v2.3.\(fnv1a64("x")).\(["y", "x"].map(fnv1a64).joined(separator: "-"))"
+    expect(messages(after: old, in: rows)?.rows.count == 1, "older marker still placed by its last rows")
 }
 
 test("read: rows leaving the top as new ones arrive (only near-screen rows are loaded)") {
@@ -579,8 +582,51 @@ test("marker: with the top shifted and repeated rows, rows repeat rather than go
     let start = ["a", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }
     let m = marker(for: start)
     let shifted = ["ㅋ", "ㅋ", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }   // a gone, two new ㅋ
-    let found = messages(after: m, in: shifted)
-    expect((found?.rows.count ?? 0) >= 2 && found?.ambiguous == true, "\(String(describing: found))")
+    expect(place(m, in: shifted) == .repeating, "\(place(m, in: shifted))")
+    let kept = ["b", "ㅋ", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }        // a gone, b above them still loaded
+    let found = messages(after: marker(for: ["a", "b", "ㅋ", "ㅋ", "ㅋ"].map { Message(texts: [$0]) }), in: kept)
+    expect(found?.rows.count == 1 && found?.ambiguous == true, "\(String(describing: found))")
+}
+
+func texts(_ o: Outcome) -> [String] {
+    (o.body["messages"] as? [[String: Any]] ?? []).map { $0["text"] as? String ?? "" }
+}
+
+test("read: rows that only repeat each other cannot place the marker → the loaded rows come back, flagged") {
+    // One row left the top as an equal one arrived: the loaded rows look as they did.
+    for cycle in [["ok"], ["ping", "pong"]] {
+        let e = makeEnv(messages: (0..<6).map { cycle[$0 % cycle.count] })
+        handshake(e)
+        let first = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 30))
+        let m = first.body["marker"] as? String ?? ""
+        e.room.table.children.removeFirst(cycle.count)
+        for t in cycle { e.room.append(t) }
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
+        expect(o.exit == .ok && texts(o).count == 6 && o.body["marker_ambiguous"] as? Bool == true
+               && o.body["marker_found"] as? Bool == false, "\(cycle): \(o.json)")
+    }
+}
+
+test("read: an equal first row and equal last rows do not place the marker where a row between them changed") {
+    let e = makeEnv(messages: ["ok", "a", "ok", "ok", "ok"])
+    handshake(e)
+    let m = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 30)).body["marker"] as? String ?? ""
+    e.room.table.children.removeFirst(2)       // ok, a left; two equal ones arrived
+    e.room.append("ok")
+    e.room.append("ok")
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
+    expect(texts(o).count >= 2 && o.body["marker_ambiguous"] as? Bool == true, o.json)
+}
+
+test("read: a row the others do not repeat places the marker among equal rows, unflagged") {
+    let e = makeEnv(messages: ["a", "ok", "ok", "ok", "ok"])
+    handshake(e)
+    let m = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 30)).body["marker"] as? String ?? ""
+    let still = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
+    expect(texts(still) == [] && still.body["marker_found"] as? Bool == true && still.body["marker_ambiguous"] == nil, still.json)
+    e.room.append("ok")
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: m, limit: 30))
+    expect(texts(o) == ["ok"] && o.body["marker_found"] as? Bool == true && o.body["marker_ambiguous"] == nil, o.json)
 }
 
 test("send: marker lost after the press and an identical bubble already there → not confirmed") {

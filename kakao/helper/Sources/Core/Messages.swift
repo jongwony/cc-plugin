@@ -100,15 +100,19 @@ let markerWindow = 3
 
 private func rowHash(_ m: Message) -> String { fnv1a64(m.body.joined(separator: "\u{1F}")) }
 
+/// Every row from the first loaded one up to a position.
+private func digest(_ hashes: ArraySlice<String>) -> String { fnv1a64(hashes.joined(separator: "-")) }
+
 /// Opaque marker for a position in the list:
-/// "v2.<end index>.<hash of the first loaded row>.<hashes of up to 3 rows before end, '-'-joined>"
+/// "v2.<end index>.<digest of all loaded rows before it>.<hashes of up to 3 rows before end, '-'-joined>"
 /// plus ".<minutes after midnight of the newest time label>" when one is loaded.
 func marker(for msgs: [Message]) -> String {
     let k = min(markerWindow, msgs.count)
     if k == 0 { return "v2.0.0." }
-    let tail = msgs[(msgs.count - k)...].map(rowHash).joined(separator: "-")
+    let hashes = msgs.map(rowHash)
+    let tail = hashes.suffix(k).joined(separator: "-")
     let time = latestMinutes(msgs).map { ".\($0)" } ?? ""
-    return "v2.\(msgs.count).\(rowHash(msgs[0])).\(tail)\(time)"
+    return "v2.\(msgs.count).\(digest(hashes[...])).\(tail)\(time)"
 }
 
 /// The marker could not be placed and the newest loaded time is earlier than the marker's: the
@@ -119,29 +123,51 @@ func listJumpedBack(from marker: String, to msgs: [Message]) -> Bool {
     return now < then && then - now <= 12 * 60
 }
 
-/// Rows after the marker's position, or nil when it cannot be placed.
+enum Place: Equatable {
+    /// The marker's position. `ambiguous`: the earliest of several, so rows may repeat.
+    case at(Int, ambiguous: Bool)
+    /// The rows before the position only repeat each other: rows that left the top and equal ones
+    /// that arrived would look the same.
+    case repeating
+    /// None of the marker's last rows is loaded, or the marker is malformed.
+    case lost
+}
+
+/// The rows are one group of rows, two or more times over; the last time may be cut.
+private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
+    guard hashes.count >= 2 else { return false }
+    return (1...(hashes.count / 2)).contains { hashes.dropFirst($0).elementsEqual(hashes.dropLast($0)) }
+}
+
+/// Where the marker's position is among the rows loaded now.
 ///
-/// The window loads only rows near the screen, so rows leave the top as new ones arrive. Placement
-/// tries the marker's last 3 rows, then its last 2, then its last 1. Among matching positions,
-/// the recorded index wins while the first loaded row is unchanged; otherwise the earliest wins,
-/// so rows repeat rather than go missing. `ambiguous` is true when that earliest choice was among several.
-func messages(after marker: String, in msgs: [Message]) -> (rows: [Message], ambiguous: Bool)? {
+/// The window loads only rows near the screen, so rows leave the top as new ones arrive. The recorded
+/// index holds while every row before it is unchanged. Otherwise the marker's last 3 rows are looked
+/// for, then its last 2, then its last 1, and the earliest match wins, so rows repeat rather than go missing.
+func place(_ marker: String, in msgs: [Message]) -> Place {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
-    guard parts.count == 4 || parts.count == 5, parts[0] == "v2", let end = Int(parts[1]), end >= 0 else { return nil }
+    guard parts.count == 4 || parts.count == 5, parts[0] == "v2", let end = Int(parts[1]), end >= 0 else { return .lost }
     let tail = parts[3].split(separator: "-").map(String.init)
-    if tail.isEmpty { return end == 0 ? (msgs, false) : nil }
-    guard tail.count <= markerWindow, end >= tail.count else { return nil }
+    if tail.isEmpty { return end == 0 ? .at(0, ambiguous: false) : .lost }
+    guard tail.count <= markerWindow, end >= tail.count else { return .lost }
     let hashes = msgs.map(rowHash)
-    let topUnchanged = hashes.first == String(parts[2])
+    if end <= hashes.count, digest(hashes[..<end]) == parts[2] {
+        return onlyRepeats(hashes[..<end]) ? .repeating : .at(end, ambiguous: false)
+    }
     for j in stride(from: tail.count, through: 1, by: -1) {
         let want = Array(tail.suffix(j))
         guard hashes.count >= j else { continue }
         let hits = (j...hashes.count).filter { Array(hashes[($0 - j)..<$0]) == want }
         guard let first = hits.first else { continue }
-        let exact = topUnchanged && hits.contains(end)
-        return (Array(msgs[(exact ? end : first)...]), hits.count > 1 && !exact)
+        return onlyRepeats(hashes[..<first]) ? .repeating : .at(first, ambiguous: hits.count > 1)
     }
-    return nil
+    return .lost
+}
+
+/// Rows after the marker's position, or nil when it cannot be placed.
+func messages(after marker: String, in msgs: [Message]) -> (rows: [Message], ambiguous: Bool)? {
+    guard case .at(let i, let ambiguous) = place(marker, in: msgs) else { return nil }
+    return (Array(msgs[i...]), ambiguous)
 }
 
 /// A row shows `sent`: its body equals it, or some body text is its cut-off beginning.

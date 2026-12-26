@@ -12,7 +12,11 @@ final class FakeNode: UINode {
         get { answers(&silentValue) && answers(&silent) ? value : nil }
         set { value = newValue }
     }
-    var isEnabled = true
+    private var enabled = true
+    var isEnabled: Bool {
+        get { answers(&silentEnabled) && enabled }
+        set { enabled = newValue }
+    }
     var isValueSettable: Bool
     /// Runs before each read of `children`, to change the tree in the middle of a walk.
     var onChildren: (() -> Void)?
@@ -27,6 +31,8 @@ final class FakeNode: UINode {
     var silentValue = 0
     /// The same for `role` alone.
     var silentRole = 0
+    /// The same for `isEnabled` alone.
+    var silentEnabled = 0
     var onSilent: (() -> Void)?
     private func answers(_ left: inout Int) -> Bool {
         guard left > 0 else { return true }
@@ -135,6 +141,10 @@ final class FakeDriver: AppDriver {
     func silenceRole(_ node: FakeNode, reads: Int = 1) {
         silence(node, reads: 0)
         node.silentRole = reads
+    }
+    func silenceEnabled(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentEnabled = reads
     }
 
     func appState() -> AppState { state }

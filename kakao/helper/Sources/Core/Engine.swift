@@ -199,22 +199,23 @@ public final class Engine {
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
     /// On a mismatch, whatever the set left in the box is this tool's: it is removed, or recorded as
     /// this tool's draft so `clear` can remove it. What the box may hold is recorded before each read
-    /// that could go unanswered.
-    func placeDraft(_ cmd: String, _ b: Bound, _ text: String, locked: Bool = false) throws -> String {
+    /// that could go unanswered. Runs under the room's lock, so that no wait for it comes between the
+    /// look at the box and the set.
+    func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
-        try mutate(room, locked: locked) { $0.draftText = text }
+        try mutate(room, locked: true) { $0.draftText = text }
         let setReported = b.input.setStringValue(text)
         let back = try inputText(cmd, b)
         if normalize(back) == normalize(text) { return "drafted" }
         var left = back
         if !normalize(back).isEmpty {
-            try mutate(room, locked: locked) { $0.draftText = back }
+            try mutate(room, locked: true) { $0.draftText = back }
             _ = b.input.setStringValue("")
             left = try inputText(cmd, b)
         }
         let cleared = normalize(left).isEmpty
-        try mutate(room, locked: locked) { $0.draftText = cleared ? nil : left }
+        try mutate(room, locked: true) { $0.draftText = cleared ? nil : left }
         throw abort(cmd, .notVerified, "draft_mismatch",
                     ["room": room, "set_reported": setReported, "input_left": !cleared])
     }
@@ -288,30 +289,26 @@ public final class Engine {
         var body: [String: Any] = [
             "room": room, "window_id": Int(window), "marker": marker(for: msgs), "total_rows": msgs.count,
         ]
+        // The rows to hand out; a marker that is not placed gives every loaded row, whatever the limit.
         var picked = msgs
         var more: String?
-        let position = after.map { place($0, in: msgs) }
-        if case .at(let i, let ambiguous)? = position {
-            body["marker_found"] = true
-            if ambiguous { body["marker_ambiguous"] = true }
-            // Page forward: the oldest new rows first; the marker ends at the last row returned.
-            picked = Array(msgs[i...].prefix(limit))
-            if msgs.count - i > limit {
-                more = "newer"
-                body["marker"] = marker(for: Array(msgs[..<(i + limit)]))
-            }
-        } else {
-            if let a = after {
-                body["marker_found"] = false
-                if position == .repeating { body["marker_ambiguous"] = true }
+        if let a = after {
+            let position = place(a, in: msgs)
+            body["marker_found"] = position != nil
+            if let i = position {
+                // Page forward: the oldest new rows first; the marker ends at the last row returned.
+                picked = Array(msgs[i...].prefix(limit))
+                if msgs.count - i > limit {
+                    more = "newer"
+                    body["marker"] = marker(for: Array(msgs[..<(i + limit)]))
+                }
+            } else if listJumpedBack(from: a, to: msgs) {
                 // The rows loaded now end earlier than the marker did: the view moved back in history.
-                if listJumpedBack(from: a, to: msgs) { body["list_jumped"] = true }
+                body["list_jumped"] = true
             }
-            // Rows that only repeat each other come back whole: a page cut there would leave rows out.
-            if position != .repeating, msgs.count > limit {
-                picked = Array(msgs.suffix(limit))
-                more = "older"
-            }
+        } else if msgs.count > limit {
+            picked = Array(msgs.suffix(limit))
+            more = "older"
         }
         if let m = more {
             body["limited"] = true
@@ -322,9 +319,11 @@ public final class Engine {
     }
 
     func draft(_ room: String, _ window: UInt32, _ text: String) throws -> Outcome {
-        let b = try resolve("draft", room, window, needs: ["input"])
-        try checkPresence("draft", b)
-        let status = try placeDraft("draft", b, text)
+        let status = try store.withLock(room) {
+            let b = try resolve("draft", room, window, needs: ["input"])
+            try checkPresence("draft", b)
+            return try placeDraft("draft", b, text)
+        }
         return outcome("draft", .ok, status, ["room": room, "window_id": Int(window), "length": text.count])
     }
 
@@ -353,7 +352,7 @@ public final class Engine {
             try checkPresence(cmd, b)
             var placedNow = false
             if let t = text {
-                placedNow = try placeDraft(cmd, b, t, locked: true) == "drafted"
+                placedNow = try placeDraft(cmd, b, t) == "drafted"
             } else {
                 expected = try existingDraft(cmd, b, acceptEdited: acceptEdited)
             }
@@ -374,7 +373,8 @@ public final class Engine {
             guard normalize(settled) == normalize(expected) else {
                 throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(settled).count])
             }
-            guard b.sendButton.isEnabled else {
+            guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
+            guard enabled else {
                 var cleared = false
                 if placedNow {
                     _ = b.input.setStringValue("")
@@ -394,9 +394,8 @@ public final class Engine {
         var appeared = false
         while true {
             // After the press an unanswered read is no confirmation, and never a reason to send again.
-            // What one look saw stays seen.
-            inputCleared = inputCleared || (answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false)
-            appeared = appeared || (loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false)
+            inputCleared = answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false
+            appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
             if (inputCleared && appeared) || clock.now() >= deadline { break }
             clock.sleep(config.pollInterval)
         }

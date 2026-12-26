@@ -8,6 +8,7 @@ import fs from "node:fs";
 const MARK = "@@SKYDIVE ";
 const CUT = 1000; // an ocu query cuts a field's value there, so one that long cannot be checked
 const HOST = "ocu js --timeout 120000 -";
+const PLAIN = `"${process.execPath}" --input-type=module -`; // what quit --host runs in
 const USAGE = `usage: skydive state  <where>
        skydive open   <where>
        skydive fill   <where> --text-file <path|-> [--over <path>]
@@ -18,7 +19,8 @@ const USAGE = `usage: skydive state  <where>
   --ocu <command>   a guest: runs ocu JavaScript from stdin in it; a run takes up to 120 s
   --host            the user's own Mac: runs it with "${HOST}", unless --ocu says otherwise, and
                     reads none of the records Skydive keeps; submit presses a key of this Mac there,
-                    which goes to the app in front, and takes no --ocu beside it
+                    which goes to the app in front, and quit goes without ocu, so neither takes
+                    an --ocu beside it
 --over <path>       holds the text in the bar that the new one replaces
 --after <n>         as submit printed it: the last record there was before that text's Return
 --wait <seconds>    goes on reading for so many seconds, at most 60, until the record of that text has ended`;
@@ -70,14 +72,28 @@ if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
 // which brings one for the key too.
 const KEY_STAND_IN = process.env.SKYDIVE_KEY_STAND_IN || null;
 if (command === "submit" && opt.host && opt.ocu && !KEY_STAND_IN) usage("submit --host presses a key of this Mac, so it takes no --ocu");
+// The Skydive that quit ends there is this Mac's too. It goes without ocu: with the user away, one that
+// does not answer would leave the screen going out.
+const QUIT_STAND_IN = process.env.SKYDIVE_QUIT_STAND_IN || null;
+if (command === "quit" && opt.host && opt.ocu && !QUIT_STAND_IN) usage("quit --host quits the Skydive of this Mac without ocu, so it takes no --ocu");
 
-// Both parts run on the Mac Skydive runs on, inside ocu. This one needs no Skydive: it reads the store
-// Skydive keeps of its tasks, which OpenAI documents nowhere. Of the records there, the content is looked
-// at only in those that came after a given one, and returned only of those whose request is exactly `text`.
-const RECORDS = `
+// All parts run on the Mac Skydive runs on, inside ocu but for quit --host. This one calls nothing of ocu's.
+const BASE = `
 const { execFileSync } = await import("node:child_process");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const emit = v => nodeRepl.write("\\n${MARK}" + JSON.stringify(v) + "\\n");
+const emit = v => (typeof nodeRepl === "undefined" ? process.stdout : nodeRepl).write("\\n${MARK}" + JSON.stringify(v) + "\\n");
+const BUNDLE = "com.openai.sky.dive";
+const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
+// How many Skydives run, asked to quit first where \`act\`; null where a busy Mac did not say.
+const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
+  const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
+  for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
+  String(all.count)\`)); } catch { return null; } };
+`;
+// This one needs no Skydive: it reads the store Skydive keeps of its tasks, which OpenAI documents nowhere.
+// Of the records there, the content is looked at only in those that came after a given one, and returned
+// only of those whose request is exactly `text`.
+const RECORDS = `
 let store = null;
 const rows = async sql => {${opt.host ? '\n  throw new Error("not read on the user\'s own Mac");' : ""}
   const ask = q => JSON.parse(execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", store, q], { timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).toString().trim() || "[]");
@@ -105,8 +121,7 @@ const why = e => e.message.trim().slice(-200);
 const readable = async () => { try { await last(); return { records: true }; } catch (e) { return { records: false, records_reason: why(e) }; } };
 `;
 const BAR = `
-const BUNDLE = "com.openai.sky.dive", PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
-const jxa = s => execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", s], { timeout: 10000 }).toString().trim();
+const PLACEHOLDER = "Control computer", text = ${JSON.stringify(text)}, over = ${JSON.stringify(over)};
 const sky = await cua.getApp(BUNDLE, { initialState: false });
 // While a task runs, ocu's own choice of window is Skydive's empty full-screen overlay, so the bar
 // is found among the windows on screen: it is the one with a text field.
@@ -141,11 +156,6 @@ const look = async tries => {
     return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting };
   } catch (e) { return { bar: false, front, reason: e.message }; }
 };
-// How many Skydives run, asked to quit first where \`act\`; null where a busy Mac did not say.
-const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
-  const all = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("\${BUNDLE}");
-  for (let i = 0; \${act} && i < all.count; i++) all.objectAtIndex(i).terminate;
-  String(all.count)\`)); } catch { return null; } };
 // Why Return must not be pressed now, or null. In a guest it does not matter which app is in front: the
 // key is posted to Skydive itself, and during a task the app being worked comes back to the front.
 const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : null;
@@ -153,12 +163,12 @@ const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
 // The --ocu command may take 120 s, a wait in a busy guest's queue included; two runs fit in 300 s.
-function remote(body, prelude = RECORDS + BAR) {
-  const run = spawnSync("/bin/sh", ["-c", opt.ocu ?? HOST], { input: prelude + body, encoding: "utf8", timeout: 125000, maxBuffer: 1 << 26 });
+function remote(body, prelude = RECORDS + BAR, by = opt.ocu ?? HOST) {
+  const run = spawnSync("/bin/sh", ["-c", by], { input: BASE + prelude + body, encoding: "utf8", timeout: 125000, maxBuffer: 1 << 26 });
   const line = (run.stdout ?? "").split("\n").filter(l => l.startsWith(MARK)).at(-1);
   if (line) try { return { value: JSON.parse(line.slice(MARK.length)) }; } catch {} // cut off on its way
   // The error can stand before a whole help text, or after a wrapper's line and ocu's preamble.
-  const said = [run.error?.message, run.stderr, run.stdout].map(t => t?.trim()).filter(Boolean).join(": ") || "ocu returned nothing";
+  const said = [run.error?.message, run.stderr, run.stdout].map(t => t?.trim()).filter(Boolean).join(": ") || "it returned nothing";
   return { reason: said.length > 500 ? said.slice(0, 250) + " … " + said.slice(-250) : said };
 }
 // For a command that has touched nothing yet, or whose only answer is the reading.
@@ -301,15 +311,20 @@ if (command === "task") {
 
 if (command === "quit") {
   // The ordinary quit, which the app may refuse or ask about; it is never forced.
+  // Gone is only what both the system's list of apps and that of its processes no longer have.
   const { value, reason } = remote(`
-    // A busy Mac can leave a call unanswered, so the app is asked again until one call has reached it.
-    const end = Date.now() + 20000; let ran = null, left = null;
+    const listed = () => { try { execFileSync("/usr/bin/pgrep", ["-x", "Skydive"], { timeout: 5000 }); return true; } catch (e) { return e.status === 1 ? false : null; } };
+    // A busy Mac can leave a call unanswered, and a Skydive that starts can be in one list and not yet in the
+    // other, so it is asked again until one call has reached it.
+    const end = Date.now() + 20000; let asked = false, ran = false, runs = null;
     for (;;) {
-      left = apps(ran === null) ?? left; ran ??= left;
-      if (left === 0 || Date.now() >= end) break;
+      const count = apps(!asked), found = listed();
+      asked ||= count > 0; ran ||= count > 0 || found === true;
+      runs = count > 0 || found ? true : count === 0 && found === false ? false : runs;
+      if (runs === false || Date.now() >= end) break;
       await sleep(1000);
     }
-    emit({ ran, left });`);
-  if (value?.left !== 0) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.left === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
+    emit({ ran, runs });`, "", opt.host ? QUIT_STAND_IN ?? PLAIN : opt.ocu);
+  if (value?.runs !== false) out({ exit: 8, status: "quit_unconfirmed", reason: !value ? reason : value.runs === null ? "the Mac did not say whether Skydive runs" : "Skydive ran when last seen" });
   out({ exit: 0, status: value.ran ? "quit" : "already_quit" });
 }

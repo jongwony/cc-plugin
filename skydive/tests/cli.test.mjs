@@ -289,10 +289,45 @@ test("a Skydive that does not quit, and an ocu that does not answer, are said as
   world({ busy: 2 });
   assert.deepEqual([call(["quit"]).status, now().off], ["quit", true]);
   assert.equal(call(["quit"], "", "exit 1").status, "quit_unconfirmed");
+  world({ off: true, noProcessList: true });
+  assert.equal(call(["quit"]).reason, "the Mac did not say whether Skydive runs");
   const said = ocu => call(["state"], "", ocu).reason;
   assert.match(said("echo no bridge >&2; exit 1"), /no bridge$/);
   assert.match(said("echo agent did not start >&2; seq 1 900 >&2; exit 1"), /^agent did not start/); // ocu's error, then its help
   assert.match(said("echo guest 339ms >&2; seq 1 900; echo Error: no such query"), /^guest 339ms.*Error: no such query$/s);
+});
+
+test("quit says that Skydive is gone only once its process has ended too, and asks it once", () => {
+  world({ lingers: 5000 });
+  assert.deepEqual([call(["quit"]).status, now().asked, now().skew >= 5000], ["quit", 1, true]);
+  world({ lingers: 60000 });
+  assert.deepEqual([call(["quit"]).reason, now().asked], ["Skydive ran when last seen", 1]);
+});
+
+test("quit on the user's own Mac goes without ocu, so that one that does not answer leaves no Skydive on", () => {
+  const reached = path.join(dir, "ocu-reached");
+  const quit = (by = fake) => call(["quit", "--host"], "", `touch "${reached}"; exit 1`, { SKYDIVE_QUIT_STAND_IN: by });
+  world({ front: SKYDIVE });
+  assert.deepEqual([quit().status, now().off, quit().status], ["quit", true, "already_quit"]);
+  world({ refusesQuit: true });
+  assert.deepEqual([quit().status, now().asked], ["quit_unconfirmed", 1]);
+  assert.equal(quit("exit 1").status, "quit_unconfirmed");
+  assert.equal(fs.existsSync(reached), false);
+  // Without a stand-in the Skydive of the Mac the tests run on is not reached.
+  assert.equal(call(["quit", "--host"], "", fake, { SKYDIVE_QUIT_STAND_IN: "" }).status, "usage");
+});
+
+test("what quit --host sends runs in node alone, and calls osascript and pgrep only", () => {
+  const program = path.join(dir, "program.mjs");
+  world({});
+  call(["quit", "--host"], "", fake, { SKYDIVE_QUIT_STAND_IN: `cat > "${program}"; exit 1` });
+  const sent = fs.readFileSync(program, "utf8");
+  // An app that nobody has stands in for Skydive.
+  const none = sent.replaceAll("com.openai.sky.dive", "invalid.no.such.app").replaceAll('"Skydive"', '"no-such-process"');
+  const p = spawnSync(process.execPath, ["--input-type=module", "-"], { input: none, encoding: "utf8" });
+  assert.match(p.stdout, /^@@SKYDIVE \{"ran":false,"runs":false\}$/m, p.stderr);
+  assert.deepEqual([...new Set(sent.match(/\/usr\/bin\/\w+/g))].sort(), ["/usr/bin/osascript", "/usr/bin/pgrep"]);
+  assert.doesNotMatch(sent, /cua/);
 });
 
 test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {

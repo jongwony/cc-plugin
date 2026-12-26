@@ -93,6 +93,13 @@ const execFileSync = (path, args) => {
     });
     return "";
   }
+  if (path === "/usr/bin/pgrep") {
+    if (args.join(" ") !== "-x Skydive") throw new Error("not the name of Skydive's process alone");
+    if (w.noProcessList) throw Object.assign(new Error("Cannot get process list"), { status: 3 });
+    // A Skydive that quits leaves the list of apps first, and its process ends `lingers` ms later.
+    if (w.off && clock() >= (w.ended ?? 0)) throw Object.assign(new Error("Command failed"), { status: 1 });
+    return "4242\n";
+  }
   const script = args.at(-1);
   if (w.back && clock() >= w.back) w.front = "com.apple.TextEdit"; // the app a task works in comes to the front again
   // Which app is in front takes so many ms to read, and so does one listing of the windows, the nth.
@@ -101,8 +108,9 @@ const execFileSync = (path, args) => {
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
   if (script.includes(").hide")) { change(x => { x.hidden = true; x.hides = (x.hides ?? 0) + 1; }); return ""; }
   if (script.includes("NSRunningApplication")) {
-    if (script.includes("true &&") && !w.refusesQuit) change(x => {
-      Object.assign(x, { off: true, draft: "" });
+    if (script.includes("true &&") && !w.off) change(x => { x.asked = (x.asked ?? 0) + 1; });
+    if (script.includes("true &&") && !w.off && !w.refusesQuit) change(x => {
+      Object.assign(x, { off: true, draft: "", ended: clock() + (x.lingers ?? 0) });
       x.tasks?.forEach(t => { if (t.state === "active") Object.assign(t, { state: "done", reason: "appQuit" }); });
     });
     return w.off ? "0" : "1";

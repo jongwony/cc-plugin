@@ -4,19 +4,19 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 
 ## The two states
 
-- `caffeinate -u` turns the display on. The lock opens through an ocu call under Locked Use. Read the lock again after that call and before an act through another reader.
+- `caffeinate -u` turns the display on. The lock opens through an ocu call under Locked Use, and only while that ocu run lasts (§How long it stays open).
 - Lock readers: `ocu locked-use status --json` (`session.state`), answered through ocu's shared app agent and so silent while that agent is stuck, or `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, a key present only while locked. `IOConsoleLocked` reads `No` on a locked Mac.
 
 ## Before the act
 
 - Locked, `available` true → start `caffeinate -u -t <seconds>` detached, sized to the run and 120 at least, unless `pgrep -f 'caffeinate -u'` finds one (only a `-u` caffeinate keeps the display on); wait 2 s; then make the ocu call or the delegation. The first call is a read-only `ocu js --timeout <ms>`: an MCP tool call that stalls is aborted only at the harness's 1800 s idle limit.
 - Locked, `available` false → make no such act; report the cause. Enabling Locked Use (`ocu locked-use enable`) is the user's act.
-- An act through a reader other than ocu follows one ocu call that has opened the session; a read-only call serves.
+- An act through a reader other than ocu falls inside an ocu run that holds the session open: within 30 s of an MCP tool call, or beside an `ocu js` run in the background that makes a read-only call every second or so until the act is done. Read the lock right before the act.
 
 ## What the lock closes
 
 - Window content, to Accessibility readers other than Locked Use. A process calling `AXUIElement` directly gets each window back as the application element with only the menu bar beneath it, and a helper built on that can return stale rows.
-- Once an ocu call has opened the session, raw AX and the helpers read normally.
+- While an ocu run holds the session open, raw AX and the helpers read normally.
 
 ## Failures
 
@@ -26,6 +26,8 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 - A frame through `TCCDatabase.authorization` down to `__guarded_open_np` waits on opening `/Library/Application Support/com.apple.TCC/TCC.db`, and a new agent reaches the same frame on its first query: ending the agent does not clear it. Confirm it from the shell — `perl -e 'alarm 10; open(F, "<", "/Library/Application Support/com.apple.TCC/TCC.db"); print "$!\n"'` printing `Interrupted system call` after about 5 s, where the open otherwise returns at once.
 - A system dialog left waiting for an answer holds that open. Find it in the on-screen window list (`CGWindowListCopyWindowInfo`): windows owned by `UserNotificationCenter` or `coreautha`, and the process start time of their owner. Read the list rather than take a screenshot, which raised another consent dialog for the capturing app. Answering a consent or password dialog is the user's act: hand each one over with its owner and the request its text names. Once they are answered, the open returns at once and the next ocu call answers, with no agent to end. (Measured once: open-computer-use 1.1.3, macOS 27.0.1, host.)
 
-## After the run
+## How long it stays open
 
-- Locked Use opens the session for the run and leaves it open after the run. The Mac's own auto-lock closes it again. Add no relock step.
+- Locked Use locks the Mac again when the run ends: an `ocu js` run with its script, the MCP tools' run after 30 s without a call or on `open-computer-use turn-ended`, either one after 300 s. Add no relock step. (open-computer-use 1.1.5: its source, and the lock times of shell runs on the host, macOS 27.)
+- While it is open, ocu's shield covers every display, and a system-wide key or mouse event, a program's as much as a person's, ends the run, locks the Mac, and has Locked Use refuse every later run until a person unlocks it (1.1.5's source; not measured).
+- So an act that sends such an event, or that has to happen with no ocu run going, is not done on a locked Mac. Hand the unlock to the user, and say that Locked Use does not reach this act and why.

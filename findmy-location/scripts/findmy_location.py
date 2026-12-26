@@ -36,8 +36,8 @@ class OcuError(Exception):
     pass
 
 
-class OcuJsFailed(OcuError):
-    """`ocu js` ran and exited with an error."""
+class ReadFailed(OcuError):
+    """`ocu js` exited with an error, or the Mac locked under the read."""
 
 
 def row_text(line):
@@ -74,7 +74,7 @@ def wake_display(force=False):
 
 
 def relocked(error):
-    """Wait for the lock behind a read that failed or found no row; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
+    """Wait for the lock behind a failed read; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
 
     An error that names Locked Use waits up to RELOCK_WAIT_S for the lock; any other needs the Mac to read locked at once."""
     named = any(text in error for text in LOCKED_USE_ERRORS)
@@ -92,7 +92,7 @@ def relocked(error):
     return True
 
 
-def ocu_js(args, retried=False):
+def ocu_js(args, unobserved=None):
     try:
         proc = subprocess.run(["ocu", "js", *args], capture_output=True, text=True, timeout=30)
     except subprocess.TimeoutExpired:
@@ -101,10 +101,12 @@ def ocu_js(args, retried=False):
         raise OcuError("ocu js could not start: %s" % exc)
     if proc.returncode != 0:
         tail = " | ".join(text.strip()[-200:] for text in (proc.stderr, proc.stdout) if text.strip())
-        if UNOBSERVED in tail and not retried:
+        if unobserved:
+            tail = unobserved + " | repeated: " + tail
+        elif UNOBSERVED in tail:
             wake_display(force=True)
-            return ocu_js(args, retried=True)
-        raise OcuJsFailed("ocu js exited %d: %s" % (proc.returncode, tail or "no output"))
+            return ocu_js(args, unobserved=tail)
+        raise ReadFailed("ocu js exited %d: %s" % (proc.returncode, tail or "no output"))
     return proc.stdout
 
 
@@ -147,7 +149,7 @@ def is_fresh(rows, device):
     return row is not None and not any(marker in row for marker in NOT_A_LOCATION)
 
 
-def wait_for_rows(result, device):
+def wait_for_rows(device):
     """Read the rows once Find My has updated: poll until the device's row is fresh, or wait the fixed time when no device is named."""
     if not device:
         time.sleep(REFRESH_WAIT_S)
@@ -155,8 +157,7 @@ def wait_for_rows(result, device):
     deadline = time.monotonic() + FRESH_CAP_S
     while True:
         rows = read_rows()
-        result["fresh"] = is_fresh(rows, device)
-        if result["fresh"] or time.monotonic() + FRESH_POLL_S >= deadline:
+        if is_fresh(rows, device) or time.monotonic() + FRESH_POLL_S >= deadline:
             return rows
         time.sleep(FRESH_POLL_S)
 
@@ -169,7 +170,7 @@ def refreshed_rows(result, device=None):
         raise OcuError("Find My could not be brought forward: " + failed)
     result["refreshed"] = True
     try:
-        return wait_for_rows(result, device)
+        return wait_for_rows(device)
     finally:
         if not front:
             result.update(focus_restored=False, message="front app unknown: " + (reason or "osascript returned nothing"))
@@ -254,12 +255,14 @@ def read_find_my(result, args, again=False):
     if locked:
         wake_display(force=again)
     result["cold_start"] = cold = result["cold_start"] or not find_my_running()
-    if args.refresh or cold:
-        result["rows"] = refreshed_rows(result, args.device)
-    else:
-        result["rows"] = read_rows()
-        if args.device:
-            result["fresh"] = is_fresh(result["rows"], args.device)
+    rows = refreshed_rows(result, args.device) if args.refresh or cold else read_rows()
+    if not locked:
+        status = locked_use_status()
+        if status and status[0] == "locked":
+            raise ReadFailed("the Mac locked during the read; its rows may be cut short")
+    result["rows"] = rows
+    if args.device:
+        result["fresh"] = is_fresh(rows, args.device)
 
 
 def main(argv=None):
@@ -270,18 +273,12 @@ def main(argv=None):
     result = {"status": "error", "rows": [], "refreshed": False, "locked_session": False, "focus_restored": None, "cold_start": False, "fresh": None, "lock_waited_s": None, "quit": None, "message": None, "read_at": None}
     try:
         with Lifecycle(result):
-            error = None
             try:
                 read_find_my(result, args)
-            except OcuJsFailed as exc:
-                if UNOBSERVED in str(exc):
+            except ReadFailed as exc:
+                if UNOBSERVED in str(exc) or not relocked(str(exc)):
                     raise
-                error = exc
-            found = device_row(result["rows"], args.device) if args.device else result["rows"]
-            if not found and relocked(str(error or "")):
                 read_find_my(result, args, again=True)
-            elif error:
-                raise error
         result["status"] = "ok"
     except OcuError as exc:
         result["message"] = str(exc)

@@ -74,7 +74,7 @@ def wake_display(force=False):
 
 
 def relocked(error):
-    """Wait for the lock behind a failed `ocu js` run; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
+    """Wait for the lock behind a read that failed or found no row; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
 
     An error that names Locked Use waits up to RELOCK_WAIT_S for the lock; any other needs the Mac to read locked at once."""
     named = any(text in error for text in LOCKED_USE_ERRORS)
@@ -270,12 +270,18 @@ def main(argv=None):
     result = {"status": "error", "rows": [], "refreshed": False, "locked_session": False, "focus_restored": None, "cold_start": False, "fresh": None, "lock_waited_s": None, "quit": None, "message": None, "read_at": None}
     try:
         with Lifecycle(result):
+            error = None
             try:
                 read_find_my(result, args)
             except OcuJsFailed as exc:
-                if UNOBSERVED in str(exc) or not relocked(str(exc)):
+                if UNOBSERVED in str(exc):
                     raise
+                error = exc
+            found = device_row(result["rows"], args.device) if args.device else result["rows"]
+            if not found and relocked(str(error or "")):
                 read_find_my(result, args, again=True)
+            elif error:
+                raise error
         result["status"] = "ok"
     except OcuError as exc:
         result["message"] = str(exc)

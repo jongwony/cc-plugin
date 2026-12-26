@@ -165,7 +165,7 @@ class LockedSession(unittest.TestCase):
     def test_a_running_display_wake_is_reused(self):
         mock.patch.object(fl, "locked_use_status", return_value=("locked", True, None)).start()
         mock.patch.object(fl, "run_bounded", return_value=("4242", None)).start()
-        with mock.patch.object(fl.subprocess, "Popen") as popen, mock.patch.object(fl, "ocu_js", return_value=ocu_output([])):
+        with mock.patch.object(fl.subprocess, "Popen") as popen, mock.patch.object(fl, "ocu_js", return_value=ocu_output([LIST_ROW])):
             run_main()
         popen.assert_not_called()
 
@@ -277,6 +277,21 @@ class Retry(unittest.TestCase):
         code, result = self.run_with(self.NO_WINDOW, self.OK)
         self.assertEqual((code, len(self.starts), result["locked_session"]), (0, 2, True))
 
+    def test_a_read_that_lost_the_device_row_is_repeated_where_the_mac_reads_locked(self):
+        other = LIST_ROW.replace("Phone A", "Phone B")
+        for rows in ([], [other]):
+            with self.subTest(rows=rows):
+                self.starts.clear()
+                cut = subprocess.CompletedProcess(["ocu"], 0, ocu_output(rows), "")
+                self.status.side_effect = [self.OPEN] + [self.LOCKED] * 5
+                code, result = self.run_with(cut, self.OK, argv=["--device", "Phone A"])
+                self.assertEqual((code, len(self.starts), result["rows"], result["fresh"]), (0, 2, [fl.row_text(LIST_ROW)], True))
+
+    def test_a_read_without_the_device_row_on_an_open_mac_is_the_result(self):
+        self.state = self.OPEN
+        code, result = self.run_with(subprocess.CompletedProcess(["ocu"], 0, ocu_output([]), ""), argv=["--device", "Phone A"])
+        self.assertEqual((code, len(self.starts), result["rows"], result["fresh"]), (0, 1, [], False))
+
     def test_another_failure_on_an_open_mac_is_not_repeated(self):
         self.state = self.OPEN
         code, result = self.run_with(self.NO_WINDOW)
@@ -382,7 +397,7 @@ class Lifecycle(unittest.TestCase):
         mock.patch.object(fl, "wake_display", side_effect=lambda **_: order.append("wake")).start()
         entered = fl.Lifecycle.__enter__
         mock.patch.object(fl.Lifecycle, "__enter__", lambda self: order.append("lock") or entered(self)).start()
-        with mock.patch.object(fl, "ocu_js", return_value=ocu_output([])):
+        with mock.patch.object(fl, "ocu_js", return_value=ocu_output([LIST_ROW])):
             run_main()
         self.assertEqual(order, ["lock", "status", "wake"])
 

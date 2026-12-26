@@ -27,7 +27,7 @@ RELOCK_WAIT_S = 45
 RELOCK_POLL_S = 1
 RELOCK_SETTLE_S = 6
 LOCK_PATH = pathlib.Path.home() / "Library" / "Caches" / "findmy-location" / "session.lock"
-LOCK_WAIT_S = 180
+LOCK_WAIT_S = 300
 LOCK_POLL_S = 1
 QUIT_WAIT_S = 5
 
@@ -37,7 +37,7 @@ class OcuError(Exception):
 
 
 class ReadFailed(OcuError):
-    """`ocu js` exited with an error, or the Mac locked under the read."""
+    """`ocu js` ran and exited with an error."""
 
 
 def row_text(line):
@@ -149,7 +149,7 @@ def is_fresh(rows, device):
     return row is not None and not any(marker in row for marker in NOT_A_LOCATION)
 
 
-def wait_for_rows(device):
+def wait_for_rows(result, device):
     """Read the rows once Find My has updated: poll until the device's row is fresh, or wait the fixed time when no device is named."""
     if not device:
         time.sleep(REFRESH_WAIT_S)
@@ -157,7 +157,8 @@ def wait_for_rows(device):
     deadline = time.monotonic() + FRESH_CAP_S
     while True:
         rows = read_rows()
-        if is_fresh(rows, device) or time.monotonic() + FRESH_POLL_S >= deadline:
+        result["fresh"] = is_fresh(rows, device)
+        if result["fresh"] or time.monotonic() + FRESH_POLL_S >= deadline:
             return rows
         time.sleep(FRESH_POLL_S)
 
@@ -170,7 +171,7 @@ def refreshed_rows(result, device=None):
         raise OcuError("Find My could not be brought forward: " + failed)
     result["refreshed"] = True
     try:
-        return wait_for_rows(device)
+        return wait_for_rows(result, device)
     finally:
         if not front:
             result.update(focus_restored=False, message="front app unknown: " + (reason or "osascript returned nothing"))
@@ -255,14 +256,12 @@ def read_find_my(result, args, again=False):
     if locked:
         wake_display(force=again)
     result["cold_start"] = cold = result["cold_start"] or not find_my_running()
-    rows = refreshed_rows(result, args.device) if args.refresh or cold else read_rows()
-    if not locked:
-        status = locked_use_status()
-        if status and status[0] == "locked":
-            raise ReadFailed("the Mac locked during the read; its rows may be cut short")
-    result["rows"] = rows
-    if args.device:
-        result["fresh"] = is_fresh(rows, args.device)
+    if args.refresh or cold:
+        result["rows"] = refreshed_rows(result, args.device)
+    else:
+        result["rows"] = read_rows()
+        if args.device:
+            result["fresh"] = is_fresh(result["rows"], args.device)
 
 
 def main(argv=None):

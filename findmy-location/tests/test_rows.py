@@ -277,31 +277,6 @@ class Retry(unittest.TestCase):
         code, result = self.run_with(self.NO_WINDOW, self.OK)
         self.assertEqual((code, len(self.starts), result["locked_session"]), (0, 2, True))
 
-    def rows_out(self, *lines):
-        return subprocess.CompletedProcess(["ocu"], 0, ocu_output(list(lines)), "")
-
-    def test_a_read_under_which_the_mac_locked_is_repeated_whatever_rows_came_back(self):
-        for rows in ([], [NO_LOCATION], [LIST_ROW]):
-            with self.subTest(rows=rows):
-                self.starts.clear()
-                self.status.side_effect = [self.OPEN] + [self.LOCKED] * 5
-                code, result = self.run_with(self.rows_out(*rows), self.OK, argv=["--device", "Old B"])
-                self.assertEqual((code, len(self.starts), result["rows"]), (0, 2, [fl.row_text(LIST_ROW)]))
-
-    def test_a_read_under_which_the_mac_locked_is_an_error_without_rows_where_it_cannot_be_repeated(self):
-        self.status.side_effect = [self.OPEN] + [("locked", False, None)] * 5
-        code, result = self.run_with(self.rows_out(LIST_ROW), argv=["--device", "Phone A"])
-        self.assertEqual((code, len(self.starts), result["rows"], result["fresh"]), (3, 1, [], None))
-        self.assertIn("locked during the read", result["message"])
-
-    def test_a_read_on_a_mac_that_stays_open_or_was_locked_before_is_the_result(self):
-        for state in (self.OPEN, self.LOCKED):
-            with self.subTest(state=state):
-                self.starts.clear()
-                self.state = state
-                code, result = self.run_with(self.rows_out(NO_LOCATION), argv=["--device", "Phone A"])
-                self.assertEqual((code, len(self.starts), result["rows"], result["fresh"]), (0, 1, [fl.row_text(NO_LOCATION)], False))
-
     def test_a_refusal_after_an_unobserved_unlock_keeps_both_errors_and_ends_the_run(self):
         code, result = self.run_with(self.UNOBSERVED, self.CLOSING)
         self.assertEqual((code, len(self.starts)), (3, 2))

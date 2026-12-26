@@ -1065,6 +1065,10 @@ test("send: a bubble below the newest old rows is seen when the top one leaves a
     expect(sentAppeared(before: rows(few), after: rows(few.dropFirst() + ["x"]), sent: "x"), "six rows")
     expect(!sentAppeared(before: rows(few), after: rows(Array(few.dropFirst())), sent: "f"), "none below")
     expect(!sentAppeared(before: rows(few), after: rows(["new", "d", "e", "f", "x"]), sent: "x"), "other rows above them")
+    let same = Array(repeating: "ok", count: 5)
+    expect(!sentAppeared(before: rows(same), after: rows(["ok", "ok", "ok", "deleted", "ok"]), sent: "ok"), "a change leaves three of five alike")
+    let twice = ["p", "q", "r", "x", "p", "q", "r"]
+    expect(!sentAppeared(before: rows(twice), after: rows(twice.dropLast() + ["deleted"]), sent: "x"), "a change leaves one of two groups")
     let twin = ["ok", "ok"] + eight
     expect(sentAppeared(before: rows(twin), after: rows(twin.dropFirst() + ["x"]), sent: "x"), "the first row's double")
 }

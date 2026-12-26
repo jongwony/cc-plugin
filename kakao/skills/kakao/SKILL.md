@@ -48,7 +48,7 @@ description: >
 ## Sending and reading
 
 - Default: `send --text <text>` drafts, verifies, presses the window's send button and confirms the text appeared. It waits out the room's minimum interval itself (`waited_seconds`; default 20 s, `KAKAO_MIN_INTERVAL`). `status: "sent"` decides; `press_reported: false` beside it only means the app answered the press with an error.
-- Text this tool put in the box, by `draft` or by a `send` that did not end in `sent`, may still be there, or a person may have sent it since. Before sending the same text again, `read` and look for it.
+- The text of a `draft`, or of a `send` that did not end in `sent`, may be in the box, or a person may have sent it since. Before sending the same text again, `read` and look for it.
 - Draft for a person to approve: `draft --text <text>`, wait for the person, then `send` without `--text`. If the person edited the draft, `send` returns exit 8; add `--accept-edited` only once the person approved the edited text. `clear` removes a draft this tool placed.
 - `read` returns `messages` (oldest first; `text` is the message, `labels` the counters, times and names beside it) and a `marker`; pass the marker back as `--after` for the rows after it.
 - `read` sees only the rows the window has loaded, around what is on screen; the tool never scrolls, so history beyond them is out of reach. Read often enough that new rows arrive before older ones leave.

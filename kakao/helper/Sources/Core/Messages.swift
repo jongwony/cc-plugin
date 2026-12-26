@@ -171,16 +171,17 @@ func rowShows(_ m: Message, sent: String) -> Bool {
 }
 
 /// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
-/// they did while all of them are unchanged, otherwise where the newest 3 stand in one place alone with
-/// the old rows above them, up to 8, unchanged. Where the newest 3 repeat, they end at the last place where
-/// the newest 8 stand together, and no earlier than they did while the first row is the same. Where none
-/// of these holds, nothing is confirmed.
+/// they did while all of them are unchanged, otherwise where the newest 3, which stood in one place alone,
+/// do so again with the old rows above them, up to 8, unchanged. Where the newest 3 repeat, they end at the
+/// last place where the newest 8 stand together, and no earlier than they did while the first row is the
+/// same. Where none of these holds, nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
     let old = before.map(\.body), now = after.map(\.body)
     let shows = { (end: Int) in after.dropFirst(end).contains { rowShows($0, sent: sent) } }
     if now.starts(with: old) { return shows(old.count) }
     let newest = ends(of: old.suffix(3), in: now)
-    if old.count >= 3, newest.count == 1, now[..<newest[0]].suffix(markerWindow) == old.suffix(min(newest[0], markerWindow)) {
+    if ends(of: old.suffix(3), in: old).count == 1, old.count >= 3, newest.count == 1,
+        now[..<newest[0]].suffix(markerWindow) == old.suffix(min(newest[0], markerWindow)) {
         return shows(newest[0])
     }
     guard let end = ends(of: old.suffix(markerWindow), in: now).last else { return false }

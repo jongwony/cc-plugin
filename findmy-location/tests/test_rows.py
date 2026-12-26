@@ -236,13 +236,19 @@ class Retry(unittest.TestCase):
     def test_an_unobserved_unlock_is_repeated_once_after_waking_with_no_wait(self):
         code, result = self.run_with(self.UNOBSERVED, self.OK)
         self.assertEqual((code, result["rows"], len(self.starts)), (0, [fl.row_text(LIST_ROW)], 2))
-        self.assertEqual(self.wake.call_args_list, [mock.call(), mock.call(force=True)])
+        self.assertEqual(self.wake.call_args_list, [mock.call(force=False), mock.call(force=True)])
         self.assertNotIn("relock wait", self.events)
 
     def test_a_second_unobserved_unlock_is_the_error(self):
         code, result = self.run_with(self.UNOBSERVED)
         self.assertEqual((code, len(self.starts)), (3, 2))
         self.assertIn(fl.UNOBSERVED, result["message"])
+
+    def test_each_poll_read_repeats_its_own_unobserved_unlock(self):
+        fl.find_my_running.return_value = False
+        paused = subprocess.CompletedProcess(["ocu"], 0, ocu_output([self.PAUSED_ROW]), "")
+        code, result = self.run_with(paused, self.UNOBSERVED, paused, self.UNOBSERVED, self.OK, argv=["--device", "Phone A"])
+        self.assertEqual((code, result["fresh"], len(self.starts)), (0, True, 5))
 
     def test_a_refused_read_is_repeated_once(self):
         for refusal in (self.HELD, self.CLOSING, self.PEER):
@@ -257,13 +263,12 @@ class Retry(unittest.TestCase):
         self.assertEqual((code, len(self.starts)), (3, 2))
         self.assertIn("is unavailable. Enable", result["message"])
 
-    def test_an_unobserved_unlock_after_a_refusal_is_the_error(self):
+    def test_an_unobserved_unlock_after_a_refusal_keeps_its_own_repeat_and_is_then_the_error(self):
         code, result = self.run_with(self.HELD, self.UNOBSERVED)
-        self.assertEqual((code, len(self.starts)), (3, 2))
+        self.assertEqual((code, len(self.starts)), (3, 3))
         self.assertIn(fl.UNOBSERVED, result["message"])
 
     def test_a_refusal_is_seen_beside_text_on_stderr(self):
-        self.state = self.OPEN
         code, _ = self.run_with(refused("Locked Use belongs to another connection.", stderr="(node:1) Warning: something\n"), self.OK)
         self.assertEqual((code, len(self.starts)), (0, 2))
 
@@ -284,17 +289,27 @@ class Retry(unittest.TestCase):
         code, _ = self.run_with(self.HELD)
         self.assertEqual((code, len(self.starts)), (3, 1))
 
+    def test_locked_use_unavailable_at_the_start_ends_the_run_even_when_the_status_then_goes_silent(self):
+        self.status.side_effect = [("locked", False, "client not approved")] + [None] * 5
+        code, result = self.run_with(self.OK)
+        self.assertEqual((code, self.starts, self.now[0]), (3, [], 0))
+        self.assertIn("client not approved", result["message"])
+
     def test_the_wait_ends_when_the_mac_reads_locked(self):
-        self.status.side_effect = [self.OPEN, self.OPEN, self.OPEN, None, self.LOCKED, self.LOCKED]
+        self.status.side_effect = [self.OPEN, self.OPEN, None, self.LOCKED, self.LOCKED]
         self.run_with(self.HELD, self.OK)
         self.assertEqual(self.starts, [0, 2 * fl.RELOCK_POLL_S + fl.RELOCK_SETTLE_S])
 
-    def test_the_wait_ends_at_the_cap_when_the_mac_never_reads_locked(self):
-        self.state = self.OPEN
-        self.run_with(self.HELD, self.OK)
-        self.assertEqual(len(self.starts), 2)
-        self.assertLessEqual(self.starts[1], fl.RELOCK_WAIT_S + fl.RELOCK_SETTLE_S)
-        self.assertGreaterEqual(self.starts[1], fl.RELOCK_WAIT_S - fl.RELOCK_POLL_S)
+    def test_a_mac_that_does_not_lock_within_the_wait_gets_no_second_read(self):
+        for state in (self.OPEN, None):
+            with self.subTest(state=state):
+                self.now[0], self.state = 0.0, state
+                self.starts.clear()
+                code, result = self.run_with(self.HELD, self.OK)
+                self.assertEqual((code, len(self.starts)), (3, 1))
+                self.assertIn("another connection", result["message"])
+                self.assertLessEqual(self.now[0], fl.RELOCK_WAIT_S)
+                self.assertGreaterEqual(self.now[0], fl.RELOCK_WAIT_S - fl.RELOCK_POLL_S)
 
     def test_a_refusal_late_in_the_poll_returns_focus_before_the_wait_and_polls_anew(self):
         fl.find_my_running.return_value = False
@@ -364,7 +379,7 @@ class Lifecycle(unittest.TestCase):
         isolate(self)
         order = []
         mock.patch.object(fl, "locked_use_status", side_effect=lambda: order.append("status") or ("locked", True, None)).start()
-        mock.patch.object(fl, "wake_display", side_effect=lambda: order.append("wake")).start()
+        mock.patch.object(fl, "wake_display", side_effect=lambda **_: order.append("wake")).start()
         entered = fl.Lifecycle.__enter__
         mock.patch.object(fl.Lifecycle, "__enter__", lambda self: order.append("lock") or entered(self)).start()
         with mock.patch.object(fl, "ocu_js", return_value=ocu_output([])):

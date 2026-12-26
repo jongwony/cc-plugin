@@ -4,19 +4,19 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 
 ## The two states
 
-- `caffeinate -u` turns the display on. The lock opens through an ocu call under Locked Use, and only while that ocu run lasts (§How long it stays open).
+- `caffeinate -u` turns the display on. The lock opens through an ocu call under Locked Use.
 - Lock readers: `ocu locked-use status --json` (`session.state`), answered through ocu's shared app agent and so silent while that agent is stuck, or `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, a key present only while locked. `IOConsoleLocked` reads `No` on a locked Mac.
 
 ## Before the act
 
-- Locked, `available` true → start `caffeinate -u -t <seconds>` detached, sized to the run and 120 at least, unless `pgrep -f 'caffeinate -u'` finds one (only a `-u` caffeinate keeps the display on); wait 2 s; then make the ocu call or the delegation. The first call is a read-only `ocu js --timeout <ms>`: an MCP tool call that stalls is aborted only at the harness's 1800 s idle limit.
+- Locked, `available` true → start `caffeinate -u -t <seconds>` detached, sized to the run and 120 at least, unless `pgrep -f 'caffeinate -u'` finds one (only a `-u` caffeinate keeps the display on); wait 2 s; then make the ocu call or the delegation. The first call is a read-only `ocu js --timeout <ms>` that queries the app: an MCP tool call that stalls is aborted only at the harness's 1800 s idle limit.
 - Locked, `available` false → make no such act; report the cause. Enabling Locked Use (`ocu locked-use enable`) is the user's act.
-- An act through a reader other than ocu falls inside an ocu run that holds the session open: within 30 s of an MCP tool call, or beside an `ocu js` run in the background that makes a read-only call every second or so until the act is done. Read the lock right before the act.
+- An act through a reader other than ocu falls, from its start to its end, inside an ocu run that holds the session open: beside an `ocu js` run in the background that keeps querying an app until the act is done, its `--timeout` sized to the act, or, for a short act, within 30 s of an MCP tool call on an app. Read the lock right before the act.
 
 ## What the lock closes
 
 - Window content, to Accessibility readers other than Locked Use. A process calling `AXUIElement` directly gets each window back as the application element with only the menu bar beneath it, and a helper built on that can return stale rows.
-- While an ocu run holds the session open, raw AX and the helpers read normally.
+- While an ocu run holds the session open, raw AX and the helpers that do not call ocu read normally. The session is that run's alone: another ocu client, a script that calls ocu included, fails with "Locked Use belongs to another connection" until the run ends.
 
 ## Failures
 
@@ -28,6 +28,6 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 
 ## How long it stays open
 
-- Locked Use locks the Mac again when the run ends: an `ocu js` run with its script, the MCP tools' run after 30 s without a call or on `open-computer-use turn-ended`, either one after 300 s. Add no relock step. (open-computer-use 1.1.5: its source, and the lock times of shell runs on the host, macOS 27.)
+- Locked Use locks the Mac again when the run ends: when its client disconnects (an `ocu js` run, at the end of its script), after 30 s without a call on an app, or 300 s after it opened. `list_apps` is no such call: it neither opens the lock nor keeps it open. Add no relock step. (open-computer-use 1.1.5: its source, and the lock times of shell runs on the host, macOS 27.)
 - While it is open, ocu's shield covers every display, and a system-wide key or mouse event, a program's as much as a person's, ends the run, locks the Mac, and has Locked Use refuse every later run until a person unlocks it (1.1.5's source; not measured).
-- So an act that sends such an event, or that has to happen with no ocu run going, is not done on a locked Mac. Hand the unlock to the user, and say that Locked Use does not reach this act and why.
+- So an act that sends such an event, or that needs the session open and cannot run beside an ocu run, is not done through Locked Use: hand the unlock to the user, and say why Locked Use does not reach it.

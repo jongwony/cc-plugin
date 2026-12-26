@@ -29,6 +29,12 @@ def ocu_output(lines):
     return "help text [] ignored\n" + fl.MARKER + json.dumps(lines, ensure_ascii=False) + "\n"
 
 
+def ioreg_says(locked):
+    """JavaScript that stands in for the lock state read_rows.mjs reads: "Yes" or "No"."""
+    return ("import cp from 'node:child_process';\nimport { syncBuiltinESMExports } from 'node:module';\n"
+            "cp.execFileSync = () => '\"CGSSessionScreenIsLocked\"=" + locked + "';\nsyncBuiltinESMExports();\n")
+
+
 def isolate(test, running=True):
     """Keep a test off the real Find My and the real lock: a temporary lock path, a stubbed app state and quit."""
     tmp = tempfile.TemporaryDirectory()
@@ -360,12 +366,13 @@ class WholeRead(unittest.TestCase):
         mock.patch.object(fl, "run_bounded", side_effect=lambda cmd: ("com.example.Front", None) if cmd[0] == "osascript" else ("", None)).start()
         isolate(self)
 
-    def read(self, *states, argv=("--device", "Phone A")):
-        """The states go on from one `ocu js` run to the next, and the last one repeats."""
+    def read(self, *states, argv=("--device", "Phone A"), locks=False):
+        """The states go on from one `ocu js` run to the next, and the last one repeats. With locks, the Mac locks during the first read."""
         states, real = list(states), subprocess.run
 
         def ocu(cmd, **_):
             prelude = (
+                ioreg_says("Yes" if locks and not self.opens else "No") +
                 "const states = " + json.dumps([{"error": str(s)} if isinstance(s, Exception) else {"text": s} for s in states]) + ";\n"
                 "let reads = 0;\n"
                 "globalThis.nodeRepl = { write: s => process.stdout.write(s) };\n"
@@ -398,6 +405,12 @@ class WholeRead(unittest.TestCase):
         self.status.side_effect = [("unlocked", True, None)] + [("locked", True, None)] * 5
         code, result = self.read(self.PHONE, "", "", self.WHOLE)
         self.assertEqual((code, result["rows"], len(self.opens)), (0, self.BOTH, 2))
+
+    def test_a_mac_that_locked_is_not_read_again_until_the_wait_for_the_lock_is_over(self):
+        self.status.side_effect = [("unlocked", True, None)] + [("locked", True, None)] * 5
+        code, result = self.read(self.PHONE, self.WHOLE, locks=True)
+        self.assertEqual((code, result["rows"], result["locked_session"]), (0, self.BOTH, True))
+        self.assertGreaterEqual(self.opens[1] - self.opens[0], fl.RELOCK_SETTLE_S)
 
     def test_a_list_without_rows_is_an_error(self):
         code, result = self.read("")
@@ -595,6 +608,7 @@ class Freshness(unittest.TestCase):
 class Extractor(unittest.TestCase):
     def run_js(self, state):
         prelude = (
+            ioreg_says("No") +
             "const out = [];\n"
             "globalThis.nodeRepl = { write: s => out.push(s) };\n"
             "globalThis.cua = { getApp: async () => ({ getAXState: async () => " + state + " }) };\n"

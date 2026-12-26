@@ -26,7 +26,7 @@ It prints one JSON line; `rows` holds Find My's device-list rows as the app show
 - `fresh: false` means the primary's row still showed no location when the wait ended. When it reads `일시 정지됨`, or is older than the task can use, run the script once more with `--refresh`, which waits in front the same way. Focus returns to the app that was in front (`focus_restored: false` means it did not; tell the user Find My may still be in front).
 - Report the place, the distance and how long ago it was seen. When no row gives a recent location, say so; do not reuse an earlier reading.
 - `status: error` — reading Find My failed; `message` says how. Report it rather than retrying unchanged.
-- On a locked Mac (`locked_session: true`) the script does the whole unlock itself: it turns the display on (`caffeinate -u`) and lets Open Computer Use's Locked Use open the session for the read. Add no wake, unlock or relock step around it; Locked Use, from its version 1.1.5 on, locks the Mac again as each read ends.
+- On a locked Mac (`locked_session: true`) the script does the whole unlock itself: it turns the display on (`caffeinate -u`) and lets Open Computer Use's Locked Use open the session for the read. Add no wake, unlock or relock step around it; Locked Use, from its version 1.1.5 on, locks the Mac again as each ocu run ends.
 - "could not observe a protected GUI session becoming unlocked" in `message` → report it with the lock state, the last `Display is turned` line of `pmset -g log`, the power source and the lid state.
 
 ## Privacy

@@ -25,6 +25,17 @@ const call = (args, input, ocu = fake, more) => {
   assert.equal(p.status, r.exit);
   return r;
 };
+// quit --host takes no --ocu, and `by` stands in for what would reach the Skydive of the Mac the tests run
+// on: every such call has one. An `ocu` looked for on PATH is the one here, which leaves `reached`.
+const bin = path.join(dir, "bin"), reached = path.join(dir, "ocu-reached");
+fs.mkdirSync(bin);
+fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
+const quitHost = (by = fake, ...more) => {
+  const p = spawnSync(cli, ["quit", "--host", ...more], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SKYDIVE_QUIT_STAND_IN: by } });
+  const r = JSON.parse(p.stdout);
+  assert.equal(p.status, r.exit);
+  return r;
+};
 const fill = text => call(["fill", "--text-file", "-"], text);
 const submit = (text, ocu) => call(["submit", "--text-file", "-"], text, ocu);
 const task = (text, after, ...more) => call(["task", "--text-file", "-", "--after", String(after), ...more], text);
@@ -305,22 +316,18 @@ test("quit says that Skydive is gone only once its process has ended too, and as
 });
 
 test("quit on the user's own Mac goes without ocu, so that one that does not answer leaves no Skydive on", () => {
-  const reached = path.join(dir, "ocu-reached");
-  const quit = (by = fake) => call(["quit", "--host"], "", `touch "${reached}"; exit 1`, { SKYDIVE_QUIT_STAND_IN: by });
   world({ front: SKYDIVE });
-  assert.deepEqual([quit().status, now().off, quit().status], ["quit", true, "already_quit"]);
+  assert.deepEqual([quitHost().status, now().off, quitHost().status], ["quit", true, "already_quit"]);
   world({ refusesQuit: true });
-  assert.deepEqual([quit().status, now().asked], ["quit_unconfirmed", 1]);
-  assert.equal(quit("exit 1").status, "quit_unconfirmed");
-  assert.equal(fs.existsSync(reached), false);
-  // Without a stand-in the Skydive of the Mac the tests run on is not reached.
-  assert.equal(call(["quit", "--host"], "", fake, { SKYDIVE_QUIT_STAND_IN: "" }).status, "usage");
+  assert.deepEqual([quitHost().status, now().asked], ["quit_unconfirmed", 1]);
+  assert.equal(quitHost("exit 1").status, "quit_unconfirmed");
+  assert.deepEqual([quitHost(`touch "${reached}"`, "--ocu", `touch "${reached}"`).status, fs.existsSync(reached)], ["usage", false]);
 });
 
 test("what quit --host sends runs in node alone, and calls osascript and pgrep only", () => {
   const program = path.join(dir, "program.mjs");
   world({});
-  call(["quit", "--host"], "", fake, { SKYDIVE_QUIT_STAND_IN: `cat > "${program}"; exit 1` });
+  quitHost(`cat > "${program}"; exit 1`);
   const sent = fs.readFileSync(program, "utf8");
   // An app that nobody has stands in for Skydive.
   const none = sent.replaceAll("com.openai.sky.dive", "invalid.no.such.app").replaceAll('"Skydive"', '"no-such-process"');
@@ -331,7 +338,7 @@ test("what quit --host sends runs in node alone, and calls osascript and pgrep o
 });
 
 test("bad arguments exit 2 before ocu is reached, a missing place among them", () => {
-  const long = path.join(dir, "long"), short = path.join(dir, "short"), reached = path.join(dir, "reached");
+  const long = path.join(dir, "long"), short = path.join(dir, "short");
   fs.writeFileSync(long, "a".repeat(1000));
   fs.writeFileSync(short, ASK);
   for (const [args, reason] of [
@@ -348,9 +355,6 @@ test("bad arguments exit 2 before ocu is reached, a missing place among them", (
     assert.deepEqual([r.exit, reason.test(r.reason)], [2, true], args.join(" "));
   }
   // Should one of them get through, it meets a stub and not the ocu of the Mac the tests run on.
-  const bin = path.join(dir, "bin");
-  fs.mkdirSync(bin);
-  fs.writeFileSync(path.join(bin, "ocu"), `#!/bin/sh\ntouch "${reached}"\nexit 1\n`, { mode: 0o755 });
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
   for (const args of [["state"], ["open"], ["quit"], ["fill", "--text-file", short], ["submit", "--text-file", short], ["task", "--text-file", short, "--after", "1"]])
     assert.equal(JSON.parse(spawnSync(cli, args, { encoding: "utf8", env }).stdout).reason, "--ocu or --host is required");

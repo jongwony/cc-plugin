@@ -108,8 +108,9 @@ const execFileSync = (path, args) => {
   if (w.busy) { change(x => { x.busy--; }); throw new Error("spawnSync /usr/bin/osascript ETIMEDOUT"); }
   if (script.includes(").hide")) { change(x => { x.hidden = true; x.hides = (x.hides ?? 0) + 1; }); return ""; }
   if (script.includes("NSRunningApplication")) {
-    if (script.includes("true &&") && !w.off) change(x => { x.asked = (x.asked ?? 0) + 1; });
-    if (script.includes("true &&") && !w.off && !w.refusesQuit) change(x => {
+    const asks = /true && .*\.terminate;/.test(script) && !w.off; // the ordinary quit alone, not a forced one
+    if (asks) change(x => { x.asked = (x.asked ?? 0) + 1; });
+    if (asks && !w.refusesQuit) change(x => {
       Object.assign(x, { off: true, draft: "", ended: clock() + (x.lingers ?? 0) });
       x.tasks?.forEach(t => { if (t.state === "active") Object.assign(t, { state: "done", reason: "appQuit" }); });
     });

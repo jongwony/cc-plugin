@@ -72,10 +72,9 @@ if (!opt.ocu && !opt.host) usage("--ocu or --host is required");
 // which brings one for the key too.
 const KEY_STAND_IN = process.env.SKYDIVE_KEY_STAND_IN || null;
 if (command === "submit" && opt.host && opt.ocu && !KEY_STAND_IN) usage("submit --host presses a key of this Mac, so it takes no --ocu");
-// The Skydive that quit ends there is this Mac's too. It goes without ocu: with the user away, one that
-// does not answer would leave the screen going out.
+// The Skydive that quit ends there is this Mac's too, and no ocu is called for it.
 const QUIT_STAND_IN = process.env.SKYDIVE_QUIT_STAND_IN || null;
-if (command === "quit" && opt.host && opt.ocu && !QUIT_STAND_IN) usage("quit --host quits the Skydive of this Mac without ocu, so it takes no --ocu");
+if (command === "quit" && opt.host && opt.ocu) usage("quit --host quits the Skydive of this Mac without ocu, so it takes no --ocu");
 
 // All parts run on the Mac Skydive runs on, inside ocu but for quit --host. This one calls nothing of ocu's.
 const BASE = `

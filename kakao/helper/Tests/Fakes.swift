@@ -166,7 +166,14 @@ final class FakeDriver: AppDriver {
 
     func appState() -> AppState { state }
     func appNames() -> Set<String> { names }
-    func windows() -> [WindowInfo] { wins }
+    /// The next so many reads of the window list get no answer.
+    var silentWindows = 0
+    func windows() -> [WindowInfo] {
+        guard silentWindows > 0 else { return wins }
+        silentWindows -= 1
+        unansweredReads += 1
+        return []
+    }
     func cgTitleCount(_ title: String) -> Int? { cg }
     func secondsSinceLastInput() -> Double? { idle }
     var captured: [(UInt32, String)] = []

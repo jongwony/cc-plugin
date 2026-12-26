@@ -7,13 +7,14 @@ struct Visited {
 }
 
 /// Depth-first, pre-order walk with node and depth caps. A node for which `prune` holds is
-/// visited but its children are not. `truncated` is true when the node cap stopped the walk.
-func walk(_ root: UINode, maxNodes: Int = 4000, maxDepth: Int = 40,
+/// visited but its children are not. `truncated` is true when the node cap stopped the walk, or
+/// `usable`, which is asked before each node, no longer held.
+func walk(_ root: UINode, maxNodes: Int = 4000, maxDepth: Int = 40, while usable: () -> Bool = { true },
           prune: (UINode) -> Bool = { _ in false }) -> (visited: [Visited], truncated: Bool) {
     var out: [Visited] = []
     var stack: [Visited] = [Visited(node: root, ancestorRoles: [], path: [])]
     while let v = stack.popLast() {
-        if out.count >= maxNodes { return (out, true) }
+        if out.count >= maxNodes || !usable() { return (out, true) }
         out.append(v)
         guard v.path.count < maxDepth, v.path.isEmpty || !prune(v.node) else { continue }
         let kids = v.node.children
@@ -110,8 +111,9 @@ func describe(_ v: Visited) -> [String: Any] {
     return d
 }
 
-func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String]) -> ElementSet {
-    let (all, truncated) = walk(window, prune: { listRoles.contains($0.role ?? "") })
+func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String],
+                  while usable: () -> Bool = { true }) -> ElementSet {
+    let (all, truncated) = walk(window, while: usable, prune: { listRoles.contains($0.role ?? "") })
 
     let inputs = all.filter(isInputCandidate)
     let inputPick = inputs.filter { v in

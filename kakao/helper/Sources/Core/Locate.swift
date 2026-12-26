@@ -17,7 +17,7 @@ extension Engine {
     func locate(_ room: String) throws -> Outcome {
         let cmd = "locate"
         _ = try runningVersion(cmd)
-        let wins = try appWindows(cmd)
+        let wins = try appWindows(cmd, room)
         let open = wins.filter { $0.title == room }
         if open.count > 1 {
             throw abort(cmd, .roomNotUnique, "room_not_unique",

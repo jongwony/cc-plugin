@@ -615,7 +615,7 @@ test("send: an empty box in one look and a bubble in another do not confirm it t
     }
     let o = send(e, "mine")
     expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false, o.json)
-    expect(e.store.load(roomTitle)?.draftText == nil, "what came into the box after it was empty is nobody's record")
+    expect(e.store.load(roomTitle)?.draftText == "mine", "the draft is back in the box")
 }
 
 test("send: a button that does not answer is not taken for a disabled one → exit 4, the draft stays") {
@@ -697,15 +697,55 @@ test("draft: an earlier draft's record does not outlive the empty box it is plac
     expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
 }
 
-test("clear: a removal that the app took and that is not read back ends the record") {
+test("clear: a removal that is not read back leaves the record, whatever the app says of it") {
+    for took in [false, true] {
+        let e = makeEnv()
+        handshake(e)
+        _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+        e.room.input.onSet = { n, _ in e.driver.silenceValue(n); return took }
+        let o = e.engine.run(.clear(room: roomTitle, window: windowID))
+        expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == true, o.json)
+        e.room.input.onSet = nil
+        expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "cleared", "still its own")
+    }
+}
+
+test("send: a draft that leaves the box before the press → unconfirmed, not pressed, and its record ends") {
+    let e = makeEnv()
+    handshake(e)
+    (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "" }   // a person sends it
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && e.room.button.pressCount == 0, o.json)
+    expect(e.store.load(roomTitle)?.draftText == nil, "gone from the box")
+    e.room.input.stringValue = "mine"
+    e.room.table.children.forEach { ($0 as! FakeNode).onChildren = nil }
+    e.clock.t += 60
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "not_own_text", "a person's")
+}
+
+test("send without text: an empty box ends the record of a draft that was in it") {
     let e = makeEnv()
     handshake(e)
     _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
-    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceValue(n); return true }
-    let o = e.engine.run(.clear(room: roomTitle, window: windowID))
-    expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
-    e.room.input.stringValue = "mine"          // a person types the same
-    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "not_own_text", "a person's")
+    e.room.input.stringValue = ""
+    expect(send(e, nil).body["status"] as? String == "no_draft" && e.store.load(roomTitle)?.draftText == nil, "ended")
+}
+
+test("a list of windows that does not answer is not one without the room") {
+    let e = makeEnv()
+    handshake(e)
+    for act in [Command.handshake(room: roomTitle, hints: Hints()), .read(room: roomTitle, window: windowID, after: nil, limit: 5), .locate(room: roomTitle)] {
+        e.driver.silentWindows = 1
+        let o = e.engine.run(act)
+        expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+    }
+}
+
+test("elements: a window that stops answering ends the search at the first read") {
+    let e = makeEnv()
+    for c in e.room.window.children { e.driver.silence(c as! FakeNode, reads: 99) }
+    _ = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
+    expect(e.driver.unansweredReads == 1, "\(e.driver.unansweredReads)")
 }
 
 test("send: a newer draft's record is not dropped, and a record that cannot be written does not hide the press") {
@@ -912,6 +952,17 @@ test("marker: the recorded position while all before it is unchanged, else the o
     expect(place(marker(for: []), in: rows(["a", "b"])) == 0, "empty-list marker returns all")
     expect(place("garbage", in: rows(["a"])) == nil, "malformed")
     expect(place("v2.2.\(fnv1a64("a")).\(["a", "b"].map(fnv1a64).joined(separator: "-"))", in: rows(["a", "b"])) == nil, "an older version's marker")
+}
+
+test("marker and send: a changed row above equal ones does not settle a place that is not theirs") {
+    let ok = { (n: Int) in Array(repeating: "ok", count: n) }
+    expect(place(marker(for: rows(["q", "deleted"] + ok(7))), in: rows(["deleted", "deleted"] + ok(7))) == nil, "one new row")
+    expect(place(marker(for: rows(["z", "a", "b", "c", "d", "e", "a", "b", "c", "d", "e"])),
+                 in: rows(["e", "a", "b", "c", "d", "e", "a", "b", "c", "d", "e"])) == nil, "a group of five again")
+    expect(!sentAppeared(before: rows(["a"] + ok(12)), after: rows(["a"] + ok(8) + ["deleted"] + ok(3)), sent: "ok"), "old ones below")
+    expect(sentAppeared(before: rows(["a"] + ok(12)), after: rows(["a"] + ok(8) + ["deleted"] + ok(4)), sent: "ok"), "one more below")
+    let u = eight
+    expect(!sentAppeared(before: rows(u + ["ok"] + u), after: rows(u + ["ok", "deleted"] + u.dropFirst()), sent: "ok"), "the same eight stood above")
 }
 
 test("read: loaded rows that do not settle the marker's place all come back, no new one is left out") {

@@ -134,21 +134,21 @@ private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
 ///
 /// The window loads only rows near the screen, so rows leave the top as new ones arrive. The recorded
 /// index holds while every row before it is unchanged; otherwise the marker's last 8 rows place it
-/// where they stand together exactly once. Rows that only repeat each other settle nothing: ones that
-/// left the top and equal ones that arrived look the same.
+/// where they stand together, unless even the last 3 of them stand anywhere else. Rows that only repeat
+/// each other settle nothing: ones that left the top and equal ones that arrived look the same.
 func place(_ marker: String, in msgs: [Message]) -> Int? {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 4 || parts.count == 5, parts[0] == "v3", let end = Int(parts[1]), end >= 0 else { return nil }
     let hashes = msgs.map(rowHash)
     if end <= hashes.count, digest(hashes[..<end]) == parts[2] { return onlyRepeats(hashes[..<end]) ? nil : end }
     let tail = parts[3].split(separator: "-").map(String.init)
-    guard tail.count == markerWindow, !onlyRepeats(tail[...]) else { return nil }
-    let hits = ends(of: tail, in: hashes)
-    return hits.count == 1 ? hits[0] : nil
+    guard tail.count == markerWindow else { return nil }
+    let hits = ends(of: tail.suffix(3), in: hashes)
+    return hits.count == 1 && ends(of: tail[...], in: hashes) == hits ? hits[0] : nil
 }
 
 /// Every position in `all` that `part` ends at.
-private func ends<T: Equatable>(of part: [T], in all: [T]) -> [Int] {
+private func ends<T: Equatable>(of part: ArraySlice<T>, in all: [T]) -> [Int] {
     guard all.count >= part.count else { return [] }
     return (part.count...all.count).filter { all[($0 - part.count)..<$0].elementsEqual(part) }
 }
@@ -172,10 +172,12 @@ func rowShows(_ m: Message, sent: String) -> Bool {
 
 /// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
 /// they did while all of them are unchanged, otherwise at the last place where the newest 8 stand
-/// together. Where they stand nowhere, nothing is confirmed.
+/// together, and no earlier than they did while the first row is the same. Where the newest 8 stand
+/// nowhere, nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
     let old = before.map(\.body), now = after.map(\.body)
-    guard let end = now.starts(with: old) ? old.count : ends(of: Array(old.suffix(markerWindow)), in: now).last
-    else { return false }
-    return after[end...].contains { rowShows($0, sent: sent) }
+    let shows = { (end: Int) in after.dropFirst(end).contains { rowShows($0, sent: sent) } }
+    if now.starts(with: old) { return shows(old.count) }
+    guard let end = ends(of: old.suffix(markerWindow), in: now).last else { return false }
+    return shows(now.first == old.first ? max(end, old.count) : end)
 }

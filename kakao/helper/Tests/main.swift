@@ -626,27 +626,89 @@ test("send: a button that does not answer is not taken for a disabled one → ex
     expect(e.room.input.stringValue == "mine", "left in the box")
 }
 
-test("draft: text that a person puts in the box while the room's lock is held is not overwritten") {
+test("send: a draft that comes back into the box while the rows are read is not a sent one") {
     let e = makeEnv()
     handshake(e)
-    let held = DispatchSemaphore(value: 0), typed = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
+    e.room.button.onPress = { [unowned room = e.room] in
+        room.input.stringValue = ""
+        room.append("mine")                    // another's bubble
+        (room.table.children[0] as! FakeNode).onChildren = { room.input.stringValue = "mine" }
+        return true
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.store.load(roomTitle)?.draftText == "mine", o.json)
+}
+
+test("draft: text that the app did not take and that is not read back is not recorded as this tool's own") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.input.onSet = { n, _ in e.driver.silenceValue(n); return false }
+    let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
+    e.room.input.onSet = nil
+    e.room.input.stringValue = "mine"          // a person types the same
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "not_own_text", "left alone")
+    e.room.input.stringValue = ""
+    e.room.input.onSet = { n, t in n.stringValue = t; return false }
+    expect(e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine")).exit == .ok
+           && e.store.load(roomTitle)?.draftText == "mine", "read back: recorded all the same")
+}
+
+test("an app that stops answering altogether → element_unanswered, with the draft it leaves; no other title is claimed") {
+    let e = makeEnv()
+    handshake(e)
+    (e.room.table.children[0] as! FakeNode).onChildren = {
+        e.driver.silence(e.room.table, reads: 99)
+        e.driver.silence(e.room.table.children.first as? FakeNode ?? e.room.button, reads: 99)
+        e.driver.silenceTitle(e.room.window, reads: 99)
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered"
+           && o.body["draft_recorded"] as? Bool == true && e.room.button.pressCount == 0, o.json)
+}
+
+/// Runs `act` on another thread while the room's lock is held, `meanwhile` once it waits there, and
+/// gives its outcome after the lock is let go.
+func whileLocked(_ e: Env, _ act: @escaping () -> Outcome, meanwhile: () throws -> Void) rethrows -> Outcome? {
+    let held = DispatchSemaphore(value: 0), go = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
     Thread.detachNewThread {
         try? e.store.withLock(roomTitle) {
             held.signal()
-            _ = typed.wait(timeout: .now() + 5)
+            _ = go.wait(timeout: .now() + 5)
         }
     }
     held.wait()
     var o: Outcome?
     Thread.detachNewThread {
-        o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+        o = act()
         ended.signal()
     }
-    Thread.sleep(forTimeInterval: 0.3)          // draft is at the lock now
-    e.room.input.stringValue = "a person's text"
-    typed.signal()
+    Thread.sleep(forTimeInterval: 0.3)
+    try meanwhile()
+    go.signal()
     ended.wait()
+    return o
+}
+
+test("draft: text that a person puts in the box while the room's lock is held is not overwritten") {
+    let e = makeEnv()
+    handshake(e)
+    let o = whileLocked(e, { e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine")) }) {
+        e.room.input.stringValue = "a person's text"
+    }
     expect(o?.body["status"] as? String == "input_busy" && e.room.input.stringValue == "a person's text", o?.json ?? "none")
+}
+
+test("clear: a draft placed while clear waits for the room's lock keeps its record or goes with it") {
+    let e = makeEnv()
+    handshake(e)
+    let o = try whileLocked(e, { e.engine.run(.clear(room: roomTitle, window: windowID)) }) {
+        e.room.input.stringValue = "mine"
+        var s = e.store.load(roomTitle)!
+        s.draftText = "mine"
+        try e.store.save(s)
+    }
+    expect(o?.body["status"] as? String == "cleared" && e.room.input.stringValue == "", o?.json ?? "none")
 }
 
 // MARK: read
@@ -865,6 +927,21 @@ test("send: an older row with the same text, loaded at the top after the press, 
     }
     let o = send(e, "ok")
     expect(o.exit == .sendUnconfirmed && o.body["text_appeared"] as? Bool == false, o.json)
+}
+
+test("send: a bubble that pushes the top row out of a short list is confirmed; an equal one already there is not") {
+    for arrives in [false, true] {
+        let e = makeEnv(messages: ["a", "b", "ok", "c", "d", "e"])
+        handshake(e)
+        e.room.button.onPress = { [unowned room = e.room] in
+            room.input.stringValue = ""
+            room.table.children.removeFirst()
+            if arrives { room.append("ok") }
+            return true
+        }
+        let o = send(e, "ok")
+        expect(o.exit == (arrives ? .ok : .sendUnconfirmed), o.json)
+    }
 }
 
 test("send: equal bubbles alone in the room → one more of them confirms it") {

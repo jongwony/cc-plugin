@@ -117,7 +117,7 @@ func marker(for msgs: [Message]) -> String {
 }
 
 /// The marker could not be placed and the newest loaded time is earlier than the marker's: the
-/// view moved back in history. A gap over 12 hours is read as a day change, not a jump.
+/// view may have moved back in history. A gap over 12 hours is read as a day change, not a jump.
 func listJumpedBack(from marker: String, to msgs: [Message]) -> Bool {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 5, let then = Int(parts[4]), let now = latestMinutes(msgs) else { return false }
@@ -171,11 +171,14 @@ func rowShows(_ m: Message, sent: String) -> Bool {
 }
 
 /// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
-/// they did while all of them are unchanged, otherwise at the last place where the newest of them stand
-/// together. Where they stand nowhere, nothing is confirmed.
+/// they did while all of them are unchanged, otherwise at the last place where the newest 8 stand
+/// together, or where those of them that are still loaded start the list. Where neither is found,
+/// nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
     let old = before.map(\.body), now = after.map(\.body)
-    guard let end = now.starts(with: old) ? old.count : ends(of: Array(old.suffix(markerWindow)), in: now).last
-    else { return false }
-    return after[end...].contains { rowShows($0, sent: sent) }
+    if now.starts(with: old) { return after[old.count...].contains { rowShows($0, sent: sent) } }
+    let together = ends(of: Array(old.suffix(markerWindow)), in: now).last ?? 0
+    let scrolled = (1...old.count).last { now.starts(with: old.suffix($0)) } ?? 0
+    let end = max(together, scrolled)
+    return end > 0 && after[end...].contains { rowShows($0, sent: sent) }
 }

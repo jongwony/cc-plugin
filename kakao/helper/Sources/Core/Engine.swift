@@ -131,7 +131,7 @@ public final class Engine {
     func confirmStillReadable(_ cmd: String, _ b: Bound) throws {
         clock.sleep(config.lockReportDelay)
         _ = try runningVersion(cmd)
-        let title = b.window.node.title
+        guard let title = answered({ b.window.node.title }) else { throw elementUnanswered(cmd, b) }
         guard title == b.state.room else {
             throw again(cmd, b.state.room, "title_mismatch", ["title": title ?? NSNull()])
         }
@@ -153,11 +153,15 @@ public final class Engine {
         return nil
     }
 
-    /// The outcome for a read left unanswered; a lock or a window that is gone is named instead.
     /// `draft_recorded`: the input box may still hold this tool's draft.
+    func elementUnanswered(_ cmd: String, _ b: Bound) -> Abort {
+        again(cmd, b.state.room, "element_unanswered", ["draft_recorded": store.load(b.state.room)?.draftText != nil])
+    }
+
+    /// The outcome for a read left unanswered; a lock or a window that is gone is named instead.
     func unanswered(_ cmd: String, _ b: Bound) throws -> Abort {
         try confirmStillReadable(cmd, b)
-        return again(cmd, b.state.room, "element_unanswered", ["draft_recorded": store.load(b.state.room)?.draftText != nil])
+        return elementUnanswered(cmd, b)
     }
 
     /// A person may be using this very window: the app is frontmost, this window is its focused
@@ -198,16 +202,19 @@ public final class Engine {
 
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
     /// On a mismatch, whatever the set left in the box is this tool's: it is removed, or recorded as
-    /// this tool's draft so `clear` can remove it. What the box may hold is recorded before each read
-    /// that could go unanswered. Runs under the room's lock, so that no wait for it comes between the
-    /// look at the box and the set.
+    /// this tool's draft so `clear` can remove it. Text that the app says it took is recorded before the
+    /// read-back, which could go unanswered; text that it says it did not take, only once it is read back.
+    /// Runs under the room's lock, so that no wait for it comes between the look at the box and the set.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
-        try mutate(room, locked: true) { $0.draftText = text }
         let setReported = b.input.setStringValue(text)
+        if setReported { try mutate(room, locked: true) { $0.draftText = text } }
         let back = try inputText(cmd, b)
-        if normalize(back) == normalize(text) { return "drafted" }
+        if normalize(back) == normalize(text) {
+            try mutate(room, locked: true) { $0.draftText = text }
+            return "drafted"
+        }
         var left = back
         if !normalize(back).isEmpty {
             try mutate(room, locked: true) { $0.draftText = back }
@@ -303,7 +310,6 @@ public final class Engine {
                     body["marker"] = marker(for: Array(msgs[..<(i + limit)]))
                 }
             } else if listJumpedBack(from: a, to: msgs) {
-                // The rows loaded now end earlier than the marker did: the view moved back in history.
                 body["list_jumped"] = true
             }
         } else if msgs.count > limit {
@@ -394,8 +400,9 @@ public final class Engine {
         var appeared = false
         while true {
             // After the press an unanswered read is no confirmation, and never a reason to send again.
-            inputCleared = answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false
+            // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
             appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
+            inputCleared = answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false
             if (inputCleared && appeared) || clock.now() >= deadline { break }
             clock.sleep(config.pollInterval)
         }
@@ -411,21 +418,23 @@ public final class Engine {
 
     func clear(_ room: String, _ window: UInt32) throws -> Outcome {
         let cmd = "clear"
-        let b = try resolve(cmd, room, window, needs: ["input"])
-        let cur = try inputText(cmd, b)
-        if normalize(cur).isEmpty {
-            try mutate(room) { $0.draftText = nil }
-            return outcome(cmd, .ok, "nothing_to_clear", ["room": room])
+        return try store.withLock(room) {
+            let b = try resolve(cmd, room, window, needs: ["input"])
+            let cur = try inputText(cmd, b)
+            if normalize(cur).isEmpty {
+                try mutate(room, locked: true) { $0.draftText = nil }
+                return outcome(cmd, .ok, "nothing_to_clear", ["room": room])
+            }
+            guard let rec = b.state.draftText, normalize(cur) == normalize(rec) else {
+                throw abort(cmd, .inputBusy, "not_own_text", ["room": room, "input_length": normalize(cur).count])
+            }
+            try checkPresence(cmd, b)
+            _ = b.input.setStringValue("")
+            guard normalize(try inputText(cmd, b)).isEmpty else {
+                throw abort(cmd, .notVerified, "clear_failed", ["room": room])
+            }
+            try mutate(room, locked: true) { $0.draftText = nil }
+            return outcome(cmd, .ok, "cleared", ["room": room])
         }
-        guard let rec = b.state.draftText, normalize(cur) == normalize(rec) else {
-            throw abort(cmd, .inputBusy, "not_own_text", ["room": room, "input_length": normalize(cur).count])
-        }
-        try checkPresence(cmd, b)
-        _ = b.input.setStringValue("")
-        guard normalize(try inputText(cmd, b)).isEmpty else {
-            throw abort(cmd, .notVerified, "clear_failed", ["room": room])
-        }
-        try mutate(room) { $0.draftText = nil }
-        return outcome(cmd, .ok, "cleared", ["room": room])
     }
 }

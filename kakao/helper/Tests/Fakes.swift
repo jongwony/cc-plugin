@@ -4,7 +4,11 @@ final class FakeNode: UINode {
     private let ownRole: String?
     var role: String? { answers(&silentRole) ? ownRole : nil }
     var subrole: String?
-    var title: String?
+    private var ownTitle: String?
+    var title: String? {
+        get { answers(&silentTitle) ? ownTitle : nil }
+        set { ownTitle = newValue }
+    }
     var nodeDescription: String?
     var identifier: String?
     private var value: String?
@@ -31,6 +35,8 @@ final class FakeNode: UINode {
     var silentValue = 0
     /// The same for `role` alone.
     var silentRole = 0
+    /// The same for `title` alone.
+    var silentTitle = 0
     /// The same for `isEnabled` alone.
     var silentEnabled = 0
     var onSilent: (() -> Void)?
@@ -51,7 +57,7 @@ final class FakeNode: UINode {
     init(_ role: String, title: String? = nil, desc: String? = nil, id: String? = nil,
          value: String? = nil, settable: Bool = false, children: [FakeNode] = []) {
         self.ownRole = role
-        self.title = title
+        self.ownTitle = title
         self.nodeDescription = desc
         self.identifier = id
         self.value = value
@@ -141,6 +147,10 @@ final class FakeDriver: AppDriver {
     func silenceRole(_ node: FakeNode, reads: Int = 1) {
         silence(node, reads: 0)
         node.silentRole = reads
+    }
+    func silenceTitle(_ node: FakeNode, reads: Int = 1) {
+        silence(node, reads: 0)
+        node.silentTitle = reads
     }
     func silenceEnabled(_ node: FakeNode, reads: Int = 1) {
         silence(node, reads: 0)

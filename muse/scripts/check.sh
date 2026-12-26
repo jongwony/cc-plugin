@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Offline checks: syntax of both modules, the driver against a fake Muse window,
-# the usage errors, and accepted texts, which stop at the stubbed ocu. Nothing
+# the usage errors, accepted texts, which stop at the stubbed ocu, and the lowest
+# ocu version. Nothing
 # here talks to Muse.
 set -euo pipefail
 
@@ -11,9 +12,9 @@ muse="$root/scripts/muse"
 # preflight (exit 9) instead of reaching Muse with the test text.
 stub="$(mktemp -d)"
 trap 'rm -rf "$stub"' EXIT
-printf '#!/bin/sh\nexit 1\n' > "$stub/ocu"
+printf '#!/bin/sh\n[ "$1" = --version ] && echo "$STUB_OCU_VERSION"\nexit 1\n' > "$stub/ocu"
 chmod +x "$stub/ocu"
-export PATH="$stub:$PATH"
+export PATH="$stub:$PATH" STUB_OCU_VERSION=
 
 echo "== syntax"
 node --check "$root/scripts/cli.mjs"
@@ -61,4 +62,12 @@ expect9() {
 expect9 "$muse" send --text 'see /tmp/a or https://example.com/b'
 expect9 "$muse" send --text "$(printf 'first line\n/status')"
 expect9 "$muse" send --text "$(head -c 4000 /dev/zero | tr '\0' a)" --wait 240
+echo "ok"
+
+echo "== ocu below 1.1.4 is refused, later versions pass on to the lock check"
+expect_reason() {
+  (STUB_OCU_VERSION="$1" "$muse" check || true) | grep -qF "$2" || { echo "ocu $1: expected a reason with: $2" >&2; exit 1; }
+}
+expect_reason 1.1.3 "ocu 1.1.4 or later is needed, found 1.1.3"
+for v in 1.1.4 1.1.5 1.10.0 2.0.0; do expect_reason "$v" "locked-use status gave no JSON"; done
 echo "ok"

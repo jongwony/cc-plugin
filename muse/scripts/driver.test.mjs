@@ -52,7 +52,7 @@ class Muse {
             this.handles.set(index, e);
             return { index, role: e.role, title: e.title, value: cut(e.value), bounds: e.bounds };
           });
-        const long = all.some(e => [e.title, e.value].some(s => s?.length > 1000));
+        const long = all.some(e => [e.title, e.value].some(s => s && [...s].length > 1000));
         return { matches, stop_reason: this.stop !== "complete" ? this.stop : long ? "text_limit" : "complete" };
       },
       getAXState: async () => { this.now += 100; this.onUrl(); return `HTML 콘텐츠, URL: ${URLS[this.open]}\n`; },
@@ -162,7 +162,7 @@ test("send: --wait waits the answer out", async () => {
 });
 test("send: a 중지 button elsewhere is not Muse answering", async () => {
   const at = (x, y) => ({ role: "AXButton", title: "중지", bounds: { x, y, w: 32, h: 32 } });
-  for (const extra of [[at(700, 300), at(120, 930)], [at(700, 900)]]) {
+  for (const extra of [[at(700, 300), at(120, 930)], [at(700, 900)], [at(1098, 900)]]) {
     const m = new Muse({ extra });
     assert.equal((await check(m)).composer_state, "empty");
     assert.equal((await send(m)).exit, 0);
@@ -187,6 +187,14 @@ test("send: a long value cut short stops before the press", async () => {
 test("send: a text cut to the length ocu reads stops before the press", async () => {
   const m = new Muse({ store: v => v.slice(0, 1000) }), r = await send(m, LONG);
   assert.deepEqual([r.exit, r.status, m.presses], [6, "draft_not_seen", 0]);
+});
+test("send: a cut is told in characters, not in JavaScript's length", async () => {
+  const history = ["x".repeat(1100)], emoji = "😀".repeat(500);
+  const short = new Muse({ bubbles: [...history], store: () => emoji }), r = await send(short, `${emoji} ABC`);
+  assert.deepEqual([r.exit, r.status, short.presses], [6, "draft_not_seen", 0]);
+  const whole = new Muse({ bubbles: [...history] }), text = `${LONG} ${emoji}${emoji}${emoji}`;
+  assert.equal((await send(whole, text)).exit, 0);
+  assert.deepEqual(whole.bubbles, [...history, text]);
 });
 test("send: a chat changed after the text was set stops before the press", () =>
   stopsBeforePress(new Muse({ onSet() { this.open = "Other"; } }), "draft_not_seen"));
@@ -216,9 +224,10 @@ test("send: text already in the chat is no sign of arrival", async () => {
     assert.deepEqual([r.exit, r.matches_before, m.presses], [7, 1, 1]);
   }
 });
-test("send: the text still or again in the composer is no sign of arrival", async () => {
+test("send: the text still or again in the composer, or a 중지 above it, is no sign of arrival", async () => {
   for (const over of [
     { onPress() { this.omitValue = true; } },
+    { onPress() { this.value = ""; this.extra.push({ role: "AXButton", title: "중지", bounds: { x: 1098, y: 900, w: 32, h: 32 } }); } },
     { onPress() { this.value = ""; }, onUrl() { if (this.presses) this.value = "first line"; } },
   ]) {
     const m = new Muse(over), r = await send(m);

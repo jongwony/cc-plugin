@@ -22,9 +22,6 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_TITLE = "메시지 보내기";
 const SEND_BUTTON = "보내기";
 const STOP_BUTTON = "중지";
-// How far above or below the composer's box a button still counts as beside it,
-// and how far left of it a sidebar row has to end.
-const BESIDE_MARGIN = 24;
 // A sidebar row's title is the chat name, or the name followed by an unread
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
@@ -35,13 +32,16 @@ const isChatRow = title => {
   const t = title ?? "";
   return t === req.chat || t === `${req.chat}${ROW_UNREAD_SUFFIX}`;
 };
+// How far left of the composer's box a sidebar row has to end.
+const ROW_GAP = 24;
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
 const COUNT_LIMIT = 100;
 // The match cap passed to the composer and sidebar queries; a result that
 // fills it may have left a match out, so it counts as incomplete.
 const QUERY_LIMIT = 100;
-// ocu 1.1.5 cuts a queried value at this many characters.
+// ocu 1.1.5 cuts a queried value at this many characters, counted as a reader
+// sees them: an emoji is one, though JavaScript's length counts it as two or more.
 const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
@@ -108,15 +108,15 @@ async function url() {
 }
 
 // The window's buttons with exactly this title that stand beside the composer:
-// right of its box, and vertically at it. The box grows upward with a tall draft
-// while the buttons stay at its bottom; a button in the chat above it starts
-// within its width.
+// right of its box, and sharing some of its height. The box grows upward with a
+// tall draft while the buttons stay at its bottom; one that ends above the box
+// belongs to the chat.
 async function buttonsBeside(box, label) {
   const r = await app.query({ text: label, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the "${label}" button stopped early (${why(r)}); the composer's state could not be read`);
   const named = r.matches.filter(m => m.title === label);
   if (named.some(m => !m.bounds)) throw new Stop(9, "composer_not_found", `a "${label}" button has no position, so it could not be placed beside the composer or elsewhere`);
-  return named.filter(({ bounds: b }) => b.x >= box.x + box.w && b.y + b.h >= box.y - BESIDE_MARGIN && b.y <= box.y + box.h + BESIDE_MARGIN);
+  return named.filter(({ bounds: b }) => b.x >= box.x + box.w && b.y + b.h > box.y && b.y < box.y + box.h);
 }
 
 async function composer() {
@@ -190,13 +190,13 @@ async function readableUrl(u) {
 }
 
 // The sidebar row for the chat, read only when switching. A row ends
-// more than BESIDE_MARGIN left of the composer; the attach button stands closer.
+// more than ROW_GAP left of the composer; the attach button stands closer.
 // A match without a position stays in: a second one refuses the run, and ocu
 // refuses to click a lone one.
 async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
-  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && !(b && b.x + b.w >= box.x - BESIDE_MARGIN));
+  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && !(b && b.x + b.w >= box.x - ROW_GAP));
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
       `expected one sidebar chat named "${req.chat}", saw ${rows.length}`, { rows: rows.map(m => m.title) });
@@ -338,7 +338,7 @@ async function settleComposer(c, deadline, pinned) {
 // The composer holds the request's text: exactly, or, where ocu cut the value,
 // as its beginning. ocu's setValue (1.1.4 or later) compares the whole value
 // itself and throws where it differs.
-const holdsText = ({ value, cut }) => value === req.text || (cut && value.length >= VALUE_LIMIT && req.text.startsWith(value));
+const holdsText = ({ value, cut }) => value === req.text || (cut && [...value].length >= VALUE_LIMIT && req.text.startsWith(value));
 
 async function send() {
   const sel = await select();

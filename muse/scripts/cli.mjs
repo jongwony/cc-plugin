@@ -15,6 +15,7 @@ const T_START = Date.now();
 const RUN_CEILING_MS = 570000;
 const BUNDLE = "com.meta.endo";
 const MAX_CHARS = 4000;
+const OCU_MIN = [1, 1, 4];
 const OCU_CAP_MS = 300000;
 const LOCK_WAIT_S = 60;
 // A run without its --wait: selection, settling, setting the text, confirming.
@@ -143,6 +144,12 @@ async function preflight(req) {
   const ver = run("ocu", ["--version"], { timeout: 10000 });
   if (ver.error?.code === "ENOENT") out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
   if (ver.error) out({ exit: 9, status: "unavailable", reason: `ocu --version did not answer within 10 s (${ver.error.code ?? ver.error.message})` });
+  // From OCU_MIN on, set_value compares the whole text; the driver reads only its start again.
+  const found = ver.stdout.match(/(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+  const differs = found?.findIndex((n, i) => n !== OCU_MIN[i]);
+  if (!found || (differs >= 0 && found[differs] < OCU_MIN[differs])) {
+    out({ exit: 9, status: "unavailable", reason: `ocu ${OCU_MIN.join(".")} or later is needed, found ${found?.join(".") ?? "no readable version"}; update it (npm i -g open-computer-use@latest)` });
+  }
   // The status is answered through ocu's shared app agent, which is silent while
   // that agent is stuck.
   const lock = run("ocu", ["locked-use", "status", "--json"], { timeout: 15000 });

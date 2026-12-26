@@ -8,7 +8,7 @@ Muse has no programmatic way in: no URL scheme that takes text, no Services, App
 
 ```mermaid
 flowchart TD
-  P[preflight: ocu present, screen lock, Muse running] --> L[kernel lock via lockf]
+  P[preflight: ocu 1.1.4 or later, screen lock, Muse running] --> L[kernel lock via lockf]
   L -->|held by another run| X5L[exit 5 lock_busy]
   L --> C0{one text area that is the composer?}
   C0 -->|no| X9C[exit 9 composer_not_found]
@@ -30,7 +30,7 @@ flowchart TD
   V -->|no, or any failure from the press on| X7[exit 7 send_unconfirmed, do not resend]
 ```
 
-The helper finds the composer by its Accessibility role: it is the page's one text area (`AXTextArea`). Its title says which chat is open: `Message in <chat>` for a side chat, `메시지 보내기` for the main thread. Where a page shows several text areas, the one with such a title is the composer. Its value is the draft. The buttons beside it are separate elements: `보내기` (send) is there only while the composer holds text, and `중지` (stop) stands in its place while Muse answers. A button counts only when it stands right of the composer and level with it, so one with the same name elsewhere in the window, the chat above included, is ignored; one whose position `ocu` does not give stops the run.
+The helper finds the composer by its Accessibility role: it is the page's one text area (`AXTextArea`). Its title says which chat is open: `Message in <chat>` for a side chat, `메시지 보내기` for the main thread. Where a page shows several text areas, the one with such a title is the composer. Its value is the draft. The buttons beside it are separate elements: `보내기` (send) is there only while the composer holds text, and `중지` (stop) stands in its place while Muse answers. A button counts only when it stands right of the composer and shares some of its height, so one with the same name elsewhere in the window, the chat above included, is ignored; one whose position `ocu` does not give stops the run.
 
 "Same chat" means the page is the one pinned at selection and the composer fits it: a side chat by its thread id and its exact title, the main thread by `https://muse.ai` with path `/` and that exact title; query and fragment are ignored. A switch counts once the composer fits the target and the page has left the thread it was on. A sidebar row matches when its title is exactly the chat name, or the name followed by Muse's unread badge ` 읽지 않은 업데이트`; a chat whose name only starts with the requested one does not match. A row also ends well left of the composer, so the composer's own buttons, `파일 첨부` (attach) on its left included, never match.
 
@@ -77,5 +77,5 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Checks
 
 ```bash
-muse/scripts/check.sh   # offline: syntax, the driver against a fake Muse window, the argument errors, and accepted texts that stop at a stubbed ocu
+muse/scripts/check.sh   # offline: syntax, the driver against a fake Muse window, the argument errors, accepted texts that stop at a stubbed ocu, and the lowest ocu version
 ```

@@ -160,6 +160,20 @@ test("send: --wait waits the answer out", async () => {
   const r = await send(m, "first line", { waitSeconds: 60, budgetMs: 120000 });
   assert.deepEqual([r.exit, m.presses], [0, 1]);
 });
+test("send: a read that fails during --wait is made again", async () => {
+  const m = new Muse();
+  Object.defineProperty(m, "answering", { get() { return this.now < 20000 || this.presses > 0; }, set() {} });
+  Object.defineProperty(m, "stop", { get() { return this.now > 8000 && this.now < 9500 ? "ax_error" : "complete"; } });
+  const r = await send(m, "first line", { waitSeconds: 60, budgetMs: 120000 });
+  assert.deepEqual([r.exit, m.presses], [0, 1]);
+});
+test("send: reads that fail until the --wait deadline end 5", async () => {
+  const m = new Muse({ answering: true });
+  Object.defineProperty(m, "stop", { get() { return this.now > 3000 && this.now < 11000 ? "ax_error" : "complete"; } });
+  const r = await send(m, "first line", { waitSeconds: 10, budgetMs: 70000 });
+  assert.deepEqual([r.exit, r.status, r.phase], [5, "composer_busy", null]);
+  untouched(m);
+});
 test("send: a 중지 button elsewhere is not Muse answering", async () => {
   const at = (x, y) => ({ role: "AXButton", title: "중지", bounds: { x, y, w: 32, h: 32 } });
   for (const extra of [[at(700, 300), at(120, 930)], [at(700, 900)], [at(1098, 900)]]) {

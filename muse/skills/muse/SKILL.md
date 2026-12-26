@@ -12,7 +12,7 @@ description: >
 ## Prerequisites
 
 - macOS with Muse (`/Applications/Muse.app`, `com.meta.endo`) running, its main window on screen in the current Space and no other Muse window open; the helper does not launch it.
-- `ocu` (open-computer-use) 1.1.4 or later on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
+- `ocu` (open-computer-use) 1.1.5 or later on PATH: `npm i -g open-computer-use`, then `ocu doctor` to grant Accessibility and Screen Recording.
 - Node.js 18+ (`brew install node`).
 - Muse's UI language is Korean: the helper reads Muse's Korean labels.
 - On a locked Mac the run opens the session through ocu Locked Use and leaves it unlocked until the Mac's own auto-lock.
@@ -39,7 +39,7 @@ description: >
 
 ## Exit codes
 
-- 0 — `sent` (send): after the send button was pressed the selected chat's composer no longer held the draft, and either Muse started answering (`중지`) or the first line's count in the chat rose, both counts from complete queries under the cap. `landed` is best-effort and may be null after a real send. `selected` (check): the chat is open; `composer_state` says what its composer holds.
+- 0 — `sent` (send): after the send button was pressed the selected chat's composer no longer held the draft, and either Muse started answering (`중지`) or the first line's count in the window rose, both counts from complete queries under the cap. `landed` is best-effort and may be null after a real send. `selected` (check): the chat is open; `composer_state` says what its composer holds.
 - 2 — `usage`: fix the arguments — valid UTF-8 text up to 4000 characters with no control character but newlines and not starting with `/` (put words before it; ask choi where choi gave the exact wording or meant a Muse command), one of `--text` / `--text-file`, `--wait` within its limit.
 - 4 — `selection_failed`: composer unchanged; the chat did not open, the open chat changed after it was selected, or the open page's URL could not be read. Report the JSON.
 - 5 — composer unchanged. `composer_busy` from `send`: Muse is answering in the target chat (retry with `--wait`), or the composer did not settle (retry); from `check`: the composer did not settle (retry). `lock_busy`: another session holds the helper (retry later).

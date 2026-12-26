@@ -166,8 +166,8 @@ const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { re
 
 // The first reads of a run, before any click: right after ocu Locked Use opens
 // the session, a query can stop with "ax_error" (or the AX read can throw) and
-// succeed when read again. Only these read-only reads are retried; nothing is
-// retried around an act.
+// succeed when read again. These and the polls that wait, for an answer to end
+// or the composer to settle, are the reads retried; nothing is retried around an act.
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))
@@ -282,6 +282,16 @@ function busy(c, what) {
 let waitUntil = 0;
 const isAnswering = st => st === "running" || st === "draft_running";
 
+// While Muse answers, reads the composer again every second until the deadline.
+// A read that fails is made again; at the deadline the last good one stands.
+async function waitOut(c, deadline) {
+  while (isAnswering(c.state) && Date.now() < deadline) {
+    await sleep(1000);
+    try { c = await composer(); } catch (e) { if (!(e instanceof Stop) && !axTransient(e)) throw e; }
+  }
+  return c;
+}
+
 // Run immediately before each act of send(). The awaited AX reads come first,
 // the page and then the composer; then the chat and the composer state are
 // compared and the caller is checked alive.
@@ -289,7 +299,7 @@ async function guard(pinned, allowed, what) {
   let u = await url();
   let c = await composer();
   while (phase === null && isAnswering(c.state) && Date.now() < waitUntil) {
-    await sleep(1000);
+    await waitOut(c, waitUntil);
     u = await url();
     c = await composer();
   }
@@ -326,7 +336,7 @@ async function settleComposer(c, deadline, pinned) {
     if (lastFailed && ["query_truncated", "composer_not_found"].includes(lastErr?.status)) throw lastErr;
     throw new Stop(5, "composer_busy", "the composer did not settle; nothing typed", { composer_state: c.state });
   }
-  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  c = await waitOut(c, deadline);
   const u = await url();
   if (!samePlace(c.title, u, pinned)) {
     throw new Stop(4, "selection_failed", "the open chat changed while the composer settled; nothing typed",
@@ -346,8 +356,7 @@ async function send() {
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
   waitUntil = deadline;
   const pinned = sel.url;
-  let c = sel.composer;
-  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  let c = await waitOut(sel.composer, deadline);
   c = await settleComposer(c, deadline, pinned);
 
   const fragment = fragmentOf(req.text);

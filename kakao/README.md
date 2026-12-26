@@ -42,7 +42,7 @@ All commands print one JSON object with `ok`, `status`, `exit` and `command`.
 | Command | What it does |
 | -- | -- |
 | `handshake --room <title> [hints]` | Finds exactly one KakaoTalk window with that title, its CGWindowID, the input box (value settable), the send button and the message list. Records the KakaoTalk version. |
-| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and never enter the marker. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Only rows the window has loaded are seen; the tool never scrolls. |
+| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and never enter the marker. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Only rows the window has loaded are seen; the tool never scrolls. When the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` says why. |
 | `draft --room <title> --window <id> --text <text>` | Puts the text into an empty input box and reads it back. |
 | `send --room <title> --window <id> [--text <text>] [--accept-edited]` | With text: draft, then press. Without: press for the draft already in the box. Then confirms the text appeared and the box emptied. |
 | `clear --room <title> --window <id>` | Empties the input box only when it holds exactly the draft this tool placed. |
@@ -128,6 +128,8 @@ What the run showed:
 
 - Pressing a cut bubble's full-view control, and what it opens.
 - The time-based `list_jumped` signal.
+- A `read` during which the Mac locks (tested with fakes only).
+- Opening the locked session with OCU `query` instead of `get_app_state` (seen with other apps).
 - Whether a new bubble shows up in the loaded rows when the window is scrolled up; if not, `send` reports exit 7.
 - Whether AX reaches a window on another Space or a minimized window.
 - The bounds-based fallback for the window id, for when the private `_AXUIElementGetWindow` call fails (the private call worked in the run above).

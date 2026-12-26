@@ -126,6 +126,17 @@ public final class Engine {
         return Bound(state: state, window: w, elements: els)
     }
 
+    /// Throws unless the window still answers with the room's title and the Mac does not read locked.
+    /// Call it after the last element read and before its result is returned.
+    func confirmStillReadable(_ cmd: String, _ b: Bound) throws {
+        clock.sleep(config.lockReportDelay)
+        _ = try runningVersion(cmd)
+        let title = b.window.node.title
+        guard title == b.state.room else {
+            throw again(cmd, b.state.room, "title_mismatch", ["title": title ?? NSNull()])
+        }
+    }
+
     /// A person may be using this very window: the app is frontmost, this window is its focused
     /// window, and there was input within the threshold — or the idle time cannot be read.
     func checkPresence(_ cmd: String, _ b: Bound) throws {
@@ -242,6 +253,7 @@ public final class Engine {
     func read(_ room: String, _ window: UInt32, _ after: String?, _ limit: Int) throws -> Outcome {
         let b = try resolve("read", room, window, needs: ["message_list"])
         let msgs = messages(in: b.list)
+        try confirmStillReadable("read", b)
         var body: [String: Any] = [
             "room": room, "window_id": Int(window), "marker": marker(for: msgs), "total_rows": msgs.count,
         ]

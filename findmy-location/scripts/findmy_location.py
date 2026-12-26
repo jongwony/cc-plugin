@@ -22,14 +22,23 @@ SHORT_TIMEOUT_S = 5
 WAKE = ["caffeinate", "-u", "-t", "120"]
 WAKE_SETTLE_S = 2
 UNOBSERVED = "could not observe a protected GUI session becoming unlocked"
+LOCKED_USE_ERRORS = ("Locked Use", "peerUnavailable")
+RELOCK_WAIT_S = 45
+UNNAMED_WAIT_S = 10
+RELOCK_POLL_S = 1
+RELOCK_SETTLE_S = 6
 LOCK_PATH = pathlib.Path.home() / "Library" / "Caches" / "findmy-location" / "session.lock"
-LOCK_WAIT_S = 180
+LOCK_WAIT_S = 300
 LOCK_POLL_S = 1
 QUIT_WAIT_S = 5
 
 
 class OcuError(Exception):
     pass
+
+
+class ReadFailed(OcuError):
+    """`ocu js` ran and exited with an error."""
 
 
 def row_text(line):
@@ -65,7 +74,26 @@ def wake_display(force=False):
     time.sleep(WAKE_SETTLE_S)
 
 
-def ocu_js(args, retried=False):
+def relocked(error):
+    """Wait for the lock behind a failed read; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
+
+    An error that names Locked Use waits up to RELOCK_WAIT_S for the lock, any other up to UNNAMED_WAIT_S."""
+    named = any(text in error for text in LOCKED_USE_ERRORS)
+    deadline = time.monotonic() + (RELOCK_WAIT_S if named else UNNAMED_WAIT_S)
+    while True:
+        status = locked_use_status()
+        if status and status[0] == "locked":
+            break
+        if time.monotonic() + RELOCK_POLL_S >= deadline:
+            return False
+        time.sleep(RELOCK_POLL_S)
+    if not status[1]:
+        return False
+    time.sleep(RELOCK_SETTLE_S)
+    return True
+
+
+def ocu_js(args, unobserved=None):
     try:
         proc = subprocess.run(["ocu", "js", *args], capture_output=True, text=True, timeout=30)
     except subprocess.TimeoutExpired:
@@ -73,11 +101,13 @@ def ocu_js(args, retried=False):
     except OSError as exc:
         raise OcuError("ocu js could not start: %s" % exc)
     if proc.returncode != 0:
-        tail = (proc.stderr.strip() or proc.stdout.strip())[-200:]
-        if UNOBSERVED in tail and not retried:
+        tail = " | ".join(text.strip()[-200:] for text in (proc.stderr, proc.stdout) if text.strip())
+        if unobserved:
+            tail = unobserved + " | repeated: " + tail
+        elif UNOBSERVED in tail:
             wake_display(force=True)
-            return ocu_js(args, retried=True)
-        raise OcuError("ocu js exited %d: %s" % (proc.returncode, tail or "no output"))
+            return ocu_js(args, unobserved=tail)
+        raise ReadFailed("ocu js exited %d: %s" % (proc.returncode, tail or "no output"))
     return proc.stdout
 
 
@@ -148,9 +178,7 @@ def refreshed_rows(result, device=None):
             result.update(focus_restored=False, message="front app unknown: " + (reason or "osascript returned nothing"))
         elif front != FINDMY:
             _, failed = run_bounded(["open", "-b", front])
-            result["focus_restored"] = failed is None
-            if failed:
-                result["message"] = failed
+            result.update(focus_restored=failed is None, message=failed)
 
 
 class Lifecycle:
@@ -219,6 +247,24 @@ def quit_find_my():
     return not find_my_running()
 
 
+def read_find_my(result, args, again=False):
+    """One whole read: check the lock, turn the display on where it is needed, refresh when asked or on a cold start, and read the rows."""
+    status = locked_use_status()
+    result["locked_session"] = locked = bool(status and status[0] == "locked")
+    if locked and not status[1]:
+        raise OcuError("the Mac is locked and Open Computer Use's Locked Use is not available"
+                       + (": " + status[2] if status[2] else "") + "; unlock the Mac or enable Locked Use (ocu locked-use enable)")
+    if locked:
+        wake_display(force=again)
+    result["cold_start"] = cold = result["cold_start"] or not find_my_running()
+    if args.refresh or cold:
+        result["rows"] = refreshed_rows(result, args.device)
+    else:
+        result["rows"] = read_rows()
+        if args.device:
+            result["fresh"] = is_fresh(result["rows"], args.device)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh", action="store_true", help="bring Find My to the front for %d s so its locations update; a run that starts Find My does this anyway" % REFRESH_WAIT_S)
@@ -227,20 +273,12 @@ def main(argv=None):
     result = {"status": "error", "rows": [], "refreshed": False, "locked_session": False, "focus_restored": None, "cold_start": False, "fresh": None, "lock_waited_s": None, "quit": None, "message": None, "read_at": None}
     try:
         with Lifecycle(result):
-            status = locked_use_status()
-            result["locked_session"] = locked = bool(status and status[0] == "locked")
-            if locked and not status[1]:
-                raise OcuError("the Mac is locked and Open Computer Use's Locked Use is not available"
-                               + (": " + status[2] if status[2] else "") + "; unlock the Mac or enable Locked Use (ocu locked-use enable)")
-            if locked:
-                wake_display()
-            result["cold_start"] = cold = not find_my_running()
-            if args.refresh or cold:
-                result["rows"] = refreshed_rows(result, args.device)
-            else:
-                result["rows"] = read_rows()
-                if args.device:
-                    result["fresh"] = is_fresh(result["rows"], args.device)
+            try:
+                read_find_my(result, args)
+            except ReadFailed as exc:
+                if UNOBSERVED in str(exc) or not relocked(str(exc)):
+                    raise
+                read_find_my(result, args, again=True)
         result["status"] = "ok"
     except OcuError as exc:
         result["message"] = str(exc)

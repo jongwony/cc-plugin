@@ -83,7 +83,7 @@ class Output(unittest.TestCase):
 
     def test_nonzero_exit_is_an_error_with_its_tail(self):
         done = subprocess.CompletedProcess([], 1, "", "Accessibility not granted")
-        with mock.patch.object(fl.subprocess, "run", return_value=done):
+        with mock.patch.object(fl.subprocess, "run", return_value=done), mock.patch.object(fl, "UNNAMED_WAIT_S", 0):
             _, result = run_main()
         self.assertEqual(result["message"], "ocu js exited 1: Accessibility not granted")
 
@@ -184,30 +184,161 @@ class LockedSession(unittest.TestCase):
         wake.assert_not_called()
 
 
-class UnobservedRetry(unittest.TestCase):
-    UNOBSERVED = subprocess.CompletedProcess([], 1, "", "Error: Locked Use " + fl.UNOBSERVED + ".")
+def refused(message, stderr=""):
+    """A failed `ocu js` run: the evaluation error goes to stdout."""
+    return subprocess.CompletedProcess(["ocu"], 1, "help text\nError: " + message + "\n", stderr)
+
+
+class Retry(unittest.TestCase):
+    """main() against a clock the sleeps and the reads advance; `events` holds what it did, in order."""
+    UNOBSERVED = refused("Locked Use " + fl.UNOBSERVED + ".")
+    HELD = refused("Locked Use belongs to another connection; GUI access is unavailable.")
+    CLOSING = refused("Locked Use is unavailable. Enable and validate it in Open Computer Use settings.")
+    PEER = refused("peerUnavailable(57)")
+    NO_WINDOW = refused("Apple event error -10005: cgWindowNotFound")
+    OK = subprocess.CompletedProcess(["ocu"], 0, ocu_output([LIST_ROW]), "")
+    PAUSED_ROW = "\t15 텍스트 Description: Phone A, 6.3km, 집 · 일시 정지됨 ID: ListEntityRow-ListEntityRow"
+    LOCKED = ("locked", True, None)
+    OPEN = ("unlocked", True, None)
 
     def setUp(self):
+        self.now, self.events, self.starts, self.state = [0.0], [], [], self.LOCKED
+        self.read_takes = 0
+        mock.patch.object(fl.time, "monotonic", side_effect=lambda: self.now[0]).start()
+        mock.patch.object(fl.time, "sleep", side_effect=self.slept).start()
         self.wake = mock.patch.object(fl, "wake_display").start()
-        self.addCleanup(mock.patch.stopall)
+        self.status = mock.patch.object(fl, "locked_use_status", side_effect=lambda: self.state).start()
+        mock.patch.object(fl, "run_bounded", side_effect=self.bounded).start()
+        isolate(self)
 
-    def test_retries_once_after_waking(self):
-        ok = subprocess.CompletedProcess([], 0, ocu_output([LIST_ROW]), "")
-        with mock.patch.object(fl.subprocess, "run", side_effect=[self.UNOBSERVED, ok]):
-            self.assertEqual(fl.read_rows(), [fl.row_text(LIST_ROW)])
-        self.wake.assert_called_once_with(force=True)
+    def slept(self, seconds):
+        self.now[0] += seconds
+        if seconds == fl.RELOCK_SETTLE_S:
+            self.events.append("relock wait")
 
-    def test_second_unobserved_failure_is_the_error(self):
-        with mock.patch.object(fl.subprocess, "run", side_effect=[self.UNOBSERVED, self.UNOBSERVED]):
-            with self.assertRaises(fl.OcuError):
-                fl.read_rows()
-        self.wake.assert_called_once()
+    def bounded(self, cmd):
+        if cmd[0] == "open":
+            self.events.append("front " + cmd[-1])
+        return ("com.example.Front", None) if cmd[0] == "osascript" else ("", None)
 
-    def test_other_failures_are_not_retried(self):
-        with mock.patch.object(fl.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", "other")):
-            with self.assertRaises(fl.OcuError):
-                fl.read_rows()
+    def run_with(self, *outcomes, argv=()):
+        """Run main() with one `ocu js` outcome per read; the last one repeats."""
+        turns = list(outcomes)
+
+        def ocu(cmd, **_):
+            self.starts.append(self.now[0])
+            self.events.append("read")
+            self.now[0] += self.read_takes
+            return turns.pop(0) if len(turns) > 1 else turns[0]
+        with mock.patch.object(fl.subprocess, "run", side_effect=ocu):
+            return run_main(argv)
+
+    def test_an_unobserved_unlock_is_repeated_once_after_waking_with_no_wait(self):
+        code, result = self.run_with(self.UNOBSERVED, self.OK)
+        self.assertEqual((code, result["rows"], len(self.starts)), (0, [fl.row_text(LIST_ROW)], 2))
+        self.assertEqual(self.wake.call_args_list, [mock.call(force=False), mock.call(force=True)])
+        self.assertNotIn("relock wait", self.events)
+
+    def test_a_second_unobserved_unlock_is_the_error(self):
+        code, result = self.run_with(self.UNOBSERVED)
+        self.assertEqual((code, len(self.starts)), (3, 2))
+        self.assertIn(fl.UNOBSERVED, result["message"])
+
+    def test_each_poll_read_repeats_its_own_unobserved_unlock(self):
+        fl.find_my_running.return_value = False
+        paused = subprocess.CompletedProcess(["ocu"], 0, ocu_output([self.PAUSED_ROW]), "")
+        code, result = self.run_with(paused, self.UNOBSERVED, paused, self.UNOBSERVED, self.OK, argv=["--device", "Phone A"])
+        self.assertEqual((code, result["fresh"], len(self.starts)), (0, True, 5))
+
+    def test_a_refused_read_is_repeated_once(self):
+        for refusal in (self.HELD, self.CLOSING, self.PEER):
+            with self.subTest(refusal.stdout):
+                self.starts.clear()
+                code, result = self.run_with(refusal, self.OK)
+                self.assertEqual((code, result["rows"], len(self.starts)), (0, [fl.row_text(LIST_ROW)], 2))
+                self.wake.assert_called_with(force=True)
+
+    def test_a_second_refusal_is_the_error(self):
+        code, result = self.run_with(self.HELD, self.CLOSING)
+        self.assertEqual((code, len(self.starts)), (3, 2))
+        self.assertIn("is unavailable. Enable", result["message"])
+
+    def test_an_unobserved_unlock_after_a_refusal_keeps_its_own_repeat_and_is_then_the_error(self):
+        code, result = self.run_with(self.HELD, self.UNOBSERVED)
+        self.assertEqual((code, len(self.starts)), (3, 3))
+        self.assertIn(fl.UNOBSERVED, result["message"])
+
+    def test_a_refusal_is_seen_beside_text_on_stderr(self):
+        code, _ = self.run_with(refused("Locked Use belongs to another connection.", stderr="(node:1) Warning: something\n"), self.OK)
+        self.assertEqual((code, len(self.starts)), (0, 2))
+
+    def test_a_read_the_lock_cut_off_is_repeated_whatever_the_error_says(self):
+        self.status.side_effect = [self.OPEN] + [self.LOCKED] * 5
+        code, result = self.run_with(self.NO_WINDOW, self.OK)
+        self.assertEqual((code, len(self.starts), result["locked_session"]), (0, 2, True))
+
+    def test_a_refusal_after_an_unobserved_unlock_keeps_both_errors_and_ends_the_run(self):
+        code, result = self.run_with(self.UNOBSERVED, self.CLOSING)
+        self.assertEqual((code, len(self.starts)), (3, 2))
+        self.assertIn(fl.UNOBSERVED, result["message"])
+        self.assertIn("is unavailable", result["message"])
+
+    def test_the_wait_outlasts_a_silent_or_doubtful_status(self):
+        for failure in (self.NO_WINDOW, self.HELD):
+            for doubtful in (None, ("unlocked", False, "no permission")):
+                with self.subTest(failure=failure.stdout, status=doubtful):
+                    self.starts.clear()
+                    self.status.side_effect = [self.OPEN, doubtful, self.LOCKED, self.LOCKED]
+                    code, _ = self.run_with(failure, self.OK)
+                    self.assertEqual((code, len(self.starts)), (0, 2))
+
+    def test_another_failure_on_an_open_mac_is_not_repeated(self):
+        self.state = self.OPEN
+        code, result = self.run_with(self.NO_WINDOW)
+        self.assertEqual((code, len(self.starts)), (3, 1))
+        self.assertIn("cgWindowNotFound", result["message"])
+        self.assertLessEqual(self.now[0], fl.UNNAMED_WAIT_S)
         self.wake.assert_not_called()
+
+    def test_nothing_is_repeated_where_locked_use_is_not_available(self):
+        self.status.side_effect = [self.OPEN] + [("locked", False, None)] * 5
+        code, _ = self.run_with(self.HELD)
+        self.assertEqual((code, len(self.starts)), (3, 1))
+
+    def test_locked_use_unavailable_at_the_start_ends_the_run_even_when_the_status_then_goes_silent(self):
+        self.status.side_effect = [("locked", False, "client not approved")] + [None] * 5
+        code, result = self.run_with(self.OK)
+        self.assertEqual((code, self.starts, self.now[0]), (3, [], 0))
+        self.assertIn("client not approved", result["message"])
+
+    def test_the_wait_ends_when_the_mac_reads_locked(self):
+        self.status.side_effect = [self.OPEN, self.OPEN, None, self.LOCKED, self.LOCKED]
+        self.run_with(self.HELD, self.OK)
+        self.assertEqual(self.starts, [0, 2 * fl.RELOCK_POLL_S + fl.RELOCK_SETTLE_S])
+
+    def test_a_mac_that_does_not_lock_within_the_wait_gets_no_second_read(self):
+        for state in (self.OPEN, None):
+            with self.subTest(state=state):
+                self.now[0], self.state = 0.0, state
+                self.starts.clear()
+                code, result = self.run_with(self.HELD, self.OK)
+                self.assertEqual((code, len(self.starts)), (3, 1))
+                self.assertIn("another connection", result["message"])
+                self.assertLessEqual(self.now[0], fl.RELOCK_WAIT_S)
+                self.assertGreaterEqual(self.now[0], fl.RELOCK_WAIT_S - fl.RELOCK_POLL_S)
+
+    def test_a_refusal_late_in_the_poll_returns_focus_before_the_wait_and_polls_anew(self):
+        fl.find_my_running.return_value = False
+        self.read_takes = 1
+        paused = subprocess.CompletedProcess(["ocu"], 0, ocu_output([self.PAUSED_ROW]), "")
+        code, result = self.run_with(*[paused] * 9, self.CLOSING, paused, argv=["--device", "Phone A"])
+        self.assertEqual((code, result["cold_start"], result["fresh"], result["focus_restored"]), (0, True, False, True))
+        wait = self.events.index("relock wait")
+        self.assertEqual(self.events[wait - 1], "front com.example.Front")
+        first, second = self.starts[:10], self.starts[10:]
+        self.assertLess(first[-1] - first[0], fl.FRESH_CAP_S)
+        self.assertGreater(len(second), 1)
+        self.assertLess(second[-1] - second[0], fl.FRESH_CAP_S)
 
 
 class Lifecycle(unittest.TestCase):
@@ -264,7 +395,7 @@ class Lifecycle(unittest.TestCase):
         isolate(self)
         order = []
         mock.patch.object(fl, "locked_use_status", side_effect=lambda: order.append("status") or ("locked", True, None)).start()
-        mock.patch.object(fl, "wake_display", side_effect=lambda: order.append("wake")).start()
+        mock.patch.object(fl, "wake_display", side_effect=lambda **_: order.append("wake")).start()
         entered = fl.Lifecycle.__enter__
         mock.patch.object(fl.Lifecycle, "__enter__", lambda self: order.append("lock") or entered(self)).start()
         with mock.patch.object(fl, "ocu_js", return_value=ocu_output([])):

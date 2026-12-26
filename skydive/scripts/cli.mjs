@@ -118,8 +118,8 @@ const find = async (tries = 1) => {
   for (;;) {
     const ids = windows(); let failed = null;
     for (const windowId of ids) try {
-      const { matches: [field], visited_nodes: nodes } = await sky.query({ role: "AXTextArea", windowId });
-      if (field) return { windowId, field, nodes };
+      const { matches: [field] } = await sky.query({ role: "AXTextArea", windowId });
+      if (field) return { windowId, field };
     } catch (e) { failed = e; } // the overlay can close between the list and its query
     if (!ids.length || --tries <= 0) { if (failed) throw failed; return null; }
     await sleep(700);
@@ -127,28 +127,18 @@ const find = async (tries = 1) => {
 };
 const frontmost = () => jxa('ObjC.import("AppKit"); ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)');
 // Which app is in front is read first: the bar is then the last thing looked at before a Return.
-const look = async (tries = 1, apart = 0) => {
+const look = async tries => {
   let front = null;
   try {
     front = frontmost();
-    // A read of part of the window shows no absence of a label. ocu marks one that it cut, but not one
-    // where the window had not told of all its parts yet: that one's count of nodes is still growing, so
-    // it has to be the same in both queries, \`apart\` ms from each other.
-    let bar, labels, part;
-    for (;; await sleep(700)) {
-      bar = await find(tries);
-      if (!bar) throw new Error("no bar with a text field on screen");
-      if (apart) await sleep(apart);
-      const { matches, truncated, visited_nodes } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
-      labels = matches.map(t => t.value || t.title || "");
-      part = truncated || !visited_nodes || visited_nodes !== bar.nodes;
-      if (!part || --tries <= 0) break;
-    }
+    const bar = await find(tries);
+    if (!bar) throw new Error("no bar with a text field on screen");
+    const { matches, truncated } = await sky.query({ role: "AXStaticText", windowId: bar.windowId });
+    const waiting = truncated || matches.some(t => (t.value ?? t.title) === PLACEHOLDER); // a cut query shows no absence
     const draft = bar.field.value ?? "";
     // The placeholder stays listed while the bar has not taken the text in, even where the field's
     // value reads as the text: the cursor was not in the field when the text came.
-    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !part && !labels.includes(PLACEHOLDER),
-      paused: labels.find(l => /^Paused at [0-9]+%/.test(l)) ?? null };
+    return { bar: true, front, frontmost: front === BUNDLE, draft, accepted: Boolean(draft) && !waiting };
   } catch (e) { return { bar: false, front, reason: e.message }; }
 };
 // How many Skydives run, asked to quit first where \`act\`; null where a busy Mac did not say.
@@ -158,9 +148,7 @@ const apps = act => { try { return Number(jxa(\`ObjC.import("AppKit");
   String(all.count)\`)); } catch { return null; } };
 // Why Return must not be pressed now, or null. In a guest it does not matter which app is in front: the
 // key is posted to Skydive itself, and during a task the app being worked comes back to the front.
-// Return accepts the prompt to continue past the allowance, which is the user's to answer; it is named
-// last, so that it says that the text stands in the bar, taken in.
-const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : s.paused ? "allowance_prompt" : null;
+const blocked = s => !s.bar ? "bar_not_open" : s.draft !== text ? "draft_differs" : !s.accepted ? "draft_not_accepted" : null;
 `;
 
 // What \`body\` emitted last, or why there is nothing. ocu drops what a run emitted when it times out.
@@ -230,12 +218,9 @@ if (command === "fill") {
 
 if (command === "submit" && opt.host) {
   const began = Date.now();
-  const { state: before, at, reason } = need(`
-    // The allowance prompt comes up by itself within some 5 s of a fill. The key goes in a run of its own,
-    // which cannot see it, so the bar is read once that time has gone.
-    await sleep(7000);
-    const s = await look(5, 1000);
-    emit({ state: s, at: Date.now(), reason: blocked(s) ?? (s.frontmost ? null : "not_frontmost") });`);
+  const { state: before, reason } = need(`
+    const s = await look(5);
+    emit({ state: s, reason: blocked(s) ?? (s.frontmost ? null : "not_frontmost") });`);
   if (reason) out({ exit: 6, status: "not_ready", reason, state: before });
   // A key as the keyboard makes it, once: it goes to the app in front, so that is read right before. It is
   // made here and not through ocu, whose child processes may post none.
@@ -245,7 +230,7 @@ if (command === "submit" && opt.host) {
     const post = down => { const e = $.CGEventCreateKeyboardEvent($(), 36, down); $.CGEventSetFlags(e, 0); $.CGEventPost($.kCGHIDEventTap, e); delay(0.05); };
     const front = () => ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier);
     !$.CGPreflightPostEventAccess() ? "no_key_permission" : front() !== "com.openai.sky.dive" ? "not_frontmost"
-      : Date.now() > ${Math.min(began + 30000, at + 5000)} ? "too_late" : (post(true), post(false), "pressed");`;
+      : Date.now() > ${began + 30000} ? "too_late" : (post(true), post(false), "pressed");`;
   const run = spawnSync("/bin/sh", ["-c", KEY_STAND_IN ?? "/usr/bin/osascript -l JavaScript -"], { input: key, encoding: "utf8", timeout: 15000 });
   const said = (run.stdout ?? "").trim();
   if (["no_key_permission", "too_late", "not_frontmost"].includes(said)) out({ exit: 6, status: "not_ready", reason: said, state: before });
@@ -269,7 +254,7 @@ if (command === "submit") {
     // The --ocu command may send a run again whose result it took for a failure: the mark tells that run
     // that the Return has gone.
     const mark = (await import("node:os")).tmpdir() + "/skydive-${randomUUID()}", again = existsSync(mark);
-    const before = again ? null : await look(5, 1000);
+    const before = again ? null : await look(5);
     // Neither run, left waiting in the guest, is to bring the Return long after the look at the screen
     // that allowed it. The time is the guest's clock, less what the run before took.
     const reason = again ? null : blocked(before) ?? (Date.now() > ${now + 30000 - (Date.now() - began)} ? "too_late" : null);

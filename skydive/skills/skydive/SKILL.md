@@ -28,8 +28,7 @@ description: >
 `"${CLAUDE_PLUGIN_ROOT}/scripts/skydive" <command>`, with a Bash timeout of 300000 ms, prints one JSON object. It reads the bar's text field, which app is in front, and Skydive's own record of a text Claude sent:
 
 - **The record tells** that Skydive's work on the text ended: `ended`, which stays false for one that is `paused`. `reason` is `appQuit` after a quit, and `success` or absent on an ordinary end; any other is looked into on the screen. The rest is passed on as Skydive wrote it, for clues: `title`, often empty; times, in Unix seconds; `changed`, which stands still in a question and in long typing alike.
-- **It does not tell** whether the result is right, nor whether a running task waits: one that asks something reads `active` like one that works. A question and an approval show only in a screenshot of the whole screen; once Skydive is on, one without the bar in it says nothing about the task. A question of an earlier task can stand there until Skydive is quit, and says nothing about this one.
-- **The prompt to continue past the allowance** reads as `paused` in the bar's state, and as the reason `allowance_prompt` where it alone keeps `fill` or `submit` from going on; a screenshot shows it too.
+- **It does not tell** whether the result is right, nor whether a running task waits: one that asks something reads `active` like one that works. A question, an approval and a prompt to continue past the allowance show only in a screenshot of the whole screen; once Skydive is on, one without the bar in it says nothing about the task. A question of an earlier task can stand there until Skydive is quit, and says nothing about this one.
 - `records` false in what `open` prints → `references/without-records.md` before the request is filled.
 - The store behind the records is read through these commands alone: the user allowed every field of the record of a text Claude sent, in a guest, and no other record.
 

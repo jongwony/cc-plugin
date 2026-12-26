@@ -229,20 +229,18 @@ test("on the user's own Mac no record is read, and submit presses Return as the 
   assert.deepEqual([seen(press()), now().took, now().released], [["sent", 0, undefined, 1, undefined], ASK, 1]);
   const held = [
     [{ front: TEXTEDIT }, "not_frontmost"], [{ leavesBeforeKey: true }, "not_frontmost"], [{ noKeys: true }, "no_key_permission"],
-    [{ slowKey: 6000 }, "too_late"], [{ pausesAt: 0 }, "allowance_prompt"], [{ draft: "" }, "draft_differs"], [{ off: true }, "bar_not_open"],
+    [{ slowKey: 31000 }, "too_late"], [{ slowFront: 31000 }, "too_late"], [{ draft: "" }, "draft_differs"], [{ off: true }, "bar_not_open"],
   ];
   for (const [w, reason] of held) {
     world({ front: SKYDIVE, draft: ASK, ...w });
     assert.deepEqual(seen(press()), ["not_ready", 6, reason, undefined, undefined], reason);
   }
-  world({ front: SKYDIVE, draft: ASK, pausesAt: Date.now() + 5200 }); // it comes up after submit has begun
-  assert.deepEqual(seen(press()), ["not_ready", 6, "allowance_prompt", undefined, undefined]);
   world({ front: SKYDIVE, draft: ASK, deaf: true });
   assert.deepEqual(seen(press()), ["not_taken", 7, undefined, 1, undefined]);
-  assert.ok(now().skew < 20000);
+  assert.ok(now().skew < 12000);
   world({ front: SKYDIVE, draft: ASK, deaf: true, userTypes: { after: 2, text: "Use the second one." } });
   assert.deepEqual(seen(press()), ["unconfirmed", 7, "the bar holds another text", 1, undefined]);
-  world({ front: SKYDIVE, draft: ASK, quitAt: Date.now() + 8000 });
+  world({ front: SKYDIVE, draft: ASK, quitAt: Date.now() + 300 });
   assert.deepEqual([press().status, now().pressed], ["unconfirmed", 1]);
   for (const [key, pressed] of [[`${fake} key >/dev/null`, 1], ["echo broken >&2; exit 1", undefined]]) {
     world({ front: SKYDIVE, draft: ASK });
@@ -256,36 +254,11 @@ test("on the user's own Mac no record is read, and submit presses Return as the 
   assert.deepEqual([host(["submit", "--text-file", "-"], ASK).status, now().pressed], ["usage", undefined]);
 });
 
-test("the prompt to continue past the allowance holds the Return back, also where it comes after the text is in", () => {
-  world({ front: SKYDIVE, pausesAt: Date.now() + 60000 });
-  assert.deepEqual([fill(ASK).status, call(["state"]).state.paused], ["ready", null]);
-  fs.writeFileSync(file, JSON.stringify({ ...now(), pausesAt: 0 }));
-  const r = submit(ASK);
-  assert.deepEqual([r.status, r.reason, r.state.paused, now().pressed], ["not_ready", "allowance_prompt", "Paused at 76% weekly usage", undefined]);
-  // It comes up while the app in front is read, which a busy Mac takes seconds over.
-  world({ front: SKYDIVE, draft: ASK, slowFront: 10000, pausesAt: Date.now() + 8000 });
-  assert.deepEqual([submit(ASK).reason, now().pressed], ["allowance_prompt", undefined]);
-  world({ front: SKYDIVE, pausesAt: 0 });
-  assert.deepEqual([fill(ASK).reason, now().draft], ["allowance_prompt", ASK]);
-  // It is named only where the request stands in the bar, taken in: else a Return there would send nothing.
-  world({ front: SKYDIVE, pausesAt: 0, refusesText: true });
-  assert.equal(fill(ASK).reason, "draft_not_accepted");
-  world({ front: SKYDIVE, pausesAt: 0 });
-  assert.deepEqual([submit(ASK).reason, now().pressed], ["draft_differs", undefined]);
-});
-
 test("a bar whose field a busy Mac leaves out of some answers is read again, and one that has none is said so", () => {
   for (const act of [() => call(["state"]).state.bar, () => fill(ASK).ok, () => submit(ASK).ok]) {
     world({ front: SKYDIVE, draft: ASK, fieldless: 4 });
     assert.equal(act(), true);
   }
-  // Labels left out of an answer are read again before the prompt is taken for absent.
-  for (const [labelless, reason] of [[2, "allowance_prompt"], [99, "draft_not_accepted"]]) {
-    world({ front: SKYDIVE, draft: ASK, pausesAt: 0, labelless });
-    assert.deepEqual([submit(ASK).reason, now().pressed], [reason, undefined]);
-  }
-  world({ front: SKYDIVE, draft: ASK, pausesAt: 0, growsUntil: Date.now() + 900 });
-  assert.deepEqual([submit(ASK).reason, now().pressed], ["allowance_prompt", undefined]);
   world({ front: SKYDIVE, draft: ASK, fieldless: 99 });
   assert.deepEqual([submit(ASK).reason, now().pressed], ["bar_not_open", undefined]);
 });

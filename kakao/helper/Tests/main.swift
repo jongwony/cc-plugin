@@ -614,7 +614,8 @@ test("send: an empty box in one look and a bubble in another do not confirm it t
         return true
     }
     let o = send(e, "mine")
-    expect(o.exit == .sendUnconfirmed && e.store.load(roomTitle)?.draftText == "mine", o.json)
+    expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false, o.json)
+    expect(e.store.load(roomTitle)?.draftText == nil, "what came into the box after it was empty is nobody's record")
 }
 
 test("send: a button that does not answer is not taken for a disabled one → exit 4, the draft stays") {
@@ -694,6 +695,52 @@ test("draft: an earlier draft's record does not outlive the empty box it is plac
     e.room.input.onSet = { n, _ in e.driver.silenceValue(n); return false }
     let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "next"))
     expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
+}
+
+test("clear: a removal that the app took and that is not read back ends the record") {
+    let e = makeEnv()
+    handshake(e)
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    e.room.input.onSet = { n, t in n.stringValue = t; e.driver.silenceValue(n); return true }
+    let o = e.engine.run(.clear(room: roomTitle, window: windowID))
+    expect(o.exit == .handshakeAgain && o.body["draft_recorded"] as? Bool == false, o.json)
+    e.room.input.stringValue = "mine"          // a person types the same
+    expect(e.engine.run(.clear(room: roomTitle, window: windowID)).body["status"] as? String == "not_own_text", "a person's")
+}
+
+test("send: a newer draft's record is not dropped, and a record that cannot be written does not hide the press") {
+    for fails in [false, true] {
+        let e = makeEnv()
+        handshake(e)
+        let file = e.store.path(roomTitle)
+        e.room.button.onPress = { [unowned room = e.room] in
+            room.input.stringValue = ""
+            if fails {
+                try? FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: (file as NSString).deletingLastPathComponent)
+            } else {
+                var s = e.store.load(roomTitle)!
+                s.draftText = "newer"
+                try? e.store.save(s)
+            }
+            return true
+        }
+        let o = send(e, "mine")
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: (file as NSString).deletingLastPathComponent)
+        expect(o.exit == .sendUnconfirmed, o.json)
+        if !fails { expect(e.store.load(roomTitle)?.draftText == "newer", "kept") }
+    }
+}
+
+test("shot: an element that does not answer does not stop a capture; an input box whose kind is not told is not missing") {
+    let e = makeEnv()
+    handshake(e)
+    let out = (NSTemporaryDirectory() as NSString).appendingPathComponent("kakao-\(UUID().uuidString).png")
+    e.driver.silence(e.room.window.children[1] as! FakeNode)
+    let o = e.engine.run(.shot(room: roomTitle, window: windowID, out: out))
+    expect(o.exit == .ok, o.json)
+    e.driver.silenceSettable(e.room.input)
+    let h = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
+    expect(h.exit == .handshakeAgain && h.body["reason"] as? String == "element_unanswered", h.json)
 }
 
 test("read and handshake: a part of the window that does not answer is not taken for one without a list or a box") {
@@ -1056,10 +1103,14 @@ test("draft: a mismatched result is removed as this tool's own") {
     let o = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
     expect(o.exit == .notVerified && o.body["input_left"] as? Bool == false, o.json)
     expect(e.room.input.stringValue == "", "own result removed")
-    e.room.input.onSet = { n, t in n.stringValue = String(t.prefix(3)) + (t.isEmpty ? "?" : ""); return true }
+    e.room.input.onSet = { n, t in if !t.isEmpty { n.stringValue = String(t.prefix(3)) }; return true }
     let stuck = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
     expect(stuck.body["input_left"] as? Bool == true, stuck.json)
-    expect(e.store.load(roomTitle)?.draftText == e.room.input.stringValue, "what was left is recorded as own")
+    expect(e.store.load(roomTitle)?.draftText == "abc", "what stays of it is recorded as own")
+    _ = { e.room.input.onSet = nil; return e.engine.run(.clear(room: roomTitle, window: windowID)) }()
+    e.room.input.onSet = { n, t in n.stringValue = t.isEmpty ? "a person's text" : String(t.prefix(3)); return true }
+    let other = e.engine.run(.draft(room: roomTitle, window: windowID, text: "abcdef"))
+    expect(other.body["input_left"] as? Bool == true && e.store.load(roomTitle)?.draftText == nil, "other text left there is not: \(other.json)")
 }
 
 test("draft and clear compare the same way; text files lose one final newline") {

@@ -34,8 +34,9 @@ final class AXNode: UINode {
 
     var isValueSettable: Bool {
         var settable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success
-            && settable.boolValue
+        let error = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
+        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        return error == .success && settable.boolValue
     }
 
     var children: [UINode] {

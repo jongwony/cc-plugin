@@ -118,7 +118,8 @@ public final class Engine {
         guard w.title == room else {
             throw again(cmd, room, "title_mismatch", ["title": w.title ?? NSNull()])
         }
-        let els = try elements(cmd, room, w, state.hints)
+        let els = needs.isEmpty ? findElements(in: w.node, hints: state.hints, defaultSendLabels: config.defaultSendLabels)
+            : try elements(cmd, room, w, state.hints)
         let missing = els.missing.filter { needs.contains($0) }
         guard missing.isEmpty else {
             throw again(cmd, room, "element_missing", ["missing": missing, "walk_truncated": els.truncated])
@@ -214,34 +215,44 @@ public final class Engine {
     }
 
     /// Puts `text` into an empty input box and reads it back. Returns "drafted" or "already_drafted".
-    /// Text that the app says it took is this tool's, recorded before the read-back, which could go
-    /// unanswered; where it reads back otherwise, what is there is removed, or recorded so `clear` can
-    /// remove it. Text that the app says it did not take is this tool's only once it is read back.
+    /// Text that the app says it took is this tool's, also where the read-back goes unanswered; where it
+    /// reads back otherwise, what is there is removed, or recorded while it stays, so `clear` can remove
+    /// it. Text that the app says it did not take is this tool's only once it is read back.
     /// Runs under the room's lock, so that no wait for it comes between the look at the box and the set.
     func placeDraft(_ cmd: String, _ b: Bound, _ text: String) throws -> String {
         let room = b.state.room
         if try inputIsOwnDraftOrEmpty(cmd, b, text) { return "already_drafted" }
         try mutate(room, locked: true) { $0.draftText = nil }     // an empty box holds no earlier draft
         let setReported = b.input.setStringValue(text)
-        if setReported { try mutate(room, locked: true) { $0.draftText = text } }
-        let back = try inputText(cmd, b)
-        if normalize(back) == normalize(text) {
-            if !setReported { try mutate(room, locked: true) { $0.draftText = text } }
-            return "drafted"
-        }
+        let read = answered { b.input.stringValue ?? "" }
+        let landed = read.map { normalize($0) == normalize(text) } ?? false
+        if setReported || landed { try mutate(room, locked: true) { $0.draftText = text } }
+        if landed { return "drafted" }
+        guard let back = read else { throw try unanswered(cmd, b) }
         guard setReported || normalize(back).isEmpty else {
             throw abort(cmd, .inputBusy, "input_changed", ["room": room, "input_length": normalize(back).count])
         }
         var left = back
         if !normalize(back).isEmpty {
             try mutate(room, locked: true) { $0.draftText = back }
-            _ = b.input.setStringValue("")
-            left = try inputText(cmd, b)
+            left = try emptyBox(cmd, b, holding: back)
         }
         let cleared = normalize(left).isEmpty
-        try mutate(room, locked: true) { $0.draftText = cleared ? nil : left }
+        if cleared { try mutate(room, locked: true) { $0.draftText = nil } }
         throw abort(cmd, .notVerified, "draft_mismatch",
                     ["room": room, "set_reported": setReported, "input_left": !cleared])
+    }
+
+    /// Empties the box, which holds `own`, this tool's recorded text, and gives what it reads afterwards.
+    /// The record ends once the app says it emptied the box or something else is in it, and stays while
+    /// `own` does.
+    func emptyBox(_ cmd: String, _ b: Bound, holding own: String) throws -> String {
+        let emptied = b.input.setStringValue("")
+        let read = answered { b.input.stringValue ?? "" }
+        let stays = read.map { normalize($0) == normalize(own) } ?? !emptied
+        if !stays { try mutate(b.state.room, locked: true) { $0.draftText = nil } }
+        guard let left = read else { throw try unanswered(cmd, b) }
+        return left
     }
 
     /// For `send` without text: the input must hold this tool's recorded draft, or any text with `acceptEdited`.
@@ -364,6 +375,7 @@ public final class Engine {
         var expected = text ?? ""
         var waited = 0.0
         var before: [Message] = []
+        var draft: String?
         var pressReported = false
         try store.withLock(room) {
             // Wait first, so a drafted text never sits in the box through the interval.
@@ -398,14 +410,11 @@ public final class Engine {
             guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
             guard enabled else {
                 var cleared = false
-                if placedNow {
-                    _ = b.input.setStringValue("")
-                    cleared = normalize(try inputText(cmd, b)).isEmpty
-                    if cleared { try mutate(room, locked: true) { $0.draftText = nil } }
-                }
+                if placedNow { cleared = normalize(try emptyBox(cmd, b, holding: expected)).isEmpty }
                 throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
             }
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
+            draft = store.load(room)?.draftText
             pressReported = b.sendButton.press()
             bound = b
         }
@@ -413,12 +422,14 @@ public final class Engine {
 
         let deadline = clock.now() + config.confirmTimeout
         var inputCleared = false
+        var seenEmpty = false
         var appeared = false
         while true {
             // After the press an unanswered read is no confirmation, and never a reason to send again.
             // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
             appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
             inputCleared = answered { b.input.stringValue }.map { normalize($0 ?? "").isEmpty } ?? false
+            seenEmpty = seenEmpty || inputCleared
             if (inputCleared && appeared) || clock.now() >= deadline { break }
             clock.sleep(config.pollInterval)
         }
@@ -427,8 +438,9 @@ public final class Engine {
             "waited_seconds": (waited * 10).rounded() / 10,
             "press_reported": pressReported, "input_cleared": inputCleared, "text_appeared": appeared,
         ]
-        // Seen empty, the box holds the draft no longer, whether or not the bubble was seen.
-        if inputCleared { try mutate(room) { $0.draftText = nil } }
+        // Once seen empty, the box holds the draft no longer, whether or not the bubble was seen. A write
+        // that fails here must not hide that the button was pressed.
+        if seenEmpty { try? mutate(room) { if $0.draftText == draft { $0.draftText = nil } } }
         guard inputCleared && appeared else { return outcome(cmd, .sendUnconfirmed, "send_unconfirmed", body) }
         return outcome(cmd, .ok, "sent", body)
     }
@@ -446,11 +458,9 @@ public final class Engine {
                 throw abort(cmd, .inputBusy, "not_own_text", ["room": room, "input_length": normalize(cur).count])
             }
             try checkPresence(cmd, b)
-            _ = b.input.setStringValue("")
-            guard normalize(try inputText(cmd, b)).isEmpty else {
+            guard normalize(try emptyBox(cmd, b, holding: rec)).isEmpty else {
                 throw abort(cmd, .notVerified, "clear_failed", ["room": room])
             }
-            try mutate(room, locked: true) { $0.draftText = nil }
             return outcome(cmd, .ok, "cleared", ["room": room])
         }
     }

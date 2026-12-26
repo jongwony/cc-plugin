@@ -83,7 +83,7 @@ class Output(unittest.TestCase):
 
     def test_nonzero_exit_is_an_error_with_its_tail(self):
         done = subprocess.CompletedProcess([], 1, "", "Accessibility not granted")
-        with mock.patch.object(fl.subprocess, "run", return_value=done):
+        with mock.patch.object(fl.subprocess, "run", return_value=done), mock.patch.object(fl, "UNNAMED_WAIT_S", 0):
             _, result = run_main()
         self.assertEqual(result["message"], "ocu js exited 1: Accessibility not granted")
 
@@ -283,11 +283,21 @@ class Retry(unittest.TestCase):
         self.assertIn(fl.UNOBSERVED, result["message"])
         self.assertIn("is unavailable", result["message"])
 
+    def test_the_wait_outlasts_a_silent_or_doubtful_status(self):
+        for failure in (self.NO_WINDOW, self.HELD):
+            for doubtful in (None, ("unlocked", False, "no permission")):
+                with self.subTest(failure=failure.stdout, status=doubtful):
+                    self.starts.clear()
+                    self.status.side_effect = [self.OPEN, doubtful, self.LOCKED, self.LOCKED]
+                    code, _ = self.run_with(failure, self.OK)
+                    self.assertEqual((code, len(self.starts)), (0, 2))
+
     def test_another_failure_on_an_open_mac_is_not_repeated(self):
         self.state = self.OPEN
         code, result = self.run_with(self.NO_WINDOW)
         self.assertEqual((code, len(self.starts)), (3, 1))
         self.assertIn("cgWindowNotFound", result["message"])
+        self.assertLessEqual(self.now[0], fl.UNNAMED_WAIT_S)
         self.wake.assert_not_called()
 
     def test_nothing_is_repeated_where_locked_use_is_not_available(self):

@@ -24,6 +24,7 @@ WAKE_SETTLE_S = 2
 UNOBSERVED = "could not observe a protected GUI session becoming unlocked"
 LOCKED_USE_ERRORS = ("Locked Use", "peerUnavailable")
 RELOCK_WAIT_S = 45
+UNNAMED_WAIT_S = 10
 RELOCK_POLL_S = 1
 RELOCK_SETTLE_S = 6
 LOCK_PATH = pathlib.Path.home() / "Library" / "Caches" / "findmy-location" / "session.lock"
@@ -76,12 +77,12 @@ def wake_display(force=False):
 def relocked(error):
     """Wait for the lock behind a failed read; True once the Mac reads locked, Locked Use is available and RELOCK_SETTLE_S has passed.
 
-    An error that names Locked Use waits up to RELOCK_WAIT_S for the lock; any other needs the Mac to read locked at once."""
+    An error that names Locked Use waits up to RELOCK_WAIT_S for the lock, any other up to UNNAMED_WAIT_S."""
     named = any(text in error for text in LOCKED_USE_ERRORS)
-    deadline = time.monotonic() + (RELOCK_WAIT_S if named else 0)
+    deadline = time.monotonic() + (RELOCK_WAIT_S if named else UNNAMED_WAIT_S)
     while True:
         status = locked_use_status()
-        if status and (status[0] == "locked" or not status[1]):
+        if status and status[0] == "locked":
             break
         if time.monotonic() + RELOCK_POLL_S >= deadline:
             return False

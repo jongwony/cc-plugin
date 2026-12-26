@@ -1060,6 +1060,31 @@ test("marker and send: a changed row above equal ones does not settle a place th
     expect(!sentAppeared(before: rows(u + ["ok"] + u), after: rows(u + ["ok", "deleted"] + u.dropFirst()), sent: "ok"), "the same eight stood above")
 }
 
+test("send: a bubble below the newest old rows is seen when the top one leaves a short list, or its double stays") {
+    let few = ["a", "b", "c", "d", "e", "f"]
+    expect(sentAppeared(before: rows(few), after: rows(few.dropFirst() + ["x"]), sent: "x"), "six rows")
+    expect(!sentAppeared(before: rows(few), after: rows(Array(few.dropFirst())), sent: "f"), "none below")
+    expect(!sentAppeared(before: rows(few), after: rows(["new", "d", "e", "f", "x"]), sent: "x"), "other rows above them")
+    let twin = ["ok", "ok"] + eight
+    expect(sentAppeared(before: rows(twin), after: rows(twin.dropFirst() + ["x"]), sent: "x"), "the first row's double")
+}
+
+test("elements and rows: an app that stops answering at a value or a label is asked no further") {
+    let e = makeEnv()
+    handshake(e)
+    let row = e.room.table.children[0] as! FakeNode
+    row.children = (0..<5).map { _ in FakeNode("AXTextArea", value: "part") }
+    for c in row.children { e.driver.silenceValue(c as! FakeNode, reads: 99) }
+    _ = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(e.driver.unansweredReads == 2, "one value per walk: \(e.driver.unansweredReads)")
+    let buttons = (0..<5).map { FakeNode("AXButton", title: "b\($0)") }
+    e.room.window.children = buttons + e.room.window.children
+    for b in buttons { e.driver.silenceTitle(b, reads: 99) }
+    let before = e.driver.unansweredReads
+    _ = e.engine.run(.handshake(room: roomTitle, hints: Hints()))
+    expect(e.driver.unansweredReads - before == 2, "one label per search: \(e.driver.unansweredReads - before)")
+}
+
 test("read: loaded rows that do not settle the marker's place all come back, no new one is left out") {
     let cases = [
         (["a", "b", "ok"], ["y", "ok"]), (["a", "b", "ok"], ["ok", "b", "ok"]), (["ok"], ["y", "ok"]),

@@ -121,16 +121,16 @@ func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String], 
 
     let inputs = needs.contains("input") ? all.filter(isInputCandidate) : []
     let inputPick = inputs.filter { v in
-        v.node.isValueSettable && (hints.inputIdentifier.map { v.node.identifier == $0 } ?? true)
+        usable() && v.node.isValueSettable && (hints.inputIdentifier.map { v.node.identifier == $0 } ?? true)
     }.map(\.node)
 
     let labels = Set((hints.sendLabels ?? defaultSendLabels).compactMap { trimmed($0) })
     let sendPick = !needs.contains("send_button") ? [] : all.filter { b in
-        b.node.role == "AXButton"
+        usable() && b.node.role == "AXButton"
             && [b.node.title, b.node.nodeDescription, b.node.identifier].contains { trimmed($0).map(labels.contains) ?? false }
     }.map(\.node)
 
-    let listPick = all.filter { v in
+    let listPick = !needs.contains("message_list") ? [] : all.filter { v in
         listRoles.contains(v.node.role ?? "")
             && (hints.listIdentifier.map { v.node.identifier == $0 } ?? true)
     }.map(\.node)

@@ -46,7 +46,7 @@ final class AXNode: UINode {
 
     func setStringValue(_ text: String) -> Bool {
         let error = AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString)
-        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        if error == .cannotComplete { AXNode.unanswered += 1 }
         return error == .success
     }
 

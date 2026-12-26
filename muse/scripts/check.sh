@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Offline checks: syntax of both modules, the usage errors, and accepted texts,
-# which stop at the stubbed ocu. Nothing here talks to Muse.
+# Offline checks: syntax of both modules, the driver against a fake Muse window,
+# the usage errors, and accepted texts, which stop at the stubbed ocu. Nothing
+# here talks to Muse.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +18,10 @@ export PATH="$stub:$PATH"
 echo "== syntax"
 node --check "$root/scripts/cli.mjs"
 node --check "$root/scripts/driver.mjs"
+echo "ok"
+
+echo "== driver against a fake window"
+node --test --test-reporter=dot "$root/scripts/driver.test.mjs"
 echo "ok"
 
 echo "== usage exits (2) before preflight"
@@ -36,7 +41,7 @@ expect2 "$muse" send --text-file /nonexistent/file
 expect2 "$muse" check --text hi
 expect2 "$muse" check --wait 5
 expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
-expect2 "$muse" send --text "$(head -c 2000 /dev/zero | tr '\0' a)" --wait 239
+expect2 "$muse" send --text hi --wait 241
 expect2 "$muse" send --text hi --text-file /dev/null
 expect2 "$muse" send --text "$(printf 'a\tb')"
 expect2 "$muse" send --text '/status hello'
@@ -55,4 +60,5 @@ expect9() {
 }
 expect9 "$muse" send --text 'see /tmp/a or https://example.com/b'
 expect9 "$muse" send --text "$(printf 'first line\n/status')"
+expect9 "$muse" send --text "$(head -c 4000 /dev/zero | tr '\0' a)" --wait 240
 echo "ok"

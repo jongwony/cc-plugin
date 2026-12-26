@@ -1,22 +1,27 @@
 #!/usr/bin/env bash
-# Offline checks: syntax of both modules, the usage errors, and accepted texts,
-# which stop at the stubbed ocu. Nothing here talks to Muse.
+# Offline checks: syntax of both modules, the driver against a fake Muse window,
+# the usage errors, accepted texts, which stop at the stubbed ocu, and the lowest
+# ocu version. Nothing here talks to Muse.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 muse="$root/scripts/muse"
 
-# A stub ocu first on PATH: a regression that accepts a bad argument stops at
+# A stub ocu first on PATH, which answers --version and fails the rest: a regression that accepts a bad argument stops at
 # preflight (exit 9) instead of reaching Muse with the test text.
 stub="$(mktemp -d)"
 trap 'rm -rf "$stub"' EXIT
-printf '#!/bin/sh\nexit 1\n' > "$stub/ocu"
+printf '#!/bin/sh\n[ "$1" = --version ] || exit 1\necho "$STUB_OCU_VERSION"\nexit "$STUB_OCU_CODE"\n' > "$stub/ocu"
 chmod +x "$stub/ocu"
-export PATH="$stub:$PATH"
+export PATH="$stub:$PATH" STUB_OCU_VERSION=1.1.5 STUB_OCU_CODE=0
 
 echo "== syntax"
 node --check "$root/scripts/cli.mjs"
 node --check "$root/scripts/driver.mjs"
+echo "ok"
+
+echo "== driver against a fake window"
+node --test --test-reporter=dot "$root/scripts/driver.test.mjs"
 echo "ok"
 
 echo "== usage exits (2) before preflight"
@@ -36,7 +41,7 @@ expect2 "$muse" send --text-file /nonexistent/file
 expect2 "$muse" check --text hi
 expect2 "$muse" check --wait 5
 expect2 "$muse" send --text "$(head -c 4001 /dev/zero | tr '\0' a)"
-expect2 "$muse" send --text "$(head -c 2000 /dev/zero | tr '\0' a)" --wait 239
+expect2 "$muse" send --text hi --wait 241
 expect2 "$muse" send --text hi --text-file /dev/null
 expect2 "$muse" send --text "$(printf 'a\tb')"
 expect2 "$muse" send --text '/status hello'
@@ -55,4 +60,14 @@ expect9() {
 }
 expect9 "$muse" send --text 'see /tmp/a or https://example.com/b'
 expect9 "$muse" send --text "$(printf 'first line\n/status')"
+expect9 "$muse" send --text "$(head -c 4000 /dev/zero | tr '\0' a)" --wait 240
+echo "ok"
+
+echo "== ocu below 1.1.5 is refused, later versions pass on to the lock check"
+expect_reason() {
+  (STUB_OCU_VERSION="$1" STUB_OCU_CODE="${3:-0}" "$muse" check || true) | grep -qF "$2" || { echo "ocu $1: expected a reason with: $2" >&2; exit 1; }
+}
+expect_reason 1.1.4 "ocu 1.1.5 or later is needed, found 1.1.4"
+expect_reason 1.1.5 "found no readable version" 1
+for v in 1.1.5 1.1.10 1.10.0 2.0.0; do expect_reason "$v" "locked-use status gave no JSON"; done
 echo "ok"

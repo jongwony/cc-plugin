@@ -15,16 +15,15 @@ const T_START = Date.now();
 const RUN_CEILING_MS = 570000;
 const BUNDLE = "com.meta.endo";
 const MAX_CHARS = 4000;
+const OCU_MIN = [1, 1, 5];
 const OCU_CAP_MS = 300000;
 const LOCK_WAIT_S = 60;
-// Budget per character typed and per line break (two guards, the draft settle
-// wait, a key and a pause each); driver.mjs checks the same costs before typing.
-const PER_CHAR_MS = 60;
-const PER_BREAK_MS = 4000;
+// A run without its --wait: selection, settling, setting the text, confirming.
+const BASE_MS = 60000;
 const USAGE = `usage: muse send [--chat <name>] (--text <text> | --text-file <path|->) [--wait <seconds>]
        muse check [--chat <name>]
 --chat defaults to "To Muse"; "기본 채팅" is the main thread.
-A send's budget, 60 s + the wait + ${PER_CHAR_MS} ms per character + ${PER_BREAK_MS / 1000} s per line break, must fit ocu's ${OCU_CAP_MS / 1000} s cap.`;
+--wait takes at most ${(OCU_CAP_MS - BASE_MS) / 1000} s: a run is ${BASE_MS / 1000} s plus the wait, and ocu caps it at ${OCU_CAP_MS / 1000} s.`;
 
 // Writes all of `text` to stdout before returning, even into a slow pipe:
 // process.exit() right after an asynchronous write can cut the JSON short.
@@ -67,8 +66,7 @@ function readCapped(src) {
   } finally { if (fd !== 0) fs.closeSync(fd); }
 }
 
-const budgetMs = o => Math.ceil(60000 + o.waitSeconds * 1000 + [...(o.text ?? "")].length * PER_CHAR_MS
-  + ((o.text ?? "").split("\n").length - 1) * PER_BREAK_MS);
+const budgetMs = o => Math.ceil(BASE_MS + o.waitSeconds * 1000);
 
 function parse(argv) {
   const [command, ...rest] = argv;
@@ -111,10 +109,8 @@ function parse(argv) {
     if (o.text !== undefined) usage("check takes no text");
     if (waitGiven) usage("check takes no --wait");
   }
-  if (budgetMs(o) > OCU_CAP_MS) usage(`the run would need ${Math.ceil(budgetMs(o) / 1000)} s, over ocu's ${OCU_CAP_MS / 1000} s cap; send a shorter text or a smaller --wait`);
+  if (budgetMs(o) > OCU_CAP_MS) usage(`the run would need ${Math.ceil(budgetMs(o) / 1000)} s, over ocu's ${OCU_CAP_MS / 1000} s cap; use a smaller --wait`);
   o.budgetMs = budgetMs(o);
-  o.perCharMs = PER_CHAR_MS;
-  o.perBreakMs = PER_BREAK_MS;
   return o;
 }
 
@@ -148,6 +144,13 @@ async function preflight(req) {
   const ver = run("ocu", ["--version"], { timeout: 10000 });
   if (ver.error?.code === "ENOENT") out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
   if (ver.error) out({ exit: 9, status: "unavailable", reason: `ocu --version did not answer within 10 s (${ver.error.code ?? ver.error.message})` });
+  // From OCU_MIN on, set_value compares the whole text, of which the driver reads
+  // only the start again, and one click presses once even where the app answers late.
+  const found = ver.code !== 0 ? null : ver.stdout.match(/(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+  const differs = found?.findIndex((n, i) => n !== OCU_MIN[i]);
+  if (!found || (differs >= 0 && found[differs] < OCU_MIN[differs])) {
+    out({ exit: 9, status: "unavailable", reason: `ocu ${OCU_MIN.join(".")} or later is needed, found ${found?.join(".") ?? "no readable version"}; update it (npm i -g open-computer-use@latest)` });
+  }
   // The status is answered through ocu's shared app agent, which is silent while
   // that agent is stuck.
   const lock = run("ocu", ["locked-use", "status", "--json"], { timeout: 15000 });
@@ -181,23 +184,12 @@ function readPhase() {
   try { return fs.readFileSync(`${reqFile}.phase`, "utf8").trim(); } catch (e) { return e.code === "ENOENT" ? null : "unreadable"; }
 }
 
-// What the driver's clear did (clear_attempted, cleared, draft_seen), when it ran.
-let lastClear = null;
-function readClear() {
-  if (!reqFile) return null;
-  try { return JSON.parse(fs.readFileSync(`${reqFile}.clear`, "utf8")); } catch { return null; }
-}
-
 // The result when no MUSE_RESULT could be read: the driver's phase decides
-// whether Return may have been pressed; the clear's fields ride along.
-function fallback(phase, code, tail, failed, clear = lastClear ?? readClear()) {
-  const r = fallbackBody(phase, code, tail, failed);
-  return r && clear ? { ...r, ...clear } : r;
-}
-function fallbackBody(phase, code, tail, failed) {
+// whether the send button may have been pressed.
+function fallback(phase, code, tail, failed) {
   return phase === "unreadable" ? { exit: 7, status: "send_unconfirmed", reason: `${failed}, and the driver's phase could not be read, so delivery is uncertain; do not send again before looking`, stderr: tail }
-    : phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} after a line break or Return was pressed; do not send again before looking`, stderr: tail }
-    : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} while typing; Return was not pressed and the composer may hold the typed text`, stderr: tail }
+    : phase === "returned" ? { exit: 7, status: "send_unconfirmed", reason: `${failed} when the send button was being pressed or after; do not send again before looking`, stderr: tail }
+    : phase === "typing" ? { exit: 6, status: "typing_failed", reason: `${failed} after setting the text had begun; the send button was not pressed and the composer may hold the text`, stderr: tail }
     : code === 75 ? { exit: 5, status: "lock_busy", reason: `another session is driving Muse (waited ${LOCK_WAIT_S} s); retry later` }
     : null;
 }
@@ -249,11 +241,10 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   process.on(sig, () => {
     if (liveChild) { try { process.kill(-liveChild.pid, "SIGKILL"); } catch {} }
     const phase = readPhase();
-    const clear = readClear();
     if (tmpDir) { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {} }
     const failed = `the run was interrupted by ${sig}`;
     out({ command: req.command, chat: req.chat,
-      ...(fallback(phase, null, null, failed, clear) ?? { exit: 9, status: "interrupted", reason: `${failed} before typing; nothing typed`, ...(clear ?? {}) }) });
+      ...(fallback(phase, null, null, failed) ?? { exit: 9, status: "interrupted", reason: `${failed} before typing; nothing typed` }) });
   });
 }
 
@@ -286,10 +277,10 @@ try {
     let r = await runOnce(Math.min(runTimeoutMs, firstLeft));
     // ocu-agent references/locked-session.md §Failures: when Locked Use did not
     // see the session open, wake the display again and retry once. Only a run
-    // that did nothing (no phase, no clear marker) is retried, and only while
-    // the lock wait and a full run still fit before RUN_CEILING_MS; the retry
-    // gets just the time left, otherwise the first failure is reported.
-    if (lockState === "locked" && missedUnlock(r) && readPhase() === null && readClear() === null) {
+    // that did nothing (no phase) is retried, and only while the lock wait and a
+    // full run still fit before RUN_CEILING_MS; the retry gets just the time
+    // left, otherwise the first failure is reported.
+    if (lockState === "locked" && missedUnlock(r) && readPhase() === null) {
       const remaining = T_START + RUN_CEILING_MS - Date.now() - 3000;
       if (remaining >= LOCK_WAIT_S * 1000 + req.budgetMs) {
         wakeDisplay(req);
@@ -302,12 +293,12 @@ try {
     const failed = r.error?.code === "ETIMEDOUT" ? "the run was stopped at its time limit" : "ocu js ended without a readable result";
     const body = parseResult(r.stdout)
       ?? fallback(readPhase(), r.error ? null : r.code, tail, failed)
-      ?? { exit: 9, status: "ocu_failed", reason: failed, stderr: tail, ...(readClear() ?? {}) };
+      ?? { exit: 9, status: "ocu_failed", reason: failed, stderr: tail };
     result = { command: req.command, chat: req.chat, ...body, lock_state: lockState, front_before, front_after };
-  } finally { lastPhase = readPhase(); lastClear = readClear(); fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { lastPhase = readPhase(); fs.rmSync(tmp, { recursive: true, force: true }); }
 } catch (e) {
   const failed = `the helper failed (${String(e?.message ?? e)})`;
   result = { command: req.command, chat: req.chat,
-    ...(fallback(lastPhase ?? readPhase(), null, null, failed) ?? { exit: 9, status: "helper_error", reason: failed, ...(lastClear ?? readClear() ?? {}) }) };
+    ...(fallback(lastPhase ?? readPhase(), null, null, failed) ?? { exit: 9, status: "helper_error", reason: failed }) };
 }
 out(result);

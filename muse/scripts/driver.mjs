@@ -1,9 +1,10 @@
 // Runs inside one `ocu js` session (globals: cua, nodeRepl; top-level await).
 // Reads the request from the JSON file named by MUSE_REQ (and deletes that file
 // once read, so the text does not stay on disk), records its phase in
-// "<MUSE_REQ>.phase" ("typing", then "returned" from the first line break or
-// the final Return, whichever comes first), and writes one line
-// "MUSE_RESULT <json>" as its last output. cli.mjs is the only caller.
+// "<MUSE_REQ>.phase" ("typing" before the text is set in the composer, then
+// "returned" before the send button is pressed), and writes one line
+// "MUSE_RESULT <json>" as its last output. Callers: cli.mjs, and
+// driver.test.mjs with a fake app.
 const fs = await import("node:fs");
 const req = JSON.parse(fs.readFileSync(process.env.MUSE_REQ, "utf8"));
 try { fs.unlinkSync(process.env.MUSE_REQ); } catch {}
@@ -12,16 +13,15 @@ const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
 const APP = "com.meta.endo";
 const MAIN_CHAT = "기본 채팅";
 const MAIN_ORIGIN = "https://muse.ai";
-const COMPOSER_LABEL = "파일 첨부";
-// The composer button's whole first title line, as measured: side chat
-// `Message in <chat> 파일 첨부`, main thread `메시지 보내기 파일 첨부`, each
-// followed by DICTATION_SUFFIX or by nothing (the dictation word was absent
-// during a Zoom call).
-const DICTATION_SUFFIX = " 메시지 받아쓰기";
+// The composer as measured on Muse 20.1: the page's one AXTextArea, titled
+// `Message in <chat>` in a side chat and `메시지 보내기` in the main thread. Its
+// value is the draft, and is absent while empty. The buttons beside it are
+// elements of their own: `보내기` is there only while the composer holds text,
+// and `중지` stands in its place while Muse answers.
 const SIDE_PREFIX = "Message in ";
-const MAIN_BASE = `메시지 보내기 ${COMPOSER_LABEL}`;
-const headingIs = (first, base) => first === base || first === `${base}${DICTATION_SUFFIX}`;
-const DRAFT_MARK = "보내기";
+const MAIN_TITLE = "메시지 보내기";
+const SEND_BUTTON = "보내기";
+const STOP_BUTTON = "중지";
 // A sidebar row's title is the chat name, or the name followed by an unread
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
@@ -32,42 +32,36 @@ const isChatRow = title => {
   const t = title ?? "";
   return t === req.chat || t === `${req.chat}${ROW_UNREAD_SUFFIX}`;
 };
-const RUNNING_MARK = "중지";
+// How far left of the composer's box a sidebar row has to end.
+const ROW_GAP = 24;
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
 const COUNT_LIMIT = 100;
 // The match cap passed to the composer and sidebar queries; a result that
 // fills it may have left a match out, so it counts as incomplete.
 const QUERY_LIMIT = 100;
+// ocu 1.1.5 cuts a queried value at this many characters, counted as a reader
+// sees them: an emoji is one, though JavaScript's length counts it as two or more.
+const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 15000;
-// Return is pressed only while the confirmation window and this margin still fit.
-const RETURN_MARGIN_MS = 5000;
-const CLEAR_MS = 2000;
-// The composer can still change after selection (a saved draft rendering late,
-// also after an earlier run switched chats): it counts as settled once its
-// state has held across reads spanning SETTLE_MS, read for at most
-// SETTLE_CAP_MS, on every run. Muse does restore a chat's saved draft on
-// reopening it; one observation saw it at the first read, within 1.2 s of the
-// click.
+// The send button is pressed only while the confirmation window and this margin
+// still fit.
+const SEND_MARGIN_MS = 5000;
+// Setting the text and seeing it in the composer, allowed for before it is set.
+const FILL_MS = 5000;
+// The composer can still change after selection (Muse restores a chat's saved
+// draft on reopening it, and it can render late): it counts as settled once its
+// state and value have held across reads spanning SETTLE_MS, read for at most
+// SETTLE_CAP_MS, on every run.
 const SETTLE_MS = 1500;
 const SETTLE_CAP_MS = 4000;
-const DRAFT_SETTLE_MS = 1500;
+const DRAFT_SETTLE_MS = 3000;
 
 const T0 = Date.now();
-// Set once the clear ran (BackSpace pressed) and once it was seen to empty the
-// composer: every later result says which,
-// and whether a draft was seen in it before the clear.
-let clearAttempted = false, cleared = false, draftSeen = false;
-// What the clear did, kept beside the phase so cli.mjs can report it when no
-// result line arrives.
-const CLEAR_FILE = `${process.env.MUSE_REQ}.clear`;
-function writeClear() {
-  const tmp = `${CLEAR_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify({ clear_attempted: clearAttempted, cleared, draft_seen: draftSeen }));
-  fs.renameSync(tmp, CLEAR_FILE);
-}
+// Whether the composer held a draft that the text then replaced.
+let draftSeen = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const collapse = s => (s ?? "").replace(/\s+/g, " ").trim();
 const app = await cua.getApp(APP, { initialState: false });
@@ -83,14 +77,14 @@ function setPhase(p) {
   fs.renameSync(tmp, PHASE_FILE);
 }
 
-// cli.mjs's pid: a run whose caller has ended presses no further key.
+// cli.mjs's pid: a run whose caller has ended presses nothing further.
 const CALLER = Number(process.env.MUSE_CLI_PID) || null;
 function callerAlive() {
   if (!CALLER) return true;
   try { process.kill(CALLER, 0); return true; } catch (e) { return e.code === "EPERM"; }
 }
 function requireCaller(when) {
-  if (!callerAlive()) throw new Stop(9, "caller_gone", `the helper's caller ended ${when}; no further key was pressed`);
+  if (!callerAlive()) throw new Stop(9, "caller_gone", `the helper's caller ended ${when}; nothing further was pressed`);
 }
 
 class Stop extends Error {
@@ -113,33 +107,39 @@ async function url() {
   return (state.match(/URL: (\S+)/) || [])[1] ?? null;
 }
 
+// The window's buttons with exactly this title that stand beside the composer:
+// right of its box, and sharing some of its height. The box grows upward with a
+// tall draft while the buttons stay at its bottom; one that ends above the box
+// belongs to the chat.
+async function buttonsBeside(box, label) {
+  const r = await app.query({ text: label, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
+  if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the "${label}" button stopped early (${why(r)}); the composer's state could not be read`);
+  const named = r.matches.filter(m => m.title === label);
+  if (named.some(m => !m.bounds)) throw new Stop(9, "composer_not_found", `a "${label}" button has no position, so it could not be placed beside the composer or elsewhere`);
+  return named.filter(({ bounds: b }) => b.x >= box.x + box.w && b.y + b.h > box.y && b.y < box.y + box.h);
+}
+
 async function composer() {
-  const r = await app.query({ text: COMPOSER_LABEL, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
+  const r = await app.query({ text: "", role: "AXTextArea", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the composer stopped early (${why(r)}); its state could not be read`);
-  // A sidebar chat whose name holds the label matches too; only a composer
-  // heading counts.
-  const isComposer = m => {
-    const first = (m.title ?? "").split("\n")[0];
-    return headingIs(first, MAIN_BASE) || (first.startsWith(SIDE_PREFIX)
-      && (first.endsWith(COMPOSER_LABEL) || first.endsWith(`${COMPOSER_LABEL}${DICTATION_SUFFIX}`)));
-  };
-  const found = r.matches.filter(isComposer);
+  // Its role finds it; the title only decides between several text areas.
+  const found = r.matches.length === 1 ? r.matches
+    : r.matches.filter(m => m.title === MAIN_TITLE || m.title?.startsWith(SIDE_PREFIX));
   if (found.length !== 1) {
-    throw new Stop(9, "composer_not_found", `expected one composer button holding "${COMPOSER_LABEL}", saw ${found.length}`,
-      { candidates: r.matches.map(m => m.title) });
+    throw new Stop(9, "composer_not_found", `expected one text area to be the composer, saw ${r.matches.length}, ${found.length} of them titled as one`,
+      { candidates: r.matches.map(m => m.title ?? null) });
   }
-  const title = found[0].title ?? "";
-  const [head, ...rest] = title.split("\n");
-  const tail = rest.map(s => s.trim()).filter(Boolean);
-  const draft = tail.includes(DRAFT_MARK), running = tail.includes(RUNNING_MARK);
-  const state = tail.length === 0 ? "empty"
-    : draft && running ? "draft_running"
-    : draft ? "draft"
-    : running ? "running" : "unknown";
-  return { index: found[0].index, head, title, state };
+  const { index, bounds, title = "", value = "" } = found[0];
+  if (!bounds) throw new Stop(9, "composer_not_found", "the composer has no position, so the buttons beside it could not be told from others");
+  const running = (await buttonsBeside(bounds, STOP_BUTTON)).length > 0;
+  const state = value ? (running ? "draft_running" : "draft") : running ? "running" : "empty";
+  // cut: ocu may have cut the value (VALUE_LIMIT); a query that ended "complete" cut nothing.
+  return { index, bounds, title, value: value ?? "", state, cut: r.stop_reason !== "complete" };
 }
 
 const isSide = () => req.chat !== MAIN_CHAT;
+// The composer's title in the requested chat, also its placeholder while empty.
+const targetTitle = () => (isSide() ? `${SIDE_PREFIX}${req.chat}` : MAIN_TITLE);
 
 // Where a page is: a side chat by its thread id, the main thread by origin and
 // path `/`; query and fragment are ignored for both.
@@ -152,23 +152,23 @@ function placeOf(pageUrl) {
   return u.origin === MAIN_ORIGIN && u.pathname === "/" ? "main" : null;
 }
 
-function isTarget(head, pageUrl) {
+function isTarget(title, pageUrl) {
   const place = placeOf(pageUrl);
-  if (!isSide()) return headingIs(head, MAIN_BASE) && place === "main";
-  return headingIs(head, `${SIDE_PREFIX}${req.chat} ${COMPOSER_LABEL}`) && !!place?.startsWith("thread:");
+  return title === targetTitle() && (isSide() ? !!place?.startsWith("thread:") : place === "main");
 }
 
-// Same chat as the one selected: the heading names it, and the page is the
-// place pinned at selection.
-const samePlace = (head, pageUrl, pinned) => isTarget(head, pageUrl) && placeOf(pageUrl) === placeOf(pinned);
+// Same chat as the one selected: the composer's title fits it, and the page is
+// the place pinned at selection.
+const samePlace = (title, pageUrl, pinned) => isTarget(title, pageUrl) && placeOf(pageUrl) === placeOf(pinned);
 
 // An absolute URL: null and relative or unparseable values are not.
 const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { return false; } };
 
 // The first reads of a run, before any click: right after ocu Locked Use opens
 // the session, a query can stop with "ax_error" (or the AX read can throw) and
-// succeed when read again. Only these read-only reads are retried; nothing is
-// retried around a click or a key.
+// succeed when read again. These and the wait for an answer to end are read again
+// after either; the poll that lets the composer settle reads again only after a
+// query that stopped early. Nothing is retried around an act.
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))
@@ -190,11 +190,14 @@ async function readableUrl(u) {
   return u;
 }
 
-// The sidebar row for the chat, read only when switching.
-async function sidebarRow() {
+// The sidebar row for the chat, read only when switching. A row ends
+// more than ROW_GAP left of the composer; the attach button stands closer.
+// A match without a position stays in: a second one refuses the run, and a lone
+// one is clicked where ocu then finds it.
+async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
-  const rows = r.matches.filter(m => isChatRow(m.title));
+  const rows = r.matches.filter(({ title, bounds: b }) => isChatRow(title) && !(b && b.x + b.w >= box.x - ROW_GAP));
   if (rows.length !== 1) {
     throw new Stop(10, rows.length ? "chat_not_unique" : "chat_not_found",
       `expected one sidebar chat named "${req.chat}", saw ${rows.length}`, { rows: rows.map(m => m.title) });
@@ -206,13 +209,13 @@ async function select() {
   let c = await firstRead(composer);
   // An unreadable URL is never taken as another chat, nor as a page that moved.
   let u = await readableUrl(await firstRead(url));
-  if (isTarget(c.head, u)) return { selected: "already", composer: c, url: u };
-  // The heading can re-render before the URL moves: a switch counts only once
+  if (isTarget(c.title, u)) return { selected: "already", composer: c, url: u };
+  // The composer can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on. The sidebar query is the last AX
   // read before its click, so the row index it returns is the one clicked.
   u = await readableUrl(await url());
   const fromPlace = placeOf(u);
-  const row = await sidebarRow();
+  const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");
   await app.click(row.index, { clickMethod: "sky_click" });
   const until = Date.now() + SELECT_MS;
@@ -232,10 +235,10 @@ async function select() {
       continue;
     }
     const moved = !fromPlace?.startsWith("thread:") || placeOf(u) !== fromPlace;
-    if (isTarget(c.head, u) && moved) return { selected: "switched", composer: c, url: u };
+    if (isTarget(c.title, u) && moved) return { selected: "switched", composer: c, url: u };
   }
   // With no successful read after the click, the composer query's own failure
-  // is the finding, not the heading seen before the click.
+  // is the finding, not the composer seen before the click.
   if (!observed && last) throw last;
   throw new Stop(4, "selection_failed", `clicked "${req.chat}" but the composer and page still name another chat`,
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
@@ -246,60 +249,66 @@ async function select() {
 // otherwise it is null and proves nothing.
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
-async function count(fragment) {
+// The composer shows its own text, or its title while empty, as one static text
+// at its box: that one is left out, whatever value was last read, since ocu can
+// omit the value and Muse can restore the text. Every other hit counts wherever
+// it stands, since the composer's height differs between the two counts.
+async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
     if (r.stop_reason !== "complete" || r.matches.length >= COUNT_LIMIT) return null;
     const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
+    const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
+      && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
+    if (own >= 0) hits.splice(own, 1);
     return { n: hits.length, hits };
   } catch { return null; }
 }
 
-// A refusal raised before any key has typed text, or the one that says the
-// composer may hold the typed text once typing has started. After a line break
-// the catch-all below turns either into exit 7.
+// A refusal raised before the text is set, or the one that says the composer
+// may hold it once setting it has begun.
 const refuse = (pre, during) => (phase === null ? pre : during);
 
-const answeredAfterBreak = () =>
-  new Stop(7, "send_unconfirmed", "Muse started answering after a line break; that line break submitted text; do not send again");
-
 function busy(c, what) {
-  const answering = c.state === "running" || c.state === "draft_running";
-  const pre = new Stop(5, "composer_busy", answering
-    ? `Muse is answering in this chat; stopped before ${what}, nothing typed`
-    : c.state === "draft"
-      ? `the composer's text did not clear; stopped before ${what}, nothing typed`
-      : `the composer shows a state this helper does not expect (${c.state}); stopped before ${what}, nothing typed`,
-    { composer_state: c.state, composer_title: c.title });
-  const during = new Stop(6, "draft_not_seen", c.state === "draft_running"
-    ? `Muse started answering while typing; stopped before ${what}; Return was not pressed and the composer holds the typed text`
-    : `the composer of the target chat shows no draft (${c.state}); stopped before ${what}; Return was not pressed`,
-    { composer_state: c.state, composer_title: c.title });
-  return refuse(pre, during);
+  const extra = { composer_state: c.state, composer_title: c.title };
+  return refuse(
+    new Stop(5, "composer_busy", `Muse is answering in this chat; stopped before ${what}, nothing typed`, extra),
+    new Stop(6, "draft_not_seen", isAnswering(c.state)
+      ? `Muse started answering; stopped before ${what}; the send button was not pressed`
+      : `the composer of the target chat no longer holds the text; stopped before ${what}; the send button was not pressed`, extra));
 }
 
-// The --wait deadline: before typing starts, a guard that finds Muse answering
+// The --wait deadline: before the text is set, a guard that finds Muse answering
 // waits it out until then instead of refusing.
 let waitUntil = 0;
 const isAnswering = st => st === "running" || st === "draft_running";
 
-// Run immediately before every key or click send() presses. The awaited AX
-// reads come first, the page and then, last, the composer; then the chat and
-// the composer state are compared and the caller is checked alive. Nothing is
-// awaited between the last read and the act the caller performs on return.
+// While Muse answers, reads the composer again every second until the deadline.
+// A read that fails is made again; at the deadline the last good one stands.
+async function waitOut(c, deadline) {
+  while (isAnswering(c.state) && Date.now() < deadline) {
+    await sleep(1000);
+    try { c = await composer(); } catch (e) { if (!(e instanceof Stop) && !axTransient(e)) throw e; }
+  }
+  return c;
+}
+
+// Run immediately before each act of send(). The awaited AX reads come first,
+// the page and then the composer; then the chat and the composer state are
+// compared and the caller is checked alive.
 async function guard(pinned, allowed, what) {
   let u = await url();
   let c = await composer();
   while (phase === null && isAnswering(c.state) && Date.now() < waitUntil) {
-    await sleep(1000);
+    await waitOut(c, waitUntil);
     u = await url();
     c = await composer();
   }
-  if (!samePlace(c.head, u, pinned)) {
+  if (!samePlace(c.title, u, pinned)) {
     const extra = { composer_title: c.title, url: u, pinned_url: pinned };
     throw refuse(
       new Stop(4, "selection_failed", `the open chat changed after it was selected; stopped before ${what}, nothing typed`, extra),
-      new Stop(6, "draft_not_seen", `the open chat changed while typing; stopped before ${what}; Return was not pressed`, extra));
+      new Stop(6, "draft_not_seen", `the open chat changed after the text was set; stopped before ${what}; the send button was not pressed`, extra));
   }
   if (!allowed.includes(c.state)) throw busy(c, what);
   requireCaller(`before ${what}`);
@@ -307,21 +316,20 @@ async function guard(pinned, allowed, what) {
 }
 
 // Every run, already-open or switched, send or check, waits until the
-// composer's state holds steady (the time comes out of the run's budget), so
-// a saved draft that renders late, after this run's or an earlier run's
-// switch, is seen before the clear. Stability needs successful reads spanning
-// SETTLE_MS; a cap reached without one, or a loop whose reads all failed,
-// refuses before any click into the composer. An answer that shows up while
-// settling is waited out against the --wait deadline. The heading and page
-// must still name the target, at the pinned place, when it ends.
+// composer's state and value hold steady (the time comes out of the run's
+// budget). Stability needs successful reads spanning SETTLE_MS; a cap reached
+// without one, or a loop whose reads all failed, refuses. An answer that shows
+// up while settling is waited out against the --wait deadline. The composer and
+// page must still name the target, at the pinned place, when it ends.
 async function settleComposer(c, deadline, pinned) {
   const capAt = Date.now() + SETTLE_CAP_MS;
-  let since = Date.now(), seen = c.state, lastOk = -Infinity, lastErr = null, lastFailed = false;
+  const look = r => `${r.state}\n${r.value}`;
+  let since = Date.now(), seen = look(c), lastOk = -Infinity, lastErr = null, lastFailed = false;
   while (Date.now() < capAt && lastOk - since < SETTLE_MS) {
     await sleep(250);
     try { c = await composer(); } catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; lastFailed = true; continue; }
     lastOk = Date.now(); lastFailed = false;
-    if (c.state !== seen) { seen = c.state; since = lastOk; }
+    if (look(c) !== seen) { seen = look(c); since = lastOk; }
   }
   if (lastOk - since < SETTLE_MS) {
     // When the latest read failed on the composer query, that failure is the
@@ -329,14 +337,19 @@ async function settleComposer(c, deadline, pinned) {
     if (lastFailed && ["query_truncated", "composer_not_found"].includes(lastErr?.status)) throw lastErr;
     throw new Stop(5, "composer_busy", "the composer did not settle; nothing typed", { composer_state: c.state });
   }
-  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  c = await waitOut(c, deadline);
   const u = await url();
-  if (!samePlace(c.head, u, pinned)) {
+  if (!samePlace(c.title, u, pinned)) {
     throw new Stop(4, "selection_failed", "the open chat changed while the composer settled; nothing typed",
       { composer_title: c.title, url: u, pinned_url: pinned });
   }
   return c;
 }
+
+// The composer holds the request's text: exactly, or, where ocu cut the value,
+// as its beginning. ocu's setValue (1.1.4 or later) compares the whole value
+// itself and throws where it differs.
+const holdsText = ({ value, cut }) => value === req.text || (cut && [...value].length >= VALUE_LIMIT && req.text.startsWith(value));
 
 async function send() {
   const sel = await select();
@@ -344,159 +357,73 @@ async function send() {
   const deadline = Date.now() + (req.waitSeconds ?? 0) * 1000;
   waitUntil = deadline;
   const pinned = sel.url;
-  let c = sel.composer;
-  while (isAnswering(c.state) && Date.now() < deadline) { await sleep(1000); c = await composer(); }
+  let c = await waitOut(sel.composer, deadline);
   c = await settleComposer(c, deadline, pinned);
 
-  const lines = req.text.split("\n");
   const fragment = fragmentOf(req.text);
-  // The typing, its line breaks and the 15 s confirmation must fit what is left
-  // of ocu's budget; cli.mjs sets the per-character and per-break costs.
-  const CONFIRM_RESERVE_MS = CONFIRM_MS + RETURN_MARGIN_MS;
+  const CONFIRM_RESERVE_MS = CONFIRM_MS + SEND_MARGIN_MS;
   // ocu's clock starts before this driver's T0; OCU_START_MS covers that gap.
   const OCU_START_MS = 3000;
   const timeLeft = () => (req.budgetMs ?? Infinity) - OCU_START_MS - (Date.now() - T0);
-  const left = timeLeft();
-  const need = [...req.text].length * req.perCharMs + (lines.length - 1) * req.perBreakMs + CONFIRM_RESERVE_MS;
-  if (left < need) {
-    throw new Stop(9, "budget_exhausted", `${Math.floor(left / 1000)} s of the run's budget are left, typing and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
+
+  c = await guard(pinned, ["empty", "draft"], "setting the text");
+  const need = FILL_MS + CONFIRM_RESERVE_MS;
+  if (timeLeft() < need) {
+    throw new Stop(9, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, setting the text and confirming need ${Math.ceil(need / 1000)} s; nothing typed`);
   }
 
-  c = await guard(pinned, ["empty", "draft"], "the focus click");
-  await app.click(c.index, { clickMethod: "sky_click" });
-  await sleep(300);
-  // Text already in the target composer is discarded (choi: "이미 글이 있다면
-  // 지우고 보내겠습니다."), only once guard has confirmed the chat. The clear runs whatever state the guard read: the title can lag
-  // a draft (one restored on opening the chat included), and BackSpace on an
-  // empty composer does nothing.
-  c = await guard(pinned, ["empty", "draft"], "clearing the composer");
+  // Setting the value replaces text already in the target composer (choi: "이미
+  // 글이 있다면 지우고 보내겠습니다."), line breaks included, with no key pressed.
   draftSeen = c.state === "draft";
-  // Select-all and BackSpace go back to back, as measured: an awaited check
-  // between them can lose the selection, so the guard above covers the pair
-  // and only the synchronous caller check runs between the two keys.
-  await app.pressKey("super+a", { keyMethod: "sky_key" });
-  requireCaller("before BackSpace");
-  // Recorded before BackSpace goes out, so a lost response or an interruption
-  // during it still reports that the clear was attempted.
-  clearAttempted = true;
-  writeClear();
-  await app.pressKey("BackSpace", { keyMethod: "sky_key" });
-  // The composer's title can lag the deletion; give it up to ~2 s to read empty.
-  let clearBy = Date.now() + CLEAR_MS;
-  // A read that never succeeds after the deletion reports its own failure,
-  // not the state seen before it.
-  let fresh = false, lastErr = null;
+  setPhase("typing");
+  await app.setValue(c.index, req.text);
+  const settleBy = Date.now() + DRAFT_SETTLE_MS;
+  let holds = false, button = false;
   do {
     await sleep(200);
-    try { c = await composer(); fresh = true; lastErr = null; }
-    catch (e) { if (!(e instanceof Stop)) throw e; lastErr = e; }
-    // An answer that starts during the clear is waited out against --wait;
-    // the poll for empty then goes on.
-    if (fresh && isAnswering(c.state) && Date.now() < waitUntil) {
-      while (isAnswering(c.state) && Date.now() < waitUntil) { await sleep(1000); c = await composer(); }
-      clearBy = Math.max(clearBy, Date.now() + CLEAR_MS);
-    }
-  } while ((!fresh || c.state !== "empty") && Date.now() < clearBy);
-  // A poll that ends on a query failure reports it, even after an earlier
-  // successful read: the last state seen is not current.
-  if (lastErr && (!fresh || ["query_truncated", "composer_not_found"].includes(lastErr.status))) throw lastErr;
-  if (c.state !== "empty") throw busy(c, "typing");
-  cleared = true;
-  writeClear();
+    try {
+      c = await composer();
+      holds = holdsText(c);
+      button = (await buttonsBeside(c.bounds, SEND_BUTTON)).length === 1;
+    } catch (e) { if (!(e instanceof Stop)) throw e; }
+  } while (!(holds && button) && Date.now() < settleBy);
 
-  // A line break that reached Muse as a plain Return submits what is typed, so
-  // from the first one on, delivery is uncertain.
-  // submitted: a line break was pressed after nonblank text, so a draft that
-  // then reads empty, or Muse answering, means that break submitted the text.
-  let started = false, typedText = false, breaks = 0, submittable = false;
-  const lostAfterBreak = () =>
-    new Stop(7, "send_unconfirmed", "the draft was gone after a line break; that line break submitted the earlier text; do not send again");
-  const expectNow = () => (typedText ? ["draft"] : started ? ["empty", "draft"] : ["empty"]);
-  // A guard after a line break that reads the draft gone ends the run as 7.
-  const guardAfterBreak = async what => {
-    try { return await guard(pinned, expectNow(), what); }
-    catch (e) {
-      if (submittable && e instanceof Stop && e.extra?.composer_state === "empty") throw lostAfterBreak();
-      throw e;
-    }
-  };
-  for (let i = 0; i < lines.length; i++) {
-    await guardAfterBreak(`typing line ${i + 1}`);
-    if (!started) setPhase("typing");
-    started = true;
-    if (lines[i]) await app.typeText(lines[i], { keyMethod: "sky_key" });
-    if (lines[i].trim()) typedText = true;
-    // The composer's title can lag the typing; give it up to DRAFT_SETTLE_MS to
-    // show the draft before the next guard demands it.
-    if (typedText) {
-      const settleBy = Date.now() + DRAFT_SETTLE_MS;
-      let s;
-      do {
-        await sleep(200);
-        try { s = (await composer()).state; } catch {}
-        // Muse answering after a line break means that break submitted text.
-        if (breaks > 0 && (s === "running" || s === "draft_running")) throw answeredAfterBreak();
-        if (submittable && s === "empty") throw lostAfterBreak();
-      } while (s !== "draft" && Date.now() < settleBy);
-    }
-    if (i < lines.length - 1) {
-      await guardAfterBreak(`the line break after line ${i + 1}`);
-      // A line break may submit, so it is pressed only while the rest of the
-      // text, its breaks and the confirmation still fit the budget.
-      const rest = lines.slice(i + 1);
-      const needRest = [...rest.join("")].length * req.perCharMs + rest.length * req.perBreakMs + CONFIRM_RESERVE_MS;
-      if (timeLeft() < needRest) {
-        throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the rest needs ${Math.ceil(needRest / 1000)} s; stopped before the line break after line ${i + 1}${phase === "returned" ? "" : "; nothing submitted"}, and the composer holds the typed part`);
-      }
-      setPhase("returned");
-      await app.pressKey("shift+Return", { keyMethod: "sky_key" });
-      breaks++;
-      if (typedText) submittable = true;
-      await sleep(300);
-      let after;
-      try { after = (await composer()).state; } catch {}
-      if (after === "running" || after === "draft_running") throw answeredAfterBreak();
-      if (submittable && after === "empty") throw lostAfterBreak();
-    }
+  // Counted as late as the guard allows, so history that rendered meanwhile is in it.
+  const before = await count(fragment, c.bounds);
+  // The last reads before the press: the page, the composer, the send button.
+  c = await guard(pinned, ["draft"], "sending");
+  const buttons = await buttonsBeside(c.bounds, SEND_BUTTON);
+  if (!holdsText(c) || buttons.length !== 1) {
+    throw new Stop(6, "draft_not_seen", `${holdsText(c) ? `expected one "${SEND_BUTTON}" button beside the composer, saw ${buttons.length}` : "the composer does not hold the text as given"}; the send button was not pressed`,
+      { composer_state: c.state, composer_title: c.title });
   }
-
-  // The baseline for the informational count is taken after the typing, with
-  // the chat open the whole time, so history that rendered meanwhile is in it.
-  // It runs before the Return guard so nothing awaits between that guard and
-  // the key.
-  const before = await count(fragment);
-  c = await guardAfterBreak("Return");
-  // Return is pressed only while the confirmation window still fits the budget,
-  // read after the guard and with nothing awaited between this check and the key.
+  requireCaller("before sending");
   if (timeLeft() < CONFIRM_RESERVE_MS) {
-    const msg = `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil(CONFIRM_RESERVE_MS / 1000)} s; stopped before Return`;
-    throw breaks > 0
-      ? new Stop(7, "send_unconfirmed", `${msg}; an earlier line break may have submitted text; do not send again before looking`)
-      : new Stop(6, "budget_exhausted", `${msg}; nothing submitted, and the composer holds the typed text`);
+    throw new Stop(6, "budget_exhausted", `${Math.floor(timeLeft() / 1000)} s of the run's budget are left, the confirmation needs ${Math.ceil(CONFIRM_RESERVE_MS / 1000)} s; the send button was not pressed and the composer holds the text`);
   }
   setPhase("returned");
-  await app.pressKey("Return", { keyMethod: "sky_key" });
+  // An AX action: it needs no focus and sends no mouse event.
+  await app.click(buttons[0].index, { clickMethod: "accessibility" });
   // Arrival: in the pinned chat, the composer no longer holds the draft and
   // there is a sign of a new message: Muse is answering, or the first line's
-  // count rose. A composer cleared with neither sign stays unconfirmed.
+  // count rose. An empty composer with neither sign stays unconfirmed.
   const until = Date.now() + CONFIRM_MS;
   while (Date.now() < until) {
     await sleep(500);
     let c2, u2;
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
-    if (!samePlace(c2.head, u2, pinned)) continue;
-    const after = await count(fragment);
+    if (!samePlace(c2.title, u2, pinned)) continue;
+    const after = await count(fragment, c2.bounds);
     const rose = !!(before && after && after.n > before.n);
     if (c2.state === "empty" && !rose) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before?.n ?? null, matches_after: after?.n ?? null,
       landed: rose ? after.hits.at(-1)?.value ?? null : null,
-      clear_attempted: clearAttempted, cleared, draft_seen: draftSeen,
     };
   }
-  throw new Stop(7, "send_unconfirmed", "Return was pressed but for about 15 s the target chat was not seen with its composer cleared and Muse answering or the text counted; do not send again before looking",
+  throw new Stop(7, "send_unconfirmed", "the send button was pressed but for about 15 s the target chat was not seen with its composer empty and Muse answering or the text counted; do not send again before looking",
     { fragment, matches_before: before?.n ?? null });
 }
 
@@ -514,18 +441,12 @@ try {
     ? { exit: e.exit, status: e.status, reason: e.reason, ...e.extra }
     : { exit: 9, status: "ocu_error", reason: String(e?.message ?? e) };
   if (phase === "returned" && base.exit !== 7) {
-    const inner = String(base.reason ?? "").replace(/;?\s*Return was not pressed( and the composer (may hold|holds) the typed text)?/g, "");
     result = { ...base, exit: 7, status: "send_unconfirmed", cause: base.status,
-      reason: `a line break or Return may have submitted text, then: ${inner}; do not send again before looking` };
+      reason: `the send button was pressed or its press failed, then: ${base.reason}; do not send again before looking` };
   } else if (phase === "typing" && base.exit !== 6) {
     result = { ...base, exit: 6, status: "typing_failed", cause: base.status,
-      reason: `typing had started, then: ${base.reason}; Return was not pressed and the composer may hold the typed text` };
+      reason: `setting the text had begun, then: ${base.reason}; the send button was not pressed and the composer may hold the text` };
   } else result = base;
-  if (clearAttempted) {
-    const note = !cleared ? "the clear was attempted (Select All, BackSpace) but the composer was not seen empty"
-      : draftSeen ? "the composer was cleared and its draft discarded" : "the composer was cleared";
-    result = { ...result, clear_attempted: clearAttempted, cleared, draft_seen: draftSeen,
-      reason: /nothing typed/.test(result.reason ?? "") ? result.reason.replace(/nothing typed/g, `nothing typed; ${note}`) : `${result.reason}; ${note}` };
-  }
 }
+if (phase !== null) result.draft_seen = draftSeen;
 nodeRepl.write("MUSE_RESULT " + JSON.stringify({ command: req.command, chat: req.chat, ...result }));

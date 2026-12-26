@@ -47,7 +47,15 @@ public enum AppState {
     case running(version: String, frontmost: Bool)
 }
 
+/// AX errors after which an element's absence from a result says nothing: it timed out or could not
+/// be asked (-25204), is gone (-25202), or the API is off (-25211). An attribute that is unsupported
+/// (-25205) or has no value (-25212), and the general failure (-25200), come up in ordinary walks.
+public func leavesUnanswered(_ axError: Int32) -> Bool { [-25204, -25202, -25211].contains(axError) }
+
 public protocol AppDriver {
+    /// How many attribute reads elements have left unanswered so far. Such a read gives nil or an
+    /// empty list, as an absent attribute does; a rise in this count tells the two apart.
+    var unansweredReads: Int { get }
     func appState() -> AppState
     /// The app's own names (display, bundle and localized), which its windows report as their
     /// title while the screen is locked.

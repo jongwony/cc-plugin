@@ -10,12 +10,15 @@ func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CG
 
 final class AXNode: UINode {
     let element: AXUIElement
+    static var unanswered = 0
 
     init(_ element: AXUIElement) { self.element = element }
 
     func attr(_ name: String) -> CFTypeRef? {
         var v: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &v) == .success ? v : nil
+        let error = AXUIElementCopyAttributeValue(element, name as CFString, &v)
+        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        return error == .success ? v : nil
     }
 
     // An element's role never changes, and the walks ask for it several times per node.
@@ -70,6 +73,7 @@ func axFrame(_ w: AXUIElement) -> CGRect? {
 
 final class AXAppDriver: AppDriver {
     let bundleID: String
+    var unansweredReads: Int { AXNode.unanswered }
 
     init(bundleID: String) {
         self.bundleID = bundleID

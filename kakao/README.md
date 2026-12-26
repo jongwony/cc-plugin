@@ -42,7 +42,7 @@ All commands print one JSON object with `ok`, `status`, `exit` and `command`.
 | Command | What it does |
 | -- | -- |
 | `handshake --room <title> [hints]` | Finds exactly one KakaoTalk window with that title, its CGWindowID, the input box (value settable), the send button and the message list. Records the KakaoTalk version. |
-| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and do not decide where the marker stands. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Where the loaded rows only repeat each other, the marker's place among them cannot be told, and they come back with `marker_found: false` and `marker_ambiguous: true`. Only rows the window has loaded are seen; the tool never scrolls. When the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` says why. |
+| `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and do not decide where the marker stands. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Where the loaded rows only repeat each other, the marker's place among them cannot be told, and they come back with `marker_found: false` and `marker_ambiguous: true`. Only rows the window has loaded are seen; the tool never scrolls. When an element leaves its read unanswered in two tries, or the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` says why. |
 | `draft --room <title> --window <id> --text <text>` | Puts the text into an empty input box and reads it back. |
 | `send --room <title> --window <id> [--text <text>] [--accept-edited]` | With text: draft, then press. Without: press for the draft already in the box. Then confirms the text appeared and the box emptied. |
 | `clear --room <title> --window <id>` | Empties the input box only when it holds exactly the draft this tool placed. |
@@ -58,7 +58,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 0 | done |
 | 2 | usage error |
 | 3 | handshake incomplete — `missing` and `candidates` show what was not settled |
-| 4 | handshake again — the window, title, version or an element changed |
+| 4 | handshake again — the window, title, version or an element changed, or an element did not answer |
 | 5 | input busy — text this tool did not place, or a person is typing in that window |
 | 6 | not verified — nothing was sent |
 | 7 | send unconfirmed — the button was pressed but the result is unknown |
@@ -128,7 +128,7 @@ What the run showed:
 
 - Pressing a cut bubble's full-view control, and what it opens.
 - The time-based `list_jumped` signal.
-- A `read` during which the Mac locks (tested with fakes only).
+- A `read` during which the Mac locks, and one during which an element does not answer (tested with fakes only).
 - Opening the locked session with OCU `query` instead of `get_app_state` (seen with other apps).
 - Whether a new bubble shows up in the loaded rows when the window is scrolled up; if not, `send` reports exit 7.
 - Whether AX reaches a window on another Space or a minimized window.

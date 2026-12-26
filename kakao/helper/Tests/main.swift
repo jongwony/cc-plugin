@@ -423,6 +423,58 @@ test("read: the window goes away during the walk, no lock → exit 4, no rows an
     expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
 }
 
+test("read: a row that leaves one read unanswered is read again, not left out") {
+    for part in ["row", "text"] {
+        let e = makeEnv(messages: ["one", "two", "three"])
+        handshake(e)
+        let row = e.room.table.children[1] as! FakeNode
+        e.driver.silence(part == "row" ? row : (row.children[0] as! FakeNode).children[0] as! FakeNode)
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+        expect(o.exit == .ok && texts(o) == ["one", "two", "three"], "\(part): \(o.json)")
+    }
+}
+
+test("read: a row or the list that goes on not answering → exit 4, no rows and no marker") {
+    for list in [false, true] {
+        let e = makeEnv(messages: ["one", "two", "three"])
+        handshake(e)
+        e.driver.silence(list ? e.room.table : e.room.table.children[1] as! FakeNode, reads: 99)
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+        expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+        expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+        expect(e.driver.unansweredReads == 2, "each walk ends at the first one: \(e.driver.unansweredReads)")
+    }
+}
+
+test("read: rows go unanswered as the lock falls → screen_locked") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 99)
+    e.clock.onSleep = { e.driver.state = .screenLocked }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .unavailable && o.body["status"] as? String == "screen_locked", o.json)
+}
+
+test("AX errors: an attribute that is absent is an answer; a timeout or a dead element is none") {
+    expect([-25204, -25202, -25211].allSatisfy(leavesUnanswered), "no answer")
+    expect([0, -25200, -25205, -25212].allSatisfy { !leavesUnanswered($0) }, "ordinary")
+}
+
+test("send: rows that do not answer → not pressed before, unconfirmed after") {
+    let e = makeEnv(messages: ["ok", "two"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 99)
+    let o = send(e, "ok")
+    expect(o.exit == .handshakeAgain && e.room.button.pressCount == 0, o.json)
+    expect(e.store.load(roomTitle)?.draftText == "ok", "the draft left in the box is recorded")
+    e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 0)
+    e.room.wireWorkingSend()
+    let working = e.room.button.onPress!
+    e.room.button.onPress = { _ = working(); e.driver.silence(e.room.table, reads: 99); return true }
+    let p = send(e, "ok")
+    expect(p.exit == .sendUnconfirmed && e.room.button.pressCount == 1, p.json)
+}
+
 test("read: unread counter prefixed to the time label stays out of the text and the marker") {
     let e = makeEnv(messages: [])
     e.room.append("hello", labels: ["1\n오후 10:25", "someone"])

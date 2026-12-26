@@ -137,6 +137,28 @@ public final class Engine {
         }
     }
 
+    /// `body`'s result, or nil where an element left one of its reads unanswered.
+    func answered<T>(_ body: () -> T) -> T? {
+        let before = driver.unansweredReads
+        let result = body()
+        return driver.unansweredReads == before ? result : nil
+    }
+
+    /// The loaded rows, or nil where an element left a read unanswered in two walks in a row.
+    func loadedRows(_ b: Bound) -> [Message]? {
+        for _ in 0..<2 {
+            let before = driver.unansweredReads
+            if let rows = answered({ messages(in: b.list) { driver.unansweredReads == before } }) { return rows }
+        }
+        return nil
+    }
+
+    /// The outcome for a read left unanswered; a lock or a window that is gone is named instead.
+    func unanswered(_ cmd: String, _ b: Bound) throws -> Abort {
+        try confirmStillReadable(cmd, b)
+        return again(cmd, b.state.room, "element_unanswered")
+    }
+
     /// A person may be using this very window: the app is frontmost, this window is its focused
     /// window, and there was input within the threshold — or the idle time cannot be read.
     func checkPresence(_ cmd: String, _ b: Bound) throws {
@@ -252,7 +274,7 @@ public final class Engine {
 
     func read(_ room: String, _ window: UInt32, _ after: String?, _ limit: Int) throws -> Outcome {
         let b = try resolve("read", room, window, needs: ["message_list"])
-        let msgs = messages(in: b.list)
+        guard let msgs = loadedRows(b) else { throw try unanswered("read", b) }
         try confirmStillReadable("read", b)
         var body: [String: Any] = [
             "room": room, "window_id": Int(window), "marker": marker(for: msgs), "total_rows": msgs.count,
@@ -343,7 +365,8 @@ public final class Engine {
                 }
                 throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
             }
-            before = messages(in: b.list)
+            guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+            before = rows
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
             pressReported = b.sendButton.press()
             bound = b
@@ -355,7 +378,8 @@ public final class Engine {
         var appeared = false
         while true {
             inputCleared = normalize(b.input.stringValue ?? "").isEmpty
-            appeared = sentAppeared(before: before, after: messages(in: b.list), sent: expected)
+            // After the press an unanswered read is no confirmation, and never a reason to send again.
+            appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
             if (inputCleared && appeared) || clock.now() >= deadline { break }
             clock.sleep(config.pollInterval)
         }

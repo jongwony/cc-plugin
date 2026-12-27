@@ -258,7 +258,8 @@ async function select() {
 // text that is a beginning of it and holds its first line.
 // A count is evidence only from a query that completed under ocu's match cap;
 // otherwise n is null and proves nothing, while the hits still place the line.
-const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
+// ocu looks for the line as it is written, spaces included.
+const fragmentOf = text => Array.from((text.split("\n").find(l => l.trim()) ?? "").trim()).slice(0, FRAGMENT_MAX).join("");
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
@@ -267,7 +268,7 @@ const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim
 async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
-    const hits = r.matches.filter(m => collapse(m.value).startsWith(fragment) && collapse(req.text).startsWith(collapse(m.value)));
+    const hits = r.matches.filter(m => collapse(m.value).startsWith(collapse(fragment)) && collapse(req.text).startsWith(collapse(m.value)));
     const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
       && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
     if (own >= 0) hits.splice(own, 1);

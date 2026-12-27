@@ -322,6 +322,10 @@ test("send: a text below the message that only holds its first line does not hid
     await undelivered(Muse.outgoing({ gaveUp: 9000 }, { extra }), FAILED, text);
   }
 });
+test("send: a first line with several spaces in a row is found", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0] }), r = await send(m, "two  spaces\nend");
+  assert.deepEqual([r.exit, r.matches_after], [0, 1]);
+});
 test("send: a short message right of the composer's box is placed", async () => {
   const m = Muse.outgoing({ taken: 300 }, { bubbles: ["ok"], failed: [0], bubbleBox: { x: 1080, w: 40 } });
   assert.equal((await send(m, "ok")).exit, 0);

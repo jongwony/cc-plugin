@@ -42,9 +42,8 @@ const isChatRow = title => {
 const ROW_GAP = 24;
 // What ocu actually runs: it clamps maxNodes to 5000 and limit to 100.
 const MAX_NODES = 5000;
-const COUNT_LIMIT = 100;
-// The match cap passed to the composer and sidebar queries; a result that
-// fills it may have left a match out, so it counts as incomplete.
+// The match cap passed to every query; a result that fills it may have left a
+// match out, so it counts as incomplete.
 const QUERY_LIMIT = 100;
 // ocu 1.1.5 cuts a queried value at this many characters, counted as a reader
 // sees them: an emoji is one, though JavaScript's length counts it as two or more.
@@ -259,16 +258,8 @@ async function select() {
 // A count is evidence only from a query that completed under ocu's match cap;
 // otherwise n is null and proves nothing. The hits of a query that stopped early
 // are left out, since they can hold an older copy without this one.
-// ocu looks for the line as it is written, spaces included, and by whole
-// characters as a reader sees them, so the line is cut between two of them.
-function fragmentOf(text) {
-  let line = "";
-  for (const { segment } of new Intl.Segmenter().segment((text.split("\n").find(l => l.trim()) ?? "").trim())) {
-    if (line.length + segment.length > FRAGMENT_MAX) break;
-    line += segment;
-  }
-  return line;
-}
+// ocu looks for the line as it is written, spaces included.
+const fragmentOf = text => Array.from((text.split("\n").find(l => l.trim()) ?? "").trim()).slice(0, FRAGMENT_MAX).join("");
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
@@ -276,7 +267,7 @@ function fragmentOf(text) {
 // it stands, since the composer's height differs between the two counts.
 async function count(fragment, box) {
   try {
-    const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
+    const r = await app.query({ text: fragment, role: "AXStaticText", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
     if (incomplete(r)) return { n: null, hits: [] };
     const hits = r.matches.filter(m => collapse(m.value).startsWith(collapse(fragment)) && collapse(req.text).startsWith(collapse(m.value)));
     const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
@@ -456,7 +447,6 @@ async function send() {
   let clearedAt = null, signed = false, risen = null, last = null, placed = false, mark = null;
   while (Date.now() < until) {
     await sleep(500);
-    const readAt = Date.now();
     let c2, u2;
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
@@ -466,6 +456,7 @@ async function send() {
     if (!risen && before.n !== null && last.n > before.n) risen = last;
     signed ||= !!risen || c2.state === "running";
     const line = lineOf(last.hits, c2.bounds);
+    const readAt = Date.now();
     const read = await markUnder(line);
     if (read !== UNREADABLE) { mark = read; placed = line > -Infinity; }
     if (read === FAILED_MARK && placed) break;

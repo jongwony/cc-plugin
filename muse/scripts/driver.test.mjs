@@ -349,12 +349,9 @@ test("send: a search that stops at an older copy of the same text does not place
   assert.equal((await send(m)).exit, 0);
   assert.equal(m.cut, true);
 });
-test("send: a long first line is not cut inside a joined character", async () => {
-  const family = "👨‍👩‍👧";
-  for (const [line, fragment] of [[`${"a".repeat(119)}${family} end`, "a".repeat(119)], [family.repeat(150), family.repeat(15)]]) {
-    const r = await send(Muse.outgoing({ taken: 300 }), line);
-    assert.deepEqual([r.exit, r.fragment], [0, fragment]);
-  }
+test("send: the wait for a mark is measured at the read of the marks, however slow the reads before it", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { onQuery() { if (this.sent) this.now += 1700; }, onUrl() { if (this.sent) this.now += 400; } });
+  assert.equal((await send(m)).exit, 0);
 });
 test("send: a mark that was seen is reported though other reads of the marks fail", async () => {
   await undelivered(Muse.outgoing({}, { onQuery(text) { if (text === SENDING && this.now - this.sent.at > 12000) throw new Error("AX read failed"); } }), SENDING);

@@ -350,11 +350,16 @@ test("send: a search that stops at an older copy of the same text does not place
   assert.equal(m.cut, true);
 });
 test("send: a long first line is not cut inside a joined character", async () => {
-  const line = `${"a".repeat(119)}👨‍👩‍👧 end`, r = await send(Muse.outgoing({ taken: 300 }), line);
-  assert.deepEqual([r.exit, r.fragment], [0, `${"a".repeat(119)}👨‍👩‍👧`]);
+  const family = "👨‍👩‍👧";
+  for (const [line, fragment] of [[`${"a".repeat(119)}${family} end`, "a".repeat(119)], [family.repeat(150), family.repeat(15)]]) {
+    const r = await send(Muse.outgoing({ taken: 300 }), line);
+    assert.deepEqual([r.exit, r.fragment], [0, fragment]);
+  }
 });
-test("send: a mark seen before the marks could no longer be read is still reported", () =>
-  undelivered(Muse.outgoing({}, { onQuery(text) { if (text === FAILED && this.now - this.sent.at > 12000) throw new Error("AX read failed"); } }), SENDING));
+test("send: a mark that was seen is reported though other reads of the marks fail", async () => {
+  await undelivered(Muse.outgoing({}, { onQuery(text) { if (text === SENDING && this.now - this.sent.at > 12000) throw new Error("AX read failed"); } }), SENDING);
+  await undelivered(Muse.outgoing({}, { onQuery(text) { if (text === FAILED) throw new Error("AX read failed"); } }), SENDING);
+});
 test("send: marks that cannot be read end 7", async () => {
   for (const onQuery of [
     function (text) { if (text === SENDING || text === FAILED) throw new Error("AX read failed"); },

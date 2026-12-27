@@ -261,7 +261,14 @@ async function select() {
 // are left out, since they can hold an older copy without this one.
 // ocu looks for the line as it is written, spaces included, and by whole
 // characters as a reader sees them, so the line is cut between two of them.
-const fragmentOf = text => Array.from(new Intl.Segmenter().segment((text.split("\n").find(l => l.trim()) ?? "").trim()), s => s.segment).slice(0, FRAGMENT_MAX).join("");
+function fragmentOf(text) {
+  let line = "";
+  for (const { segment } of new Intl.Segmenter().segment((text.split("\n").find(l => l.trim()) ?? "").trim())) {
+    if (line.length + segment.length > FRAGMENT_MAX) break;
+    line += segment;
+  }
+  return line;
+}
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
@@ -284,20 +291,21 @@ async function count(fragment, box) {
 const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.x + b.w > box.x).map(m => m.bounds.y));
 
 // The mark Muse shows below that place: one of the two labels, null for none, or
-// UNREADABLE, which proves nothing. A mark above it is an older message's; where
-// the line has no place, any mark in view may be this message's. SENDING is read
-// first, so a mark that turns to FAILED between the two reads is seen.
+// UNREADABLE, which proves nothing, where none was found and a query did not
+// finish. A mark above it is an older message's; where the line has no place, any
+// mark in view may be this message's. SENDING is read first, so a mark that turns
+// to FAILED between the two reads is seen.
 const UNREADABLE = Symbol("unreadable");
 async function markUnder(line) {
+  let shown = null;
   try {
-    let shown = null;
     for (const mark of MARKS) {
       const r = await app.query({ text: mark, role: "AXStaticText", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
-      if (incomplete(r)) return UNREADABLE;
       if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y < line))) shown = mark;
+      if (incomplete(r)) return shown ?? UNREADABLE;
     }
     return shown;
-  } catch { return UNREADABLE; }
+  } catch { return shown ?? UNREADABLE; }
 }
 
 // A refusal raised before the text is set, or the one that says the composer

@@ -443,7 +443,8 @@ async function send() {
   // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The
   // sign alone shows only that the press worked; it is kept once seen, since an
   // answer can end or push the line out of view meanwhile. A mark once seen is
-  // kept until a read finds the message without it.
+  // kept until a read finds the message without it, an older copy alone, where
+  // the counts show that, not being the message.
   const until = Date.now() + CONFIRM_MS;
   let clearedAt = null, signed = false, risen = null, last = null, placed = false, mark = null;
   while (Date.now() < until) {
@@ -459,8 +460,8 @@ async function send() {
     const line = lineOf(last.hits, c2.bounds);
     const readAt = Date.now();
     const read = await markUnder(line);
-    const found = line > -Infinity;
-    if (read !== UNREADABLE && (read !== null || found)) { mark = read; placed = found; }
+    const found = line > -Infinity, olderOnly = before.n !== null && last.n !== null && last.n <= before.n;
+    if (read !== UNREADABLE && (read !== null || (found && !olderOnly))) { mark = read; placed = found; }
     if (read === FAILED_MARK && placed) break;
     if (read !== null || mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
     return {

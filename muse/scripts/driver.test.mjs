@@ -357,8 +357,12 @@ test("send: a mark that was seen is reported though other reads of the marks fai
   await undelivered(Muse.outgoing({}, { onQuery(text) { if (text === SENDING && this.now - this.sent.at > 12000) throw new Error("AX read failed"); } }), SENDING);
   await undelivered(Muse.outgoing({}, { onQuery(text) { if (text === FAILED) throw new Error("AX read failed"); } }), SENDING);
 });
-test("send: a message that goes away after its mark was seen ends 7", () =>
-  undelivered(Muse.outgoing({}, { onQuery() { if (this.sent && this.now - this.sent.at > 7000) { this.bubbles = []; this.sent = { ...this.sent, taken: 0, answer: 0 }; } } }), SENDING));
+test("send: a message that goes away after its mark was seen ends 7, an older copy of it left or not", async () => {
+  for (const bubbles of [[], ["first line"]]) {
+    await undelivered(Muse.outgoing({}, { bubbles: [...bubbles], onQuery() { if (this.sent && this.now - this.sent.at > 7000) { this.bubbles = [...bubbles]; this.sent = { ...this.sent, taken: 0, answer: 0 }; } } }), SENDING);
+  }
+  assert.equal((await send(Muse.outgoing({ taken: 7000 }, { bubbles: ["first line"] }))).exit, 0);
+});
 test("send: marks that cannot be read end 7", async () => {
   for (const onQuery of [
     function (text) { if (text === SENDING || text === FAILED) throw new Error("AX read failed"); },

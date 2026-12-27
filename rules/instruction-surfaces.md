@@ -7,7 +7,7 @@ paths:
   - "**/*-rules/*.md"
   - "**/agents/**/*.md"
   - "**/references/**/*.md"
-  - "**/output-styles/**/*.md"
+  - "**/*styles/**/*.md"
   - "**/premise/**/*.md"
 ---
 

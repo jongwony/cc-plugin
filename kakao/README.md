@@ -15,7 +15,7 @@ flowchart TD
   B --> R[read --after marker]
   B --> S[send --text]
   B --> DR[draft --text] --> W[a person reviews] --> S2[send]
-  S2 -->|exit 8: the person edited it| A[the person approves the edited text] --> S3[send --accept-edited]
+  S2 -->|exit 8: the person edited it| A[the person approves the edited text] --> S3["send --accept-edited #lt;edited_id#gt;"]
   S --> C{text appeared and input empty?}
   S2 --> C
   S3 --> C
@@ -63,7 +63,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 3 | handshake incomplete — `missing` and `candidates` show what was not settled |
 | 4 | handshake again — the window, title, version or an element changed, or an element did not answer |
 | 5 | input busy — text this tool did not place, or a person is typing in that window |
-| 6 | not verified — nothing was sent |
+| 6 | not verified — this tool sent nothing |
 | 7 | send unconfirmed — the text may have gone out. Where there is a `reason`, this `send` did not press |
 | 8 | draft changed — the box does not hold the text to send: this tool's draft, or the edited text that was approved. Where it holds other text, `edited_id` names that |
 | 9 | unavailable — no permission, app not running, no toolchain, or the screen is locked (`screen_locked`) |
@@ -73,7 +73,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 - **No keyboard, no raising, no coordinates.** If the send button cannot be found, the send fails; it never falls back to Return. The open step clicks a named element, not a point.
 - **One room opens at a time.** `locate` takes an app-wide lease that its room's handshake releases (or that expires after 60 s), so another session's scroll cannot move the row between a locate and its double-click.
-- **Other people's text is left alone.** If the input box holds text this tool did not place, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
+- **Other people's text is left alone.** If the input box holds text this tool did not place and no approval names, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
 - **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window (or KakaoTalk does not answer which one is), and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
 - **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared below the ones that were there before the press. Rows are known by their text alone, so where the earlier ones changed, left the list or read alike meanwhile, a sent message can end as not confirmed (exit 7), and, more rarely, an older bubble with the same text can be taken for the new one.
 - **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call. `send` also ends in exit 7, with a `reason` and without a press, where a person may have sent the text: its draft has left the box, or the text may have come into the room while `send` waited out the interval. The rows do not say who wrote them, so another person's equal message counts too, and where the earlier rows are not found again for certain, any loaded row with the text does. Once its draft has left the box, the next `send --text` of that text goes through.

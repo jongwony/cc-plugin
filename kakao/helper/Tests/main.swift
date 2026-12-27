@@ -1574,11 +1574,11 @@ test("send --text: the recorded draft of that text, gone from the box before the
     }
 }
 
-test("send --text: the same text that appears in the room during the wait → unconfirmed, nothing left in the box") {
+test("send --text: the same text that appears in the room during the wait → unconfirmed, nothing placed") {
     let e = try makeWaiting { $0.append("mine") }
     let o = send(e, "mine")
-    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && o.body["text_appeared"] as? Bool == true, o.json)
-    expect(e.room.button.pressCount == 0 && bubbles(e, "mine") == 1 && e.room.input.stringValue == "", "one bubble, the placed text taken back")
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && o.body["reason"] != nil, o.json)
+    expect(e.room.button.pressCount == 0 && bubbles(e, "mine") == 1 && e.room.input.setCount == 0, "one bubble, nothing placed")
     let next = send(e, "mine")
     expect(next.exit == .ok && bubbles(e, "mine") == 2, "a send after that goes through: \(next.json)")
 }
@@ -1587,7 +1587,7 @@ test("send without text: the draft's text that appears in the room during the wa
     let e = try makeWaiting { $0.append("mine") }
     _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
     let o = send(e, nil)
-    expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false && e.room.button.pressCount == 0, o.json)
+    expect(o.exit == .sendUnconfirmed && o.body["reason"] != nil && e.room.button.pressCount == 0, o.json)
     expect(e.room.input.stringValue == "mine" && e.store.load(roomTitle)?.draftText == "mine", "left in the box, recorded")
 }
 
@@ -1596,6 +1596,40 @@ test("send --text: other rows that appear during the wait, and an older bubble w
     e.room.append("mine")
     let o = send(e, "mine")
     expect(o.exit == .ok && bubbles(e, "mine") == 2, o.json)
+}
+
+test("send --text: the text that comes in the wait while the first of two loaded rows leaves → unconfirmed") {
+    let e = try makeWaiting { $0.table.children.removeFirst(); $0.append("mine") }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0 && e.room.input.setCount == 0, o.json)
+}
+
+test("send --text: the text that comes in the wait while an old row changes → unconfirmed") {
+    let e = try makeWaiting {
+        $0.table.children[1] = FakeRoom(messages: ["deleted message"]).table.children[0]
+        $0.append("mine")
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0 && e.room.input.setCount == 0, o.json)
+}
+
+test("send --text: a person who just sent the text and is still at the keyboard → unconfirmed, not a reason to try again") {
+    var driver: FakeDriver?
+    let e = try makeWaiting { room in
+        room.append("mine")
+        driver!.state = .running(version: "9.9.9 (1)", frontmost: true)
+        driver!.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: room.window)
+        driver!.idle = 0
+    }
+    driver = e.driver
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0 && e.room.input.setCount == 0, o.json)
+}
+
+test("send --text: old rows that are not found again stop nothing while no row shows the text") {
+    let e = try makeWaiting { $0.table.children.removeFirst(); $0.append("another message") }
+    let o = send(e, "mine")
+    expect(o.exit == .ok && bubbles(e, "mine") == 1, o.json)
 }
 
 test("send: a person sends the draft in the last moment and the button goes disabled → unconfirmed, not \"nothing was sent\"") {

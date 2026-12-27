@@ -70,7 +70,7 @@ description: >
 | 4 | handshake_again | rerun handshake; use the new `window_id`; `reason` says why |
 | 5 | input_busy, person_active, input_changed, not_own_text, open_busy | leave the input as is; retry after a few seconds (open_busy: after `retry_after_seconds`); ask the person if it persists |
 | 6 | draft_mismatch, send_button_disabled, clear_failed | nothing was sent; for draft_mismatch the box may hold text, so ask the person |
-| 7 | send_unconfirmed | do not send again; `read` and look for the text before any next step |
+| 7 | send_unconfirmed | do not send again; `read` and look for the text before any next step. With a `reason`, this tool did not press, and a row with the text may be another person's: `read` does not say who wrote it, so ask the person |
 | 8 | draft_changed, no_draft | the input is not this tool's draft; see draft-for-approval above |
 | 9 | unavailable, screen_locked, main_window_missing, main_window_minimized, main_window_offscreen, chat_tab_not_showing, chat_list_missing, row_not_visible, screen_recording_missing, capture_dir_failed, capture_failed | act on `reason`; main_window_missing, main_window_minimized, main_window_offscreen and screen_recording_missing need the person; for chat_tab_not_showing see Opening a room, for screen_locked see Binding a room |
 | 10 | room_not_unique | exactly one open window, or one chat-list row for `locate`, must carry the title; ask the person |

@@ -290,6 +290,18 @@ public final class Engine {
         ])
     }
 
+    /// The outcome for a text that may have come into the room during the wait. Rows do not say who wrote them,
+    /// so it may be the person's own send of it. A box that reads empty ends the record here too.
+    func textArrived(_ cmd: String, _ b: Bound) -> Abort {
+        if let box = answered({ b.input.stringValue ?? "" }), normalize(box).isEmpty {
+            try? mutate(b.state.room, locked: true) { $0.draftText = nil }
+        }
+        return abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
+            "room": b.state.room, "press_reported": false,
+            "reason": "the text may have come into the room while send waited",
+        ])
+    }
+
     /// For `send` without text: the input must hold the text that `accepted` names or, without it, this tool's
     /// recorded draft. An empty box where one of the two is expected is a draft that left it.
     func existingDraft(_ cmd: String, _ b: Bound, accepted: String?) throws -> String {
@@ -407,21 +419,22 @@ public final class Engine {
         var bound: Bound?
         var expected = text ?? ""
         var waited = 0.0
-        var early: [Message]?
         var before: [Message] = []
         var draft: String?
         var pressReported = false
         try store.withLock(room) {
             // Where a wait lies ahead, the checks run before it, to fail fast, and again after it. New text is
-            // placed after the wait, so it never sits in the box through the interval.
+            // placed after the wait, so it never sits in the box through the interval. The rows are compared
+            // before any check that asks the caller to try again.
             if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
                 let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
-                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, accepted: accepted) }
-                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
-                early = rows
+                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { expected = try existingDraft(cmd, b, accepted: accepted) }
+                guard let early = loadedRows(b) else { throw try unanswered(cmd, b) }
                 waited = max(0, last + config.minInterval - clock.now())
                 clock.sleep(waited)
+                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+                if mayHaveArrived(before: early, after: rows, text: expected) { throw textArrived(cmd, b) }
             }
             let b = try resolve(cmd, room, window, needs: allElements)
             try checkPresence(cmd, b)
@@ -444,17 +457,9 @@ public final class Engine {
             guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
             draft = store.load(room)?.draftText
             try confirmDraft(cmd, b, expected)
-            let arrived = early.map { sentAppeared(before: $0, after: rows, sent: expected) } ?? false
-            if arrived || !enabled {
+            guard enabled else {
                 let cleared = try placedNow && normalize(emptyBox(cmd, b, holding: expected)).isEmpty
-                guard arrived else {
-                    throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
-                }
-                // Rows do not say who wrote them, so this may be the person's own send of the text.
-                throw abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
-                    "room": room, "press_reported": false, "input_cleared": cleared, "text_appeared": true,
-                    "reason": "the text appeared in the room while send waited",
-                ])
+                throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
             }
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
             pressReported = b.sendButton.press()

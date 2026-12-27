@@ -63,7 +63,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 3 | handshake incomplete — `missing` and `candidates` show what was not settled |
 | 4 | handshake again — the window, title, version or an element changed, or an element did not answer |
 | 5 | input busy — text this tool did not place, or a person is typing in that window |
-| 6 | not verified — nothing was sent |
+| 6 | not verified — this tool sent nothing |
 | 7 | send unconfirmed — the button was pressed, or the draft left the box before that, and the result is unknown |
 | 8 | draft changed — the box does not hold the text to send: this tool's draft, or the edited text that was approved. Where it holds other text, `edited_id` names that |
 | 9 | unavailable — no permission, app not running, no toolchain, or the screen is locked (`screen_locked`) |
@@ -76,7 +76,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 - **Other people's text is left alone.** If the input box holds text this tool did not place and no approval names, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
 - **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window (or KakaoTalk does not answer which one is), and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
 - **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared below the ones that were there before the press. Rows are known by their text alone, so where the earlier ones changed, left the list or read alike meanwhile, a sent message can end as not confirmed (exit 7), and, more rarely, an older bubble with the same text can be taken for the new one.
-- **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call. Where the draft has left the box before the press, a person may have sent it, so `send` ends in exit 7 without pressing; the `send --text` after that goes through. A text that a person types and sends themselves while `send` waits is not noticed, so it can go out twice.
+- **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call. Where `send` finds that its draft has left the box, a person may have sent it, so it ends in exit 7 without pressing; the `send --text` after that goes through. A text that a person types and sends themselves while `send` waits is not noticed, so it can go out twice.
 - **An approval names one text.** Without `--text`, `send` presses only for this tool's own draft or for the text whose `edited_id` is passed. The approval is one given after the exit 8 that named the text: what is edited after that exit, outer whitespace aside, stays unsent, whether before the next command, during its wait or before a retry; only what a person types in the instant between the last look at the box and the press is not caught.
 - **Per-room minimum interval.** `send` waits until at least 20 seconds (`KAKAO_MIN_INTERVAL`, `--min-interval`) have passed since the last send in that room, then re-checks the window before pressing.
 - **One room, one session.** The tool does not stop two sessions from binding the same room; that is how it is meant to be run.
@@ -130,6 +130,7 @@ What the run showed:
 
 ## Not yet verified against the live app
 
+- `send --accept-edited <edited_id>`, and the exit 7 for a draft that a person sent (tested with fakes only).
 - Pressing a cut bubble's full-view control, and what it opens.
 - The time-based `list_jumped` signal.
 - A `read` during which the Mac locks, and one during which an element does not answer (tested with fakes only).

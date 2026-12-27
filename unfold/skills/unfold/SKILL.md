@@ -181,7 +181,7 @@ consult it when executing a moment.
 
 - Every write moment, and each write of the close, reopen and status-update
   procedures, drafts first and culls the draft before anything is written.
-  Where the adopting host's always-loaded surface grants standing
+  Where a rule of the adopting host grants standing
   authorization for that write — an approval given when the work was set up,
   or a class of writes the host lets proceed — the session applies the cull,
   writes, and reports what was written. Otherwise the draft is shown and

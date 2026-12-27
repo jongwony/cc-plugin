@@ -99,9 +99,8 @@ func normalize(_ s: String) -> String {
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
-/// Names a text in the input box, so that an approval holds for that text alone. Composed first: Swift takes
-/// composed and decomposed letters for equal, a hash of their bytes does not.
-func editedID(_ s: String) -> String { fnv1a64(normalize(s).precomposedStringWithCanonicalMapping) }
+/// Names a text in the input box, so that an approval holds for that text alone.
+func editedID(_ s: String) -> String { fnv1a64(normalize(s)) }
 
 /// How many rows before a position name it once the rows above them have changed.
 let markerWindow = 8
@@ -174,31 +173,20 @@ func rowShows(_ m: Message, sent: String) -> Bool {
     return false
 }
 
-/// Where the rows of an earlier look end among the rows loaded now, or nil where that is not certain: where
-/// they did while all of them are unchanged, otherwise where the newest 3, which stood in one place alone, do
-/// so again with the old rows above them, up to 8, unchanged.
-private func certainEnd(of old: [[String]], in now: [[String]]) -> Int? {
-    if now.starts(with: old) { return old.count }
-    let newest = ends(of: old.suffix(3), in: now)
-    guard old.count >= 3, ends(of: old.suffix(3), in: old).count == 1, newest.count == 1,
-        now[..<newest[0]].suffix(markerWindow) == old.suffix(min(newest[0], markerWindow)) else { return nil }
-    return newest[0]
-}
-
-/// `sent` appeared after the press: in a row after the ones that were there before it. Where their end is not
-/// certain because the newest 3 repeat, they end at the last place where the newest 8 stand together, and no
-/// earlier than they did while the first row is the same. Where that does not hold either, nothing is confirmed.
+/// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
+/// they did while all of them are unchanged, otherwise where the newest 3, which stood in one place alone,
+/// do so again with the old rows above them, up to 8, unchanged. Where the newest 3 repeat, they end at the
+/// last place where the newest 8 stand together, and no earlier than they did while the first row is the
+/// same. Where none of these holds, nothing is confirmed.
 func sentAppeared(before: [Message], after: [Message], sent: String) -> Bool {
     let old = before.map(\.body), now = after.map(\.body)
     let shows = { (end: Int) in after.dropFirst(end).contains { rowShows($0, sent: sent) } }
-    if let end = certainEnd(of: old, in: now) { return shows(end) }
+    if now.starts(with: old) { return shows(old.count) }
+    let newest = ends(of: old.suffix(3), in: now)
+    if ends(of: old.suffix(3), in: old).count == 1, old.count >= 3, newest.count == 1,
+        now[..<newest[0]].suffix(markerWindow) == old.suffix(min(newest[0], markerWindow)) {
+        return shows(newest[0])
+    }
     guard let end = ends(of: old.suffix(markerWindow), in: now).last else { return false }
     return shows(now.first == old.first ? max(end, old.count) : end)
-}
-
-/// `text` may have come into the room between two looks: a row after the earlier ones shows it or, where
-/// their end is not certain, any loaded row does.
-func mayHaveArrived(before: [Message], after: [Message], text: String) -> Bool {
-    let end = certainEnd(of: before.map(\.body), in: after.map(\.body)) ?? 0
-    return after.dropFirst(end).contains { rowShows($0, sent: text) }
 }

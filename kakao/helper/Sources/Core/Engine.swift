@@ -290,18 +290,6 @@ public final class Engine {
         ])
     }
 
-    /// The outcome for a text that may have come into the room during the wait. Rows do not say who wrote them,
-    /// so it may be the person's own send of it. A box that reads empty ends the record here too.
-    func textArrived(_ cmd: String, _ b: Bound) -> Abort {
-        if let box = answered({ b.input.stringValue ?? "" }), normalize(box).isEmpty {
-            try? mutate(b.state.room, locked: true) { $0.draftText = nil }
-        }
-        return abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
-            "room": b.state.room, "press_reported": false,
-            "reason": "the text may have come into the room while send waited",
-        ])
-    }
-
     /// For `send` without text: the input must hold the text that `accepted` names or, without it, this tool's
     /// recorded draft. An empty box where one of the two is expected is a draft that left it.
     func existingDraft(_ cmd: String, _ b: Bound, accepted: String?) throws -> String {
@@ -311,10 +299,11 @@ public final class Engine {
             if rec != nil || accepted != nil { throw draftLeft(cmd, b) }
             throw abort(cmd, .draftChanged, "no_draft", ["room": b.state.room])
         }
-        guard editedID(cur) == accepted ?? rec.map(editedID) else {
+        let id = editedID(cur)
+        guard accepted.map({ $0 == id }) ?? (rec.map(normalize) == normalize(cur)) else {
             throw abort(cmd, .draftChanged, "draft_changed", [
                 "room": b.state.room, "input_length": normalize(cur).count, "draft_recorded": rec != nil,
-                "edited_id": editedID(cur),
+                "edited_id": id,
             ])
         }
         return cur
@@ -416,6 +405,15 @@ public final class Engine {
 
     func send(_ room: String, _ window: UInt32, _ text: String?, _ accepted: String?) throws -> Outcome {
         let cmd = "send"
+        // Only when a wait lies ahead: fail fast now; the same checks run again after it.
+        if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
+            try store.withLock(room) {
+                let b = try resolve(cmd, room, window, needs: allElements)
+                try checkPresence(cmd, b)
+                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, accepted: accepted) }
+            }
+        }
+
         var bound: Bound?
         var expected = text ?? ""
         var waited = 0.0
@@ -423,24 +421,12 @@ public final class Engine {
         var draft: String?
         var pressReported = false
         try store.withLock(room) {
-            // Where a wait lies ahead, the checks run before it, to fail fast, and again after it. New text is
-            // placed after the wait, so it never sits in the box through the interval.
-            var early: [Message]?
-            if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
-                let b = try resolve(cmd, room, window, needs: allElements)
-                try checkPresence(cmd, b)
-                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { expected = try existingDraft(cmd, b, accepted: accepted) }
-                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
-                early = rows
-                waited = max(0, last + config.minInterval - clock.now())
-                clock.sleep(waited)
+            // Wait first, so a drafted text never sits in the box through the interval.
+            if let last = store.load(room)?.lastSendAt {
+                let w = last + config.minInterval - clock.now()
+                if w > 0 { clock.sleep(w); waited = w }
             }
             let b = try resolve(cmd, room, window, needs: allElements)
-            // Before the checks that ask the caller to try again: a retry has no earlier rows to compare.
-            if let early {
-                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
-                if mayHaveArrived(before: early, after: rows, text: expected) { throw textArrived(cmd, b) }
-            }
             try checkPresence(cmd, b)
             var placedNow = false
             if let t = text {
@@ -454,19 +440,18 @@ public final class Engine {
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
             guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
             before = rows
-            // The last looks before the press, after the walk over the rows, which can take seconds. The box
-            // comes last, and before what the button said: one whose draft a person just sent reads disabled too.
+            // The last looks before the press, after the walk over the rows, which can take seconds.
             _ = try runningVersion(cmd)
             try confirmTitle(cmd, b)
-            let button = answered { b.sendButton.isEnabled }
-            draft = store.load(room)?.draftText
             try confirmDraft(cmd, b, expected)
-            guard let enabled = button else { throw try unanswered(cmd, b) }
+            guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
             guard enabled else {
-                let cleared = try placedNow && normalize(emptyBox(cmd, b, holding: expected)).isEmpty
+                var cleared = false
+                if placedNow { cleared = normalize(try emptyBox(cmd, b, holding: expected)).isEmpty }
                 throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
             }
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
+            draft = store.load(room)?.draftText
             pressReported = b.sendButton.press()
             bound = b
         }

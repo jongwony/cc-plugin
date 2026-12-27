@@ -7,13 +7,14 @@ struct Visited {
 }
 
 /// Depth-first, pre-order walk with node and depth caps. A node for which `prune` holds is
-/// visited but its children are not. `truncated` is true when the node cap stopped the walk.
-func walk(_ root: UINode, maxNodes: Int = 4000, maxDepth: Int = 40,
+/// visited but its children are not. `truncated` is true when the node cap stopped the walk, or
+/// `usable`, which is asked before each node, no longer held.
+func walk(_ root: UINode, maxNodes: Int = 4000, maxDepth: Int = 40, while usable: () -> Bool = { true },
           prune: (UINode) -> Bool = { _ in false }) -> (visited: [Visited], truncated: Bool) {
     var out: [Visited] = []
     var stack: [Visited] = [Visited(node: root, ancestorRoles: [], path: [])]
     while let v = stack.popLast() {
-        if out.count >= maxNodes { return (out, true) }
+        if out.count >= maxNodes || !usable() { return (out, true) }
         out.append(v)
         guard v.path.count < maxDepth, v.path.isEmpty || !prune(v.node) else { continue }
         let kids = v.node.children
@@ -110,21 +111,26 @@ func describe(_ v: Visited) -> [String: Any] {
     return d
 }
 
-func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String]) -> ElementSet {
-    let (all, truncated) = walk(window, prune: { listRoles.contains($0.role ?? "") })
+let allElements: Set<String> = ["input", "send_button", "message_list"]
 
-    let inputs = all.filter(isInputCandidate)
+/// Only the elements in `needs` are looked for; the others stay empty and their candidates are not asked.
+func findElements(in window: UINode, hints: Hints, defaultSendLabels: [String], needs: Set<String> = allElements,
+                  while usable: () -> Bool = { true }) -> ElementSet {
+    let (visited, truncated) = walk(window, while: usable, prune: { listRoles.contains($0.role ?? "") })
+    let all = usable() ? visited : []
+
+    let inputs = needs.contains("input") ? all.filter(isInputCandidate) : []
     let inputPick = inputs.filter { v in
-        v.node.isValueSettable && (hints.inputIdentifier.map { v.node.identifier == $0 } ?? true)
+        usable() && v.node.isValueSettable && (hints.inputIdentifier.map { v.node.identifier == $0 } ?? true)
     }.map(\.node)
 
     let labels = Set((hints.sendLabels ?? defaultSendLabels).compactMap { trimmed($0) })
-    let sendPick = all.filter { b in
-        b.node.role == "AXButton"
+    let sendPick = !needs.contains("send_button") ? [] : all.filter { b in
+        usable() && b.node.role == "AXButton"
             && [b.node.title, b.node.nodeDescription, b.node.identifier].contains { trimmed($0).map(labels.contains) ?? false }
     }.map(\.node)
 
-    let listPick = all.filter { v in
+    let listPick = !needs.contains("message_list") ? [] : all.filter { v in
         listRoles.contains(v.node.role ?? "")
             && (hints.listIdentifier.map { v.node.identifier == $0 } ?? true)
     }.map(\.node)

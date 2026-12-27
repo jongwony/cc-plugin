@@ -10,12 +10,15 @@ func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CG
 
 final class AXNode: UINode {
     let element: AXUIElement
+    static var unanswered = 0
 
     init(_ element: AXUIElement) { self.element = element }
 
-    func attr(_ name: String) -> CFTypeRef? {
+    func attr(_ name: String, counted: Bool = true) -> CFTypeRef? {
         var v: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &v) == .success ? v : nil
+        let error = AXUIElementCopyAttributeValue(element, name as CFString, &v)
+        if counted && leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        return error == .success ? v : nil
     }
 
     // An element's role never changes, and the walks ask for it several times per node.
@@ -23,16 +26,17 @@ final class AXNode: UINode {
     var role: String? { cachedRole }
     var subrole: String? { attr(kAXSubroleAttribute) as? String }
     var title: String? { attr(kAXTitleAttribute) as? String }
-    var nodeDescription: String? { attr(kAXDescriptionAttribute) as? String }
-    var identifier: String? { attr(kAXIdentifierAttribute) as? String }
+    var nodeDescription: String? { attr(kAXDescriptionAttribute, counted: false) as? String }
+    var identifier: String? { attr(kAXIdentifierAttribute, counted: false) as? String }
     var stringValue: String? { attr(kAXValueAttribute) as? String }
     // An element that does not report AXEnabled counts as disabled.
     var isEnabled: Bool { (attr(kAXEnabledAttribute) as? Bool) ?? false }
 
     var isValueSettable: Bool {
         var settable = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable) == .success
-            && settable.boolValue
+        let error = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
+        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        return error == .success && settable.boolValue
     }
 
     var children: [UINode] {
@@ -70,6 +74,7 @@ func axFrame(_ w: AXUIElement) -> CGRect? {
 
 final class AXAppDriver: AppDriver {
     let bundleID: String
+    var unansweredReads: Int { AXNode.unanswered }
 
     init(bundleID: String) {
         self.bundleID = bundleID
@@ -121,13 +126,15 @@ final class AXAppDriver: AppDriver {
         guard let app else { return [] }
         let pid = app.processIdentifier
         let axApp = AXNode(AXUIElementCreateApplication(pid))
+        let before = AXNode.unanswered
         let focused = axApp.attr(kAXFocusedWindowAttribute)
+        let focusUnknown = AXNode.unanswered != before
         guard let wins = axApp.attr(kAXWindowsAttribute) as? [AXUIElement] else { return [] }
         // The CoreGraphics list is read only if the private call fails for some window.
         var cg: [[String: Any]]?
         return wins.map { w in
             let node = AXNode(w)
-            let isFocused = focused.map { CFEqual($0, w) } ?? false
+            let isFocused = focused.map { CFEqual($0, w) } ?? focusUnknown
             let id = windowID(of: w, title: node.title) {
                 if cg == nil { cg = self.cgWindows(pid: pid) }
                 return cg!

@@ -28,8 +28,8 @@ the two moments where a human hand belongs on that chart — a decision and a
 regrouping of the open set — and the writes two procedures make: closing and
 reopening the project, and the dated status update.
 
-When the chart is read, and in which lookup order, is the adopting host's, on
-its always-loaded surface together with the rule that makes a promise a
+When the chart is read, and in which lookup order, is the adopting host's: the
+moment on its always-loaded surface, the order in the rule that makes a promise a
 project; how it is read is here (`references/moments.md` §Shared). What is here is the convention for writing — the shape of a decision
 line, what the cull drops, the state/structure boundary — and the read each
 write needs first.

@@ -1,9 +1,16 @@
 # Preferences
 
+## Rules read at their moment
+
+Two rules in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.claude`) do not load at session start. Read the file whole before the first act it governs, and again after a compaction.
+
+- **`promise-unit.md` — Linear work in either workspace**: filing, linking, closing or reporting it; heading toward a repository write, a branch or a pull request for it; opening a chart; and the merge, the deploy or the end of an assignment that such work reaches.
+- **`instruction-surfaces.md` — writing or revising a rule, a skill, an agent file, a `description`, a `CLAUDE.md` / `AGENTS.md`, or model-visible hook output.** It enters by itself only with a matching file inside the working directory.
+
 ## Language
 
 - Subagent prompts and outputs (Agent tool) → English; exception when searching/processing content (e.g., quoted Korean keywords)
-- Skill and rule files (`SKILL.md`, `rules/*.md`, `CLAUDE.md` / `AGENTS.md`) → written in English
+- Skill and rule files (`SKILL.md`, `rules/*.md`, `CLAUDE.md` / `AGENTS.md`) → written in English, in the form `instruction-surfaces.md` sets (§Rules read at their moment)
 - **Korean written for a person is written from the meaning, as a Korean writer would state it.** The sentence says who does what: its subject is the person or tool that acts, or is left out where Korean leaves it out. A verb the English source uses figuratively becomes the act it stands for, and an abstract term becomes what it means in the case at hand.
 - **The user is choi; first person means choi.** The model and agents never refer to themselves in the first person, in any language: write "Claude" or the agent's name.
 

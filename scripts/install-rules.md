@@ -1,6 +1,6 @@
 # rules
 
-choi's portable Claude Code rules: the ones that hold on any machine and carry no private identifiers. `rules/` holds only those, so every file in it loads wherever it is installed. `cloud-rules/` holds the rules that only cloud sessions load. Rules that only hold on choi's machine, or that carry private identifiers, stay in the local rules directory and are not published.
+choi's portable Claude Code rules: the ones that hold on any machine and carry no private identifiers. `rules/` holds only those, so every file in it applies wherever it is installed. `cloud-rules/` holds the rules that only cloud sessions load. Rules that only hold on choi's machine, or that carry private identifiers, stay in the local rules directory and are not published.
 
 `<config>` below is the Claude configuration directory: `$CLAUDE_CONFIG_DIR` when it is set, otherwise `~/.claude`. Claude Code loads every rule in `<config>/rules/` that has no `paths` at session start; a session reads one that has `paths` when `rules/preferences.md` §Rules read at their moment sends it there.
 
@@ -17,9 +17,9 @@ Cloud environment setup script:
 curl -fsSL https://raw.githubusercontent.com/jongwony/cc-plugin/main/scripts/cloud-setup.sh | bash
 ```
 
-A failed rules install stops the setup, so the session does not start. To pin the rules to a version, run `scripts/install-rules.sh` on its own with `CC_RULES_REF=<sha-or-tag>` before `bash`. Confirm the result in the session with `/context`.
+A failed rules install stops the setup, so the session does not start. To pin the rules to a version, run `scripts/install-rules.sh` on its own with `CC_RULES_REF=<sha-or-tag>` before `bash`. Confirm the result in the session with `/context`; a rule with `paths` is confirmed by its file in `<config>/rules/`.
 
-Adding a rule file: put it in `rules/`, or in `cloud-rules/` for cloud sessions only, and list its path in `scripts/install-rules.manifest`, the one list both the Mac links and the cloud installer read. On the Mac, run the link loop below again.
+Adding a rule file: put it in `rules/`, or in `cloud-rules/` for cloud sessions only, and list its path in `scripts/install-rules.manifest`, the one list both the Mac links and the cloud installer read. A rule with `paths` also gets the moment it is read in `rules/preferences.md` §Rules read at their moment. On the Mac, run the link loop below again.
 
 Local symlinks, one per `rules/` entry in the manifest (after `git -C ~/github/jongwony/cc-plugin pull` has run on `main`):
 

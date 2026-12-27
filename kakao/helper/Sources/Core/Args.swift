@@ -112,10 +112,8 @@ public func parseArguments(_ argv: [String], env: [String: String],
     if let p = one("--text-file") {
         do { text = try readFile(p) } catch { return .usage("cannot read --text-file \(p): \(error)") }
         // A file's final line ending belongs to the file, not to the message.
-        if var t = text {
-            if t.hasSuffix("\r\n") { t.removeLast(2) } else if t.hasSuffix("\n") || t.hasSuffix("\r") { t.removeLast() }
-            text = t
-        }
+        // Swift counts "\r\n" as one Character.
+        if let end = text?.last, ["\r\n", "\n", "\r"].contains(end) { text?.removeLast() }
     }
     if let t = text, t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         return .usage("text is empty")

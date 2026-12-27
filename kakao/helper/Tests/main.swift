@@ -1434,5 +1434,23 @@ test("args: locate and shot parse") {
     expect(w == 3 && out == "/tmp/a.png", "fields")
 }
 
+test("args: a text file loses one final line ending, whichever it is, and no character of the message") {
+    for (file, want) in [("abc\r\n", "abc"), ("a\r\nb\r\n", "a\r\nb"), ("abc\n", "abc"), ("abc\r", "abc"), ("abc\r\n\r\n", "abc\r\n"), ("abc", "abc")] {
+        guard case .run(.send(_, _, let t, _), _) = parseArguments(
+            ["send", "--room", "R", "--window", "1", "--text-file", "f"], env: [:], readFile: { _ in file })
+        else { expect(false, "parse \(file.debugDescription)"); continue }
+        expect(t == want, "\(file.debugDescription) → \(t?.debugDescription ?? "nil")")
+    }
+}
+
+test("args: a text file that holds only a line ending is empty text") {
+    for file in ["\n", "\r", "\r\n"] {
+        guard case .usage(let reason) = parseArguments(
+            ["send", "--room", "R", "--window", "1", "--text-file", "f"], env: [:], readFile: { _ in file })
+        else { expect(false, "parsed \(file.debugDescription)"); continue }
+        expect(reason == "text is empty", reason)
+    }
+}
+
 print(failed.isEmpty ? "\nall tests passed" : "\n\(failed.count) failure(s):\n" + failed.joined(separator: "\n"))
 exit(failed.isEmpty ? 0 : 1)

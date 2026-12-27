@@ -2,7 +2,7 @@
 
 choi's portable Claude Code rules: the ones that hold on any machine and carry no private identifiers. `rules/` holds only those, so every file in it loads wherever it is installed. `cloud-rules/` holds the rules that only cloud sessions load. Rules that only hold on choi's machine, or that carry private identifiers, stay in the local rules directory and are not published.
 
-`<config>` below is the Claude configuration directory: `$CLAUDE_CONFIG_DIR` when it is set, otherwise `~/.claude`. Claude Code loads every rule in `<config>/rules/` that has no `paths` at session start; one with `paths` loads when a session works with a matching file in the working directory, or reads it as `rules/preferences.md` §Rules read at their moment says.
+`<config>` below is the Claude configuration directory: `$CLAUDE_CONFIG_DIR` when it is set, otherwise `~/.claude`. Claude Code loads every rule in `<config>/rules/` that has no `paths` at session start; a session reads one that has `paths` when `rules/preferences.md` §Rules read at their moment sends it there.
 
 | Where Claude runs | How these rules arrive |
 |---|---|

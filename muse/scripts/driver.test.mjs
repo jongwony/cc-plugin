@@ -19,7 +19,7 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, failed: [], sent: null,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
@@ -50,7 +50,7 @@ class Muse {
     const button = (t, x) => ({ role: "AXButton", title: t, bounds: { x, y: 930, w: 32, h: 32 } });
     return [
       ...this.rows.map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
-      ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { x: 428, y: 100 + 40 * i, w: 400, h: 30 } })),
+      ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { ...this.bubbleBox, y: 100 + 40 * i, h: 30 } })),
       ...marks.map(([i, value]) => ({ role: "AXStaticText", value, bounds: { x: 700, y: 131 + 40 * i, w: 120, h: 8 } })),
       ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
       { role: "AXStaticText", value: this.value || title, bounds: { ...box, y: box.y + 3 } },
@@ -314,6 +314,17 @@ test("send: an older undelivered message above this one leaves it sent", async (
     assert.equal((await send(m, text)).exit, 0);
   }
   await undelivered(Muse.outgoing({ gaveUp: 9000 }, { bubbles: ["older"], failed: [0] }), FAILED);
+});
+test("send: a text below the message that only holds its first line does not hide the mark", async () => {
+  const extra = [{ role: "AXStaticText", value: "연결 확인 필요", bounds: { x: 428, y: 890, w: 300, h: 20 } }];
+  for (const text of ["연결", "확인"]) {
+    await undelivered(Muse.outgoing({}, { extra }), SENDING, text);
+    await undelivered(Muse.outgoing({ gaveUp: 9000 }, { extra }), FAILED, text);
+  }
+});
+test("send: a short message right of the composer's box is placed", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["ok"], failed: [0], bubbleBox: { x: 1080, w: 40 } });
+  assert.equal((await send(m, "ok")).exit, 0);
 });
 test("send: a sidebar text with the first line does not place the message", () =>
   undelivered(Muse.outgoing({ gaveUp: 9000 }, { extra: [{ role: "AXStaticText", value: "first line", bounds: { x: 100, y: 900, w: 200, h: 20 } }] }), FAILED));

@@ -254,20 +254,20 @@ async function select() {
     { composer_title: c.title, url: u, last_error: last ? { status: last.status, reason: last.reason } : null });
 }
 
-// How often the first line shows in the open chat before and after the send.
+// How often the message shows in the open chat before and after the send, as a
+// text that is a beginning of it and holds its first line.
 // A count is evidence only from a query that completed under ocu's match cap;
 // otherwise n is null and proves nothing, while the hits still place the line.
 const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim()) ?? "")).slice(0, FRAGMENT_MAX).join("");
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
-// omit the value and Muse can restore the text. A mark is no line of a message.
-// Every other hit counts wherever it stands, since the composer's height differs
-// between the two counts.
+// omit the value and Muse can restore the text. Every other hit counts wherever
+// it stands, since the composer's height differs between the two counts.
 async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
-    const hits = r.matches.filter(m => collapse(m.value).includes(fragment) && !MARKS.includes(collapse(m.value)));
+    const hits = r.matches.filter(m => collapse(m.value).startsWith(fragment) && collapse(req.text).startsWith(collapse(m.value)));
     const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
       && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
     if (own >= 0) hits.splice(own, 1);
@@ -275,9 +275,9 @@ async function count(fragment, box) {
   } catch { return { n: null, hits: [] }; }
 }
 
-// Where this run's message stands: the lowest hit of its first line in the
-// composer's column, -Infinity where there is none.
-const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.x < box.x + box.w && b.x + b.w > box.x).map(m => m.bounds.y));
+// Where this run's message stands: the lowest hit right of the sidebar, -Infinity
+// where there is none. A short message can stand right of the composer's box.
+const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.x + b.w > box.x).map(m => m.bounds.y));
 
 // The mark Muse shows below that place: one of the two labels, null for none, or
 // UNREADABLE, which proves nothing. A mark above it is an older message's; where
@@ -290,7 +290,7 @@ async function markUnder(line) {
     for (const mark of MARKS) {
       const r = await app.query({ text: mark, role: "AXStaticText", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
       if (incomplete(r)) return UNREADABLE;
-      if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y <= line))) shown = mark;
+      if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y < line))) shown = mark;
     }
     return shown;
   } catch { return UNREADABLE; }

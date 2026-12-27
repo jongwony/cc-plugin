@@ -99,6 +99,10 @@ func normalize(_ s: String) -> String {
         .trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+/// Names a text in the input box, so that an approval holds for that text alone. Composed first: Swift takes
+/// composed and decomposed letters for equal, a hash of their bytes does not.
+func editedID(_ s: String) -> String { fnv1a64(normalize(s).precomposedStringWithCanonicalMapping) }
+
 /// How many rows before a position name it once the rows above them have changed.
 let markerWindow = 8
 

@@ -40,7 +40,7 @@ public final class Engine {
             case .handshake(let room, let hints): return try handshake(room, hints)
             case .read(let room, let w, let after, let limit): return try read(room, w, after, limit)
             case .draft(let room, let w, let text): return try draft(room, w, text)
-            case .send(let room, let w, let text, let edited): return try send(room, w, text, edited)
+            case .send(let room, let w, let text, let accepted): return try send(room, w, text, accepted)
             case .clear(let room, let w): return try clear(room, w)
             case .locate(let room): return try locate(room)
             case .shot(let room, let w, let out): return try shot(room, w, out)
@@ -271,13 +271,11 @@ public final class Engine {
         return left
     }
 
-    /// Throws unless the box holds `expected` before the press. Other text in it is a changed draft where
-    /// `expected` is what the box held (`fromBox`), and a person's text where this command placed it.
-    func confirmDraft(_ cmd: String, _ b: Bound, _ expected: String, fromBox: Bool) throws {
+    /// Throws unless the box holds `expected` before the press.
+    func confirmDraft(_ cmd: String, _ b: Bound, _ expected: String) throws {
         let cur = normalize(try inputText(cmd, b))
         if cur.isEmpty { throw draftLeft(cmd, b) }
         guard cur == normalize(expected) else {
-            if fromBox { throw draftChanged(cmd, b, length: cur.count) }
             throw abort(cmd, .inputBusy, "input_changed", ["room": b.state.room, "input_length": cur.count])
         }
     }
@@ -292,21 +290,20 @@ public final class Engine {
         ])
     }
 
-    func draftChanged(_ cmd: String, _ b: Bound, length: Int) -> Abort {
-        abort(cmd, .draftChanged, "draft_changed",
-              ["room": b.state.room, "input_length": length, "draft_recorded": b.state.draftText != nil])
-    }
-
-    /// For `send` without text: the input must hold this tool's recorded draft, or any text with `acceptEdited`.
-    func existingDraft(_ cmd: String, _ b: Bound, acceptEdited: Bool) throws -> String {
+    /// For `send` without text: the input must hold the text that `accepted` names or, without it, this tool's
+    /// recorded draft. An empty box where one of the two is expected is a draft that left it.
+    func existingDraft(_ cmd: String, _ b: Bound, accepted: String?) throws -> String {
         let cur = try inputText(cmd, b)
+        let rec = b.state.draftText
         guard !normalize(cur).isEmpty else {
-            try mutate(b.state.room, locked: true) { $0.draftText = nil }
+            if rec != nil || accepted != nil { throw draftLeft(cmd, b) }
             throw abort(cmd, .draftChanged, "no_draft", ["room": b.state.room])
         }
-        let rec = b.state.draftText
-        if !acceptEdited && (rec.map { normalize($0) != normalize(cur) } ?? true) {
-            throw draftChanged(cmd, b, length: normalize(cur).count)
+        guard editedID(cur) == accepted ?? rec.map(editedID) else {
+            throw abort(cmd, .draftChanged, "draft_changed", [
+                "room": b.state.room, "input_length": normalize(cur).count, "draft_recorded": rec != nil,
+                "edited_id": editedID(cur),
+            ])
         }
         return cur
     }
@@ -405,7 +402,7 @@ public final class Engine {
         return outcome("draft", .ok, status, ["room": room, "window_id": Int(window), "length": text.count])
     }
 
-    func send(_ room: String, _ window: UInt32, _ text: String?, _ acceptEdited: Bool) throws -> Outcome {
+    func send(_ room: String, _ window: UInt32, _ text: String?, _ accepted: String?) throws -> Outcome {
         let cmd = "send"
         var bound: Bound?
         var expected = text ?? ""
@@ -414,14 +411,12 @@ public final class Engine {
         var draft: String?
         var pressReported = false
         try store.withLock(room) {
-            // Where a wait lies ahead, the checks run before it, to fail fast, and again after it. Text already
-            // in the box is sent only as this first look read it; new text is placed after the wait, so it
-            // never sits in the box through the interval.
-            var seen: String?
+            // Where a wait lies ahead, the checks run before it, to fail fast, and again after it. New text is
+            // placed after the wait, so it never sits in the box through the interval.
             if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
                 let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
-                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { seen = try existingDraft(cmd, b, acceptEdited: acceptEdited) }
+                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, accepted: accepted) }
                 waited = max(0, last + config.minInterval - clock.now())
                 clock.sleep(waited)
             }
@@ -431,9 +426,9 @@ public final class Engine {
             if let t = text {
                 placedNow = try placeDraft(cmd, b, t) == "drafted"
             } else {
-                expected = try seen ?? existingDraft(cmd, b, acceptEdited: acceptEdited)
+                expected = try existingDraft(cmd, b, accepted: accepted)
             }
-            try confirmDraft(cmd, b, expected, fromBox: text == nil)
+            try confirmDraft(cmd, b, expected)
             // The app enables the button a moment after the value changes.
             let enableDeadline = clock.now() + config.enableTimeout
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
@@ -442,7 +437,7 @@ public final class Engine {
             // The last looks before the press, after the walk over the rows, which can take seconds.
             _ = try runningVersion(cmd)
             try confirmTitle(cmd, b)
-            try confirmDraft(cmd, b, expected, fromBox: text == nil)
+            try confirmDraft(cmd, b, expected)
             guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
             guard enabled else {
                 var cleared = false

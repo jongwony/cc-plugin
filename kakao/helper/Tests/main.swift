@@ -53,8 +53,15 @@ func handshake(_ e: Env, hints: Hints = Hints()) -> Outcome {
     return o
 }
 
-func send(_ e: Env, _ text: String?, acceptEdited: Bool = false) -> Outcome {
-    e.engine.run(.send(room: roomTitle, window: windowID, text: text, acceptEdited: acceptEdited))
+func send(_ e: Env, _ text: String?, accepted: String? = nil) -> Outcome {
+    e.engine.run(.send(room: roomTitle, window: windowID, text: text, accepted: accepted))
+}
+
+/// The id that `send` gives for the edited text in the box, which a person then approves.
+func approve(_ e: Env) -> String {
+    let o = send(e, nil)
+    expect(o.exit == .draftChanged, o.json)
+    return o.body["edited_id"] as? String ?? "none"
 }
 
 func noFile(_ p: String) throws -> String { throw NSError(domain: "test", code: 1) }
@@ -65,7 +72,7 @@ test("args: send with text parses") {
     guard case .run(.send(let r, let w, let t, let a), let c) =
         parseArguments(["send", "--room", "R", "--window", "7", "--text", "hi"], env: ["HOME": "/h"], readFile: noFile)
     else { return expect(false, "did not parse") }
-    expect(r == "R" && w == 7 && t == "hi" && !a, "values")
+    expect(r == "R" && w == 7 && t == "hi" && a == nil, "values")
     expect(c.stateDir == "/h/.local/state/kakao", "default state dir")
     expect(c.minInterval == defaultMinInterval, "default interval")
 }
@@ -81,6 +88,8 @@ test("args: usage errors") {
         ["frobnicate", "--room", "R"],
         ["handshake", "--room"],
         ["send", "--room", "R", "--window", "1", "--min-interval", "-1"],
+        ["send", "--room", "R", "--window", "1", "--accept-edited"],            // no id
+        ["send", "--room", "R", "--window", "1", "--accept-edited", "--min-interval", "5"],
     ]
     for argv in cases {
         if case .usage = parseArguments(argv, env: [:], readFile: noFile) { continue }
@@ -279,7 +288,7 @@ test("send without --text: recorded draft → sent; edited → exit 8; --accept-
     let changed = send(e, nil)
     expect(changed.exit == .draftChanged, changed.json)
     expect(e.room.button.pressCount == 1, "no press on changed draft")
-    expect(send(e, nil, acceptEdited: true).exit == .ok, "accept edited")
+    expect(send(e, nil, accepted: changed.body["edited_id"] as? String).exit == .ok, "accept edited")
 
     e.clock.t += 100
     expect(send(e, nil).exit == .draftChanged, "empty input → no_draft")
@@ -728,7 +737,9 @@ test("send without text: an empty box ends the record of a draft that was in it"
     handshake(e)
     _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
     e.room.input.stringValue = ""
-    expect(send(e, nil).body["status"] as? String == "no_draft" && e.store.load(roomTitle)?.draftText == nil, "ended")
+    let o = send(e, nil)
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false, "a person may have sent it: \(o.json)")
+    expect(e.store.load(roomTitle)?.draftText == nil && send(e, nil).body["status"] as? String == "no_draft", "ended")
 }
 
 test("elements: a window that stops answering ends each of two searches at the first read") {
@@ -882,7 +893,7 @@ test("elements: one that a command does not need stops it no more than before") 
     e.driver.silenceTitle(e.room.button, reads: 99)
     let d = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
     expect(d.exit == .ok, d.json)
-    expect(e.engine.run(.send(room: roomTitle, window: windowID, text: nil, acceptEdited: false)).exit == .handshakeAgain, "send needs the button")
+    expect(e.engine.run(.send(room: roomTitle, window: windowID, text: nil, accepted: nil)).exit == .handshakeAgain, "send needs the button")
 }
 
 test("read: a title that answers the second time does not cost the rows") {
@@ -1459,8 +1470,10 @@ test("send --accept-edited: text edited again during the wait → exit 8, not pr
     let e = try makeWaiting { $0.input.stringValue = "edited again" }
     _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
     e.room.input.stringValue = "approved edit"
-    let o = send(e, nil, acceptEdited: true)
+    let id = approve(e)
+    let o = send(e, nil, accepted: id)
     expect(o.exit == .draftChanged && o.body["status"] as? String == "draft_changed", o.json)
+    expect(o.body["edited_id"] as? String != id, "the new text has an id of its own")
     expect(e.room.button.pressCount == 0 && e.room.input.stringValue == "edited again", "not pressed, left in the box")
 }
 
@@ -1468,41 +1481,73 @@ test("send --accept-edited: text that stays as approved through the wait is sent
     let e = try makeWaiting { _ in }
     _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
     e.room.input.stringValue = "approved edit"
-    let o = send(e, nil, acceptEdited: true)
+    let o = send(e, nil, accepted: approve(e))
     expect(o.exit == .ok && bubbles(e, "approved edit") == 1, o.json)
     expect((o.body["waited_seconds"] as? Double ?? 0) > 0, "waited")
 }
 
-test("send --accept-edited: a wait that begins only once the room's lock is taken covers the approved text too") {
-    let e = try makeWaiting { $0.input.stringValue = "edited again" }
-    var s = e.store.load(roomTitle)!
-    s.lastSendAt = nil
-    try e.store.save(s)
-    e.room.input.stringValue = "approved edit"
-    let o = try whileLocked(e, { send(e, nil, acceptEdited: true) }) {
-        s.lastSendAt = e.clock.now()
-        try e.store.save(s)
-    }
-    expect(o?.exit == .draftChanged && e.room.button.pressCount == 0, o?.json ?? "none")
-}
-
-test("send --accept-edited: text edited again while the rows before the press are read → exit 8, not pressed") {
+test("send --accept-edited: text edited between the approval and the command → exit 8, not pressed") {
     let e = makeEnv()
     handshake(e)
     e.room.wireWorkingSend()
     e.room.input.stringValue = "approved edit"
-    (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "edited again" }
-    let o = send(e, nil, acceptEdited: true)
+    let id = approve(e)
+    e.room.input.stringValue = "edited again"
+    let o = send(e, nil, accepted: id)
     expect(o.exit == .draftChanged && e.room.button.pressCount == 0, o.json)
+}
+
+test("send without text: a draft whose letters the app gives back composed is still this tool's") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "\u{1112}\u{1161}\u{11AB}"))   // 한, decomposed
+    e.room.input.stringValue = "\u{D55C}"
+    let o = send(e, nil)
+    expect(o.exit == .ok, o.json)
+}
+
+test("send --accept-edited: a person still editing after the wait → exit 5, and a retry sends no other text") {
+    let e = try makeWaiting { _ in }
+    e.room.input.stringValue = "approved edit"
+    let id = approve(e)
+    let wait = e.clock.onSleep
+    e.clock.onSleep = { [unowned d = e.driver, room = e.room, unowned clock = e.clock] in
+        wait?()
+        guard clock.slept.last! > 1 else { return }
+        room.input.stringValue = "edited again"
+        d.state = .running(version: "9.9.9 (1)", frontmost: true)
+        d.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: room.window)
+        d.idle = 0
+    }
+    let first = send(e, nil, accepted: id)
+    expect(first.body["status"] as? String == "person_active", first.json)
+    e.driver.idle = 100
+    let retry = send(e, nil, accepted: id)
+    expect(retry.exit == .draftChanged && e.room.button.pressCount == 0, retry.json)
+}
+
+test("send --accept-edited: text edited again while the rows before the press are read → not pressed, and a retry sends no other text") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    e.room.input.stringValue = "approved edit"
+    let id = approve(e)
+    (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "edited again" }
+    let o = send(e, nil, accepted: id)
+    expect(o.body["status"] as? String == "input_changed" && e.room.button.pressCount == 0, o.json)
+    let retry = send(e, nil, accepted: id)
+    expect(retry.exit == .draftChanged && e.room.button.pressCount == 0, retry.json)
 }
 
 test("send without text: a draft that a person sends during the wait → unconfirmed, not a missing draft") {
     for edited in [false, true] {
         let e = try makeWaiting { let t = $0.input.stringValue!; $0.append(t); $0.input.stringValue = "" }
         _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
-        let o = send(e, nil, acceptEdited: edited)
+        if edited { e.room.input.stringValue = "approved edit" }
+        let o = send(e, nil, accepted: edited ? approve(e) : nil)
         expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false, o.json)
-        expect(e.room.button.pressCount == 0 && bubbles(e, "draft") == 1, "one bubble")
+        expect(e.room.button.pressCount == 0 && bubbles(e, edited ? "approved edit" : "draft") == 1, "one bubble")
     }
 }
 

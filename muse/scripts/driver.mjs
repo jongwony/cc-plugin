@@ -23,10 +23,11 @@ const MAIN_TITLE = "메시지 보내기";
 const SEND_BUTTON = "보내기";
 const STOP_BUTTON = "중지";
 // What Muse 20.1 writes under a message its server has not taken: SENDING from
-// 5 s after the press on, FAILED once Muse has given up. Until the message is
-// taken, STOP_BUTTON stands as well.
+// 5 s after the message is drawn on, FAILED once Muse has given up. Until the
+// message is taken, STOP_BUTTON stands as well.
 const SENDING_MARK = "아직 전송 중";
 const FAILED_MARK = "전달 확인되지 않음";
+const MARKS = [SENDING_MARK, FAILED_MARK];
 // A sidebar row's title is the chat name, or the name followed by an unread
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
@@ -51,9 +52,9 @@ const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 const CONFIRM_MS = 20000;
-// How long after the press, and after any read that saw SENDING_MARK or could not
-// read the marks, a read without a mark counts: the 5 s before Muse writes one,
-// and a margin.
+// How long after the composer was first seen empty, which Muse does as it draws the
+// message, a read without a mark counts: the 5 s before Muse writes one, and a
+// margin.
 const MARK_CLEAR_MS = 8000;
 // The send button is pressed only while the confirmation window and this margin
 // still fit.
@@ -260,12 +261,13 @@ const fragmentOf = text => Array.from(collapse(text.split("\n").find(l => l.trim
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
-// omit the value and Muse can restore the text. Every other hit counts wherever
-// it stands, since the composer's height differs between the two counts.
+// omit the value and Muse can restore the text. A mark is no line of a message.
+// Every other hit counts wherever it stands, since the composer's height differs
+// between the two counts.
 async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
-    const hits = r.matches.filter(m => collapse(m.value).includes(fragment));
+    const hits = r.matches.filter(m => collapse(m.value).includes(fragment) && !MARKS.includes(collapse(m.value)));
     const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
       && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
     if (own >= 0) hits.splice(own, 1);
@@ -273,17 +275,19 @@ async function count(fragment, box) {
   } catch { return { n: null, hits: [] }; }
 }
 
-// The mark Muse shows under this run's message: one of the two labels, null for
-// none, or UNREADABLE, which proves nothing. The message is the lowest hit of its
-// first line in the composer's column, and a mark above it is an older message's;
-// where the line has no place, any mark in view may be this message's. SENDING is
-// read first, so a mark that turns to FAILED between the two reads is seen.
+// Where this run's message stands: the lowest hit of its first line in the
+// composer's column, -Infinity where there is none.
+const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.x < box.x + box.w && b.x + b.w > box.x).map(m => m.bounds.y));
+
+// The mark Muse shows below that place: one of the two labels, null for none, or
+// UNREADABLE, which proves nothing. A mark above it is an older message's; where
+// the line has no place, any mark in view may be this message's. SENDING is read
+// first, so a mark that turns to FAILED between the two reads is seen.
 const UNREADABLE = Symbol("unreadable");
-async function markUnder(hits, box) {
-  const line = Math.max(...hits.filter(({ bounds: b }) => b && b.x < box.x + box.w && b.x + b.w > box.x).map(m => m.bounds.y));
+async function markUnder(line) {
   try {
     let shown = null;
-    for (const mark of [SENDING_MARK, FAILED_MARK]) {
+    for (const mark of MARKS) {
       const r = await app.query({ text: mark, role: "AXStaticText", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
       if (incomplete(r)) return UNREADABLE;
       if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y <= line))) shown = mark;
@@ -433,11 +437,11 @@ async function send() {
   await app.click(buttons[0].index, { clickMethod: "accessibility" });
   // Arrival: in the pinned chat the composer no longer holds the draft, a sign of
   // the new message was seen (중지, or a risen count of the first line), and a read
-  // MARK_CLEAR_MS on finds no mark under it. The sign alone shows only that the
-  // press worked; it is kept once seen, since an answer can end or push the line
-  // out of view meanwhile.
+  // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The
+  // sign alone shows only that the press worked; it is kept once seen, since an
+  // answer can end or push the line out of view meanwhile.
   const until = Date.now() + CONFIRM_MS;
-  let clearFrom = Date.now(), signed = false, risen = null, last = null, mark = null;
+  let clearedAt = null, signed = false, risen = null, last = null, placed = false, mark = null;
   while (Date.now() < until) {
     await sleep(500);
     const readAt = Date.now();
@@ -445,13 +449,15 @@ async function send() {
     try { c2 = await composer(); u2 = await url(); } catch { continue; }
     if (c2.state !== "empty" && c2.state !== "running") continue;
     if (!samePlace(c2.title, u2, pinned)) continue;
+    clearedAt ??= Date.now();
     last = await count(fragment, c2.bounds);
     if (!risen && before.n !== null && last.n > before.n) risen = last;
     signed ||= !!risen || c2.state === "running";
-    mark = await markUnder(last.hits, c2.bounds);
-    if (mark === FAILED_MARK) break;
-    if (mark !== null) { clearFrom = Date.now(); continue; }
-    if (!signed || readAt - clearFrom < MARK_CLEAR_MS) continue;
+    const line = lineOf(last.hits, c2.bounds);
+    placed = line > -Infinity;
+    mark = await markUnder(line);
+    if (mark === FAILED_MARK && placed) break;
+    if (mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before.n, matches_after: (risen ?? last).n,
@@ -459,11 +465,11 @@ async function send() {
     };
   }
   const seen = { fragment, matches_before: before.n };
-  if (mark === FAILED_MARK || mark === SENDING_MARK) {
-    throw new Stop(7, "send_unconfirmed", `the send button was pressed, but Muse shows "${mark}" under the message: Muse itself does not confirm its delivery, and it may or may not have arrived; do not send again before looking`,
+  if (MARKS.includes(mark)) {
+    throw new Stop(7, "send_unconfirmed", `the send button was pressed, but Muse shows "${mark}" ${placed ? "under the message: Muse itself does not confirm its delivery" : "in view and the message's own line was not found, so the label may be this message's or an older one's"}; it may or may not have arrived; do not send again before looking`,
       { ...seen, muse_shows: mark });
   }
-  throw new Stop(7, "send_unconfirmed", `the send button was pressed but for about ${CONFIRM_MS / 1000} s the target chat was not seen with its composer empty, a sign of the message, and no undelivered mark under it; do not send again before looking`, seen);
+  throw new Stop(7, "send_unconfirmed", `the send button was pressed, but within about ${CONFIRM_MS / 1000} s the target chat did not show its composer empty, a sign of the message, and, ${MARK_CLEAR_MS / 1000} s after the composer emptied, no undelivered mark; do not send again before looking`, seen);
 }
 
 async function check() {

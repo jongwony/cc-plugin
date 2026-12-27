@@ -25,15 +25,18 @@ class Muse {
     }, over);
     this.handles = new Map();
   }
-  // An outgoing message as Muse 20.1 shows it: the line and 중지 stand from the
-  // press on, SENDING from 5 s, until it is taken (`taken` ms after the press,
-  // then answered for `answer` ms) or Muse gives up (`gaveUp` ms).
-  static outgoing({ taken = Infinity, gaveUp = Infinity, answer = Infinity }, over = {}) {
-    return new Muse({ ...over, onPress() { this.bubbles.push(this.value); this.value = ""; this.sent = { at: this.now, i: this.bubbles.length - 1, taken, gaveUp, answer }; } });
+  // An outgoing message as Muse 20.1 shows it: 중지 stands from the press on; the
+  // line is drawn and the composer emptied together, `after` ms later; SENDING
+  // stands from 5 s after that, until the message is taken (`taken` ms after it
+  // was drawn, then answered for `answer` ms) or Muse gives up (`gaveUp` ms).
+  static outgoing({ after = 0, taken = Infinity, gaveUp = Infinity, answer = Infinity }, over = {}) {
+    return new Muse({ ...over, onPress() { this.sent = { at: this.now + after, i: null, taken, gaveUp, answer }; } });
   }
   outgoingState() {
     if (!this.sent) return {};
     const t = this.now - this.sent.at, { taken, gaveUp, answer } = this.sent;
+    if (t < 0) return { stop: true };
+    if (this.sent.i === null) { this.sent.i = this.bubbles.push(this.value) - 1; this.value = ""; }
     if (t >= taken) return { stop: t < taken + answer };
     if (t >= gaveUp) return { mark: FAILED };
     return { stop: true, mark: t >= 5000 ? SENDING : undefined };
@@ -266,7 +269,8 @@ test("send: the text still or again in the composer, or a 중지 above it, is no
     assert.deepEqual([r.exit, r.status, m.presses, m.bubbles], [7, "send_unconfirmed", 1, []]);
   }
 });
-// What each run must end with: exit, status, the mark reported, one press.
+// What each run must end with: exit, status, the mark reported, one press. Returns
+// the time from the message being drawn to the end.
 const undelivered = async (m, mark, text) => {
   const r = await send(m, text);
   assert.deepEqual([r.exit, r.status, r.muse_shows, r.phase, m.presses], [7, "send_unconfirmed", mark, "returned", 1]);
@@ -277,8 +281,18 @@ test("send: a message Muse gives up on ends 7 without waiting further", async ()
   assert.ok(await undelivered(Muse.outgoing({ gaveUp: 9000 }), FAILED) < 12000);
   assert.ok(await undelivered(Muse.outgoing({ gaveUp: 1000 }), FAILED) < 4000);
 });
+test("send: a first line that is part of a mark's own text does not hide the mark", async () => {
+  for (const text of ["전송", "아직", "전달\n테스트"]) {
+    await undelivered(Muse.outgoing({}), SENDING, text);
+    for (const gaveUp of [500, 9000]) await undelivered(Muse.outgoing({ gaveUp }), FAILED, text);
+  }
+});
+test("send: the wait for a mark starts when the message is drawn, not at the press", async () => {
+  await undelivered(Muse.outgoing({ after: 6000, gaveUp: 9000 }), FAILED);
+  assert.equal((await send(Muse.outgoing({ after: 6000, taken: 300 }))).exit, 0);
+});
 test("send: a message taken late, before or after the sending mark, ends 0", async () => {
-  for (const taken of [2000, 7000]) {
+  for (const taken of [2000, 7000, 15000]) {
     const m = Muse.outgoing({ taken }), r = await send(m);
     assert.deepEqual([r.exit, r.status, r.muse_shows, m.presses], [0, "sent", undefined, 1]);
     assert.ok(m.now - m.sent.at >= taken);
@@ -303,8 +317,15 @@ test("send: an older undelivered message above this one leaves it sent", async (
 });
 test("send: a sidebar text with the first line does not place the message", () =>
   undelivered(Muse.outgoing({ gaveUp: 9000 }, { extra: [{ role: "AXStaticText", value: "first line", bounds: { x: 100, y: 900, w: 200, h: 20 } }] }), FAILED));
-test("send: a mark in view ends 7 where the message's line cannot be found", () =>
-  undelivered(Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], drawn: () => "drawn otherwise" }), FAILED));
+test("send: a mark in view ends 7 where the message's line cannot be found, and is not called this message's", async () => {
+  const r = await send(Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], drawn: () => "drawn otherwise" }));
+  assert.deepEqual([r.exit, r.status, r.muse_shows], [7, "send_unconfirmed", FAILED]);
+  assert.doesNotMatch(r.reason, /under the message/);
+});
+test("send: an older undelivered message does not end the run on one read that misses the new line", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], onQuery(text) { if (this.sent && !this.missed && text === "first line") { this.missed = true; throw new Error("AX read failed"); } } });
+  assert.equal((await send(m)).exit, 0);
+});
 test("send: marks that cannot be read end 7", async () => {
   for (const onQuery of [
     function (text) { if (text === SENDING || text === FAILED) throw new Error("AX read failed"); },

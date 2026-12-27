@@ -1434,6 +1434,101 @@ test("args: locate and shot parse") {
     expect(w == 3 && out == "/tmp/a.png", "fields")
 }
 
+// MARK: a person acts while `send` waits
+
+/// A room whose last send was a moment ago, so that the next `send` waits. `person` acts once, during that wait.
+func makeWaiting(_ person: @escaping (FakeRoom) -> Void) throws -> Env {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    var s = e.store.load(roomTitle)!
+    s.lastSendAt = e.clock.now()
+    try e.store.save(s)
+    e.clock.onSleep = { [unowned room = e.room, unowned clock = e.clock] in
+        guard clock.slept.last! > 1, clock.slept.filter({ $0 > 1 }).count == 1 else { return }
+        person(room)
+    }
+    return e
+}
+
+func bubbles(_ e: Env, _ text: String) -> Int {
+    messages(in: e.room.table).filter { $0.text == text }.count
+}
+
+test("send --accept-edited: text edited again during the wait → exit 8, not pressed, left as it is") {
+    let e = try makeWaiting { $0.input.stringValue = "edited again" }
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
+    e.room.input.stringValue = "approved edit"
+    let o = send(e, nil, acceptEdited: true)
+    expect(o.exit == .draftChanged && o.body["status"] as? String == "draft_changed", o.json)
+    expect(e.room.button.pressCount == 0 && e.room.input.stringValue == "edited again", "not pressed, left in the box")
+}
+
+test("send --accept-edited: text that stays as approved through the wait is sent") {
+    let e = try makeWaiting { _ in }
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
+    e.room.input.stringValue = "approved edit"
+    let o = send(e, nil, acceptEdited: true)
+    expect(o.exit == .ok && bubbles(e, "approved edit") == 1, o.json)
+    expect((o.body["waited_seconds"] as? Double ?? 0) > 0, "waited")
+}
+
+test("send --accept-edited: a wait that begins only once the room's lock is taken covers the approved text too") {
+    let e = try makeWaiting { $0.input.stringValue = "edited again" }
+    var s = e.store.load(roomTitle)!
+    s.lastSendAt = nil
+    try e.store.save(s)
+    e.room.input.stringValue = "approved edit"
+    let o = try whileLocked(e, { send(e, nil, acceptEdited: true) }) {
+        s.lastSendAt = e.clock.now()
+        try e.store.save(s)
+    }
+    expect(o?.exit == .draftChanged && e.room.button.pressCount == 0, o?.json ?? "none")
+}
+
+test("send --accept-edited: text edited again while the rows before the press are read → exit 8, not pressed") {
+    let e = makeEnv()
+    handshake(e)
+    e.room.wireWorkingSend()
+    e.room.input.stringValue = "approved edit"
+    (e.room.table.children[1] as! FakeNode).onChildren = { [unowned room = e.room] in room.input.stringValue = "edited again" }
+    let o = send(e, nil, acceptEdited: true)
+    expect(o.exit == .draftChanged && e.room.button.pressCount == 0, o.json)
+}
+
+test("send without text: a draft that a person sends during the wait → unconfirmed, not a missing draft") {
+    for edited in [false, true] {
+        let e = try makeWaiting { let t = $0.input.stringValue!; $0.append(t); $0.input.stringValue = "" }
+        _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "draft"))
+        let o = send(e, nil, acceptEdited: edited)
+        expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false, o.json)
+        expect(e.room.button.pressCount == 0 && bubbles(e, "draft") == 1, "one bubble")
+    }
+}
+
+test("send --text: the recorded draft of that text, sent by a person during the wait, is not sent once more") {
+    let e = try makeWaiting { let t = $0.input.stringValue!; $0.append(t); $0.input.stringValue = "" }
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false, o.json)
+    expect(e.room.button.pressCount == 0 && bubbles(e, "mine") == 1 && e.room.input.stringValue == "", "one bubble, none pressed or placed")
+    let next = send(e, "mine")
+    expect(next.exit == .ok && bubbles(e, "mine") == 2, "a send after that goes through: \(next.json)")
+}
+
+test("send --text: the recorded draft of that text, gone from the box before the command → unconfirmed; another text is sent") {
+    for (text, exit) in [("mine", Exit.sendUnconfirmed), ("other", .ok)] {
+        let e = makeEnv()
+        handshake(e)
+        e.room.wireWorkingSend()
+        _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+        e.room.append("mine")
+        e.room.input.stringValue = ""
+        let o = send(e, text)
+        expect(o.exit == exit && e.room.button.pressCount == (exit == .ok ? 1 : 0), o.json)
+    }
+}
+
 test("args: a text file loses one final line ending, whichever it is, and no character of the message") {
     for (file, want) in [("abc\r\n", "abc"), ("a\r\nb\r\n", "a\r\nb"), ("abc\n", "abc"), ("abc\r", "abc"), ("abc\r\n\r\n", "abc\r\n"), ("abc", "abc")] {
         guard case .run(.send(_, _, let t, _), _) = parseArguments(

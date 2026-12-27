@@ -90,6 +90,7 @@ test("args: usage errors") {
         ["send", "--room", "R", "--window", "1", "--min-interval", "-1"],
         ["send", "--room", "R", "--window", "1", "--accept-edited"],            // no id
         ["send", "--room", "R", "--window", "1", "--accept-edited", "--min-interval", "5"],
+        ["send", "--room", "R", "--window", "1", "--accept-edited", "ab12", "--text", "a"],
     ]
     for argv in cases {
         if case .usage = parseArguments(argv, env: [:], readFile: noFile) { continue }
@@ -1646,6 +1647,17 @@ test("send: a person sends the draft in the last moment and the button goes disa
     }
     let o = send(e, "mine")
     expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0, o.json)
+}
+
+test("args: an approval's id goes with no text, from a file either") {
+    let send = ["send", "--room", "R", "--window", "1", "--accept-edited", "ab12"]
+    guard case .run(.send(_, _, let t, let id), _) = parseArguments(send, env: [:], readFile: noFile)
+    else { return expect(false, "did not parse") }
+    expect(t == nil && id == "ab12", "id alone")
+    for more in [["--text", "a"], ["--text-file", "f"]] {
+        if case .usage = parseArguments(send + more, env: [:], readFile: { _ in "a" }) { continue }
+        expect(false, "expected usage error for \(more)")
+    }
 }
 
 test("args: a text file loses one final line ending, whichever it is, and no character of the message") {

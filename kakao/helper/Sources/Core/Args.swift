@@ -12,7 +12,7 @@ kakao — one KakaoTalk (macOS) chat window per caller, through Accessibility on
   kakao handshake --room <title> [--send-label <label>]... [--input-identifier <id>] [--list-identifier <id>]
   kakao read      --room <title> --window <id> [--after <marker>] [--limit <n>]
   kakao draft     --room <title> --window <id> (--text <text> | --text-file <path|->)
-  kakao send      --room <title> --window <id> [--text <text> | --text-file <path|->] [--accept-edited <edited_id>]
+  kakao send      --room <title> --window <id> [--text <text> | --text-file <path|-> | --accept-edited <edited_id>]
   kakao clear     --room <title> --window <id>
   kakao locate    --room <title>
   kakao shot      --room <title> --window <id> [--out <path.png>]
@@ -125,6 +125,7 @@ public func parseArguments(_ argv: [String], env: [String: String],
     case "shot":
         return .run(.shot(room: room, window: window, out: one("--out")), config)
     case "send":
+        if text != nil, one("--accept-edited") != nil { return .usage("--accept-edited goes without --text and --text-file") }
         return .run(.send(room: room, window: window, text: text, accepted: one("--accept-edited")), config)
     default:
         return .run(.clear(room: room, window: window), config)

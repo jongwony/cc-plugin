@@ -1633,6 +1633,53 @@ test("send --text: old rows that are not found again stop nothing while no row s
     expect(o.exit == .ok && bubbles(e, "mine") == 1, o.json)
 }
 
+test("send --text: a message list that the app replaces during the wait is found again → sent") {
+    var driver: FakeDriver?
+    let e = try makeWaiting { room in
+        let rebuilt = FakeNode("AXTable", children: room.table.children.map { $0 as! FakeNode })
+        (room.window.children[0] as! FakeNode).children = [rebuilt]
+        driver!.silence(room.table, reads: 99)
+        room.button.onPress = {
+            rebuilt.children.append(FakeRoom(messages: [room.input.stringValue!]).table.children[0])
+            room.input.stringValue = ""
+            return true
+        }
+    }
+    driver = e.driver
+    let o = send(e, "mine")
+    expect(o.exit == .ok && e.room.button.pressCount == 1, o.json)
+}
+
+test("send without text: a title that changes in the wait is told before a row with the text, and the record stays") {
+    var driver: FakeDriver?
+    let e = try makeWaiting { room in
+        room.append("mine")
+        room.input.stringValue = ""
+        driver!.wins[1] = WindowInfo(windowID: windowID, title: "Someone else", isFocused: false, node: room.window)
+    }
+    driver = e.driver
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    let o = send(e, nil)
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "title_mismatch", o.json)
+    expect(e.store.load(roomTitle)?.draftText == "mine" && e.room.button.pressCount == 0, "still recorded")
+}
+
+test("send: a draft that left the box is told also where the button does not answer → unconfirmed") {
+    let e = makeEnv()
+    handshake(e)
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    var reads = 0
+    e.room.button.onEnabled = { [unowned room = e.room] in
+        reads += 1
+        guard reads == 2 else { return }
+        room.append("mine")
+        room.input.stringValue = ""
+        e.driver.silenceEnabled(room.button, reads: 99)
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0, o.json)
+}
+
 test("send: a person sends the draft in the last moment and the button goes disabled → unconfirmed, not \"nothing was sent\"") {
     let e = makeEnv()
     handshake(e)
@@ -1655,8 +1702,10 @@ test("args: an approval's id goes with no text, from a file either") {
     else { return expect(false, "did not parse") }
     expect(t == nil && id == "ab12", "id alone")
     for more in [["--text", "a"], ["--text-file", "f"]] {
-        if case .usage = parseArguments(send + more, env: [:], readFile: { _ in "a" }) { continue }
-        expect(false, "expected usage error for \(more)")
+        var read = false
+        guard case .usage = parseArguments(send + more, env: [:], readFile: { _ in read = true; return "a" })
+        else { expect(false, "expected usage error for \(more)"); continue }
+        expect(!read, "refused before a file or standard input is read")
     }
 }
 

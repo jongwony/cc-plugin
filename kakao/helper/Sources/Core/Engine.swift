@@ -424,19 +424,23 @@ public final class Engine {
         var pressReported = false
         try store.withLock(room) {
             // Where a wait lies ahead, the checks run before it, to fail fast, and again after it. New text is
-            // placed after the wait, so it never sits in the box through the interval. The rows are compared
-            // before any check that asks the caller to try again.
+            // placed after the wait, so it never sits in the box through the interval.
+            var early: [Message]?
             if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
                 let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
                 if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { expected = try existingDraft(cmd, b, accepted: accepted) }
-                guard let early = loadedRows(b) else { throw try unanswered(cmd, b) }
+                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+                early = rows
                 waited = max(0, last + config.minInterval - clock.now())
                 clock.sleep(waited)
+            }
+            let b = try resolve(cmd, room, window, needs: allElements)
+            // Before the checks that ask the caller to try again: a retry has no earlier rows to compare.
+            if let early {
                 guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
                 if mayHaveArrived(before: early, after: rows, text: expected) { throw textArrived(cmd, b) }
             }
-            let b = try resolve(cmd, room, window, needs: allElements)
             try checkPresence(cmd, b)
             var placedNow = false
             if let t = text {
@@ -451,12 +455,13 @@ public final class Engine {
             guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
             before = rows
             // The last looks before the press, after the walk over the rows, which can take seconds. The box
-            // comes last: the button of a draft that a person just sent reads disabled too.
+            // comes last, and before what the button said: one whose draft a person just sent reads disabled too.
             _ = try runningVersion(cmd)
             try confirmTitle(cmd, b)
-            guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
+            let button = answered { b.sendButton.isEnabled }
             draft = store.load(room)?.draftText
             try confirmDraft(cmd, b, expected)
+            guard let enabled = button else { throw try unanswered(cmd, b) }
             guard enabled else {
                 let cleared = try placedNow && normalize(emptyBox(cmd, b, holding: expected)).isEmpty
                 throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])

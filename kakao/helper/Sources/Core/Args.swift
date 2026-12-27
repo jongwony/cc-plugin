@@ -100,6 +100,9 @@ public func parseArguments(_ argv: [String], env: [String: String],
     if one("--text") != nil && one("--text-file") != nil {
         return .usage("give --text or --text-file, not both")
     }
+    if one("--accept-edited") != nil, one("--text") != nil || one("--text-file") != nil {
+        return .usage("--accept-edited goes without --text and --text-file")
+    }
     var text = one("--text")
     if let p = one("--text-file") {
         do { text = try readFile(p) } catch { return .usage("cannot read --text-file \(p): \(error)") }
@@ -125,7 +128,6 @@ public func parseArguments(_ argv: [String], env: [String: String],
     case "shot":
         return .run(.shot(room: room, window: window, out: one("--out")), config)
     case "send":
-        if text != nil, one("--accept-edited") != nil { return .usage("--accept-edited goes without --text and --text-file") }
         return .run(.send(room: room, window: window, text: text, accepted: one("--accept-edited")), config)
     default:
         return .run(.clear(room: room, window: window), config)

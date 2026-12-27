@@ -1574,6 +1574,46 @@ test("send --text: the recorded draft of that text, gone from the box before the
     }
 }
 
+test("send --text: the same text that appears in the room during the wait → unconfirmed, nothing left in the box") {
+    let e = try makeWaiting { $0.append("mine") }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && o.body["press_reported"] as? Bool == false && o.body["text_appeared"] as? Bool == true, o.json)
+    expect(e.room.button.pressCount == 0 && bubbles(e, "mine") == 1 && e.room.input.stringValue == "", "one bubble, the placed text taken back")
+    let next = send(e, "mine")
+    expect(next.exit == .ok && bubbles(e, "mine") == 2, "a send after that goes through: \(next.json)")
+}
+
+test("send without text: the draft's text that appears in the room during the wait → unconfirmed, the draft stays") {
+    let e = try makeWaiting { $0.append("mine") }
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    let o = send(e, nil)
+    expect(o.exit == .sendUnconfirmed && o.body["input_cleared"] as? Bool == false && e.room.button.pressCount == 0, o.json)
+    expect(e.room.input.stringValue == "mine" && e.store.load(roomTitle)?.draftText == "mine", "left in the box, recorded")
+}
+
+test("send --text: other rows that appear during the wait, and an older bubble with the same text, stop nothing") {
+    let e = try makeWaiting { $0.append("another message") }
+    e.room.append("mine")
+    let o = send(e, "mine")
+    expect(o.exit == .ok && bubbles(e, "mine") == 2, o.json)
+}
+
+test("send: a person sends the draft in the last moment and the button goes disabled → unconfirmed, not \"nothing was sent\"") {
+    let e = makeEnv()
+    handshake(e)
+    _ = e.engine.run(.draft(room: roomTitle, window: windowID, text: "mine"))
+    var reads = 0
+    e.room.button.onEnabled = { [unowned room = e.room] in
+        reads += 1
+        guard reads == 2 else { return }
+        room.append("mine")
+        room.input.stringValue = ""
+        room.button.isEnabled = false
+    }
+    let o = send(e, "mine")
+    expect(o.exit == .sendUnconfirmed && e.room.button.pressCount == 0, o.json)
+}
+
 test("args: a text file loses one final line ending, whichever it is, and no character of the message") {
     for (file, want) in [("abc\r\n", "abc"), ("a\r\nb\r\n", "a\r\nb"), ("abc\n", "abc"), ("abc\r", "abc"), ("abc\r\n\r\n", "abc\r\n"), ("abc", "abc")] {
         guard case .run(.send(_, _, let t, _), _) = parseArguments(

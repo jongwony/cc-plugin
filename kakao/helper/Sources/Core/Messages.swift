@@ -174,7 +174,7 @@ func rowShows(_ m: Message, sent: String) -> Bool {
     return false
 }
 
-/// `sent` appeared after the press: in a row after the ones that were there before it. Those end where
+/// `sent` appeared between two looks: in a row after the ones that were there at the first. Those end where
 /// they did while all of them are unchanged, otherwise where the newest 3, which stood in one place alone,
 /// do so again with the old rows above them, up to 8, unchanged. Where the newest 3 repeat, they end at the
 /// last place where the newest 8 stand together, and no earlier than they did while the first row is the

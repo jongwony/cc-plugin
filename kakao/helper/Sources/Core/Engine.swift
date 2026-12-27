@@ -407,6 +407,7 @@ public final class Engine {
         var bound: Bound?
         var expected = text ?? ""
         var waited = 0.0
+        var early: [Message]?
         var before: [Message] = []
         var draft: String?
         var pressReported = false
@@ -417,6 +418,8 @@ public final class Engine {
                 let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
                 if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, accepted: accepted) }
+                guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+                early = rows
                 waited = max(0, last + config.minInterval - clock.now())
                 clock.sleep(waited)
             }
@@ -434,18 +437,26 @@ public final class Engine {
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
             guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
             before = rows
-            // The last looks before the press, after the walk over the rows, which can take seconds.
+            // The last looks before the press, after the walk over the rows, which can take seconds. The box
+            // comes last: the button of a draft that a person just sent reads disabled too.
             _ = try runningVersion(cmd)
             try confirmTitle(cmd, b)
-            try confirmDraft(cmd, b, expected)
             guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }
-            guard enabled else {
-                var cleared = false
-                if placedNow { cleared = normalize(try emptyBox(cmd, b, holding: expected)).isEmpty }
-                throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
+            draft = store.load(room)?.draftText
+            try confirmDraft(cmd, b, expected)
+            let arrived = early.map { sentAppeared(before: $0, after: rows, sent: expected) } ?? false
+            if arrived || !enabled {
+                let cleared = try placedNow && normalize(emptyBox(cmd, b, holding: expected)).isEmpty
+                guard arrived else {
+                    throw abort(cmd, .notVerified, "send_button_disabled", ["room": room, "cleared_own_draft": cleared])
+                }
+                // Rows do not say who wrote them, so this may be the person's own send of the text.
+                throw abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
+                    "room": room, "press_reported": false, "input_cleared": cleared, "text_appeared": true,
+                    "reason": "the text appeared in the room while send waited",
+                ])
             }
             try mutate(room, locked: true) { $0.lastSendAt = clock.now() }
-            draft = store.load(room)?.draftText
             pressReported = b.sendButton.press()
             bound = b
         }

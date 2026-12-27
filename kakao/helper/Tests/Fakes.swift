@@ -17,8 +17,10 @@ final class FakeNode: UINode {
         set { value = newValue }
     }
     private var enabled = true
+    /// Runs before each read of `isEnabled`, to act on the window between two looks at it.
+    var onEnabled: (() -> Void)?
     var isEnabled: Bool {
-        get { answers(&silentEnabled) && enabled }
+        get { onEnabled?(); return answers(&silentEnabled) && enabled }
         set { enabled = newValue }
     }
     private var settable: Bool

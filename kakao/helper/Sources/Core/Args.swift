@@ -12,7 +12,7 @@ kakao — one KakaoTalk (macOS) chat window per caller, through Accessibility on
   kakao handshake --room <title> [--send-label <label>]... [--input-identifier <id>] [--list-identifier <id>]
   kakao read      --room <title> --window <id> [--after <marker>] [--limit <n>]
   kakao draft     --room <title> --window <id> (--text <text> | --text-file <path|->)
-  kakao send      --room <title> --window <id> [--text <text> | --text-file <path|->] [--accept-edited]
+  kakao send      --room <title> --window <id> [--text <text> | --text-file <path|-> | --accept-edited <edited_id>]
   kakao clear     --room <title> --window <id>
   kakao locate    --room <title>
   kakao shot      --room <title> --window <id> [--out <path.png>]
@@ -27,9 +27,8 @@ Output: one JSON object on stdout. Exit codes: 0 ok, 2 usage, 3 handshake incomp
 private let valueFlags: Set<String> = [
     "--room", "--window", "--text", "--text-file", "--after", "--limit",
     "--send-label", "--input-identifier", "--list-identifier",
-    "--state-dir", "--min-interval", "--confirm-timeout", "--out",
+    "--state-dir", "--min-interval", "--confirm-timeout", "--out", "--accept-edited",
 ]
-private let boolFlags: Set<String> = ["--accept-edited"]
 private let commonFlags: Set<String> = ["--state-dir", "--min-interval", "--confirm-timeout"]
 private let allowed: [String: Set<String>] = [
     "handshake": ["--room", "--send-label", "--input-identifier", "--list-identifier"],
@@ -52,18 +51,11 @@ public func parseArguments(_ argv: [String], env: [String: String],
     guard let permitted = allowed[cmd] else { return .usage("unknown command: \(cmd)") }
 
     var values: [String: [String]] = [:]
-    var bools: Set<String> = []
     var i = 1
     while i < argv.count {
         let flag = argv[i]
         // Only in flag position: a --text value of "--help" is text.
         if flag == "--help" || flag == "-h" { return .help(usageText) }
-        if boolFlags.contains(flag) {
-            guard permitted.contains(flag) else { return .usage("\(flag) does not apply to \(cmd)") }
-            bools.insert(flag)
-            i += 1
-            continue
-        }
         guard valueFlags.contains(flag) else { return .usage("unknown option: \(flag)") }
         guard permitted.contains(flag) || commonFlags.contains(flag) else {
             return .usage("\(flag) does not apply to \(cmd)")
@@ -108,14 +100,15 @@ public func parseArguments(_ argv: [String], env: [String: String],
     if one("--text") != nil && one("--text-file") != nil {
         return .usage("give --text or --text-file, not both")
     }
+    if one("--accept-edited") != nil, one("--text") != nil || one("--text-file") != nil {
+        return .usage("--accept-edited goes without --text and --text-file")
+    }
     var text = one("--text")
     if let p = one("--text-file") {
         do { text = try readFile(p) } catch { return .usage("cannot read --text-file \(p): \(error)") }
         // A file's final line ending belongs to the file, not to the message.
-        if var t = text {
-            if t.hasSuffix("\r\n") { t.removeLast(2) } else if t.hasSuffix("\n") || t.hasSuffix("\r") { t.removeLast() }
-            text = t
-        }
+        // Swift counts "\r\n" as one Character.
+        if let end = text?.last, ["\r\n", "\n", "\r"].contains(end) { text?.removeLast() }
     }
     if let t = text, t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
         return .usage("text is empty")
@@ -135,8 +128,7 @@ public func parseArguments(_ argv: [String], env: [String: String],
     case "shot":
         return .run(.shot(room: room, window: window, out: one("--out")), config)
     case "send":
-        return .run(.send(room: room, window: window, text: text,
-                          acceptEdited: bools.contains("--accept-edited")), config)
+        return .run(.send(room: room, window: window, text: text, accepted: one("--accept-edited")), config)
     default:
         return .run(.clear(room: room, window: window), config)
     }

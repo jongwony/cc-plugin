@@ -40,7 +40,7 @@ public final class Engine {
             case .handshake(let room, let hints): return try handshake(room, hints)
             case .read(let room, let w, let after, let limit): return try read(room, w, after, limit)
             case .draft(let room, let w, let text): return try draft(room, w, text)
-            case .send(let room, let w, let text, let edited): return try send(room, w, text, edited)
+            case .send(let room, let w, let text, let accepted): return try send(room, w, text, accepted)
             case .clear(let room, let w): return try clear(room, w)
             case .locate(let room): return try locate(room)
             case .shot(let room, let w, let out): return try shot(room, w, out)
@@ -210,11 +210,17 @@ public final class Engine {
     }
 
     /// True when the input already holds `text` as this tool's recorded draft; throws when it holds anything else.
+    /// For `send`, an empty box whose record is a draft of this same text also throws: the draft left the box
+    /// without this tool, so a person may have sent it.
     func inputIsOwnDraftOrEmpty(_ cmd: String, _ b: Bound, _ text: String) throws -> Bool {
         let want = normalize(text)
         let cur = normalize(try inputText(cmd, b))
-        if cur.isEmpty { return false }
-        if cur == want, let rec = b.state.draftText, normalize(rec) == want { return true }
+        let recorded = b.state.draftText.map { normalize($0) == want } ?? false
+        if cur.isEmpty {
+            if cmd == "send", recorded { throw draftLeft(cmd, b) }
+            return false
+        }
+        if cur == want, recorded { return true }
         throw abort(cmd, .inputBusy, "input_busy", ["room": b.state.room, "input_length": cur.count])
     }
 
@@ -265,33 +271,40 @@ public final class Engine {
         return left
     }
 
-    /// Throws unless the box holds `expected` before the press. A draft that left an empty box may have
-    /// been sent by a person, so that is told as an unconfirmed send and not as a reason to try again.
+    /// Throws unless the box holds `expected` before the press.
     func confirmDraft(_ cmd: String, _ b: Bound, _ expected: String) throws {
         let cur = normalize(try inputText(cmd, b))
-        if cur.isEmpty {
-            try? mutate(b.state.room, locked: true) { $0.draftText = nil }
-            throw abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
-                "room": b.state.room, "press_reported": false, "input_cleared": true,
-                "reason": "the draft left the box before the press",
-            ])
-        }
+        if cur.isEmpty { throw draftLeft(cmd, b) }
         guard cur == normalize(expected) else {
             throw abort(cmd, .inputBusy, "input_changed", ["room": b.state.room, "input_length": cur.count])
         }
     }
 
-    /// For `send` without text: the input must hold this tool's recorded draft, or any text with `acceptEdited`.
-    func existingDraft(_ cmd: String, _ b: Bound, acceptEdited: Bool) throws -> String {
+    /// The outcome for a draft that left an empty box before the press, whose record ends here. A person
+    /// may have sent it, so it is told as an unconfirmed send and not as a reason to try again.
+    func draftLeft(_ cmd: String, _ b: Bound) -> Abort {
+        try? mutate(b.state.room, locked: true) { $0.draftText = nil }
+        return abort(cmd, .sendUnconfirmed, "send_unconfirmed", [
+            "room": b.state.room, "press_reported": false, "input_cleared": true,
+            "reason": "the draft left the box before the press",
+        ])
+    }
+
+    /// For `send` without text: the input must hold the text that `accepted` names or, without it, this tool's
+    /// recorded draft. An empty box where one of the two is expected is a draft that left it.
+    func existingDraft(_ cmd: String, _ b: Bound, accepted: String?) throws -> String {
         let cur = try inputText(cmd, b)
+        let rec = b.state.draftText
         guard !normalize(cur).isEmpty else {
-            try mutate(b.state.room, locked: true) { $0.draftText = nil }
+            if rec != nil || accepted != nil { throw draftLeft(cmd, b) }
             throw abort(cmd, .draftChanged, "no_draft", ["room": b.state.room])
         }
-        let rec = b.state.draftText
-        if !acceptEdited && (rec.map { normalize($0) != normalize(cur) } ?? true) {
-            throw abort(cmd, .draftChanged, "draft_changed",
-                        ["room": b.state.room, "input_length": normalize(cur).count, "draft_recorded": rec != nil])
+        let id = editedID(cur)
+        guard accepted.map({ $0 == id }) ?? (rec.map(normalize) == normalize(cur)) else {
+            throw abort(cmd, .draftChanged, "draft_changed", [
+                "room": b.state.room, "input_length": normalize(cur).count, "draft_recorded": rec != nil,
+                "edited_id": id,
+            ])
         }
         return cur
     }
@@ -390,14 +403,14 @@ public final class Engine {
         return outcome("draft", .ok, status, ["room": room, "window_id": Int(window), "length": text.count])
     }
 
-    func send(_ room: String, _ window: UInt32, _ text: String?, _ acceptEdited: Bool) throws -> Outcome {
+    func send(_ room: String, _ window: UInt32, _ text: String?, _ accepted: String?) throws -> Outcome {
         let cmd = "send"
         // Only when a wait lies ahead: fail fast now; the same checks run again after it.
         if let last = store.load(room)?.lastSendAt, last + config.minInterval > clock.now() {
             try store.withLock(room) {
                 let b = try resolve(cmd, room, window, needs: allElements)
                 try checkPresence(cmd, b)
-                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, acceptEdited: acceptEdited) }
+                if let t = text { _ = try inputIsOwnDraftOrEmpty(cmd, b, t) } else { _ = try existingDraft(cmd, b, accepted: accepted) }
             }
         }
 
@@ -419,7 +432,7 @@ public final class Engine {
             if let t = text {
                 placedNow = try placeDraft(cmd, b, t) == "drafted"
             } else {
-                expected = try existingDraft(cmd, b, acceptEdited: acceptEdited)
+                expected = try existingDraft(cmd, b, accepted: accepted)
             }
             try confirmDraft(cmd, b, expected)
             // The app enables the button a moment after the value changes.

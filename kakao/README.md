@@ -14,11 +14,14 @@ flowchart TD
   H -->|exit 3: element not settled| O[look with OCU, read-only] --> HH[handshake again with hints] --> B
   B --> R[read --after marker]
   B --> S[send --text]
-  B --> D[draft --text] --> W[a person reviews] --> S2[send]
+  B --> DR[draft --text] --> W[a person reviews] --> S2[send]
+  S2 -->|exit 8: the person edited it| A[the person approves the edited text] --> S3["send --accept-edited #lt;edited_id#gt;"]
   S --> C{text appeared and input empty?}
   S2 --> C
+  S3 --> C
   C -->|yes| B
   C -->|no: exit 7| RR[read first, never resend blindly]
+  S & S2 & S3 -->|exit 7 without a press| RR
   R --> B
   B -->|exit 4: window reopened, title or version changed, or an element did not answer| H
 ```
@@ -44,7 +47,7 @@ All commands print one JSON object with `ok`, `status`, `exit` and `command`.
 | `handshake --room <title> [hints]` | Finds exactly one KakaoTalk window with that title, its CGWindowID, the input box (value settable), the send button and the message list. Records the KakaoTalk version. |
 | `read --room <title> --window <id> [--after <marker>] [--limit <n>]` | Returns message rows (oldest first) and a marker. Each row's `text` is the bubble text; counters, time labels and names go to `labels` and do not decide where the marker stands. With `--after`, only newer rows, paged forward from the oldest (`more: "newer"`); without it, the newest `--limit` loaded rows (`more: "older"` when loaded rows were left out). Where the marker's place among the loaded rows is not certain, every loaded row comes back whatever the limit, with `marker_found: false`. Only rows the window has loaded are seen; the tool never scrolls. When an element goes on leaving its read unanswered, or the Mac reads locked or the window no longer answers at the end of the read, no rows and no marker come back; `status` and `reason` say why. |
 | `draft --room <title> --window <id> --text <text>` | Puts the text into an empty input box and reads it back. |
-| `send --room <title> --window <id> [--text <text>] [--accept-edited]` | With text: draft, then press. Without: press for the draft already in the box. Then confirms the text appeared and the box emptied. |
+| `send --room <title> --window <id> [--text <text> \| --accept-edited <edited_id>]` | With text: draft, then press. Without: press for the draft already in the box or, where a person edited it, for the text that `edited_id` names. Then confirms the text appeared and the box emptied. |
 | `clear --room <title> --window <id>` | Empties the input box only when it holds exactly the draft this tool placed. |
 | `locate --room <title>` | For a closed room: takes the app-wide open lease, checks the main window is not minimized, is on a display and shows its chat tab, finds exactly one chat-list row with that title and scrolls it into view through the list's scroll-bar value. Returns the main window id and the `query` fields the opener uses; `already_open` when the room's window exists. Opens nothing. |
 | `shot --room <title> --window <id> [--out <path.png>]` | Captures the bound window with `screencapture -l` without raising it, also while covered or minimized. Refuses an existing `--out` file and reports missing Screen Recording, directory and capture failures separately. |
@@ -60,9 +63,9 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 3 | handshake incomplete — `missing` and `candidates` show what was not settled |
 | 4 | handshake again — the window, title, version or an element changed, or an element did not answer |
 | 5 | input busy — text this tool did not place, or a person is typing in that window |
-| 6 | not verified — nothing was sent |
+| 6 | not verified — this tool sent nothing |
 | 7 | send unconfirmed — the button was pressed, or the draft left the box before that, and the result is unknown |
-| 8 | draft changed — the box does not hold this tool's draft |
+| 8 | draft changed — the box does not hold the text to send: this tool's draft, or the edited text that was approved. Where it holds other text, `edited_id` names that |
 | 9 | unavailable — no permission, app not running, no toolchain, or the screen is locked (`screen_locked`) |
 | 10 | room not unique — zero or several windows (or, for `locate`, chat-list rows) carry the title |
 
@@ -70,10 +73,11 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 - **No keyboard, no raising, no coordinates.** If the send button cannot be found, the send fails; it never falls back to Return. The open step clicks a named element, not a point.
 - **One room opens at a time.** `locate` takes an app-wide lease that its room's handshake releases (or that expires after 60 s), so another session's scroll cannot move the row between a locate and its double-click.
-- **Other people's text is left alone.** If the input box holds text this tool did not place, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
+- **Other people's text is left alone.** If the input box holds text this tool did not place and no approval names, or does not say what it holds, the command stops. Cleanup removes only text that matches what this tool put there (line endings unified, outer whitespace ignored); when a draft that the app took reads back wrong, the tool removes it, or, where it stays, records it so `clear` can. Text that the app does not say it took, and that reads back otherwise, is left in the box. What a person types in the moment between a draft and its read-back cannot be told from a draft that the app altered, and is removed with it.
 - **A person at the keyboard wins.** If KakaoTalk is frontmost, this window is its focused window (or KakaoTalk does not answer which one is), and there was input in the last 2 seconds — or the idle time cannot be read — the command stops.
 - **Sent means seen.** `send` succeeds only when the box emptied and a bubble with the text appeared below the ones that were there before the press. Rows are known by their text alone, so where the earlier ones changed, left the list or read alike meanwhile, a sent message can end as not confirmed (exit 7), and, more rarely, an older bubble with the same text can be taken for the new one.
-- **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call.
+- **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call. Where `send` finds that its draft has left the box, a person may have sent it, so it ends in exit 7 without pressing; the `send --text` after that goes through. A text that a person types and sends themselves while `send` waits is not noticed, so it can go out twice.
+- **An approval names one text.** Without `--text`, `send` presses only for this tool's own draft or for the text whose `edited_id` is passed. The approval is one given after the exit 8 that named the text: what is edited after that exit, outer whitespace aside, stays unsent, whether before the next command, during its wait or before a retry; only what a person types in the instant between the last look at the box and the press is not caught.
 - **Per-room minimum interval.** `send` waits until at least 20 seconds (`KAKAO_MIN_INTERVAL`, `--min-interval`) have passed since the last send in that room, then re-checks the window before pressing.
 - **One room, one session.** The tool does not stop two sessions from binding the same room; that is how it is meant to be run.
 
@@ -126,6 +130,7 @@ What the run showed:
 
 ## Not yet verified against the live app
 
+- `send --accept-edited <edited_id>`, and the exit 7 for a draft that a person sent (tested with fakes only).
 - Pressing a cut bubble's full-view control, and what it opens.
 - The time-based `list_jumped` signal.
 - A `read` during which the Mac locks, and one during which an element does not answer (tested with fakes only).

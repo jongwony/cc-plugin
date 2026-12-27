@@ -163,7 +163,7 @@ public enum Command {
     case handshake(room: String, hints: Hints)
     case read(room: String, window: UInt32, after: String?, limit: Int)
     case draft(room: String, window: UInt32, text: String)
-    case send(room: String, window: UInt32, text: String?, acceptEdited: Bool)
+    case send(room: String, window: UInt32, text: String?, accepted: String?)
     case clear(room: String, window: UInt32)
     case locate(room: String)
     case shot(room: String, window: UInt32, out: String?)
@@ -191,7 +191,7 @@ public func renderJSON(_ body: [String: Any]) -> String {
     return s
 }
 
-/// FNV-1a 64-bit, hex. Used for state file names and read markers, not for security.
+/// FNV-1a 64-bit, hex. Used for state file names, read markers and the ids of edited texts, not for security.
 public func fnv1a64(_ s: String) -> String {
     var h: UInt64 = 0xcbf29ce484222325
     for b in s.utf8 {

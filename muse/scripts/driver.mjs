@@ -282,21 +282,19 @@ async function count(fragment, box) {
 const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.x + b.w > box.x).map(m => m.bounds.y));
 
 // The mark Muse shows below that place: one of the two labels, null for none, or
-// UNREADABLE, which proves nothing, where none was found and a query did not
-// finish. A mark above it is an older message's; where the line has no place, any
-// mark in view may be this message's. SENDING is read first, so a mark that turns
-// to FAILED between the two reads is seen.
+// UNREADABLE, which proves nothing. A mark above it is an older message's; where
+// the line has no place, any mark in view may be this message's. SENDING is read
+// first, so a mark that turns to FAILED between the two reads is seen.
 const UNREADABLE = Symbol("unreadable");
 async function markUnder(line) {
-  let shown = null;
   try {
     for (const mark of MARKS) {
       const r = await app.query({ text: mark, role: "AXStaticText", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
-      if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y < line))) shown = mark;
-      if (incomplete(r)) return shown ?? UNREADABLE;
+      if (r.matches.some(m => collapse(m.value) === mark && !(m.bounds?.y < line))) return mark;
+      if (incomplete(r)) return UNREADABLE;
     }
-    return shown;
-  } catch { return shown ?? UNREADABLE; }
+    return null;
+  } catch { return UNREADABLE; }
 }
 
 // A refusal raised before the text is set, or the one that says the composer
@@ -442,11 +440,10 @@ async function send() {
   // the new message was seen (중지, or a risen count of the first line), and a read
   // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The
   // sign alone shows only that the press worked; it is kept once seen, since an
-  // answer can end or push the line out of view meanwhile. A mark once seen is
-  // kept until a read finds the message without it, an older copy alone, where
-  // the counts show that, not being the message.
+  // answer can end or push the line out of view meanwhile. SENDING, or FAILED under
+  // the line, ends the wait: Muse has not confirmed the message.
   const until = Date.now() + CONFIRM_MS;
-  let clearedAt = null, signed = false, risen = null, last = null, placed = false, mark = null;
+  let clearedAt = null, signed = false, risen = null, last = null, mark = null;
   while (Date.now() < until) {
     await sleep(500);
     let c2, u2;
@@ -459,11 +456,9 @@ async function send() {
     signed ||= !!risen || c2.state === "running";
     const line = lineOf(last.hits, c2.bounds);
     const readAt = Date.now();
-    const read = await markUnder(line);
-    const found = line > -Infinity, olderOnly = before.n !== null && last.n !== null && last.n <= before.n;
-    if (read !== UNREADABLE && (read !== null || (found && !olderOnly))) { mark = read; placed = found; }
-    if (read === FAILED_MARK && placed) break;
-    if (read !== null || mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
+    mark = await markUnder(line);
+    if (mark === SENDING_MARK || (mark === FAILED_MARK && line > -Infinity)) break;
+    if (mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before.n, matches_after: (risen ?? last).n,
@@ -472,7 +467,7 @@ async function send() {
   }
   const seen = { fragment, matches_before: before.n };
   if (MARKS.includes(mark)) {
-    throw new Stop(7, "send_unconfirmed", `the send button was pressed, but Muse showed "${mark}" ${placed ? "under the message: Muse itself does not confirm its delivery" : "in view and the message's own line was not found, so the label may be this message's or an older one's"}; it may or may not have arrived; do not send again before looking`,
+    throw new Stop(7, "send_unconfirmed", `the send button was pressed, but Muse shows "${mark}" for this message, or possibly for an older one in view: Muse itself does not confirm its delivery, and it may or may not have arrived; do not send again before looking`,
       { ...seen, muse_shows: mark });
   }
   throw new Stop(7, "send_unconfirmed", `the send button was pressed, but within about ${CONFIRM_MS / 1000} s the target chat did not show its composer empty, a sign of the message, and, ${MARK_CLEAR_MS / 1000} s after the composer emptied, no undelivered mark; do not send again before looking`, seen);

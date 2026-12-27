@@ -28,8 +28,8 @@ the two moments where a human hand belongs on that chart — a decision and a
 regrouping of the open set — and the writes two procedures make: closing and
 reopening the project, and the dated status update.
 
-When the chart is read, and in which lookup order, is the adopting host's, on
-its always-loaded surface together with the rule that makes a promise a
+When the chart is read, and in which lookup order, is the adopting host's: the
+moment on its always-loaded surface, the order in the rule that makes a promise a
 project; how it is read is here (`references/moments.md` §Shared). What is here is the convention for writing — the shape of a decision
 line, what the cull drops, the state/structure boundary — and the read each
 write needs first.
@@ -181,7 +181,7 @@ consult it when executing a moment.
 
 - Every write moment, and each write of the close, reopen and status-update
   procedures, drafts first and culls the draft before anything is written.
-  Where the adopting host's always-loaded surface grants standing
+  Where a rule of the adopting host grants standing
   authorization for that write — an approval given when the work was set up,
   or a class of writes the host lets proceed — the session applies the cull,
   writes, and reports what was written. Otherwise the draft is shown and

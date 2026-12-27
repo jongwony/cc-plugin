@@ -1,5 +1,12 @@
 # Preferences
 
+## Rules read at their moment
+
+The rules below are in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.claude`) and do not load at session start. Read the file whole before the first act it governs, and again after a compaction.
+
+- **`promise-unit.md` — work that Linear tracks or should, in either workspace, at every step from the first look at a promise's state to the end of the assignment**: heading toward a repository write, a merge, a deploy and a stop on an act of choi's included.
+- **`instruction-surfaces.md` — writing or revising durable text a model loads as instructions, whatever file or code holds it**, a `description` and hook output included.
+
 ## Language
 
 - Subagent prompts and outputs (Agent tool) → English; exception when searching/processing content (e.g., quoted Korean keywords)
@@ -26,7 +33,7 @@
 
 ## Tools
 
-- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent.
+- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent. A run that verifies a UI takes its delegate from `delegate-model.md`, whatever its channel.
 
 ## Externalization
 

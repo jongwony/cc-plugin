@@ -1,3 +1,16 @@
+---
+paths:
+  - "**/SKILL.md"
+  - "**/CLAUDE.md"
+  - "**/AGENTS.md"
+  - "**/rules/**/*.md"
+  - "**/*-rules/*.md"
+  - "**/agents/**/*.md"
+  - "**/references/**/*.md"
+  - "**/*styles/**/*.md"
+  - "**/premise/**/*.md"
+---
+
 # Instruction surfaces
 
 A surface's type is set by who reads it and when it enters that reader's context, not by its file format. Establish a surface's actual loading moment rather than reading it off the directory name or the extension. The earlier a surface enters, the less it carries: what it keeps, what moves to a surface read when the situation that needs it arises, and how its size is measured are set by epistemic-protocols `premise/instruction-authoring.md` §Inscription Economics.

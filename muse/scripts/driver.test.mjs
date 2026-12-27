@@ -341,6 +341,20 @@ test("send: an older undelivered message does not end the run on one read that m
   const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], onQuery(text) { if (this.sent && !this.missed && text === "first line") { this.missed = true; throw new Error("AX read failed"); } } });
   assert.equal((await send(m)).exit, 0);
 });
+test("send: a search that stops at an older copy of the same text does not place the message there", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["first line"], failed: [0], onQuery(text) {
+    if (this.held) { this.bubbles.push(this.held); this.held = null; this.stop = "complete"; }
+    else if (this.sent && !this.cut && text === "first line") { this.cut = true; this.held = this.bubbles.pop(); this.stop = "ax_error"; }
+  } });
+  assert.equal((await send(m)).exit, 0);
+  assert.equal(m.cut, true);
+});
+test("send: a long first line is not cut inside a joined character", async () => {
+  const line = `${"a".repeat(119)}👨‍👩‍👧 end`, r = await send(Muse.outgoing({ taken: 300 }), line);
+  assert.deepEqual([r.exit, r.fragment], [0, `${"a".repeat(119)}👨‍👩‍👧`]);
+});
+test("send: a mark seen before the marks could no longer be read is still reported", () =>
+  undelivered(Muse.outgoing({}, { onQuery(text) { if (text === FAILED && this.now - this.sent.at > 12000) throw new Error("AX read failed"); } }), SENDING));
 test("send: marks that cannot be read end 7", async () => {
   for (const onQuery of [
     function (text) { if (text === SENDING || text === FAILED) throw new Error("AX read failed"); },

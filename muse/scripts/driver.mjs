@@ -257,9 +257,11 @@ async function select() {
 // How often the message shows in the open chat before and after the send, as a
 // text that is a beginning of it and holds its first line.
 // A count is evidence only from a query that completed under ocu's match cap;
-// otherwise n is null and proves nothing, while the hits still place the line.
-// ocu looks for the line as it is written, spaces included.
-const fragmentOf = text => Array.from((text.split("\n").find(l => l.trim()) ?? "").trim()).slice(0, FRAGMENT_MAX).join("");
+// otherwise n is null and proves nothing. The hits of a query that stopped early
+// are left out, since they can hold an older copy without this one.
+// ocu looks for the line as it is written, spaces included, and by whole
+// characters as a reader sees them, so the line is cut between two of them.
+const fragmentOf = text => Array.from(new Intl.Segmenter().segment((text.split("\n").find(l => l.trim()) ?? "").trim()), s => s.segment).slice(0, FRAGMENT_MAX).join("");
 
 // The composer shows its own text, or its title while empty, as one static text
 // at its box: that one is left out, whatever value was last read, since ocu can
@@ -268,11 +270,12 @@ const fragmentOf = text => Array.from((text.split("\n").find(l => l.trim()) ?? "
 async function count(fragment, box) {
   try {
     const r = await app.query({ text: fragment, role: "AXStaticText", limit: COUNT_LIMIT, maxNodes: MAX_NODES });
+    if (incomplete(r)) return { n: null, hits: [] };
     const hits = r.matches.filter(m => collapse(m.value).startsWith(collapse(fragment)) && collapse(req.text).startsWith(collapse(m.value)));
     const own = hits.findIndex(({ value, bounds: b }) => b && b.y < box.y + box.h && b.y + b.h > box.y
       && [req.text, targetTitle()].some(t => collapse(t) === collapse(value)));
     if (own >= 0) hits.splice(own, 1);
-    return { n: r.stop_reason === "complete" && r.matches.length < COUNT_LIMIT ? hits.length : null, hits };
+    return { n: r.stop_reason === "complete" ? hits.length : null, hits };
   } catch { return { n: null, hits: [] }; }
 }
 
@@ -455,10 +458,10 @@ async function send() {
     if (!risen && before.n !== null && last.n > before.n) risen = last;
     signed ||= !!risen || c2.state === "running";
     const line = lineOf(last.hits, c2.bounds);
-    placed = line > -Infinity;
-    mark = await markUnder(line);
-    if (mark === FAILED_MARK && placed) break;
-    if (mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
+    const read = await markUnder(line);
+    if (read !== UNREADABLE) { mark = read; placed = line > -Infinity; }
+    if (read === FAILED_MARK && placed) break;
+    if (read !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,
       fragment, matches_before: before.n, matches_after: (risen ?? last).n,

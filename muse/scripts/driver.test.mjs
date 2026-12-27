@@ -333,18 +333,7 @@ test("send: a mark in view ends 7 where the message's line cannot be found, and 
   const r = await send(Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], drawn: () => "drawn otherwise" }));
   assert.deepEqual([r.exit, r.status, r.muse_shows], [7, "send_unconfirmed", FAILED]);
   assert.match(r.reason, /possibly for an older one/);
-});
-test("send: an older undelivered message does not end the run on one read that misses the new line", async () => {
-  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], onQuery(text) { if (this.sent && !this.missed && text === "first line") { this.missed = true; throw new Error("AX read failed"); } } });
-  assert.equal((await send(m)).exit, 0);
-});
-test("send: a search that stops at an older copy of the same text does not place the message there", async () => {
-  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["first line"], failed: [0], onQuery(text) {
-    if (this.held) { this.bubbles.push(this.held); this.held = null; this.stop = "complete"; }
-    else if (this.sent && !this.cut && text === "first line") { this.cut = true; this.held = this.bubbles.pop(); this.stop = "ax_error"; }
-  } });
-  assert.equal((await send(m)).exit, 0);
-  assert.equal(m.cut, true);
+  assert.ok(await undelivered(Muse.outgoing({ gaveUp: 1000 }, { drawn: () => "drawn otherwise" }), FAILED) < 4000);
 });
 test("send: the wait for a mark is measured at the read of the marks, however slow the reads before it", async () => {
   const m = Muse.outgoing({ taken: 300 }, { onQuery() { if (this.sent) this.now += 1700; }, onUrl() { if (this.sent) this.now += 400; } });

@@ -22,12 +22,10 @@ const SIDE_PREFIX = "Message in ";
 const MAIN_TITLE = "메시지 보내기";
 const SEND_BUTTON = "보내기";
 const STOP_BUTTON = "중지";
-// What Muse 20.1 writes under a message its server has not taken: SENDING from
-// 5 s after the message is drawn on, FAILED once Muse has given up. Until the
-// message is taken, STOP_BUTTON stands as well.
-const SENDING_MARK = "아직 전송 중";
-const FAILED_MARK = "전달 확인되지 않음";
-const MARKS = [SENDING_MARK, FAILED_MARK];
+// What Muse 20.1 writes under a message its server has not taken: the first
+// from 5 s after the message is drawn on, the second once Muse has given up. Until
+// the message is taken, STOP_BUTTON stands as well.
+const MARKS = ["아직 전송 중", "전달 확인되지 않음"];
 // A sidebar row's title is the chat name, or the name followed by an unread
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
@@ -283,8 +281,8 @@ const lineOf = (hits, box) => Math.max(...hits.filter(({ bounds: b }) => b && b.
 
 // The mark Muse shows below that place: one of the two labels, null for none, or
 // UNREADABLE, which proves nothing. A mark above it is an older message's; where
-// the line has no place, any mark in view may be this message's. SENDING is read
-// first, so a mark that turns to FAILED between the two reads is seen.
+// the line has no place, any mark in view may be this message's. 아직 전송 중
+// is read first, so a mark that turns into the other between the two reads is seen.
 const UNREADABLE = Symbol("unreadable");
 async function markUnder(line) {
   try {
@@ -440,8 +438,8 @@ async function send() {
   // the new message was seen (중지, or a risen count of the first line), and a read
   // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The
   // sign alone shows only that the press worked; it is kept once seen, since an
-  // answer can end or push the line out of view meanwhile. SENDING, or FAILED under
-  // the line, ends the wait: Muse has not confirmed the message.
+  // answer can end or push the line out of view meanwhile. A mark that may be this
+  // message's ends the wait: Muse has not confirmed it.
   const until = Date.now() + CONFIRM_MS;
   let clearedAt = null, signed = false, risen = null, last = null, mark = null;
   while (Date.now() < until) {
@@ -457,7 +455,7 @@ async function send() {
     const line = lineOf(last.hits, c2.bounds);
     const readAt = Date.now();
     mark = await markUnder(line);
-    if (mark === SENDING_MARK || (mark === FAILED_MARK && line > -Infinity)) break;
+    if (MARKS.includes(mark)) break;
     if (mark !== null || !signed || readAt - clearedAt < MARK_CLEAR_MS) continue;
     return {
       exit: 0, status: "sent", selected: sel.selected, url: u2, composer_after: c2.state,

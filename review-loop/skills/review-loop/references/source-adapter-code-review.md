@@ -14,7 +14,7 @@ Claude `/code-review` implementation to the Source Interface in `SKILL.md`.
   limits until observed and refreshing fields runtime evidence contradicts; a contract that
   cannot be established remains an explicit gap.
 - Range and intent reach the reviewer only through the skill's args, one string:
-  `<effort> --max-findings all <pointer> — design intent: read <intent file> before reviewing`.
+  `<effort> --max-findings all --include-nits --include-pre-existing <pointer> — design intent: read <intent file> before reviewing`.
   `<effort>` is the invocation's designation, or where none is designated, from
   `delegate-model.md` where the driving session's rules carry it, otherwise from the change's
   size and risk; the chosen level is what the effort check compares against. The pointer is

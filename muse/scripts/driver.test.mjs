@@ -13,29 +13,49 @@ const Driver = Object.getPrototypeOf(async function () {}).constructor;
 
 const MAIN = "기본 채팅", SIDE = "To Muse";
 const URLS = { [MAIN]: "https://muse.ai/", [SIDE]: "https://muse.ai/thread/aaaa-1111", Other: "https://muse.ai/thread/bbbb-2222" };
+const SENDING = "아직 전송 중", FAILED = "전달 확인되지 않음";
 const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete",
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
-      store: v => v, onSet() {}, onUrl() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
+      store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
     this.handles = new Map();
   }
+  // An outgoing message as Muse 20.1 shows it: 중지 stands from the press on; the
+  // line is drawn and the composer emptied together, `after` ms later; SENDING
+  // stands from 5 s after that, until the message is taken (`taken` ms after it
+  // was drawn, then answered for `answer` ms) or Muse gives up (`gaveUp` ms).
+  static outgoing({ after = 0, taken = Infinity, gaveUp = Infinity, answer = Infinity }, over = {}) {
+    return new Muse({ ...over, onPress() { this.sent = { at: this.now + after, i: null, taken, gaveUp, answer }; } });
+  }
+  outgoingState() {
+    if (!this.sent) return {};
+    const t = this.now - this.sent.at, { taken, gaveUp, answer } = this.sent;
+    if (t < 0) return { stop: true };
+    if (this.sent.i === null) { this.sent.i = this.bubbles.push(this.value) - 1; this.value = ""; }
+    if (t >= taken) return { stop: t < taken + answer };
+    if (t >= gaveUp) return { mark: FAILED };
+    return { stop: true, mark: t >= 5000 ? SENDING : undefined };
+  }
   elements() {
+    const out = this.outgoingState();
+    const marks = [...this.failed.map(i => [i, FAILED]), ...(out.mark ? [[this.sent.i, out.mark]] : [])];
     const lines = this.value ? Math.min(8, this.value.split("\n").length) : 1;
     const box = { x: 428, y: 958 - 24 * lines, w: 622, h: 24 * lines };
     const title = this.open === MAIN ? "메시지 보내기" : `Message in ${this.open}`;
     const button = (t, x) => ({ role: "AXButton", title: t, bounds: { x, y: 930, w: 32, h: 32 } });
     return [
       ...this.rows.map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
-      ...this.bubbles.map((value, i) => ({ role: "AXStaticText", value, bounds: { x: 428, y: 100 + 40 * i, w: 400, h: 30 } })),
+      ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { ...this.bubbleBox, y: 100 + 40 * i, h: 30 } })),
+      ...marks.map(([i, value]) => ({ role: "AXStaticText", value, bounds: { x: 700, y: 131 + 40 * i, w: 120, h: 8 } })),
       ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
       { role: "AXStaticText", value: this.value || title, bounds: { ...box, y: box.y + 3 } },
       button("파일 첨부", 388),
-      ...(this.answering ? [button("중지", 1098)] : this.value && this.sendButton ? [{ ...button("보내기", 1098), send: true }] : []),
+      ...(this.answering || out.stop ? [button("중지", 1098)] : this.value && this.sendButton ? [{ ...button("보내기", 1098), send: true }] : []),
       button("메시지 받아쓰기", this.value ? 1062 : 1098),
       ...this.extra,
     ];
@@ -44,6 +64,7 @@ class Muse {
     return {
       query: async ({ text = "", role, limit }) => {
         this.now += 100;
+        this.onQuery(text);
         const cut = s => (s === undefined ? s : [...s].slice(0, 1000).join(""));
         const all = this.elements();
         const matches = all.filter(e => (!role || e.role === role) && [e.title, e.value].some(s => s?.includes(text) || text === ""))
@@ -247,6 +268,82 @@ test("send: the text still or again in the composer, or a 중지 above it, is no
     const m = new Muse(over), r = await send(m);
     assert.deepEqual([r.exit, r.status, m.presses, m.bubbles], [7, "send_unconfirmed", 1, []]);
   }
+});
+// What each run must end with: exit, status, the mark reported, one press. Returns
+// the time from the message being drawn to the end.
+const undelivered = async (m, mark, text) => {
+  const r = await send(m, text);
+  assert.deepEqual([r.exit, r.status, r.muse_shows, r.phase, m.presses], [7, "send_unconfirmed", mark, "returned", 1]);
+  return m.now - m.sent.at;
+};
+test("send: a message Muse is still sending, or gives up on, ends 7 as soon as its mark shows", async () => {
+  assert.ok(await undelivered(Muse.outgoing({}), SENDING) < 7000);
+  assert.ok(await undelivered(Muse.outgoing({ gaveUp: 1000 }), FAILED) < 4000);
+});
+test("send: a first line that is part of a mark's own text does not hide the mark", async () => {
+  for (const text of ["전송", "아직", "전달\n테스트"]) {
+    await undelivered(Muse.outgoing({}), SENDING, text);
+    await undelivered(Muse.outgoing({ gaveUp: 500 }), FAILED, text);
+  }
+});
+test("send: the wait for a mark starts when the message is drawn, not at the press", async () => {
+  await undelivered(Muse.outgoing({ after: 6000 }), SENDING);
+  assert.equal((await send(Muse.outgoing({ after: 6000, taken: 300 }))).exit, 0);
+});
+test("send: a message taken before the sending mark ends 0, one taken after it ends 7", async () => {
+  const m = Muse.outgoing({ taken: 4500 }), r = await send(m);
+  assert.deepEqual([r.exit, r.status, r.muse_shows, m.presses], [0, "sent", undefined, 1]);
+  await undelivered(Muse.outgoing({ taken: 7000 }), SENDING);
+});
+test("send: an answer that ends, or pushes the line out of view, before the wait is over still ends 0", async () => {
+  const short = Muse.outgoing({ taken: 300, answer: 2000 }), r = await send(short);
+  assert.deepEqual([r.exit, r.composer_after, r.matches_after], [0, "empty", 1]);
+  const pushed = Muse.outgoing({ taken: 300, answer: 5000 }, { onQuery() { if (this.sent && this.now - this.sent.at > 4000) this.bubbles = []; } }), p = await send(pushed);
+  assert.deepEqual([p.exit, p.matches_after, p.landed], [0, 1, "first line"]);
+});
+test("send: a long text, whose count is no evidence, ends 0 once an answer began and no mark stands", async () => {
+  assert.equal((await send(Muse.outgoing({ taken: 300, answer: 2000 }), LONG)).exit, 0);
+  await undelivered(Muse.outgoing({}), SENDING, LONG);
+});
+test("send: an older undelivered message above this one leaves it sent", async () => {
+  for (const text of ["first line", LONG]) {
+    const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0] });
+    assert.equal((await send(m, text)).exit, 0);
+  }
+  await undelivered(Muse.outgoing({ gaveUp: 3000 }, { bubbles: ["older"], failed: [0] }), FAILED);
+});
+test("send: a text below the message that only holds its first line does not hide the mark", async () => {
+  const extra = [{ role: "AXStaticText", value: "연결 확인 필요", bounds: { x: 428, y: 890, w: 300, h: 20 } }];
+  for (const text of ["연결", "확인"]) {
+    await undelivered(Muse.outgoing({}, { extra }), SENDING, text);
+    await undelivered(Muse.outgoing({ gaveUp: 3000 }, { extra }), FAILED, text);
+  }
+});
+test("send: a first line with several spaces in a row is found", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0] }), r = await send(m, "two  spaces\nend");
+  assert.deepEqual([r.exit, r.matches_after], [0, 1]);
+});
+test("send: a short message right of the composer's box is placed", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { bubbles: ["ok"], failed: [0], bubbleBox: { x: 1080, w: 40 } });
+  assert.equal((await send(m, "ok")).exit, 0);
+});
+test("send: a sidebar text with the first line does not place the message", () =>
+  undelivered(Muse.outgoing({ gaveUp: 3000 }, { extra: [{ role: "AXStaticText", value: "first line", bounds: { x: 100, y: 900, w: 200, h: 20 } }] }), FAILED));
+test("send: a mark in view ends 7 where the message's line cannot be found, and may be called an older one's", async () => {
+  const r = await send(Muse.outgoing({ taken: 300 }, { bubbles: ["older"], failed: [0], drawn: () => "drawn otherwise" }));
+  assert.deepEqual([r.exit, r.status, r.muse_shows], [7, "send_unconfirmed", FAILED]);
+  assert.match(r.reason, /possibly for an older one/);
+  assert.ok(await undelivered(Muse.outgoing({ gaveUp: 1000 }, { drawn: () => "drawn otherwise" }), FAILED) < 4000);
+});
+test("send: the wait for a mark is measured at the read of the marks, however slow the reads before it", async () => {
+  const m = Muse.outgoing({ taken: 300 }, { onQuery() { if (this.sent) this.now += 1700; }, onUrl() { if (this.sent) this.now += 400; } });
+  assert.equal((await send(m)).exit, 0);
+});
+test("send: marks that cannot be read end 7", async () => {
+  for (const onQuery of [
+    function (text) { if (text === SENDING || text === FAILED) throw new Error("AX read failed"); },
+    function (text) { this.stop = text === FAILED ? "node_limit" : "complete"; },
+  ]) await undelivered(Muse.outgoing({ taken: 300 }, { onQuery }), undefined);
 });
 test("send: too little budget left sets nothing", async () => {
   const m = new Muse(), r = await send(m, "first line", { budgetMs: 25000 });

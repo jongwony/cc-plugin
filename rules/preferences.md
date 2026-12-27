@@ -4,8 +4,8 @@
 
 Two rules in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.claude`) do not load at session start. Read the file whole before the first act it governs, and again after a compaction.
 
-- **`promise-unit.md` — Linear work in either workspace**: filing, linking, closing or reporting it; heading toward a repository write, a branch or a pull request for it; opening a chart; and the merge, the deploy or the end of an assignment that such work reaches.
-- **`instruction-surfaces.md` — writing or revising durable text a model loads as instructions, whatever file or code holds it**, a `description` and hook output included. It enters by itself only with a matching file inside the working directory.
+- **`promise-unit.md` — work that Linear tracks or should, in either workspace, at every step from the first look at a promise's state to the end of the assignment**: heading toward a repository write, a merge, a deploy and a stop on an act of choi's included.
+- **`instruction-surfaces.md` — writing or revising durable text a model loads as instructions, whatever file or code holds it**, a `description` and hook output included.
 
 ## Language
 
@@ -33,7 +33,7 @@ Two rules in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.claude`) do 
 
 ## Tools
 
-- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab → a desktop app window. A run that verifies a UI goes to the delegate `delegate-model.md` names, whatever its channel.
+- **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent. A run that verifies a UI takes its delegate from `delegate-model.md`, whatever its channel.
 
 ## Externalization
 

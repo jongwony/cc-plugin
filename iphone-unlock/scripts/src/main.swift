@@ -14,7 +14,7 @@ let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathCompone
 func attempts(_ udid: String) -> Attempts { Attempts(file: state.appendingPathComponent(udid.filter { $0.isLetter || $0.isNumber || $0 == "-" } + ".failures")) }
 
 /// Where Claude Code keeps the options the user set for this plugin.
-let settings = (ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+let settings = (ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
     ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")).appendingPathComponent("settings.json")
 
 /// One run at a time, whichever way it was started. The lock goes with the process.

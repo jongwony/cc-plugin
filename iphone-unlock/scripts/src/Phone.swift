@@ -84,12 +84,11 @@ struct USBPhone: Phone {
         }
     }
 
-    /// Whether the app itself runs, not only its widget.
+    /// All apps: without that option devicectl leaves out those from TestFlight and the App Store.
     func running(_ bundle: String) throws -> Bool {
-        let apps = try Self.devicectl(["device", "info", "apps", "--device", udid, "--bundle-id", bundle])["apps"] as? [[String: Any]] ?? []
-        guard apps.count == 1, apps[0]["bundleIdentifier"] as? String == bundle, let url = apps[0]["url"] as? String else { return false }
+        let apps = try Self.devicectl(["device", "info", "apps", "--device", udid, "--include-all-apps"])["apps"] as? [[String: Any]] ?? []
         let processes = try Self.devicectl(["device", "info", "processes", "--device", udid])["runningProcesses"] as? [[String: Any]] ?? []
-        return processes.contains { ($0["executable"] as? String).map { $0.hasPrefix(url) && !$0.dropFirst(url.count).contains("/") } == true }
+        return try runs(bundle, apps: apps, processes: processes)
     }
 
     /// The screenshot lives in a private folder only until it is in memory.

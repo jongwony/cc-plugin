@@ -16,24 +16,24 @@ protocol Phone {
     func running(_ bundle: String) throws -> Bool
 }
 
-/// Failed entries in a row, one small file per phone: "<on the Lock Screen> <in the sign-in>", counted together.
+/// Failed entries in a row, counted together: one small file per phone for the Lock Screen, one for the sign-in.
 /// An unreadable file counts as the limit.
 struct Attempts {
     static let limit = 3
     let file: URL
+    var signInFile: URL { file.appendingPathExtension("signin") }
 
-    var count: Int { parts.lock + parts.signIn }
+    var count: Int { failures(file) + failures(signInFile) }
 
-    private var parts: (lock: Int, signIn: Int) {
-        guard FileManager.default.fileExists(atPath: file.path) else { return (0, 0) }
-        let numbers = (try? String(contentsOf: file, encoding: .utf8))?.split(separator: " ", omittingEmptySubsequences: false).map { Int($0) ?? -1 } ?? []
-        guard (1...2).contains(numbers.count), numbers.allSatisfy({ (0...99).contains($0) }) else { return (Self.limit, 0) }
-        return (numbers[0], numbers.count == 2 ? numbers[1] : 0)
+    private func failures(_ file: URL) -> Int {
+        guard FileManager.default.fileExists(atPath: file.path) else { return 0 }
+        guard let text = try? String(contentsOf: file, encoding: .utf8), let n = Int(text), (0...99).contains(n) else { return Self.limit }
+        return n
     }
 
     func requireRoom() throws {
-        if count >= Self.limit, parts.signIn > 0 {
-            throw Stop("비밀번호 입력이 로그인 화면을 포함해 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone에 비밀번호를 직접 넣어 맞는 것을 확인한 뒤 '\(file.path)' 파일을 직접 지우면 다시 쓸 수 있습니다.")
+        if failures(signInFile) >= Self.limit {
+            throw Stop("로그인 화면의 비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone에 비밀번호를 직접 넣어 맞는 것을 확인한 뒤 '\(signInFile.path)' 파일을 직접 지우면 다시 쓸 수 있습니다.")
         }
         if count >= Self.limit {
             throw Stop("비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone을 직접 푼 뒤 check를 실행하면 다시 쓸 수 있습니다. 저장된 비밀번호가 틀렸다면 그 전에 store로 다시 저장하세요.")
@@ -42,14 +42,10 @@ struct Attempts {
 
     /// Reaches the disk before the first digit is typed, so a crash part-way counts as a failure.
     func add(signIn: Bool = false) throws {
-        try write(lock: parts.lock + (signIn ? 0 : 1), signIn: parts.signIn + (signIn ? 1 : 0))
-    }
-
-    private func write(lock: Int, signIn: Int) throws {
-        let temporary = file.appendingPathExtension("new")
+        let file = signIn ? signInFile : file, temporary = file.appendingPathExtension("new")
         let fd = open(temporary.path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
         guard fd >= 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
-        let bytes = Array((signIn == 0 ? "\(lock)" : "\(lock) \(signIn)").utf8)
+        let bytes = Array(String(failures(file) + 1).utf8)
         let written = Foundation.write(fd, bytes, bytes.count) == bytes.count && fsync(fd) == 0
         close(fd)
         guard written, rename(temporary.path, file.path) == 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
@@ -58,7 +54,7 @@ struct Attempts {
     /// An iPhone found unlocked clears the Lock Screen's failures only: the sign-in fails on an unlocked iPhone.
     /// `entered`: this tool's own entry was accepted, which clears both.
     func clear(entered: Bool = false) {
-        if !entered, parts.signIn > 0 { try? write(lock: 0, signIn: parts.signIn) } else { try? FileManager.default.removeItem(at: file) }
+        for file in entered ? [file, signInFile] : [file] { try? FileManager.default.removeItem(at: file) }
     }
 }
 

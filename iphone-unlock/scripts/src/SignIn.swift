@@ -2,7 +2,7 @@
 import Foundation
 
 /// The one app the sign-in serves: the plugin options signin_bundle_id and signin_app_name, read from the settings
-/// the user saved. It is no argument, so a call cannot point an entry at another app.
+/// the user saved. No argument names an app.
 struct SignInApp {
     let bundle: String, name: String
 
@@ -15,6 +15,23 @@ struct SignInApp {
             throw Stop("로그인할 앱이 정해져 있지 않습니다. 플러그인 설정값 signin_bundle_id와 signin_app_name을 넣으세요. 아무것도 누르지 않았습니다.")
         }
     }
+}
+
+/// Whether the app itself runs, not only its widget. `apps` and `processes` are devicectl's listings. Stops where another
+/// running app has the same name: Apple's sheet could be that one's, and devicectl does not say which app is in front.
+func runs(_ bundle: String, apps: [[String: Any]], processes: [[String: Any]]) throws -> Bool {
+    let executables = processes.compactMap { $0["executable"] as? String }
+    func isUp(_ app: [String: Any]) -> Bool {
+        guard let url = app["url"] as? String, !url.isEmpty else { return false }
+        return executables.contains { $0.hasPrefix(url) && !$0.dropFirst(url.count).contains("/") }
+    }
+    func isIt(_ app: [String: Any]) -> Bool { app["bundleIdentifier"] as? String == bundle }
+    let own = apps.filter(isIt)
+    guard own.count == 1, isUp(own[0]) else { return false }
+    if let name = own[0]["name"] as? String, apps.contains(where: { !isIt($0) && $0["name"] as? String == name && isUp($0) }) {
+        throw Stop("이름이 같은 다른 앱도 떠 있어 어느 앱의 로그인인지 가릴 수 없습니다. 그 앱을 끝내고 다시 하세요. 아무 숫자도 넣지 않았습니다.")
+    }
+    return true
 }
 
 func squeezed(_ text: String) -> String { text.filter { !$0.isWhitespace }.lowercased() }
@@ -35,8 +52,11 @@ extension Screen {
     var isSignInPasscode: Bool { !sideways && plain == ["암호로계속하기"] }
     var hasSignInPasscodeTitle: Bool { plain.contains("암호로계속하기") }
 
-    /// The app under its own name, with no "Apple로 로그인" left, neither the app's button nor Apple's sheet.
-    func showsNoSignIn(_ app: SignInApp) -> Bool { plain.contains(squeezed(app.name)) && !plain.joined().contains("apple로로그인") && !hasSignInPasscodeTitle }
+    /// The app under its own name, with neither the app's own button ("Apple로 …", "… with Apple") nor Apple's sheet left.
+    func showsNoSignIn(_ app: SignInApp) -> Bool { plain.contains(squeezed(app.name)) && !["apple로", "withapple"].contains(where: plain.joined().contains) && !hasSignInPasscodeTitle }
+
+    /// How many lines stand below the status bar, which comes and goes over the sheet.
+    var lines: Int { spots.filter { $0.middle.y > 0.05 }.count }
 }
 
 /// One entry, into the passcode screen that this run's own press on Apple's sheet opened. `clock` is in seconds
@@ -60,7 +80,7 @@ func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () ->
         guard clock() - pressed <= 6 else { throw Stop("로그인 단추를 누른 뒤 6초 안에 암호 화면을 확인하지 못했습니다. 늦게 뜬 암호 화면은 X로 닫으세요. \(nothing)") }
         if now.isSignInPasscode { break }
         if now.isFaceIDSheet(app) { throw Stop("Apple 시트가 Face ID로 얼굴을 찾고 있습니다. Face ID 표시를 한 번 눌러 로그인 단추가 돌아온 뒤 다시 하세요. \(nothing)") }
-        guard now.words.isEmpty || now.signInButton(app) != nil else { throw Stop("로그인 단추를 누른 뒤 암호 화면이 아닌 다른 화면이 나왔습니다. \(nothing)") }
+        guard now.words.isEmpty || now.signInButton(app) != nil && now.lines <= sheet.lines else { throw Stop("로그인 단추를 누른 뒤 암호 화면이 아닌 다른 화면이 나왔거나 시트 위에 다른 것이 떴습니다. \(nothing)") }
     }
     let digits = try passcode()
     var failures: String { "이어진 실패 \(attempts.count)/\(Attempts.limit)번." }
@@ -68,10 +88,13 @@ func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () ->
     do {
         for digit in digits {
             let now = try phone.screen()        // slow: the lock and the light are read after it, right before the key
-            guard typed == 0 ? now.isSignInPasscode : now.hasSignInPasscodeTitle else { throw Stop("\(app.name) 로그인의 암호 화면이 아닙니다.") }
+            guard now.isSignInPasscode else { throw Stop("\(app.name) 로그인의 암호 화면이 아니거나 그 위에 다른 것이 떴습니다.") }
             guard try !phone.locked() else { throw Stop("iPhone이 잠겼습니다.") }
             guard try phone.lit() else { throw Stop("iPhone 화면이 꺼졌습니다.") }
-            if typed == 0 { try attempts.add(signIn: true) }
+            if typed == 0 {
+                guard clock() - pressed <= 10 else { throw Stop("로그인 단추를 누른 지 10초가 지났습니다. 암호 화면은 X로 닫으세요.") }
+                try attempts.add(signIn: true)
+            }
             try tap(phone, digit)
             typed += 1
             phone.pause(0.15)
@@ -81,16 +104,18 @@ func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () ->
     } catch {
         throw Stop("숫자 \(digits.count)개 중 \(typed)개를 넣고 멈췄습니다. \((error as? Stop)?.message ?? "알 수 없는 오류입니다.") \(failures)")
     }
-    var last: Screen?
+    var last: Screen?, inRow = 0        // one screen can be misread, or caught between two
     for _ in 1...8 {
         phone.pause(1)
         guard let now = try? phone.screen() else { continue }       // one lost picture says nothing about the entry
         last = now
-        if now.showsNoSignIn(app), (try? phone.running(app.bundle)) == true, (try? phone.locked()) == false {
+        guard now.showsNoSignIn(app), (try? phone.running(app.bundle)) == true, (try? phone.locked()) == false else { inRow = 0; continue }
+        inRow += 1
+        if inRow == 2 {
             attempts.clear(entered: true)
             return "숫자를 모두 넣었고 \(app.name) 화면에서 로그인 단추가 사라졌습니다. 로그인이 되었는지는 앱과 서버에서 확인하세요."
         }
     }
-    let state = last == nil ? "화면을 읽지 못했습니다." : last!.hasSignInPasscodeTitle ? "암호 화면이 그대로입니다." : "암호 화면은 사라졌지만 \(app.name)에 로그인된 화면이 아닙니다."
+    let state = last == nil ? "화면을 읽지 못했습니다." : last!.hasSignInPasscodeTitle ? "암호 화면이 그대로입니다." : "암호 화면은 사라졌지만 \(app.name)에 로그인된 화면인지 확인하지 못했습니다."
     throw Stop("숫자를 모두 넣었지만 \(state) \(failures)")
 }

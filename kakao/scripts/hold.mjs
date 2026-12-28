@@ -39,9 +39,9 @@ async function full(rest) {
 }
 
 let result;
-try {
-  await touch();
+try { await touch(); } catch (e) { result = { not_opened: String(e?.message ?? e) }; }
+if (!result) {
   const keep = setInterval(() => touch().catch(() => {}), KEEP_OPEN_MS);
   try { result = await (args[0] === "full" ? full(args.slice(1)) : helper(args)); } finally { clearInterval(keep); }
-} catch (e) { result = { not_opened: String(e?.message ?? e) }; }
+}
 nodeRepl.write("\nKAKAO_RESULT " + JSON.stringify(result) + "\n");

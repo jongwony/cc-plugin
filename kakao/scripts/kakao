@@ -29,7 +29,7 @@ fi
 
 session=""
 case "${1:-}" in
-  full) session=1 ;;
+  full) case "${2:-}" in --help|-h) set -- --help ;; *) session=1 ;; esac ;;
   handshake|read|draft|send|clear|locate|shot)
     case "$(ioreg -n Root -d1)" in *'"CGSSessionScreenIsLocked"=Yes'*) session=1 ;; esac ;;
 esac

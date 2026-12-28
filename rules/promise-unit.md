@@ -1,8 +1,3 @@
----
-paths:
-  - "**/rules/promise-unit.md"
----
-
 # Promise unit — Linear work in both workspaces
 
 Binds in the personal and the work Linear workspace whenever a session files, links, closes or reports Linear work, heads toward a repository write for it, names a branch or a pull request for it, or opens the chart of the promise it serves. Its Linear writes, and the steps its go-ahead gate admits, go out under `consent-tiers.md`; the procedures for its chart, close, reopen and Pulse writes are unfold's (unfold@cc-plugin `skills/unfold/references/moments.md`).

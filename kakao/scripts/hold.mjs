@@ -39,7 +39,11 @@ async function full(rest) {
 }
 
 let result;
-try { await touch(); } catch (e) { result = { not_opened: String(e?.message ?? e) }; }
+try { await touch(); } catch (e) {
+  const why = String(e?.message ?? e);
+  // Any other error, such as an app that does not run, is the helper's to name.
+  if (why.includes("Locked Use")) result = { not_opened: why }; else process.stderr.write(`kakao: ${why}\n`);
+}
 if (!result) {
   const keep = setInterval(() => touch().catch(() => {}), KEEP_OPEN_MS);
   try { result = await (args[0] === "full" ? full(args.slice(1)) : helper(args)); } finally { clearInterval(keep); }

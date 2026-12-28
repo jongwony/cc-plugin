@@ -592,14 +592,14 @@ test("read: where older rows come in above while the list is moved, it goes back
     expect(o.body["status"] as? String == "ok" && bar.numberValue == 0.75, "500 points from the end: \(bar.numberValue!)")
 }
 
-test("read: a room without any message text, one row of it read again → ok, not an unanswered element") {
+test("read: a room without any message text, one row of it read again → ok, with no marker, which would fit any later list") {
     let e = makeEnv(messages: ["one"])
     handshake(e)
     let photo = FakeNode("AXRow", children: [FakeNode("AXCell")])
     e.room.table.children = [photo]
     e.driver.silence(photo)
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
-    expect(o.body["status"] as? String == "ok" && texts(o) == [], o.json)
+    expect(o.body["status"] as? String == "ok" && texts(o) == [] && o.body["marker"] == nil, o.json)
 }
 
 test("read: a row that gives no parts once, half built, is read again and not left out") {

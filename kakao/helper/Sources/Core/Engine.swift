@@ -201,11 +201,14 @@ public final class Engine {
     /// ended one is in view for the next. `send` presses on this alone.
     func everyRow(_ b: Bound) -> [Message]? {
         showingRows(b) { show in
-            for _ in 0..<3 {
+            for walk in 1...3 {
                 guard let nodes = rowNodes(b) else { continue }
                 var rows: [Message] = []
                 for node in nodes {
-                    guard let m = rowContent(node)?.message else { show(node); break }
+                    guard let m = rowContent(node)?.message else {
+                        if walk < 3 { show(node) }
+                        break
+                    }
                     rows.append(m)
                 }
                 if rows.count == nodes.count { return rows.filter { !$0.body.isEmpty } }
@@ -488,10 +491,11 @@ public final class Engine {
             body["limited"] = true
             body["more"] = m
         }
-        // The marker stands before the first row that did not answer, so the next read asks for it again. Where no
-        // row comes before that one there is none: it would stand at the top of whatever is loaded next.
+        // The marker stands before the first row that did not answer, so the next read asks for it again. Over no
+        // row at all there is none: it would stand at the top of whatever is loaded next.
         let missing = picked.firstIndex(where: \.unanswered)
-        if missing != 0 { body["marker"] = marker(for: Array(msgs[..<(missing ?? picked.endIndex)])) }
+        let end = missing ?? picked.endIndex
+        if end > 0 { body["marker"] = marker(for: Array(msgs[..<end])) }
         body["messages"] = picked.map(\.asJSON)
         if missing != nil { body["unanswered_rows"] = picked.filter(\.unanswered).count }
         if !misses.isEmpty { body["unanswered_reads"] = misses }

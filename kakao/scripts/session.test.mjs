@@ -31,6 +31,7 @@ globalThis.nodeRepl = { write: s => process.stdout.write(s) };
 const at = (index, y) => ({ index, bounds: { x: 10, y, w: 250, h: 35 } });
 globalThis.cua = { getApp: async () => ({ click: async (...a) => fs.appendFileSync(S + "/clicks", JSON.stringify(a) + "\\n"), query: async q => {
   if (q.role === "AXButton") return { matches: process.env.TWO_BUTTONS ? [at(3, 20), at(4, 21)] : [at(3, 20), at(4, 90)] };
+  if (process.env.NO_APP) throw new Error('appNotFound("com.kakao.KakaoTalkMac")');
   if (nth <= Number(process.env.HELD ?? 0)) throw new Error("Locked Use belongs to another connection; GUI access is unavailable.");
   if (nth <= Number(process.env.FAIL_OPENS ?? 0)) throw new Error("Locked Use could not observe a protected GUI session becoming unlocked");
   fs.rmSync(S + "/lock", { force: true });
@@ -71,16 +72,20 @@ test("launcher", { concurrency: true }, async t => {
       assert.deepEqual([r.json.status, r.code, r.helper, r.locked], ["stand-in", 4, [read.join(" ")], true]);
       assert.equal(r.wakes.length, 1);
     }),
-    t.test("locked: an opening that Locked Use did not see is made once more, with the display woken again", async () => {
+    t.test("locked: an opening that Locked Use did not see is made again, with the display woken again", async () => {
       const r = await kakao(read, { env: { FAIL_OPENS: "1" } });
       assert.deepEqual([r.json.status, r.code, r.helper.length, r.wakes.length], ["stand-in", 0, 1, 2]);
     }),
-    t.test("locked: an opening that fails twice, or Locked Use that is not available, is told as screen_locked", async () => {
-      const twice = await kakao(read, { env: { FAIL_OPENS: "9" } });
-      assert.deepEqual([twice.json.status, twice.code, twice.helper.length], ["screen_locked", 9, 0]);
+    t.test("locked: an opening that goes on failing, or Locked Use that is not available, is told as screen_locked", async () => {
+      const never = await kakao(read, { env: { FAIL_OPENS: "9" } });
+      assert.deepEqual([never.json.status, never.code, never.helper, never.ocu], ["screen_locked", 9, [], ["locked-use", "js", "js", "js"]]);
       const none = await kakao(read, { env: { NO_LOCKED_USE: "1" } });
       assert.deepEqual([none.json.status, none.code, none.ocu], ["screen_locked", 9, ["locked-use"]]);
       assert.match(none.json.reason, /a blocker/);
+    }),
+    t.test("locked: an error that is not about the lock leaves the answer to the helper, and is no reason to try again", async () => {
+      const r = await kakao(read, { env: { NO_APP: "1" } });
+      assert.deepEqual([r.helper, r.ocu], [[read.join(" ")], ["locked-use", "js"]]);
     }),
     t.test("locked: the text of --text-file - reaches the helper", async () => {
       const r = await kakao(["draft", "--room", "R", "--window", "1", "--text-file", "-"], { stdin: "hello" });

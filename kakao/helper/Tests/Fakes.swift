@@ -68,6 +68,8 @@ final class FakeNode: UINode {
         self.kids = children
     }
 
+    func isSame(_ other: UINode) -> Bool { self === other }
+
     func setStringValue(_ text: String) -> Bool {
         setCount += 1
         if let f = onSet { return f(self, text) }

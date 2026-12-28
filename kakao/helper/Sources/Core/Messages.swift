@@ -89,13 +89,16 @@ func listRows(_ list: UINode, while usable: () -> Bool = { true }) -> [UINode] {
 }
 
 /// What one row holds, and the button that shows its cut bubble whole; a row without a message, such as a
-/// date line, has an empty body. Ends early once `usable` no longer holds.
-func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: Message, fullView: UINode?) {
+/// date line, has an empty body. Ends early once `usable` no longer holds. Nil where the row's parts are other
+/// elements once they are read: KakaoTalk may build a row that is out of view anew at each question, and what
+/// its parts then say is mixed up.
+func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: Message, fullView: UINode?)? {
     var texts: [String] = []
     var areas: [String] = []
     var buttons: [UINode] = []
     // A text element's value already holds its whole text; its children (links, runs) are not read.
-    for v in walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited {
+    let visited = walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited
+    for v in visited {
         if v.node.role == "AXButton" { buttons.append(v.node) }
         guard usable(), let role = v.node.role, textRoles.contains(role) else { continue }
         let s = v.node.stringValue ?? v.node.title ?? ""
@@ -106,6 +109,11 @@ func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: M
     // The button under a cut bubble is the row's one button that carries no name.
     let fullView = areas.contains(where: endsWithEllipsis)
         ? pick(buttons.filter { ($0.title ?? "").isEmpty && ($0.nodeDescription ?? "").isEmpty }).node : nil
+    for (parent, kids) in Dictionary(grouping: visited.dropFirst(), by: { $0.path.dropLast() }) {
+        guard usable(), let node = visited.first(where: { $0.path[...] == parent })?.node else { break }
+        let now = node.children
+        guard now.count == kids.count, zip(now, kids).allSatisfy({ $0.isSame($1.node) }) else { return nil }
+    }
     return (Message(texts: texts, body: areas.isEmpty ? nil : areas, hasFullView: fullView != nil), fullView)
 }
 

@@ -51,6 +51,8 @@ final class AXNode: UINode {
         return kids.map(AXNode.init)
     }
 
+    func isSame(_ other: UINode) -> Bool { (other as? AXNode).map { CFEqual(element, $0.element) } ?? false }
+
     func setStringValue(_ text: String) -> Bool {
         AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
     }

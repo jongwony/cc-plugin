@@ -483,7 +483,7 @@ test("read: only the row that did not answer is read again, out of the list as i
     }
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
     expect(o.exit == .ok && o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three", "four"], o.json)
-    expect(firstReads == 1 && (o.body["unanswered_reads"] as? [String])?.count == 1, "\(firstReads) \(o.json)")
+    expect(firstReads == 2 && (o.body["unanswered_reads"] as? [String])?.count == 1, "\(firstReads) \(o.json)")
 }
 
 test("read: a row under a date line, silent or not, drawn anew while it does not answer, is read out of the new list") {
@@ -554,6 +554,50 @@ test("read without --window: binds the room and reads it, also where its window 
     expect(p.exit == .ok && p.body["window_id"] as? Int == 77 && p.body["marker_found"] as? Bool == true, p.json)
     guard case .run(.read(_, let w, _, _), _) = parseArguments(["read", "--room", "R"], env: [:], readFile: noFile) else { return expect(false, "parses") }
     expect(w == nil, "no window given")
+}
+
+/// A room whose third row KakaoTalk builds anew, with its texts mixed up, at each question for its parts
+/// while it is below the view: it comes into view with the bar at 0.8 or more. The bar starts at 0.5.
+func restlessRoom() -> (e: Env, bar: FakeNode, row: FakeNode) {
+    let e = makeEnv(messages: ["one", "two", "three", "four"])
+    let bar = FakeNode("AXScrollBar"), area = e.room.window.children[0] as! FakeNode
+    let row = e.room.table.children[2] as! FakeNode, cell = row.children[0] as! FakeNode
+    area.children += [bar]
+    area.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
+    e.room.table.frame = CGRect(x: 0, y: -500, width: 300, height: 1400)
+    bar.onNumber = { row.frame = CGRect(x: 0, y: 900 - 1000 * $0, width: 300, height: 100) }
+    _ = bar.setNumberValue(0.5)
+    var builds = 0
+    cell.onChildren = {
+        guard row.frame!.midY >= 400 else { cell.children = [FakeNode("AXTextArea", value: "three")]; cell.onChildren = nil; return }
+        builds += 1
+        cell.children = [FakeNode("AXTextArea", value: builds % 2 == 0 ? "someone" : "a link")]
+    }
+    return (e, bar, row)
+}
+
+test("read: a row that is built anew while it is read is brought into view, read there, and the list goes back") {
+    let (e, bar, _) = restlessRoom()
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three", "four"] && bar.numberValue == 0.5, o.json)
+    expect(o.body["unanswered_reads"] as? [String] == ["row 3 of 4: its parts changed while they were read"], o.json)
+}
+
+test("read: with a person at the window the list stays, and such a row is told as unanswered, not with mixed-up text") {
+    let (e, bar, _) = restlessRoom()
+    e.driver.state = .running(version: "9.9.9 (1)", frontmost: true)
+    e.driver.idle = 0
+    e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "partial" && texts(o) == ["one", "two", "", "four"] && bar.numberValue == 0.5, o.json)
+}
+
+test("send: a row that is built anew while it is read is brought into view before the press") {
+    let (e, bar, _) = restlessRoom()
+    handshake(e)
+    e.room.wireWorkingSend()
+    let o = send(e, "hi")
+    expect(o.exit == .ok && e.room.button.pressCount == 1 && bar.numberValue == 0.5, o.json)
 }
 
 /// A room whose second bubble is cut, above the part of the list that shows until the bar goes to 0.2 or lower.
@@ -1648,7 +1692,7 @@ func makeWaiting(_ person: @escaping (FakeRoom) -> Void) throws -> Env {
 }
 
 func bubbles(_ e: Env, _ text: String) -> Int {
-    listRows(e.room.table).map { content(of: $0).message }.filter { $0.text == text }.count
+    listRows(e.room.table).compactMap { content(of: $0)?.message }.filter { $0.text == text }.count
 }
 
 test("send --accept-edited: text edited again during the wait → exit 8, not pressed, left as it is") {

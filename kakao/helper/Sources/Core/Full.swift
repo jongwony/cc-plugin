@@ -5,18 +5,20 @@ import Foundation
 /// under the bubble opens: `fullFind` brings that button into view and says where it is, the caller clicks it
 /// through ocu, and `fullTake` reads the window that came, closes it and puts the list back.
 extension Engine {
-    /// The newest loaded row that `id` names: its text without the ellipsis, and its full-view button.
-    private func cutBubble(_ b: Bound, _ id: String) -> (begins: String, button: UINode)? {
+    /// The newest loaded row that `id` names: its text without the ellipsis, and its full-view button. Where
+    /// none is found, `unread` is the newest row that could not be read.
+    private func cutBubble(_ b: Bound, _ id: String) -> (cut: (begins: String, button: UINode)?, unread: UINode?) {
+        var unread: UINode?
         for row in (rowNodes(b) ?? rowNodes(b) ?? []).reversed() {
-            guard let (m, button) = rowContent(row), m.cutID == id, let button,
-                  let text = m.body.first(where: endsWithEllipsis).map(normalize) else { continue }
-            return (normalize(String(text.dropLast(text.hasSuffix("...") ? 3 : 1))), button)
+            guard let (m, button) = rowContent(row) else { unread = unread ?? row; continue }
+            guard m.cutID == id, let button, let text = m.body.first(where: endsWithEllipsis).map(normalize) else { continue }
+            return ((normalize(String(text.dropLast(text.hasSuffix("...") ? 3 : 1))), button), nil)
         }
-        return nil
+        return (nil, unread)
     }
 
     /// The scroll area that holds the message list, and its scroll bar.
-    private func scroller(_ b: Bound) -> (area: UINode, bar: UINode)? {
+    func scroller(_ b: Bound) -> (area: UINode, bar: UINode)? {
         for v in walk(b.window.node, prune: { listRoles.contains($0.role ?? "") }).visited where v.node.role == "AXScrollArea" {
             let kids = v.node.children
             if kids.contains(where: { listRoles.contains($0.role ?? "") }), let bar = kids.first(where: { $0.role == "AXScrollBar" }) {
@@ -24,6 +26,15 @@ extension Engine {
             }
         }
         return nil
+    }
+
+    /// Moves the list so that the middle of `f` comes into view; false where it is there already, or a frame
+    /// or the bar cannot be read.
+    func scroll(_ f: CGRect, into area: UINode, _ bar: UINode, _ b: Bound) -> Bool {
+        guard let a = area.frame, let list = b.list.frame, let at = bar.numberValue,
+              !a.contains(CGPoint(x: f.midX, y: f.midY)) else { return false }
+        let travel = max(Double(list.height - a.height), 1)
+        return bar.setNumberValue(min(max(at + Double(f.midY - a.midY) / travel, 0), 1))
     }
 
     func fullFind(_ room: String, _ id: String) throws -> Outcome {
@@ -37,18 +48,14 @@ extension Engine {
         var begins = ""
         var silent = false
         for _ in 0..<8 {
-            let before = driver.unansweredReads
-            guard let cut = cutBubble(b, id), let f = cut.button.frame, let a = area.frame, let list = b.list.frame else {
-                // The row may be one that did not answer: look again in the list as it stands then.
-                silent = driver.unansweredReads > before
-                guard silent else { break }
-                clock.sleep(config.rereadPause)
-                continue
-            }
-            if a.contains(CGPoint(x: f.midX, y: f.midY)) { (place, begins) = (f, cut.begins); break }
-            let travel = max(Double(list.height - a.height), 1)
-            _ = bar.setNumberValue(min(max((bar.numberValue ?? start) + Double(f.midY - a.midY) / travel, 0), 1))
-            clock.sleep(0.3)
+            let (cut, unread) = cutBubble(b, id)
+            // The row may be the one that could not be read: it is brought into view and looked at again.
+            silent = cut == nil && unread != nil
+            if let f = (cut?.button ?? unread)?.frame {
+                if let cut, area.frame?.contains(CGPoint(x: f.midX, y: f.midY)) ?? false { (place, begins) = (f, cut.begins); break }
+                _ = scroll(f, into: area, bar, b)
+            } else if !silent { break }
+            clock.sleep(config.rereadPause)
         }
         guard let place else {
             _ = bar.setNumberValue(start)

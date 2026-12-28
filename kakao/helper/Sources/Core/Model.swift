@@ -11,6 +11,8 @@ public protocol UINode: AnyObject {
     var isEnabled: Bool { get }
     var isValueSettable: Bool { get }
     var children: [UINode] { get }
+    /// The two stand for one and the same element of the app.
+    func isSame(_ other: UINode) -> Bool
     /// Sets the element's value attribute. No focus change, no key events.
     func setStringValue(_ text: String) -> Bool
     /// Performs the element's press action. No pointer events.

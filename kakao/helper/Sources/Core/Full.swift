@@ -67,9 +67,9 @@ extension Engine {
         var begins = ""
         var silent = false
         for _ in 0..<8 {
-            try checkPresence(cmd, b)
             let before = driver.unansweredReads
             let (cut, unread) = cutBubble(b, id)
+            try checkPresence(cmd, b) // after the walk, which takes seconds, and before the list moves or the click
             // The row may be the one that could not be read: it is brought into view and looked at again.
             silent = cut == nil && (unread != nil || driver.unansweredReads > before)
             if let f = (cut?.button ?? unread)?.frame {
@@ -79,7 +79,7 @@ extension Engine {
             clock.sleep(config.rereadPause)
         }
         guard let place else {
-            _ = list.move(fromEnd: start)
+            if !personIsAt(b) { _ = list.move(fromEnd: start) }
             if silent { throw try unanswered(cmd, b) }
             throw abort(cmd, .unavailable, "full_view_missing",
                         ["room": room, "reason": "no loaded row with that cut_id has a full-view button that can be brought into view"])

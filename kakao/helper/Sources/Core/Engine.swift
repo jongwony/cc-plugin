@@ -258,7 +258,7 @@ public final class Engine {
             }
         }
         let rows = read.filter { !$0.body.isEmpty || $0.unanswered }
-        return !misses.isEmpty && rows.allSatisfy(\.unanswered) ? nil : (rows, misses)
+        return !rows.isEmpty && rows.allSatisfy(\.unanswered) ? nil : (rows, misses)
     }
 
     /// The outcome for a read left unanswered before the room's window is bound; a lock is named instead.

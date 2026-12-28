@@ -550,6 +550,7 @@ public final class Engine {
             before = rows
             // The last looks before the press, after the walk over the rows, which can take seconds.
             _ = try runningVersion(cmd)
+            try checkPresence(cmd, b)
             try confirmTitle(cmd, b)
             try confirmDraft(cmd, b, expected)
             guard let enabled = answered({ b.sendButton.isEnabled }) else { throw try unanswered(cmd, b) }

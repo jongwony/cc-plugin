@@ -545,6 +545,33 @@ test("read: an unanswered row left out by --limit does not make the page partial
     expect(o.body["status"] as? String == "ok" && texts(o) == ["c", "d"] && o.body["more"] as? String == "older", o.json)
 }
 
+test("read --after: a row that did not answer does not stand for another such row that a marker counted") {
+    let e = makeEnv(messages: ["a", "b", "c"])
+    handshake(e)
+    let rows = e.room.table.children.map { $0 as! FakeNode }
+    for r in rows[..<2] { e.driver.silence(r, reads: 99) }
+    let first = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 2))
+    expect(first.body["status"] as? String == "partial" && first.body["marker"] != nil, first.json)
+    e.room.table.children.removeFirst()
+    e.room.append("d")
+    e.driver.silence(rows[1], reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: first.body["marker"] as? String, limit: 5))
+    expect(o.body["marker_found"] as? Bool == false && texts(o) == ["", "c", "d"], o.json)
+}
+
+test("send: a person who comes while the rows are read → not pressed") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.room.wireWorkingSend()
+    (e.room.table.children[1] as! FakeNode).onChildren = {
+        e.driver.state = .running(version: "9.9.9 (1)", frontmost: true)
+        e.driver.idle = 0
+        e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    }
+    let o = send(e, "hi")
+    expect(o.body["status"] as? String == "person_active" && e.room.button.pressCount == 0, o.json)
+}
+
 test("read without --window: binds the room and reads it, also where its window is another one now") {
     let e = makeEnv(messages: ["one", "two"])
     let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 5))

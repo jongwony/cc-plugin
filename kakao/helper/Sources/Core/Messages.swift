@@ -169,7 +169,8 @@ private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
 func place(_ marker: String, in msgs: [Message]) -> Int? {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 4 || parts.count == 5, parts[0] == "v3", let end = Int(parts[1]), end >= 0 else { return nil }
-    let hashes = msgs.map(rowHash)
+    // A row that did not answer is no known row: it never stands for one that the marker names.
+    let hashes = msgs.map { $0.unanswered ? "" : rowHash($0) }
     if end <= hashes.count, digest(hashes[..<end]) == parts[2] { return onlyRepeats(hashes[..<end]) ? nil : end }
     let tail = parts[3].split(separator: "-").map(String.init)
     guard tail.count == markerWindow else { return nil }

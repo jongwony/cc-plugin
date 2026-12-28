@@ -1158,11 +1158,10 @@ inductive Route | push | morningBrief | silent
 /-- One observed item. S2's `openChoiAct` is a fact (the issue is open and an act of choi);
     S2's `namesWaitingStep` and `stillPending`, and S3's `owesNow` and
     `liveSessionMoving`, are judgments opaque to the model: push forward is the morning brief's
-    judgment, item by item (S3). S3's `aiwardPushes` is S2's route for the same issue
-    (`owedItem`, where S3's exclusion lives). -/
+    judgment, item by item (S3). -/
 inductive Item
   | choiActIssue (openChoiAct namesWaitingStep stillPending : Bool) -- S2
-  | owed (owesNow liveSessionMoving aiwardPushes : Bool)           -- S3
+  | owed (owesNow liveSessionMoving : Bool)                        -- S3
   | project (active heldAny anyOpen : Bool)                         -- S6 (a)
   | closedHolding (closed anyOpen : Bool)                           -- S6 (b)
   deriving DecidableEq, Repr
@@ -1172,13 +1171,13 @@ inductive Item
     act observed twice routes to `.push` twice. -/
 def route : Item → Route
   | .choiActIssue o n s => if o = true ∧ n = true ∧ s = true then .push else .silent
-  | .owed o m a => if o = true ∧ m = false ∧ a = false then .morningBrief else .silent
+  | .owed o m => if o = true ∧ m = false then .morningBrief else .silent
   | .project a h o => if a = true ∧ h = true ∧ o = false then .morningBrief else .silent
   | .closedHolding c o => if c = true ∧ o = true then .morningBrief else .silent
 
 /-- Push forward never pushes, whatever the brief judges. -/
-theorem owed_never_pushes (o m a : Bool) : route (.owed o m a) ≠ .push := by
-  cases o <;> cases m <;> cases a <;> simp [route]
+theorem owed_never_pushes (o m : Bool) : route (.owed o m) ≠ .push := by
+  cases o <;> cases m <;> simp [route]
 
 theorem push_only_for_s2 (i : Item) (hp : route i = .push) :
     i = .choiActIssue true true true := by
@@ -1187,18 +1186,9 @@ theorem push_only_for_s2 (i : Item) (hp : route i = .push) :
     simp only [route] at hp; split at hp
     · rename_i hh; obtain ⟨h1, h2, h3⟩ := hh; subst h1; subst h2; subst h3; rfl
     · simp at hp
-  | owed o m a => exact absurd hp (owed_never_pushes o m a)
+  | owed o m => exact absurd hp (owed_never_pushes o m)
   | project a h o => simp only [route] at hp; split at hp <;> simp at hp
   | closedHolding c o => simp only [route] at hp; split at hp <;> simp at hp
-
-/-- The S3 item for something a promise owes, observed beside the S2 item `a` for the same
-    issue: `aiwardPushes` is whether `a` pushes. -/
-def owedItem (owesNow moving : Bool) (a : Item) : Item := .owed owesNow moving (route a == .push)
-
-/-- An act issue aiward pushes (S2) is never also on push forward, whatever the brief judges. -/
-theorem pushed_act_not_on_push_forward (o m : Bool) (a : Item) (hp : route a = .push) :
-    route (owedItem o m a) = .silent := by
-  unfold owedItem; rw [hp]; simp [route]
 
 /-- The S2 observation of a chart question: one the session may not settle (`settled` false) that
     a named step (the close included) waits on is filed as a decision issue naming its decider,
@@ -1212,12 +1202,11 @@ def questionItem (choiDecides settled blocksNamedStep stillPending : Bool) : Ite
   if settled = false ∧ blocksNamedStep = true then .choiActIssue choiDecides true stillPending
   else .choiActIssue false false false
 
-/-- Where a chart question goes: its S2 item where that pushes, else the S3 item over it, whose
-    `owesNow` and `moving` the morning brief judges. S3's exclusion of what aiward pushes lives
-    in `owedItem` alone. -/
+/-- Where a chart question goes when it is filed: its S2 item where that pushes, else the S3 item
+    over it, whose `owesNow` and `moving` the morning brief judges. -/
 def fileQuestion (choiDecides settled blocksNamedStep stillPending owesNow moving : Bool) : Item :=
   let a := questionItem choiDecides settled blocksNamedStep stillPending
-  if route a = .push then a else owedItem owesNow moving a
+  if route a = .push then a else .owed owesNow moving
 
 /-- Once filed and still pending under S2's judgment, a blocking decision of choi's pushes (S2). -/
 theorem filed_blocking_decision_pushes (o m : Bool) :
@@ -1227,21 +1216,21 @@ theorem filed_blocking_decision_pushes (o m : Bool) :
 /-- A filed decision S2 judges no longer pending (the PR or the holding session records the
     answer) does not push; it stays under the push-forward judgment (S3). -/
 theorem filed_answered_decision_to_push_forward (o m : Bool) :
-    fileQuestion true false true false o m = .owed o m false := by
-  simp [fileQuestion, questionItem, owedItem, route]
+    fileQuestion true false true false o m = .owed o m := by
+  simp [fileQuestion, questionItem, route]
 
 /-- An unsettled question naming choi that blocks no named step stays a chart question: what
     reaches choi from it is the push-forward judgment (S3). -/
 theorem nonblocking_choi_question_to_push_forward (p o m : Bool) :
-    fileQuestion true false false p o m = .owed o m false := by
-  simp [fileQuestion, questionItem, owedItem, route]
+    fileQuestion true false false p o m = .owed o m := by
+  simp [fileQuestion, questionItem, route]
 
 /-- A blocking question another decider holds is filed as a decision issue, which holds the close
     (`filed_decision_holds_open`) and does not push (S2 is choi's); it stays under the
     push-forward judgment (S3). -/
 theorem filed_other_decider_to_push_forward (p o m : Bool) :
-    fileQuestion false false true p o m = .owed o m false := by
-  simp [fileQuestion, questionItem, owedItem, route]
+    fileQuestion false false true p o m = .owed o m := by
+  simp [fileQuestion, questionItem, route]
 
 /-- The S2 item the issue at index `i` yields: open and an act of choi, with the two judgments S2
     reads (a step names it as what it waits on; it is still pending). -/

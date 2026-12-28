@@ -186,10 +186,10 @@ public final class Engine {
     }
 
     /// Runs `body` with a way to bring a row of the list into view, where KakaoTalk keeps its parts as they
-    /// are, and puts the list back at the end. Where a person is at the window the list stays where it is.
+    /// are, and puts the list back at the end. While a person is at the window the list is not moved.
     func showingRows<T>(_ b: Bound, _ body: (_ show: (UINode) -> Void) throws -> T) rethrows -> T {
         var moved: (bar: UINode, from: Double)?
-        defer { if let m = moved { _ = m.bar.setNumberValue(m.from) } }
+        defer { if let m = moved, !personIsAt(b) { _ = m.bar.setNumberValue(m.from) } }
         return try body { row in
             if !personIsAt(b), let (area, bar) = scroller(b), let start = bar.numberValue, let f = row.frame,
                scroll(f, into: area, bar, b), moved == nil { moved = (bar, start) }
@@ -290,7 +290,8 @@ public final class Engine {
     }
 
     func personIsAt(_ b: Bound) -> Bool {
-        guard case .running(_, let front) = driver.appState(), front, b.window.isFocused else { return false }
+        guard case .running(_, let front) = driver.appState(), front,
+              driver.windows().first(where: { $0.windowID == b.window.windowID })?.isFocused ?? true else { return false }
         return driver.secondsSinceLastInput().map { $0 < config.personIdleThreshold } ?? true
     }
 

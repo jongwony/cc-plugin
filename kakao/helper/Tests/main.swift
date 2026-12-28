@@ -568,8 +568,9 @@ func restlessRoom() -> (e: Env, bar: FakeNode, row: FakeNode) {
     bar.onNumber = { row.frame = CGRect(x: 0, y: 900 - 1000 * $0, width: 300, height: 100) }
     _ = bar.setNumberValue(0.5)
     var builds = 0
+    let settled = FakeNode("AXTextArea", value: "three")
     cell.onChildren = {
-        guard row.frame!.midY >= 400 else { cell.children = [FakeNode("AXTextArea", value: "three")]; cell.onChildren = nil; return }
+        guard row.frame!.midY >= 400 else { cell.children = [settled]; return }
         builds += 1
         cell.children = [FakeNode("AXTextArea", value: builds % 2 == 0 ? "someone" : "a link")]
     }
@@ -583,11 +584,25 @@ test("read: a row that is built anew while it is read is brought into view, read
     expect(o.body["unanswered_reads"] as? [String] == ["row 3 of 4: its parts changed while they were read"], o.json)
 }
 
+test("read: a row that gives no parts once, half built, is read again and not left out") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    let cell = (e.room.table.children[1] as! FakeNode).children[0] as! FakeNode
+    let whole = cell.children
+    cell.children = []
+    var asked = 0
+    cell.onChildren = { asked += 1; if asked == 2 { cell.children = whole } }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three"], o.json)
+}
+
 test("read: with a person at the window the list stays, and such a row is told as unanswered, not with mixed-up text") {
     let (e, bar, _) = restlessRoom()
     e.driver.state = .running(version: "9.9.9 (1)", frontmost: true)
     e.driver.idle = 0
-    e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    (e.room.table.children[0] as! FakeNode).onChildren = { // the person comes while the rows are read
+        e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    }
     let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
     expect(o.body["status"] as? String == "partial" && texts(o) == ["one", "two", "", "four"] && bar.numberValue == 0.5, o.json)
 }

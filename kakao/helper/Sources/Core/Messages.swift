@@ -109,10 +109,12 @@ func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: M
     // The button under a cut bubble is the row's one button that carries no name.
     let fullView = areas.contains(where: endsWithEllipsis)
         ? pick(buttons.filter { ($0.title ?? "").isEmpty && ($0.nodeDescription ?? "").isEmpty }).node : nil
-    for (parent, kids) in Dictionary(grouping: visited.dropFirst(), by: { $0.path.dropLast() }) {
-        guard usable(), let node = visited.first(where: { $0.path[...] == parent })?.node else { break }
-        let now = node.children
-        guard now.count == kids.count, zip(now, kids).allSatisfy({ $0.isSame($1.node) }) else { return nil }
+    // A part that had no parts of its own is asked too: a row half built has lost some.
+    let parts = Dictionary(grouping: visited.dropFirst(), by: { $0.path.dropLast() })
+    for v in visited where v.path.isEmpty || !textRoles.contains(v.node.role ?? "") {
+        guard usable() else { break }
+        let now = v.node.children, then = parts[v.path[...]] ?? []
+        guard now.count == then.count, zip(now, then).allSatisfy({ $0.isSame($1.node) }) else { return nil }
     }
     return (Message(texts: texts, body: areas.isEmpty ? nil : areas, hasFullView: fullView != nil), fullView)
 }

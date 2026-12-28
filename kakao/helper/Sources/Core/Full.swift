@@ -48,9 +48,10 @@ extension Engine {
         var begins = ""
         var silent = false
         for _ in 0..<8 {
+            let before = driver.unansweredReads
             let (cut, unread) = cutBubble(b, id)
             // The row may be the one that could not be read: it is brought into view and looked at again.
-            silent = cut == nil && unread != nil
+            silent = cut == nil && (unread != nil || driver.unansweredReads > before)
             if let f = (cut?.button ?? unread)?.frame {
                 if let cut, area.frame?.contains(CGPoint(x: f.midX, y: f.midY)) ?? false { (place, begins) = (f, cut.begins); break }
                 _ = scroll(f, into: area, bar, b)

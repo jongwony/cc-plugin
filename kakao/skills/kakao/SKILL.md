@@ -14,12 +14,12 @@ description: >
 - macOS with KakaoTalk running and its main window open (it holds the chat list a closed room is opened from).
 - `swiftc` on PATH (`xcode-select --install`); the helper builds itself on first run.
 - Accessibility permission for the terminal app that runs Claude Code (System Settings → Privacy & Security → Accessibility). Screen Recording for that app enables `shot` and the title cross-check (`cg_cross_check`).
-- For a locked Mac and for `full`: `ocu` (open-computer-use) with Node.js, and for a locked Mac its Locked Use enabled.
+- For a locked Mac and for `full`: `ocu` with Node.js (`npm i -g open-computer-use`), and for a locked Mac its Locked Use, which the person enables (`ocu locked-use enable`).
 
 ## Running
 
 - Every command is one Bash call: `"${CLAUDE_PLUGIN_ROOT}/scripts/kakao" <command> --room "<title>" [--window <id>] ...`. It prints one JSON object; `status` and the exit code say what happened.
-- On a locked Mac the same call turns the display on, opens the lock through ocu for that one command and lets the Mac lock again. Nothing goes before it or beside it: no `caffeinate`, no ocu run.
+- On a locked Mac the same call turns the display on, opens the lock through ocu for that one command and lets the Mac lock again. Nothing goes before it or beside it: no `caffeinate`, no ocu run. An OCU step of your own opens the lock itself, but needs the display on first: `caffeinate -u -t 120`, detached, then 2 s.
 - Run one command at a time for the room and read its JSON before the next.
 - Text with newlines or quotes goes through `--text-file <path>` (or `--text-file -` with stdin) instead of `--text`.
 
@@ -27,7 +27,7 @@ description: >
 
 - The helper (Swift AX on one window) is the path wherever it reaches; OCU covers only the steps the helper cannot do.
 - This app's boundary — helper: find the room's row in the chat list and scroll it into view (`locate`), bind, read, draft, send, clear, capture (`shot`), a cut message in full (`full`). OCU: switching the main window to its chat tab, naming and double-clicking that row to open a closed room, read-only looks when a handshake is incomplete, and reading a room that has no input field.
-- OCU input on a chat window — click, set_value, type_text, press_key — is outside the boundary, as are keyboard events, AppleScript and raising a window: they act on whichever window has focus and break the other rooms. So is OCU `get_app_state`: when it finds no focused window or cannot capture one, it activates KakaoTalk and raises its windows.
+- OCU input of your own on a chat window — click, set_value, type_text, press_key — is outside the boundary, as are keyboard events, AppleScript and raising a window: they act on whichever window has focus and break the other rooms. So is OCU `get_app_state`: when it finds no focused window or cannot capture one, it activates KakaoTalk and raises its windows.
 
 ## Opening a room
 
@@ -41,7 +41,7 @@ description: >
 
 ## Binding a room
 
-- This session works one room. Only to read it: `read --room "<exact window title>"` without `--window` binds it by itself, and its JSON carries `window_id`. For anything else `handshake --room "<exact window title>"` binds it; keep `room` and `window_id` from the JSON and pass both to every later command.
+- This session works one room. `read --room "<exact window title>"` without `--window` binds it by itself, and so does `full`, which takes no `--window`. For anything else `handshake --room "<exact window title>"` binds it; keep `room` and `window_id` from the JSON and pass both to every later command but `full`.
 - Exit 3 (`handshake_incomplete`): `missing` names the element the helper could not settle and `candidates` lists what it saw. Look at that window with OCU `query` on the returned `window_id` (with none returned, report the JSON), then rerun `handshake` with `--send-label <label>`, `--input-identifier <id>` or `--list-identifier <id>`. The hints are stored for the room.
 - Exit 9 `screen_locked`: the lock could not be opened, for the `reason` given, or fell while the command ran. Run the command once more; if it ends the same way, report the `reason` and wait for a person to unlock the Mac.
 - A channel room (알림톡 from a business, e.g. a bank) has no input field: `handshake` exits 3 with `missing: ["input"]` and no hint settles it, so the helper cannot bind or `read` it. Read it with OCU `query` on that window (`window_id`, `role: "AXTextArea"`); each bubble's text is the match's `value`. Only bubbles the window has rendered are returned, and the Mac app holds an alimtalk's text only if it arrived while this Mac was signed in — the rest show "알림톡 도착 / 모바일에서 확인해 주세요." and their text is on the phone only.
@@ -53,9 +53,9 @@ description: >
 - The text of a `draft`, or of a `send` that did not end in `sent`, may be in the box, or a person may have sent it since. Before sending the same text again, `read` and look for it.
 - Draft for a person to approve: `draft --text <text>`, wait for the person, then `send` without `--text`. Exit 8 `draft_changed` means that the box holds other text, such as the person's edit, and its `edited_id` names that text. Show the person the box (`shot`); once the person approves it after this exit, `send --accept-edited <edited_id>` sends it and no other. `clear` removes a draft this tool placed.
 - `read` returns `messages` (oldest first; `text` is the message, `labels` the counters, times and names beside it) and a `marker`; pass the marker back as `--after` for the rows after it.
-- `status: "partial"`: `unanswered_rows` rows did not answer, also when read again. Each stands in its place in `messages` with `unanswered: true` and no text: say that a message may be missing there. The marker stands before the first of them, so `read --after` asks for it again, and gives the rows after it a second time.
-- `read` sees only the rows the window has loaded, around what is on screen; the tool never scrolls, so history beyond them is out of reach. Read often enough that new rows arrive before older ones leave.
-- `more: "newer"`: read again with the returned marker for the rest. `more: "older"`: loaded rows beyond `--limit` were left out; raise `--limit`.
+- `status: "partial"`: `unanswered_rows` rows did not answer. Each stands in its place in `messages` with `unanswered: true` and no text: say that a message may be missing there. The marker stands before the first of them, so `read --after` asks for it again, and gives the rows after it a second time.
+- `read` sees only the rows the window has loaded, around what is on screen; `read` never scrolls, so history beyond them is out of reach. Read often enough that new rows arrive before older ones leave.
+- `more: "newer"`: read again with the returned marker for the rest; where a row that does not answer holds the marker back, raise `--limit`. `more: "older"`: loaded rows beyond `--limit` were left out; raise `--limit`.
 - `marker_found: false`: the marker's place among the loaded rows is not certain, so all of them come back, whatever `--limit` says: some may have come back before, and others may have been missed in between; say what stays uncertain about which rows are new. Rarely, a new message is missed without this sign: where the loaded list is one row, or a short one that begins and ends alike, and the new list looks the same. With `list_jumped: true` the newest time among them is earlier than the marker's, so they may all be older rows.
 - `truncated: true`: the text ends in "…". With a `cut_id` it is a long message that the bubble cuts: `full --room <title> --cut <cut_id>` gives its whole `text`, in the background, by opening KakaoTalk's own window for it and closing it again. Without a `cut_id` nothing more of it can be reached: do not read the room again for it.
 - `full` ends in `full_view_missing` or `full_view_not_shown` (exit 9): the message stays cut; say so, and name the `new_windows` it lists as left open.

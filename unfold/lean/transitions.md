@@ -87,7 +87,7 @@ Rows start at S2; S1, S4 and S7 are not used.
 | # | Observation | Route |
 |---|---|---|
 | S2 | an open act issue whose decider is choi, that a named step (the close included) waits on, still pending | push (once per state change; the consumer, aiward, holds what it already pushed) |
-| S3 | what a promise owes now and no live session is moving — judged item by item by the morning brief from the project's issues and their edges, the go-ahead gate and the decision lines; an act issue waiting on choi's answer, pushed or not, only for the one showing `promise-unit.md` gives it | morningBrief ("push forward") |
+| S3 | what a promise owes now and no live session is moving — judged item by item by the morning brief from the project's issues and their edges, the go-ahead gate and the decision lines; an act issue, pushed or not, as `promise-unit.md` limits it | morningBrief ("push forward") |
 | S6 | a project a session only finds mis-stated: (a) Active, held ≥1 issue, holds none open (the close was missed: an issue closed or moved out outside a close pass, a close interrupted); (b) Closed and holding an open issue | morningBrief |
 | S5 | anything else | silent |
 

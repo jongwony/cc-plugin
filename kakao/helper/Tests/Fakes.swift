@@ -54,7 +54,7 @@ final class FakeNode: UINode {
     var setCount = 0
     var pressCount = 0
     var frame: CGRect?
-    var numberValue: Double = 0
+    var numberValue: Double? = 0
     var onNumber: ((Double) -> Void)?
 
     init(_ role: String, title: String? = nil, desc: String? = nil, id: String? = nil,
@@ -137,6 +137,7 @@ final class FakeDriver: AppDriver {
     var idle: Double? = 100
     var names: Set<String> = ["KakaoTalk", "카카오톡"]
     var unansweredReads = 0
+    var lastUnanswered: String? { unansweredReads > 0 ? "AXChildren of AXCell, AXError -25202" : nil }
 
     /// `node` leaves its next `reads` reads unanswered, as one does that times out or is gone.
     func silence(_ node: FakeNode, reads: Int = 1) {

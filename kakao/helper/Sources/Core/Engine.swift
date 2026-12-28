@@ -44,6 +44,8 @@ public final class Engine {
             case .clear(let room, let w): return try clear(room, w)
             case .locate(let room): return try locate(room)
             case .shot(let room, let w, let out): return try shot(room, w, out)
+            case .fullFind(let room, let cut): return try fullFind(room, cut)
+            case .fullTake(let room, let cut, let known, let scroll, let wait): return try fullTake(room, cut, known, scroll, wait)
             }
         } catch let a as Abort {
             return a.outcome
@@ -162,13 +164,58 @@ public final class Engine {
         return driver.unansweredReads == before ? result : nil
     }
 
-    /// The loaded rows, or nil where an element left a read unanswered in two walks in a row.
-    func loadedRows(_ b: Bound) -> [Message]? {
-        for _ in 0..<2 {
-            let before = driver.unansweredReads
-            if let rows = answered({ messages(in: b.list) { driver.unansweredReads == before } }) { return rows }
+    /// The list's rows, or nil where one leaves a read unanswered.
+    func rowNodes(_ b: Bound) -> [UINode]? {
+        let before = driver.unansweredReads
+        return answered { listRows(b.list) { driver.unansweredReads == before } }
+    }
+
+    /// What `row` holds, or nil where it leaves a read unanswered.
+    func rowMessage(_ row: UINode) -> Message? {
+        let before = driver.unansweredReads
+        return answered { message(in: row) { driver.unansweredReads == before } }
+    }
+
+    /// The loaded rows, and a line for each read of one that went unanswered. A row that does not answer is
+    /// read again out of the list as it stands then, and the walk goes on from there. One that still does not
+    /// answer is given as an unanswered row, and so are all that are left once the walk's rereads are used
+    /// up; without `gaps` the walk ends there instead. Nil where it ends so, or no row gives a message.
+    func loadedRows(_ cmd: String, _ b: Bound, gaps: Bool) throws -> (rows: [Message], misses: [String])? {
+        guard var nodes = rowNodes(b) ?? rowNodes(b) else { return nil }
+        var read: [Message] = []
+        var misses: [String] = []
+        var tries = 0, startedOver = false
+        let gap = Message(texts: [], unanswered: true)
+        while read.count < nodes.count {
+            if let m = rowMessage(nodes[read.count]) {
+                read.append(m)
+                tries = 0
+                continue
+            }
+            misses.append("row \(read.count + 1) of \(nodes.count): \(driver.lastUnanswered ?? "no answer")")
+            _ = try runningVersion(cmd)
+            tries += 1
+            let spent = misses.count > config.maxRereads
+            if spent || tries > config.rereadsPerRow {
+                guard gaps else { return nil }
+                read += Array(repeating: gap, count: spent ? nodes.count - read.count : 1)
+                tries = 0
+                continue
+            }
+            clock.sleep(config.rereadPause)
+            guard let fresh = rowNodes(b) else { continue }
+            // Rows may have come and gone meanwhile: the last message read tells whether they stand where they did.
+            if let last = read.lastIndex(where: { !$0.body.isEmpty }) {
+                guard last < fresh.count, let again = rowMessage(fresh[last]) else { continue }
+                if again.body == read[last].body { nodes = fresh; continue }
+                if startedOver { continue }
+            }
+            startedOver = true
+            nodes = fresh
+            read = []
         }
-        return nil
+        let rows = read.filter { !$0.body.isEmpty || $0.unanswered }
+        return !misses.isEmpty && rows.allSatisfy(\.unanswered) ? nil : (rows, misses)
     }
 
     /// The outcome for a read left unanswered before the room's window is bound; a lock is named instead.
@@ -180,7 +227,9 @@ public final class Engine {
 
     /// `draft_recorded`: the input box may still hold this tool's draft.
     func elementUnanswered(_ cmd: String, _ room: String) -> Abort {
-        again(cmd, room, "element_unanswered", ["draft_recorded": store.load(room)?.draftText != nil])
+        again(cmd, room, "element_unanswered", [
+            "draft_recorded": store.load(room)?.draftText != nil, "unanswered_read": driver.lastUnanswered ?? NSNull(),
+        ])
     }
 
     /// The outcome for a read left unanswered; a lock or a changed title is named instead.
@@ -359,39 +408,48 @@ public final class Engine {
         return outcome(cmd, .ok, "ok", body)
     }
 
-    func read(_ room: String, _ window: UInt32, _ after: String?, _ limit: Int) throws -> Outcome {
+    /// Binds the room as `handshake` does; gives its window's id.
+    func bind(_ cmd: String, _ room: String) throws -> UInt32 {
+        _ = try handshake(room, Hints())
+        guard let id = store.load(room)?.windowID else { throw again(cmd, room, "no_handshake") }
+        return id
+    }
+
+    /// Without `given` the room is bound first.
+    func read(_ room: String, _ given: UInt32?, _ after: String?, _ limit: Int) throws -> Outcome {
+        let window = try given ?? bind("read", room)
         let b = try resolve("read", room, window, needs: ["message_list"])
-        guard let msgs = loadedRows(b) else { throw try unanswered("read", b) }
+        guard let (msgs, misses) = try loadedRows("read", b, gaps: true) else { throw try unanswered("read", b) }
         try confirmStillReadable("read", b)
-        var body: [String: Any] = [
-            "room": room, "window_id": Int(window), "marker": marker(for: msgs), "total_rows": msgs.count,
-        ]
+        var body: [String: Any] = ["room": room, "window_id": Int(window), "total_rows": msgs.count]
         // The rows to hand out; a marker that is not placed gives every loaded row, whatever the limit.
-        var picked = msgs
+        var picked = msgs[...]
         var more: String?
         if let a = after {
             let position = place(a, in: msgs)
             body["marker_found"] = position != nil
             if let i = position {
                 // Page forward: the oldest new rows first; the marker ends at the last row returned.
-                picked = Array(msgs[i...].prefix(limit))
-                if msgs.count - i > limit {
-                    more = "newer"
-                    body["marker"] = marker(for: Array(msgs[..<(i + limit)]))
-                }
+                picked = msgs[i...].prefix(limit)
+                if msgs.count - i > limit { more = "newer" }
             } else if listJumpedBack(from: a, to: msgs) {
                 body["list_jumped"] = true
             }
         } else if msgs.count > limit {
-            picked = Array(msgs.suffix(limit))
+            picked = msgs.suffix(limit)
             more = "older"
         }
         if let m = more {
             body["limited"] = true
             body["more"] = m
         }
+        // The marker stands before the first row that did not answer, so the next read asks for it again.
+        let missing = picked.firstIndex(where: \.unanswered)
+        body["marker"] = marker(for: Array(msgs[..<(missing ?? picked.endIndex)]))
         body["messages"] = picked.map(\.asJSON)
-        return outcome("read", .ok, "ok", body)
+        if missing != nil { body["unanswered_rows"] = picked.filter(\.unanswered).count }
+        if !misses.isEmpty { body["unanswered_reads"] = misses }
+        return outcome("read", .ok, missing == nil ? "ok" : "partial", body)
     }
 
     func draft(_ room: String, _ window: UInt32, _ text: String) throws -> Outcome {
@@ -438,7 +496,7 @@ public final class Engine {
             // The app enables the button a moment after the value changes.
             let enableDeadline = clock.now() + config.enableTimeout
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
-            guard let rows = loadedRows(b) else { throw try unanswered(cmd, b) }
+            guard let (rows, _) = try loadedRows(cmd, b, gaps: false) else { throw try unanswered(cmd, b) }
             before = rows
             // The last looks before the press, after the walk over the rows, which can take seconds.
             _ = try runningVersion(cmd)
@@ -464,7 +522,8 @@ public final class Engine {
         while true {
             // After the press an unanswered read is no confirmation, and never a reason to send again.
             // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
-            appeared = loadedRows(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
+            let now = (try? loadedRows(cmd, b, gaps: false)) ?? nil
+            appeared = now.map { sentAppeared(before: before, after: $0.rows, sent: expected) } ?? false
             let box = answered { normalize(b.input.stringValue ?? "") }
             inputCleared = box?.isEmpty ?? false
             boxLastRead = box ?? boxLastRead

@@ -17,6 +17,8 @@ public protocol UINode: AnyObject {
     func press() -> Bool
     /// The element's frame in screen points; nil when unreadable.
     var frame: CGRect? { get }
+    /// A numeric value attribute (a scroll bar's position); nil when unreadable.
+    var numberValue: Double? { get }
     /// Sets a numeric value attribute (a scroll bar's position). No focus change.
     func setNumberValue(_ value: Double) -> Bool
 }
@@ -57,6 +59,8 @@ public protocol AppDriver {
     /// empty list, as an absent attribute does; a rise in this count tells the two apart. Descriptions
     /// and identifiers, which ordinary elements may fail to give, are not counted.
     var unansweredReads: Int { get }
+    /// The last of them: the attribute, the element's role and the AX error. It holds no text of the app.
+    var lastUnanswered: String? { get }
     func appState() -> AppState
     /// The app's own names (display, bundle and localized), which its windows report as their
     /// title while the screen is locked.
@@ -145,6 +149,11 @@ public struct Config {
     public var personIdleThreshold: Double = 2.0
     /// Seconds between the last element read and the question whether the Mac is locked.
     public var lockReportDelay: Double = 0.25
+    /// A message row that does not answer is read again after this pause, so many times, and all rows of one
+    /// walk together no more often than `maxRereads`.
+    public var rereadPause: Double = 0.3
+    public var rereadsPerRow = 3
+    public var maxRereads = 12
     public var defaultSendLabels: [String] = ["전송", "보내기", "Send"]
     /// The main window's header text while its chat tab shows (the friends tab shows another).
     public var chatTabHeaders: [String] = ["채팅", "Chats"]
@@ -161,12 +170,15 @@ public struct Config {
 
 public enum Command {
     case handshake(room: String, hints: Hints)
-    case read(room: String, window: UInt32, after: String?, limit: Int)
+    case read(room: String, window: UInt32?, after: String?, limit: Int)
     case draft(room: String, window: UInt32, text: String)
     case send(room: String, window: UInt32, text: String?, accepted: String?)
     case clear(room: String, window: UInt32)
     case locate(room: String)
     case shot(room: String, window: UInt32, out: String?)
+    /// The two halves of `full`, before and after the click on the full-view button (scripts/hold.mjs).
+    case fullFind(room: String, cut: String)
+    case fullTake(room: String, cut: String, known: [UInt32], scroll: Double, wait: Double)
 
     public var name: String {
         switch self {
@@ -177,6 +189,7 @@ public enum Command {
         case .clear: return "clear"
         case .locate: return "locate"
         case .shot: return "shot"
+        case .fullFind, .fullTake: return "full"
         }
     }
 }

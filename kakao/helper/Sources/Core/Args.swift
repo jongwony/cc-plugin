@@ -10,12 +10,13 @@ public let usageText = """
 kakao — one KakaoTalk (macOS) chat window per caller, through Accessibility only.
 
   kakao handshake --room <title> [--send-label <label>]... [--input-identifier <id>] [--list-identifier <id>]
-  kakao read      --room <title> --window <id> [--after <marker>] [--limit <n>]
+  kakao read      --room <title> [--window <id>] [--after <marker>] [--limit <n>]
   kakao draft     --room <title> --window <id> (--text <text> | --text-file <path|->)
   kakao send      --room <title> --window <id> [--text <text> | --text-file <path|-> | --accept-edited <edited_id>]
   kakao clear     --room <title> --window <id>
   kakao locate    --room <title>
   kakao shot      --room <title> --window <id> [--out <path.png>]
+  kakao full      --room <title> --cut <cut_id>
 
 Common: [--state-dir <dir>] [--min-interval <seconds>] [--confirm-timeout <seconds>]
 Env: KAKAO_STATE_DIR, KAKAO_MIN_INTERVAL, KAKAO_BUNDLE_ID
@@ -28,6 +29,7 @@ private let valueFlags: Set<String> = [
     "--room", "--window", "--text", "--text-file", "--after", "--limit",
     "--send-label", "--input-identifier", "--list-identifier",
     "--state-dir", "--min-interval", "--confirm-timeout", "--out", "--accept-edited",
+    "--cut", "--known", "--scroll", "--wait",
 ]
 private let commonFlags: Set<String> = ["--state-dir", "--min-interval", "--confirm-timeout"]
 private let allowed: [String: Set<String>] = [
@@ -38,6 +40,8 @@ private let allowed: [String: Set<String>] = [
     "clear": ["--room", "--window"],
     "locate": ["--room"],
     "shot": ["--room", "--window", "--out"],
+    "full-find": ["--room", "--cut"],
+    "full-take": ["--room", "--cut", "--known", "--scroll", "--wait"],
 ]
 
 public let defaultMinInterval: Double = 20
@@ -94,8 +98,15 @@ public func parseArguments(_ argv: [String], env: [String: String],
     }
     if cmd == "locate" { return .run(.locate(room: room), config) }
 
-    guard let ws = one("--window") else { return .usage("--window is required (from handshake)") }
-    guard let window = UInt32(ws) else { return .usage("--window must be a window id number") }
+    if cmd.hasPrefix("full-") {
+        guard let cut = one("--cut"), !cut.isEmpty else { return .usage("--cut is required: the cut_id that read gives") }
+        if cmd == "full-find" { return .run(.fullFind(room: room, cut: cut), config) }
+        return .run(.fullTake(room: room, cut: cut, known: (one("--known") ?? "").split(separator: ",").compactMap { UInt32($0) },
+                              scroll: Double(one("--scroll") ?? "") ?? 1, wait: Double(one("--wait") ?? "") ?? 0), config)
+    }
+    let given = one("--window")
+    guard given != nil || cmd == "read" else { return .usage("--window is required (from handshake)") }
+    guard let window = UInt32(given ?? "0") else { return .usage("--window must be a window id number") }
 
     if one("--text") != nil && one("--text-file") != nil {
         return .usage("give --text or --text-file, not both")
@@ -121,7 +132,7 @@ public func parseArguments(_ argv: [String], env: [String: String],
             guard let v = Int(s), v > 0 else { return .usage("--limit must be a positive integer") }
             limit = v
         }
-        return .run(.read(room: room, window: window, after: one("--after"), limit: limit), config)
+        return .run(.read(room: room, window: given == nil ? nil : window, after: one("--after"), limit: limit), config)
     case "draft":
         guard let t = text else { return .usage("draft needs --text or --text-file") }
         return .run(.draft(room: room, window: window, text: t), config)

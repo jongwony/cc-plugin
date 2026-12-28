@@ -11,18 +11,25 @@ func _AXUIElementGetWindow(_ element: AXUIElement, _ id: UnsafeMutablePointer<CG
 final class AXNode: UINode {
     let element: AXUIElement
     static var unanswered = 0
+    static var lastUnanswered: String?
 
     init(_ element: AXUIElement) { self.element = element }
 
     func attr(_ name: String, counted: Bool = true) -> CFTypeRef? {
         var v: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, name as CFString, &v)
-        if counted && leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        if counted && leavesUnanswered(error.rawValue) { leftUnanswered(name, error) }
         return error == .success ? v : nil
     }
 
+    private func leftUnanswered(_ name: String, _ error: AXError) {
+        AXNode.unanswered += 1
+        AXNode.lastUnanswered = "\(name) of \(knownRole ?? "an element"), AXError \(error.rawValue)"
+    }
+
     // An element's role never changes, and the walks ask for it several times per node.
-    private lazy var cachedRole: String? = attr(kAXRoleAttribute) as? String
+    private lazy var cachedRole: String? = { knownRole = attr(kAXRoleAttribute) as? String; return knownRole }()
+    private var knownRole: String?
     var role: String? { cachedRole }
     var subrole: String? { attr(kAXSubroleAttribute) as? String }
     var title: String? { attr(kAXTitleAttribute) as? String }
@@ -35,7 +42,7 @@ final class AXNode: UINode {
     var isValueSettable: Bool {
         var settable = DarwinBoolean(false)
         let error = AXUIElementIsAttributeSettable(element, kAXValueAttribute as CFString, &settable)
-        if leavesUnanswered(error.rawValue) { AXNode.unanswered += 1 }
+        if leavesUnanswered(error.rawValue) { leftUnanswered("settable \(kAXValueAttribute)", error) }
         return error == .success && settable.boolValue
     }
 
@@ -43,6 +50,8 @@ final class AXNode: UINode {
         guard let kids = attr(kAXChildrenAttribute) as? [AXUIElement] else { return [] }
         return kids.map(AXNode.init)
     }
+
+    func isSame(_ other: UINode) -> Bool { (other as? AXNode).map { CFEqual(element, $0.element) } ?? false }
 
     func setStringValue(_ text: String) -> Bool {
         AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, text as CFString) == .success
@@ -53,6 +62,8 @@ final class AXNode: UINode {
     }
 
     var frame: CGRect? { axFrame(element) }
+
+    var numberValue: Double? { attr(kAXValueAttribute) as? Double }
 
     func setNumberValue(_ value: Double) -> Bool {
         AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, NSNumber(value: value)) == .success
@@ -75,6 +86,7 @@ func axFrame(_ w: AXUIElement) -> CGRect? {
 final class AXAppDriver: AppDriver {
     let bundleID: String
     var unansweredReads: Int { AXNode.unanswered }
+    var lastUnanswered: String? { AXNode.lastUnanswered }
 
     init(bundleID: String) {
         self.bundleID = bundleID

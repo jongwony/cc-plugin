@@ -444,16 +444,279 @@ test("read: a row that leaves one read unanswered is read again, not left out") 
     }
 }
 
-test("read: a row or the list that goes on not answering → exit 4, no rows and no marker") {
-    for list in [false, true] {
-        let e = makeEnv(messages: ["one", "two", "three"])
-        handshake(e)
-        e.driver.silence(list ? e.room.table : e.room.table.children[1] as! FakeNode, reads: 99)
-        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
-        expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
-        expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
-        expect(e.driver.unansweredReads == 2, "each walk ends at the first one: \(e.driver.unansweredReads)")
+test("read: a list that goes on not answering → exit 4, no rows and no marker, and what did not answer is named") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    e.driver.silence(e.room.table, reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .handshakeAgain && o.body["reason"] as? String == "element_unanswered", o.json)
+    expect(o.body["messages"] == nil && o.body["marker"] == nil, o.json)
+    expect(o.body["unanswered_read"] as? String == "AXChildren of AXCell, AXError -25202", o.json)
+    expect(e.driver.unansweredReads == 2, "each walk ends at the first one: \(e.driver.unansweredReads)")
+}
+
+test("read: a row that goes on not answering → the others come back, its place is told, and the marker stands before it") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    let row = e.room.table.children[1] as! FakeNode
+    e.driver.silence(row, reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    let told = (o.body["messages"] as? [[String: Any]] ?? []).map { $0["unanswered"] as? Bool ?? false }
+    expect(o.exit == .ok && o.body["status"] as? String == "partial" && o.body["unanswered_rows"] as? Int == 1, o.json)
+    expect(texts(o) == ["one", "", "three"] && told == [false, true, false], o.json)
+    expect((o.body["unanswered_reads"] as? [String])?.first == "row 2 of 3: AXChildren of AXCell, AXError -25202", o.json)
+    e.driver.silence(row, reads: 0)
+    let next = e.engine.run(.read(room: roomTitle, window: windowID, after: o.body["marker"] as? String, limit: 5))
+    expect(next.body["status"] as? String == "ok" && next.body["marker_found"] as? Bool == true && texts(next) == ["two", "three"], next.json)
+}
+
+test("read: only the row that did not answer is read again, out of the list as it stands then") {
+    let e = makeEnv(messages: ["one", "two", "three", "four"])
+    handshake(e)
+    var firstReads = 0
+    (e.room.table.children[0] as! FakeNode).onChildren = { firstReads += 1 }
+    let old = e.room.table.children[2] as! FakeNode
+    e.driver.silence(old, reads: 99)            // the app drew the row anew: the old element stays dead
+    e.clock.onSleep = {
+        e.clock.onSleep = nil
+        e.room.table.children[2] = FakeNode("AXRow", children: [FakeNode("AXCell", children: [FakeNode("AXTextArea", value: "three")])])
     }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.exit == .ok && o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three", "four"], o.json)
+    expect(firstReads == 2 && (o.body["unanswered_reads"] as? [String])?.count == 1, "\(firstReads) \(o.json)")
+}
+
+test("read: a row under a date line, silent or not, drawn anew while it does not answer, is read out of the new list") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    let date = FakeNode("AXRow", children: [FakeNode("AXCell")])
+    e.room.table.children.insert(date, at: 0)
+    for silentDate in [false, true] {
+        if silentDate { e.driver.silence(date, reads: 99) }
+        let old = e.room.table.children[1] as! FakeNode
+        e.driver.silence(old, reads: 99)
+        e.clock.onSleep = {
+            guard old.silent < 99 else { return }
+            e.clock.onSleep = nil
+            e.room.table.children[1] = FakeNode("AXRow", children: [FakeNode("AXCell", children: [FakeNode("AXTextArea", value: "one")])])
+        }
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+        expect(o.body["status"] as? String == (silentDate ? "partial" : "ok") && texts(o) == (silentDate ? ["", "one", "two"] : ["one", "two"]), o.json)
+    }
+}
+
+test("read: a silent first row leaves no marker, which would find its place in any later list") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.body["status"] as? String == "partial" && o.body["marker"] == nil && texts(o) == ["", "two"], o.json)
+}
+
+test("read: a message that arrives while a row does not answer moves the rows → none is lost or given twice") {
+    let e = makeEnv(messages: ["one", "two", "three", "four"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[2] as! FakeNode)
+    e.clock.onSleep = {
+        e.clock.onSleep = nil
+        e.room.table.children.removeFirst()
+        e.room.append("five")
+    }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["two", "three", "four", "five"], o.json)
+}
+
+test("read: rows that do not answer in place after place → every row that does comes back, after a bounded number of reads") {
+    let e = makeEnv(messages: (0..<40).map { "m\($0)" })
+    handshake(e)
+    let dead = [0, 1, 10, 20, 30, 38]
+    for i in dead { e.driver.silence(e.room.table.children[i] as! FakeNode, reads: 99) }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 50))
+    expect(o.body["status"] as? String == "partial" && o.body["unanswered_rows"] as? Int == dead.count, o.json)
+    expect(texts(o) == (0..<40).map { dead.contains($0) ? "" : "m\($0)" }, o.json)
+    expect(e.driver.unansweredReads == 3 * (1 + e.config.rereadsPerRow) + 3, "\(e.driver.unansweredReads)")
+}
+
+test("read: an unanswered row left out by --limit does not make the page partial") {
+    let e = makeEnv(messages: ["a", "b", "c", "d"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 2))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["c", "d"] && o.body["more"] as? String == "older", o.json)
+}
+
+test("read --after: a row that did not answer does not stand for another such row that a marker counted") {
+    let e = makeEnv(messages: ["a", "b", "c"])
+    handshake(e)
+    let rows = e.room.table.children.map { $0 as! FakeNode }
+    for r in rows[..<2] { e.driver.silence(r, reads: 99) }
+    let first = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 2))
+    expect(first.body["status"] as? String == "partial" && first.body["marker"] != nil, first.json)
+    e.room.table.children.removeFirst()
+    e.room.append("d")
+    e.driver.silence(rows[1], reads: 99)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: first.body["marker"] as? String, limit: 5))
+    expect(o.body["marker_found"] as? Bool == false && texts(o) == ["", "c", "d"], o.json)
+}
+
+test("send: a person who comes while the rows are read → not pressed") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.room.wireWorkingSend()
+    (e.room.table.children[1] as! FakeNode).onChildren = {
+        e.driver.state = .running(version: "9.9.9 (1)", frontmost: true)
+        e.driver.idle = 0
+        e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    }
+    let o = send(e, "hi")
+    expect(o.body["status"] as? String == "person_active" && e.room.button.pressCount == 0, o.json)
+}
+
+test("read without --window: binds the room and reads it, also where its window is another one now") {
+    let e = makeEnv(messages: ["one", "two"])
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 5))
+    expect(o.exit == .ok && texts(o) == ["one", "two"] && o.body["window_id"] as? Int == Int(windowID), o.json)
+    e.driver.wins[1] = WindowInfo(windowID: 77, title: roomTitle, isFocused: false, node: e.room.window)
+    let p = e.engine.run(.read(room: roomTitle, window: nil, after: o.body["marker"] as? String, limit: 5))
+    expect(p.exit == .ok && p.body["window_id"] as? Int == 77 && p.body["marker_found"] as? Bool == true, p.json)
+    guard case .run(.read(_, let w, _, _), _) = parseArguments(["read", "--room", "R"], env: [:], readFile: noFile) else { return expect(false, "parses") }
+    expect(w == nil, "no window given")
+}
+
+/// A room whose third row KakaoTalk builds anew, with its texts mixed up, at each question for its parts
+/// while it is below the view: it comes into view with the bar at 0.8 or more. The bar starts at 0.5.
+func restlessRoom() -> (e: Env, bar: FakeNode, row: FakeNode) {
+    let e = makeEnv(messages: ["one", "two", "three", "four"])
+    let bar = FakeNode("AXScrollBar"), area = e.room.window.children[0] as! FakeNode
+    let row = e.room.table.children[2] as! FakeNode, cell = row.children[0] as! FakeNode
+    area.children += [bar]
+    area.frame = CGRect(x: 0, y: 0, width: 300, height: 400)
+    e.room.table.frame = CGRect(x: 0, y: -500, width: 300, height: 1400)
+    bar.onNumber = { row.frame = CGRect(x: 0, y: 900 - 1000 * $0, width: 300, height: 100) }
+    _ = bar.setNumberValue(0.5)
+    var builds = 0
+    let settled = FakeNode("AXTextArea", value: "three")
+    cell.onChildren = {
+        guard row.frame!.midY >= 400 else { cell.children = [settled]; return }
+        builds += 1
+        cell.children = [FakeNode("AXTextArea", value: builds % 2 == 0 ? "someone" : "a link")]
+    }
+    return (e, bar, row)
+}
+
+test("read: a row that is built anew while it is read is brought into view, read there, and the list goes back") {
+    let (e, bar, _) = restlessRoom()
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three", "four"] && bar.numberValue == 0.5, o.json)
+    expect(o.body["unanswered_reads"] as? [String] == ["row 3 of 4: its parts changed while they were read"], o.json)
+}
+
+test("read: where older rows come in above while the list is moved, it goes back to the same place from its end") {
+    let (e, bar, _) = restlessRoom()
+    let move = bar.onNumber!
+    bar.onNumber = { move($0); e.room.table.frame!.size.height = 2400 }
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "ok" && bar.numberValue == 0.75, "500 points from the end: \(bar.numberValue!)")
+}
+
+test("read: a room without any message text, one row of it read again → ok, with no marker, which would fit any later list") {
+    let e = makeEnv(messages: ["one"])
+    handshake(e)
+    let photo = FakeNode("AXRow", children: [FakeNode("AXCell")])
+    e.room.table.children = [photo]
+    e.driver.silence(photo)
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.body["status"] as? String == "ok" && texts(o) == [] && o.body["marker"] == nil, o.json)
+}
+
+test("read: a row that gives no parts once, half built, is read again and not left out") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    let cell = (e.room.table.children[1] as! FakeNode).children[0] as! FakeNode
+    let whole = cell.children
+    cell.children = []
+    var asked = 0
+    cell.onChildren = { asked += 1; if asked == 2 { cell.children = whole } }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two", "three"], o.json)
+}
+
+test("read: with a person at the window the list stays, and such a row is told as unanswered, not with mixed-up text") {
+    let (e, bar, _) = restlessRoom()
+    e.driver.state = .running(version: "9.9.9 (1)", frontmost: true)
+    e.driver.idle = 0
+    (e.room.table.children[0] as! FakeNode).onChildren = { // the person comes while the rows are read
+        e.driver.wins[1] = WindowInfo(windowID: windowID, title: roomTitle, isFocused: true, node: e.room.window)
+    }
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "partial" && texts(o) == ["one", "two", "", "four"] && bar.numberValue == 0.5, o.json)
+}
+
+test("send: a row that is built anew while it is read is brought into view before the press") {
+    let (e, bar, _) = restlessRoom()
+    handshake(e)
+    e.room.wireWorkingSend()
+    let o = send(e, "hi")
+    expect(o.exit == .ok && e.room.button.pressCount == 1 && bar.numberValue == 0.5, o.json)
+}
+
+/// A room whose second bubble is cut, above the part of the list that shows until the bar goes to 0.2 or lower.
+func cutRoom() -> (e: Env, id: String, bar: FakeNode, button: FakeNode) {
+    let e = makeEnv(messages: ["one", "The beginning of a long…", "three"])
+    let button = FakeNode("AXButton"), bar = FakeNode("AXScrollBar")
+    let cell = (e.room.table.children[1] as! FakeNode).children[0] as! FakeNode
+    cell.children += [FakeNode("AXButton", desc: "공유"), button]
+    let area = e.room.window.children[0] as! FakeNode
+    area.children += [bar]
+    e.room.window.frame = CGRect(x: 100, y: 50, width: 300, height: 400)
+    area.frame = CGRect(x: 100, y: 100, width: 300, height: 300)
+    e.room.table.frame = CGRect(x: 100, y: -1100, width: 300, height: 1500)
+    button.frame = CGRect(x: 120, y: -900, width: 250, height: 35)
+    bar.numberValue = 1
+    bar.onNumber = { button.frame = CGRect(x: 120, y: 300 - 1200 * $0, width: 250, height: 35) }
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 5))
+    let ids = (o.body["messages"] as? [[String: Any]] ?? []).map { $0["cut_id"] as? String }
+    expect(ids.count == 3 && ids[0] == nil && ids[1] != nil && ids[2] == nil, o.json)
+    return (e, ids.compactMap { $0 }.first ?? "", bar, button)
+}
+
+test("full: the button is brought into view and told by its place in the window; a wrong id leaves the list where it was") {
+    let (e, id, bar, button) = cutRoom()
+    e.driver.silence(e.room.table.children[1] as! FakeNode)
+    let o = e.engine.run(.fullFind(room: roomTitle, cut: id))
+    let b = o.body["button"] as? [String: Any]
+    expect(o.exit == .ok && (100...400).contains(button.frame!.midY) && o.body["from_end"] as? Double == 0, o.json)
+    func at(_ k: String) -> Double { (b?[k] as? CGFloat).map(Double.init) ?? .nan }
+    expect(o.body["begins"] as? String == "The beginning of a long", o.json)
+    expect(at("x") == 20 && abs(at("y") + 50 - Double(button.frame!.minY)) < 0.01, o.json)
+    expect(o.body["known"] as? [Int] == [1, Int(windowID)] && button.pressCount == 0, o.json)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 99)
+    let s = e.engine.run(.fullFind(room: roomTitle, cut: id))
+    expect(s.exit == .handshakeAgain && s.body["reason"] as? String == "element_unanswered", s.json)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 0)
+    bar.numberValue = 0.7
+    let p = e.engine.run(.fullFind(room: roomTitle, cut: "none"))
+    expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_missing" && abs(bar.numberValue! - 0.7) < 1e-9, p.json)
+}
+
+test("full: the text comes from the new window that begins as the bubble does, which is closed, and the list goes back") {
+    let (e, _, bar, _) = cutRoom()
+    bar.numberValue = 0.1
+    let known: [UInt32] = [1, windowID]
+    func viewer(_ n: UInt32, _ text: String) -> (WindowInfo, FakeNode) {
+        let close = FakeNode("AXButton"); close.subrole = "AXCloseButton"
+        return (WindowInfo(windowID: n, title: "v", isFocused: false, node: FakeNode("AXWindow", children: [close, FakeNode("AXTextArea", value: text)])), close)
+    }
+    let (other, otherClose) = viewer(9, "something else") // a room that holds the same message
+    (other.node as! FakeNode).children += [FakeNode("AXTable", children: [FakeNode("AXTextArea", value: "The beginning of a long…")])]
+    let (whole, close) = viewer(10, "The beginning of a long story, to its end")
+    e.clock.onSleep = { e.clock.onSleep = nil; e.driver.wins += [other, whole] }
+    let o = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, fromEnd: 0, wait: 5))
+    expect(o.exit == .ok && o.body["text"] as? String == "The beginning of a long story, to its end" && o.body["viewer_closed"] as? Bool == true, o.json)
+    expect(close.pressCount == 1 && otherClose.pressCount == 0 && bar.numberValue == 1, "only its own window is closed")
+    e.driver.wins.removeLast()
+    let p = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, fromEnd: 0, wait: 5))
+    expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_not_shown" && p.body["new_windows"] as? [Int] == [9], p.json)
 }
 
 test("read: rows go unanswered as the lock falls → screen_locked") {
@@ -477,6 +740,32 @@ test("read: an app that stops answering while the rows' roles are asked for ends
 test("AX errors: an attribute that is absent is an answer; a timeout, a failure or a dead element is none") {
     expect([-25204, -25202, -25211, -25200, -25208].allSatisfy(leavesUnanswered), "no answer")
     expect([0, -25205, -25212].allSatisfy { !leavesUnanswered($0) }, "ordinary")
+}
+
+test("send: a look at the list that outlasts the timeout and began before the bubble came is not the last") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.room.button.onPress = {
+        e.room.input.stringValue = ""
+        (e.room.table.children[0] as! FakeNode).onChildren = {
+            e.clock.t += e.config.confirmTimeout + 1
+            if e.room.table.children.count == 2 { e.room.append("hi") }
+        }
+        return true
+    }
+    let o = send(e, "hi")
+    expect(o.exit == .ok && o.body["status"] as? String == "sent", o.json)
+}
+
+test("send: a list that stops answering after a row did not → not pressed") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    e.room.wireWorkingSend()
+    let row = e.room.table.children[1] as! FakeNode
+    e.driver.silence(row)
+    row.onChildren = { row.onChildren = nil; e.driver.silence(e.room.table, reads: 99) }
+    let o = send(e, "hi")
+    expect(o.exit == .handshakeAgain && e.room.button.pressCount == 0, o.json)
 }
 
 test("send: rows that do not answer → not pressed before, unconfirmed after") {
@@ -941,7 +1230,8 @@ test("read: a row whose parts stop answering is asked no further") {
     row.children = (0..<5).map { _ in FakeNode("AXGroup") }
     for c in row.children { e.driver.silence(c as! FakeNode, reads: 99) }
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
-    expect(o.exit == .handshakeAgain && e.driver.unansweredReads == 2, "one per walk: \(e.driver.unansweredReads)")
+    expect(o.body["status"] as? String == "partial" && texts(o) == ["", "how are you"], o.json)
+    expect(e.driver.unansweredReads == 1 + e.config.rereadsPerRow, "one per try: \(e.driver.unansweredReads)")
 }
 
 // MARK: read
@@ -1069,7 +1359,7 @@ test("elements and rows: an app that stops answering at a value or a label is as
     row.children = (0..<5).map { _ in FakeNode("AXTextArea", value: "part") }
     for c in row.children { e.driver.silenceValue(c as! FakeNode, reads: 99) }
     _ = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
-    expect(e.driver.unansweredReads == 2, "one value per walk: \(e.driver.unansweredReads)")
+    expect(e.driver.unansweredReads == 1 + e.config.rereadsPerRow, "one value per try: \(e.driver.unansweredReads)")
     let buttons = (0..<5).map { FakeNode("AXButton", title: "b\($0)") }
     e.room.window.children = buttons + e.room.window.children
     for b in buttons { e.driver.silenceTitle(b, reads: 99) }
@@ -1338,7 +1628,7 @@ test("locate: exact title row scrolled into view; returns the main window query,
     let (bar, rows) = makeChatList(titles, into: e)
     let o = e.engine.run(.locate(room: roomTitle))
     expect(o.exit == .ok && o.body["status"] as? String == "located", o.json)
-    expect(bar.numberValue > 0, "scrolled")
+    expect(bar.numberValue ?? 0 > 0, "scrolled")
     expect(rows.allSatisfy { $0.pressCount == 0 }, "nothing pressed")
     let q = o.body["query"] as? [String: Any]
     expect(q?["window_id"] as? Int == 7 && q?["text"] as? String == roomTitle && q?["exact"] as? Bool == true, "query names the main window")
@@ -1464,7 +1754,7 @@ func makeWaiting(_ person: @escaping (FakeRoom) -> Void) throws -> Env {
 }
 
 func bubbles(_ e: Env, _ text: String) -> Int {
-    messages(in: e.room.table).filter { $0.text == text }.count
+    listRows(e.room.table).compactMap { content(of: $0)?.message }.filter { $0.text == text }.count
 }
 
 test("send --accept-edited: text edited again during the wait → exit 8, not pressed, left as it is") {

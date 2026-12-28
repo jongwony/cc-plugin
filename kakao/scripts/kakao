@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the helper on first use (and whenever its sources change), then runs it.
+# Builds the helper on first use (and whenever its sources change), then runs it: inside an
+# ocu session (session.mjs) on a locked Mac, which that session opens, and for `full`, which clicks through it.
 # Build output goes to a cache directory, never into the plugin tree.
 set -euo pipefail
 
@@ -26,4 +27,11 @@ if [ ! -x "$bin" ]; then
   mv -f "$tmp" "$bin"
 fi
 
+session=""
+case "${1:-}" in
+  full) case "${2:-}" in --help|-h) set -- --help ;; *) session=1 ;; esac ;;
+  handshake|read|draft|send|clear|locate|shot)
+    case "$(ioreg -n Root -d1)" in *'"CGSSessionScreenIsLocked"=Yes'*) session=1 ;; esac ;;
+esac
+if [ -n "$session" ] && command -v node >/dev/null 2>&1; then exec node "$root/scripts/session.mjs" "$bin" "$@"; fi
 exec "$bin" "$@"

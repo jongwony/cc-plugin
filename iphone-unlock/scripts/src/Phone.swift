@@ -7,9 +7,10 @@ struct USBPhone: Phone {
     let udid: String
     private let button: any HIDButton
     private let keyboard: any HIDKeyboard
+    private let finger: (any HIDDigitizer)?         // for the sign-in only
     private let assertion: DeviceUsageAssertion     // held while in use: keeps the phone's developer services up
 
-    static func connect(_ udid: String) async throws -> USBPhone {
+    static func connect(_ udid: String, touch: Bool = false) async throws -> USBPhone {
         let id = try attached(udid)
         Screen.warmUp()
         let manager = DeviceManager.shared
@@ -20,9 +21,11 @@ struct USBPhone: Phone {
                    withReason: "iphone-unlock", options: UsageAssertionOptions(requiredPreparedness: .developerDiskImageServicesEnabled)),
                let button = try? await device.getImplementation(for: .hid.button),
                let keyboard = try? await device.getImplementation(for: .hid.keyboard) {
+                let finger = touch ? try? await device.getImplementation(for: .hid.digitizer) : nil
+                if touch, finger == nil { try await Task.sleep(for: .milliseconds(250)); continue }
                 try attached(udid)      // again: connecting takes time, and the cable may have dropped
                 for signal in [SIGINT, SIGTERM, SIGHUP] { Foundation.signal(signal, SIG_IGN) }     // no key may stay down
-                return USBPhone(udid: udid, button: button, keyboard: keyboard, assertion: assertion)
+                return USBPhone(udid: udid, button: button, keyboard: keyboard, finger: finger, assertion: assertion)
             }
             try await Task.sleep(for: .milliseconds(250))
         }
@@ -65,6 +68,28 @@ struct USBPhone: Phone {
     func key(_ usage: UInt16, down: Bool) throws {
         defer { keyboard.sendBarrier() }
         try keyboard.send(key: HIDKeyboardUsageCode(rawValue: usage), state: down ? .down : .up)
+    }
+
+    func press(_ point: CGPoint) throws {
+        guard let finger else { throw Stop("화면을 누르는 기능을 열지 않았습니다.") }
+        defer { finger.sendBarrier() }
+        func send(_ type: DigitizerEventType) throws { try finger.send(pointOne: point, pointTwo: nil, eventType: type, edge: .none, target: .mainScreen) }
+        do {
+            try send(.start)
+            pause(0.08)
+            try send(.end)
+        } catch {
+            try? send(.end)
+            throw Stop("화면을 누르지 못했습니다.")
+        }
+    }
+
+    /// Whether the app itself runs, not only its widget.
+    func running(_ bundle: String) throws -> Bool {
+        let apps = try Self.devicectl(["device", "info", "apps", "--device", udid, "--bundle-id", bundle])["apps"] as? [[String: Any]] ?? []
+        guard apps.count == 1, apps[0]["bundleIdentifier"] as? String == bundle, let url = apps[0]["url"] as? String else { return false }
+        let processes = try Self.devicectl(["device", "info", "processes", "--device", udid])["runningProcesses"] as? [[String: Any]] ?? []
+        return processes.contains { ($0["executable"] as? String).map { $0.hasPrefix(url) && !$0.dropFirst(url.count).contains("/") } == true }
     }
 
     /// The screenshot lives in a private folder only until it is in memory.

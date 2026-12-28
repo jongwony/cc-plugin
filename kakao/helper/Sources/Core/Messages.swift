@@ -27,7 +27,7 @@ public struct Message: Equatable {
     public var truncated: Bool { body.contains { endsWithEllipsis($0) } }
 
     /// Names a cut bubble that `full` can show whole.
-    var cutID: String? { truncated && hasFullView ? rowHash(self) : nil }
+    var cutID: String? { hasFullView ? rowHash(self) : nil }
 
     var asJSON: [String: Any] {
         var d: [String: Any] = ["text": text, "labels": labels, "truncated": truncated]

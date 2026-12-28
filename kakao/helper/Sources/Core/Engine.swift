@@ -220,7 +220,7 @@ public final class Engine {
             // Rows may have come and gone meanwhile: the last message read, or else the last row that
             // answered, tells whether they stand where they did.
             guard let last = read.lastIndex(where: { !$0.body.isEmpty }) ?? read.lastIndex(where: { !$0.unanswered }) else {
-                if read.isEmpty { nodes = fresh }
+                nodes = fresh
                 continue
             }
             guard last < fresh.count, let again = rowContent(fresh[last])?.message else { continue }
@@ -460,9 +460,10 @@ public final class Engine {
             body["limited"] = true
             body["more"] = m
         }
-        // The marker stands before the first row that did not answer, so the next read asks for it again.
+        // The marker stands before the first row that did not answer, so the next read asks for it again. Where no
+        // row comes before that one there is none: it would stand at the top of whatever is loaded next.
         let missing = picked.firstIndex(where: \.unanswered)
-        body["marker"] = marker(for: Array(msgs[..<(missing ?? picked.endIndex)]))
+        if missing != 0 { body["marker"] = marker(for: Array(msgs[..<(missing ?? picked.endIndex)])) }
         body["messages"] = picked.map(\.asJSON)
         if missing != nil { body["unanswered_rows"] = picked.filter(\.unanswered).count }
         if !misses.isEmpty { body["unanswered_reads"] = misses }

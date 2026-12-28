@@ -486,17 +486,31 @@ test("read: only the row that did not answer is read again, out of the list as i
     expect(firstReads == 1 && (o.body["unanswered_reads"] as? [String])?.count == 1, "\(firstReads) \(o.json)")
 }
 
-test("read: a row under a date line, drawn anew while it does not answer, is read out of the new list") {
+test("read: a row under a date line, silent or not, drawn anew while it does not answer, is read out of the new list") {
     let e = makeEnv(messages: ["one", "two"])
     handshake(e)
-    e.room.table.children.insert(FakeNode("AXRow", children: [FakeNode("AXCell")]), at: 0)
-    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 99)
-    e.clock.onSleep = {
-        e.clock.onSleep = nil
-        e.room.table.children[1] = FakeNode("AXRow", children: [FakeNode("AXCell", children: [FakeNode("AXTextArea", value: "one")])])
+    let date = FakeNode("AXRow", children: [FakeNode("AXCell")])
+    e.room.table.children.insert(date, at: 0)
+    for silentDate in [false, true] {
+        if silentDate { e.driver.silence(date, reads: 99) }
+        let old = e.room.table.children[1] as! FakeNode
+        e.driver.silence(old, reads: 99)
+        e.clock.onSleep = {
+            guard old.silent < 99 else { return }
+            e.clock.onSleep = nil
+            e.room.table.children[1] = FakeNode("AXRow", children: [FakeNode("AXCell", children: [FakeNode("AXTextArea", value: "one")])])
+        }
+        let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+        expect(o.body["status"] as? String == (silentDate ? "partial" : "ok") && texts(o) == (silentDate ? ["", "one", "two"] : ["one", "two"]), o.json)
     }
+}
+
+test("read: a silent first row leaves no marker, which would find its place in any later list") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.driver.silence(e.room.table.children[0] as! FakeNode, reads: 99)
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
-    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two"], o.json)
+    expect(o.body["status"] as? String == "partial" && o.body["marker"] == nil && texts(o) == ["", "two"], o.json)
 }
 
 test("read: a message that arrives while a row does not answer moves the rows → none is lost or given twice") {

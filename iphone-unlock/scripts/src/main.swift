@@ -6,7 +6,7 @@ let usage = """
 iphone-unlock store <UDID>                            비밀번호를 키체인에 저장 (터미널에서 직접)
 iphone-unlock check                                   비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
 iphone-unlock unlock [<UDID>]                         비밀번호를 한 번 넣음. UDID를 주면 저장된 iPhone이 그 iPhone일 때만
-iphone-unlock signin <UDID>                           설정해 둔 앱의 Apple 로그인 시트에서 로그인을 누르고, 바로 뜬 암호 화면에 비밀번호를 한 번 넣음
+iphone-unlock signin <UDID> <bundle id>               설정해 둔 앱의 Apple 로그인 시트에서 로그인을 누르고, 바로 뜬 암호 화면에 비밀번호를 한 번 넣음. 저장된 iPhone과 설정해 둔 앱이 준 값과 같을 때만
 iphone-unlock version                                 이 도구를 빌드한 플러그인의 버전
 """
 
@@ -53,10 +53,11 @@ do {
         }
     case ("unlock", 1), ("unlock", 2):
         print(try await unlockOnce(expected: words.dropFirst().first))
-    case ("signin", 2):
+    case ("signin", 3):
         try takeTurn()
         let app = try SignInApp(settings: try? Data(contentsOf: settings)), udid = try Secret.udid()
         guard words[1] == udid else { throw Stop("저장된 iPhone이 로그인하기로 한 iPhone과 달라 아무것도 하지 않았습니다.") }
+        guard words[2] == app.bundle else { throw Stop("설정해 둔 앱이 로그인하기로 한 앱과 달라 아무것도 하지 않았습니다.") }
         print(try signIn(await USBPhone.connect(udid, touch: true), app, attempts(udid)) { try Secret.passcode(udid) })
     case ("version", 1):
         print(pluginVersion)

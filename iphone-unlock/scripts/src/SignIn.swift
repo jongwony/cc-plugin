@@ -2,7 +2,7 @@
 import Foundation
 
 /// The one app the sign-in serves: the plugin options signin_bundle_id and signin_app_name, read from the settings
-/// the user saved. No argument names an app.
+/// the user saved. No argument chooses it.
 struct SignInApp {
     let bundle: String, name: String
 
@@ -130,6 +130,6 @@ func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () ->
             return "숫자를 모두 넣었고 \(app.name) 화면에서 로그인 단추가 사라졌습니다. 로그인이 되었는지는 앱과 서버에서 확인하세요."
         }
     }
-    let state = last == nil ? "화면을 읽지 못했습니다." : last!.hasSignInPasscodeTitle ? "암호 화면이 그대로입니다." : "암호 화면은 사라졌지만 \(app.name)에 로그인된 화면인지 확인하지 못했습니다."
+    let state = last == nil ? "화면을 읽지 못했습니다." : last!.hasSignInPasscodeTitle ? "암호 화면이 그대로입니다." : "암호 화면의 제목이 더는 읽히지 않지만, \(app.name)에 로그인된 화면인지 확인하지 못했습니다."
     throw Stop("숫자를 모두 넣었지만 \(state) \(failures)")
 }

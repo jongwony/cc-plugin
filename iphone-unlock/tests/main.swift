@@ -320,7 +320,7 @@ do {
     }
     let (refused, phone) = fail(title)
     expect("signin: a passcode screen that stays is a failure, with no second entry", refused.contains("그대로") && phone.typed == 6 && attempts.count == 1)
-    expect("signin: a closed sheet with the app's sign-in button still there is a failure", fail(screen(behind)).0.contains("확인하지 못했습니다") && attempts.count == 2)
+    expect("signin: a closed sheet with the app's sign-in button still there is a failure", fail(screen(behind)).0.contains("제목이 더는 읽히지 않지만") && attempts.count == 2)
     let open = FakePhone()
     open.isLocked = false
     _ = try unlock(open, attempts) { code }

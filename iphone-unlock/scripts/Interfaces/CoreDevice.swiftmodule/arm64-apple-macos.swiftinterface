@@ -1,6 +1,7 @@
 // swift-interface-format-version: 1.0
 // swift-module-flags: -target arm64-apple-macos14.0 -enable-library-evolution -swift-version 5 -module-name CoreDevice
 // The part of Apple's private CoreDevice framework (installed with Xcode) this tool calls. See NOTICE.
+import CoreGraphics
 import Foundation
 import Swift
 
@@ -34,8 +35,39 @@ extension CoreDevice.CapabilityStaticMember where A : CoreDevice.DeviceCapabilit
   public static var hid: CoreDevice.CapabilityStaticMember<CoreDevice.HIDDeviceCapability>.Type { get }
 }
 extension CoreDevice.CapabilityStaticMember where A == CoreDevice.HIDDeviceCapability {
+  public static var digitizer: CoreDevice.CapabilityStaticMember<CoreDevice.DigitizerHIDCapability> { get }
   public static var button: CoreDevice.CapabilityStaticMember<CoreDevice.ButtonHIDCapability> { get }
   public static var keyboard: CoreDevice.CapabilityStaticMember<CoreDevice.KeyboardHIDCapability> { get }
+}
+
+public enum DigitizerEventType {
+  case start
+  case position
+  case end
+}
+public enum DigitizerEdge {
+  case none
+  case top
+  case bottom
+  case left
+  case right
+}
+public enum DigitizerTarget {
+  case mainScreen
+  case display1
+  case display2
+  case display3
+  case display4
+}
+public struct DigitizerHIDCapability : CoreDevice.DeviceCapability {
+  public typealias ProtocolType = any CoreDevice.HIDDigitizer
+  public typealias ImplType = Any
+}
+public protocol HIDDigitizer : CoreDevice.DeviceCapabilityProtocol {
+  func sendBarrier()
+}
+extension CoreDevice.HIDDigitizer {
+  public func send(pointOne: CoreGraphics.CGPoint, pointTwo: CoreGraphics.CGPoint?, eventType: CoreDevice.DigitizerEventType, edge: CoreDevice.DigitizerEdge, target: CoreDevice.DigitizerTarget) throws
 }
 
 public enum HIDButtonState {

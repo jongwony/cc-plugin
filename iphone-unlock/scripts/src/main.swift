@@ -6,11 +6,16 @@ let usage = """
 iphone-unlock store <UDID>                            비밀번호를 키체인에 저장 (터미널에서 직접)
 iphone-unlock check                                   비밀번호 화면까지만 띄워 봄. 숫자는 넣지 않음
 iphone-unlock unlock [<UDID>]                         비밀번호를 한 번 넣음. UDID를 주면 저장된 iPhone이 그 iPhone일 때만
+iphone-unlock signin <UDID>                           설정해 둔 앱의 Apple 로그인 시트에서 로그인을 누르고, 바로 뜬 암호 화면에 비밀번호를 한 번 넣음
 iphone-unlock version                                 이 도구를 빌드한 플러그인의 버전
 """
 
 let state = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/iphone-unlock")
 func attempts(_ udid: String) -> Attempts { Attempts(file: state.appendingPathComponent(udid.filter { $0.isLetter || $0.isNumber || $0 == "-" } + ".failures")) }
+
+/// Where Claude Code keeps the options the user set for this plugin.
+let settings = (ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].map { URL(fileURLWithPath: $0) }
+    ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude")).appendingPathComponent("settings.json")
 
 /// One run at a time, whichever way it was started. The lock goes with the process.
 func takeTurn() throws {
@@ -48,6 +53,11 @@ do {
         }
     case ("unlock", 1), ("unlock", 2):
         print(try await unlockOnce(expected: words.dropFirst().first))
+    case ("signin", 2):
+        try takeTurn()
+        let app = try SignInApp(settings: try? Data(contentsOf: settings)), udid = try Secret.udid()
+        guard words[1] == udid else { throw Stop("저장된 iPhone이 로그인하기로 한 iPhone과 달라 아무것도 하지 않았습니다.") }
+        print(try signIn(await USBPhone.connect(udid, touch: true), app, attempts(udid)) { try Secret.passcode(udid) })
     case ("version", 1):
         print(pluginVersion)
     default:

@@ -605,6 +605,21 @@ test("AX errors: an attribute that is absent is an answer; a timeout, a failure 
     expect([0, -25205, -25212].allSatisfy { !leavesUnanswered($0) }, "ordinary")
 }
 
+test("send: a look at the list that outlasts the timeout and began before the bubble came is not the last") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.room.button.onPress = {
+        e.room.input.stringValue = ""
+        (e.room.table.children[0] as! FakeNode).onChildren = {
+            e.clock.t += e.config.confirmTimeout + 1
+            if e.room.table.children.count == 2 { e.room.append("hi") }
+        }
+        return true
+    }
+    let o = send(e, "hi")
+    expect(o.exit == .ok && o.body["status"] as? String == "sent", o.json)
+}
+
 test("send: rows that do not answer → not pressed before, unconfirmed after") {
     let e = makeEnv(messages: ["ok", "two"])
     handshake(e)

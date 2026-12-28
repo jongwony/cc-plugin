@@ -523,6 +523,8 @@ public final class Engine {
         var boxLastRead: String?
         var appeared = false
         while true {
+            // One look at a long list can outlast the timeout, so the last look is one that begins after it.
+            let last = clock.now() >= deadline
             // After the press an unanswered read is no confirmation, and never a reason to send again.
             // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
             let now = (try? loadedRows(cmd, b, gaps: false)) ?? nil
@@ -530,7 +532,7 @@ public final class Engine {
             let box = answered { normalize(b.input.stringValue ?? "") }
             inputCleared = box?.isEmpty ?? false
             boxLastRead = box ?? boxLastRead
-            if (inputCleared && appeared) || clock.now() >= deadline { break }
+            if (inputCleared && appeared) || last { break }
             clock.sleep(config.pollInterval)
         }
         let body: [String: Any] = [

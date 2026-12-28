@@ -28,6 +28,17 @@ Every candidate that could be the user's open act, a promise item excepted (§Pr
 - Open or the user's failed: dropped, with its reason. An action dropped because the user's part is only inferred stays visible as an estimate on its news.
 - A condition unreached: checked once more, then named in the closing with its provisional verdict, its source link and the missing condition.
 
+## Questions shown once
+
+Where the user's instructions have a question asked of the user once and shown in the brief once, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker issues ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, and an act that is more than an answer are ordinary candidates.
+
+- **Its time to answer, as those instructions count it from the asking, still runs** → not placed.
+- **That time is over, and no saved brief since the asking placed it** → placed, where the other rules put it, with what holds without an answer.
+- **A saved brief placed it** → not placed again in any section, the opening, a grouped line and a figure included. Where its record has since gained a fact that changes what is being decided, it is a new question and is placed with that fact; time passed and other wording are no such fact.
+- Whether a brief placed it is read from the files saved in `<dir>` since the asking, by the address or identifier of the question's record, outside their recent-work block.
+- The closing gives one line per area for the questions left out after their showing: how many stay undecided and where they are recorded, none of them named. It stands for them where §Continuity would name what left. A refresh takes no question of this section as an arrival.
+- A promise project's line (§Promise items) keeps its quotation, whatever it says of a decision.
+
 ## Promise items
 
 Where the user's instructions keep promises as tracker projects (`gathering.md` §What the brief needs established), whatever those instructions send to push forward from a promise goes to push forward by that rule, not by §To-do's judgment; that is a promise item, and any other item of a promise project, except one left unplaced for an unreached condition, is an ordinary candidate. An item, the two kinds below included, is a promise item only where it is the user's — its promise is: the user leads its project, or the project has no lead and its issues name the user, as assignee or creator, a reading marked as an estimate (§Statement and estimate) where they name more than one person — or, for an item other than those two kinds, its own record names the user for it. Where the instructions condition an item on no session working it, a session holds it where a per-process session record (the `morning-brief` skill's §Boundaries) exists for it, so its process is running, whatever state it is listed in, and its branch, worktree or title carries the issue's identifier, case ignored, not preceded or followed by an ASCII letter or digit; a stopped or finished session, or one found only in transcripts, holds nothing, and the issue's status does not decide it — the run's reading, marked as an estimate.

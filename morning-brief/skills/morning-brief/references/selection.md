@@ -30,13 +30,13 @@ Every candidate that could be the user's open act, a promise item excepted (§Pr
 
 ## Questions shown once
 
-Where the user's instructions have a question asked of the user once and shown in the brief once, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker issues ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, and an act that is more than an answer are ordinary candidates.
+Where the user's instructions have a question asked of the user once and shown in the brief once, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker issues ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, an act that is more than an answer, and a gate nobody has reached yet are ordinary candidates.
 
-- **Its time to answer, as those instructions count it from the asking, still runs** → not placed, unless a deadline of its own ends that time before the next brief that takes its area's items.
+- **Its time to answer, as those instructions count it from the asking, still runs** → not placed, unless a deadline of its own ends that time before the next brief that takes its area's items. The saved file holds its record (`SKILL.md` step 7), and the area's next brief takes it as a candidate again.
 - **That time is over, or ends by such a deadline, and no brief of an earlier day placed it** → placed, where the other rules put it, with what its asking says holds without an answer.
 - **A brief of an earlier day placed it** → not placed again in any section, the opening, a grouped line and a figure included. New ground that changes what is being decided makes it a new question, placed with that ground.
 - Whether a brief placed it is read from the files saved in `<dir>` since it was first asked, outside their recent-work block: an entry placed it by putting this same question to the user, whatever record that entry names; naming its record alone is not placing it. In doubt, it is placed.
-- A question of the brief's own (§Shape: beside a stale line, in the closing) is put once as well: not again where a brief of an earlier day put it.
+- A question of the brief's own (§Shape: beside a stale line, in the closing) is put once as well, by the same test.
 - The closing gives one line per area for the questions left out after their showing: how many of them this run found still undecided and where they are recorded, none of them named. It stands for them where §Continuity would name what left. A refresh takes no question of this section as an arrival.
 - A promise project's line (§Promise items) keeps its quotation, whatever it says of a decision.
 

@@ -32,14 +32,14 @@ Every candidate that could be the user's open act, a promise item excepted (§Pr
 
 Where the user's instructions have a question asked of the user once and say when the brief shows it, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker records ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, an act that is more than an answer, and a gate nobody has reached yet are ordinary candidates.
 
-- **It has a deadline of its own**, set by the matter and not by the day every asking gives → placed in every brief while that deadline is ahead, and in none after it.
+- **It has a deadline of its own**, set by the matter and not by the day every asking gives → placed in every brief while that deadline, with no hour the working day's end, is ahead, and in none after it.
 - **It has none:**
   - Its time to answer, as those instructions count it from the asking, still runs → held back: not placed, with its record in the saved file (`SKILL.md` step 7), and the area's next brief takes it as a candidate again.
   - That time is over, and no brief of an earlier day placed it → placed.
   - A brief of an earlier day placed it → not placed again.
-- A question placed stands where the other rules put it, with what its asking says holds without an answer. One not placed stands in no section, the opening, a grouped line and a figure included. New ground that changes what is being decided makes it a new question, put with that ground.
+- A question placed stands where the other rules put it, with what its asking says holds without an answer. One not placed stands in no section, the opening, a grouped line and a figure included. New ground that changes what is being decided makes it a new question, asked when that ground came and put with it.
 - Whether a brief placed it is read from the files saved in `<dir>` since it was first asked, outside their recent-work block: an entry placed it by putting this same question to the user when only the answer was missing, whatever record that entry names; naming its record alone is not placing it. In doubt, it is placed.
-- A question of the brief's own (§Shape: beside a stale line, in the closing) is put by the same rules; without a deadline, the brief that first puts it is its one showing.
+- A question of the brief's own (§Shape: beside a stale line, in the closing) is put by the same rules; without a deadline, the day whose brief first puts it is its one showing.
 - The closing gives one line per area for the questions left out after their deadline or their showing: how many of them this run found still undecided and where they are recorded, none of them named. It stands for them where §Continuity would name what left.
 - A promise project's line (§Promise items) keeps its quotation, whatever it says of a decision.
 

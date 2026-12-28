@@ -176,11 +176,26 @@ public final class Engine {
         return answered { content(of: row) { driver.unansweredReads == before } }
     }
 
+    /// The loaded rows, all read in one walk, or nil where an element left a read unanswered in two walks in
+    /// a row. `send` presses on this alone.
+    func everyRow(_ b: Bound) -> [Message]? {
+        for _ in 0..<2 {
+            guard let nodes = rowNodes(b) else { continue }
+            var rows: [Message] = []
+            for node in nodes {
+                guard let m = rowContent(node)?.message else { break }
+                rows.append(m)
+            }
+            if rows.count == nodes.count { return rows.filter { !$0.body.isEmpty } }
+        }
+        return nil
+    }
+
     /// The loaded rows, and a line for each read of one that went unanswered. A row that does not answer is
     /// read again out of the list as it stands then, and the walk goes on from there. One that still does not
     /// answer is given as an unanswered row; once the walk's rereads are used up, every later row is read
-    /// once. Without `gaps` the walk ends there instead. Nil where it ends so, or no row gives a message.
-    func loadedRows(_ cmd: String, _ b: Bound, gaps: Bool) throws -> (rows: [Message], misses: [String])? {
+    /// once. Nil where the list or every row stays unanswered.
+    func loadedRows(_ cmd: String, _ b: Bound) throws -> (rows: [Message], misses: [String])? {
         guard var nodes = rowNodes(b) ?? rowNodes(b) else { return nil }
         var read: [Message] = []
         var misses: [String] = []
@@ -196,7 +211,6 @@ public final class Engine {
             _ = try runningVersion(cmd)
             tries += 1
             if tries > config.rereadsPerRow || misses.count > config.maxRereads {
-                guard gaps else { return nil }
                 read.append(gap)
                 tries = 0
                 continue
@@ -422,7 +436,7 @@ public final class Engine {
     func read(_ room: String, _ given: UInt32?, _ after: String?, _ limit: Int) throws -> Outcome {
         let window = try given ?? bind("read", room)
         let b = try resolve("read", room, window, needs: ["message_list"])
-        guard let (msgs, misses) = try loadedRows("read", b, gaps: true) else { throw try unanswered("read", b) }
+        guard let (msgs, misses) = try loadedRows("read", b) else { throw try unanswered("read", b) }
         try confirmStillReadable("read", b)
         var body: [String: Any] = ["room": room, "window_id": Int(window), "total_rows": msgs.count]
         // The rows to hand out; a marker that is not placed gives every loaded row, whatever the limit.
@@ -499,7 +513,7 @@ public final class Engine {
             // The app enables the button a moment after the value changes.
             let enableDeadline = clock.now() + config.enableTimeout
             while !b.sendButton.isEnabled && clock.now() < enableDeadline { clock.sleep(config.enablePoll) }
-            guard let (rows, _) = try loadedRows(cmd, b, gaps: false) else { throw try unanswered(cmd, b) }
+            guard let rows = everyRow(b) else { throw try unanswered(cmd, b) }
             before = rows
             // The last looks before the press, after the walk over the rows, which can take seconds.
             _ = try runningVersion(cmd)
@@ -527,8 +541,7 @@ public final class Engine {
             let last = clock.now() >= deadline
             // After the press an unanswered read is no confirmation, and never a reason to send again.
             // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
-            let now = try? loadedRows(cmd, b, gaps: false)
-            appeared = now.map { sentAppeared(before: before, after: $0.rows, sent: expected) } ?? false
+            appeared = everyRow(b).map { sentAppeared(before: before, after: $0, sent: expected) } ?? false
             let box = answered { normalize(b.input.stringValue ?? "") }
             inputCleared = box?.isEmpty ?? false
             boxLastRead = box ?? boxLastRead

@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const launcher = process.env.KAKAO_LAUNCHER ?? path.join(here, "kakao");
+const launcher = path.join(here, "kakao");
 
 const HELPER = `#!/bin/bash
 echo "$*" >> "$STUB/helper-runs"

@@ -637,6 +637,17 @@ test("send: a look at the list that outlasts the timeout and began before the bu
     expect(o.exit == .ok && o.body["status"] as? String == "sent", o.json)
 }
 
+test("send: a list that stops answering after a row did not → not pressed") {
+    let e = makeEnv(messages: ["one", "two", "three"])
+    handshake(e)
+    e.room.wireWorkingSend()
+    let row = e.room.table.children[1] as! FakeNode
+    e.driver.silence(row)
+    row.onChildren = { row.onChildren = nil; e.driver.silence(e.room.table, reads: 99) }
+    let o = send(e, "hi")
+    expect(o.exit == .handshakeAgain && e.room.button.pressCount == 0, o.json)
+}
+
 test("send: rows that do not answer → not pressed before, unconfirmed after") {
     let e = makeEnv(messages: ["ok", "two"])
     handshake(e)

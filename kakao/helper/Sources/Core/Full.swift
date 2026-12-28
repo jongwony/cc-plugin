@@ -81,7 +81,7 @@ extension Engine {
         }
         _ = try runningVersion(cmd)
         throw abort(cmd, .unavailable, "full_view_not_shown", [
-            "room": room, "reason": "no window with the whole text came up",
+            "room": room, "reason": wait > 0 ? "no window with the whole text came up" : "ocu did not find the button, so nothing was clicked",
             "new_windows": driver.windows().compactMap(\.windowID).filter { !known.contains($0) }.map(Int.init),
         ])
     }

@@ -16,8 +16,9 @@ echo "$*" >> "$STUB/helper-runs"
 [ ! -e "$STUB/lock" ] || { echo '{"status":"screen_locked"}'; exit 9; }
 case "$*" in *"--text-file -"*) cat > "$STUB/stdin" ;; esac
 case "$1" in
-  full-find) echo '{"window_id":5,"known":[5,6],"scroll":0.5,"button":{"x":10,"y":20,"w":250,"h":35}}'; exit 0 ;;
+  full-find) echo '{"room":"R","begins":"The beginning","window_id":5,"known":[5,6],"scroll":0.5,"button":{"x":10,"y":20,"w":250,"h":35}}'; exit 0 ;;
 esac
+[ -z "$HELPER_DIES" ] || kill -9 $$
 echo '{"status":"stand-in"}'; exit "\${HELPER_EXIT:-0}"
 `;
 const OCU = `#!/usr/bin/env node
@@ -85,13 +86,15 @@ test("launcher", { concurrency: true }, async t => {
       assert.deepEqual([r.json.status, r.stdin], ["stand-in", ["hello"]]);
     }),
     t.test("locked: a run cut off before the helper's result is no failed send", async () => {
-      const s = await kakao(["send", "--room", "R", "--window", "1"], { env: { OCU_DIES: "1" } });
-      assert.deepEqual([s.json.status, s.code], ["send_unconfirmed", 7]);
+      for (const env of [{ OCU_DIES: "1" }, { HELPER_DIES: "1" }]) {
+        const s = await kakao(["send", "--room", "R", "--window", "1"], { env });
+        assert.deepEqual([s.json.status, s.code], ["send_unconfirmed", 7]);
+      }
     }),
     t.test("full: one click on the one button at the place the helper gave, on an unlocked Mac too; none where two match", async () => {
       const r = await kakao(["full", "--room", "R", "--cut", "c"], { locked: false });
       assert.deepEqual([r.json.status, r.clicks, r.wakes], ["stand-in", ['[3,{"clickMethod":"sky_click","clickCount":1}]'], []]);
-      assert.deepEqual(r.helper, ["full-find --room R --cut c", "full-take --room R --cut c --known 5,6 --scroll 0.5 --wait 10"]);
+      assert.deepEqual(r.helper, ["full-find --room R --cut c", "full-take --room R --begins The beginning --known 5,6 --scroll 0.5 --wait 10"]);
       const two = await kakao(["full", "--room", "R", "--cut", "c"], { env: { TWO_BUTTONS: "1" } });
       assert.deepEqual([two.clicks, two.helper.at(-1).split(" ").at(-1)], [[], "0"]);
     }),

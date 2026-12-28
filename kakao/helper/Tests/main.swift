@@ -499,14 +499,15 @@ test("read: a message that arrives while a row does not answer moves the rows �
     expect(o.body["status"] as? String == "ok" && texts(o) == ["two", "three", "four", "five"], o.json)
 }
 
-test("read: rows that no longer answer from one on → the ones before them come back, after a bounded number of reads") {
+test("read: rows that do not answer in place after place → every row that does comes back, after a bounded number of reads") {
     let e = makeEnv(messages: (0..<40).map { "m\($0)" })
     handshake(e)
-    for r in e.room.table.children[10...] { e.driver.silence(r as! FakeNode, reads: 99) }
+    let dead = [0, 1, 10, 20, 30, 38]
+    for i in dead { e.driver.silence(e.room.table.children[i] as! FakeNode, reads: 99) }
     let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 50))
-    expect(o.body["status"] as? String == "partial" && o.body["unanswered_rows"] as? Int == 30, o.json)
-    expect(Array(texts(o).prefix(10)) == (0..<10).map { "m\($0)" } && texts(o).count == 40, o.json)
-    expect(e.driver.unansweredReads == 13, "\(e.driver.unansweredReads)")
+    expect(o.body["status"] as? String == "partial" && o.body["unanswered_rows"] as? Int == dead.count, o.json)
+    expect(texts(o) == (0..<40).map { dead.contains($0) ? "" : "m\($0)" }, o.json)
+    expect(e.driver.unansweredReads == 3 * (1 + e.config.rereadsPerRow) + 3, "\(e.driver.unansweredReads)")
 }
 
 test("read: an unanswered row left out by --limit does not make the page partial") {
@@ -550,10 +551,12 @@ func cutRoom() -> (e: Env, id: String, bar: FakeNode, button: FakeNode) {
 
 test("full: the button is brought into view and told by its place in the window; a wrong id leaves the list where it was") {
     let (e, id, bar, button) = cutRoom()
+    e.driver.silence(e.room.table.children[1] as! FakeNode)
     let o = e.engine.run(.fullFind(room: roomTitle, cut: id))
     let b = o.body["button"] as? [String: Any]
     expect(o.exit == .ok && (100...400).contains(button.frame!.midY) && o.body["scroll"] as? Double == 1, o.json)
     func at(_ k: String) -> Double { (b?[k] as? CGFloat).map(Double.init) ?? .nan }
+    expect(o.body["begins"] as? String == "The beginning of a long", o.json)
     expect(at("x") == 20 && abs(at("y") + 50 - Double(button.frame!.minY)) < 0.01, o.json)
     expect(o.body["known"] as? [Int] == [1, Int(windowID)] && button.pressCount == 0, o.json)
     bar.numberValue = 0.7
@@ -562,7 +565,7 @@ test("full: the button is brought into view and told by its place in the window;
 }
 
 test("full: the text comes from the new window that begins as the bubble does, which is closed, and the list goes back") {
-    let (e, id, bar, _) = cutRoom()
+    let (e, _, bar, _) = cutRoom()
     bar.numberValue = 0.1
     let known: [UInt32] = [1, windowID]
     func viewer(_ n: UInt32, _ text: String) -> (WindowInfo, FakeNode) {
@@ -571,11 +574,11 @@ test("full: the text comes from the new window that begins as the bubble does, w
     }
     let (other, otherClose) = viewer(9, "something else"), (whole, close) = viewer(10, "The beginning of a long story, to its end")
     e.clock.onSleep = { e.clock.onSleep = nil; e.driver.wins += [other, whole] }
-    let o = e.engine.run(.fullTake(room: roomTitle, cut: id, known: known, scroll: 1, wait: 5))
+    let o = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, scroll: 1, wait: 5))
     expect(o.exit == .ok && o.body["text"] as? String == "The beginning of a long story, to its end" && o.body["viewer_closed"] as? Bool == true, o.json)
     expect(close.pressCount == 1 && otherClose.pressCount == 0 && bar.numberValue == 1, "only its own window is closed")
     e.driver.wins.removeLast()
-    let p = e.engine.run(.fullTake(room: roomTitle, cut: id, known: known, scroll: 1, wait: 5))
+    let p = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, scroll: 1, wait: 5))
     expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_not_shown" && p.body["new_windows"] as? [Int] == [9], p.json)
 }
 
@@ -1588,7 +1591,7 @@ func makeWaiting(_ person: @escaping (FakeRoom) -> Void) throws -> Env {
 }
 
 func bubbles(_ e: Env, _ text: String) -> Int {
-    listRows(e.room.table).map { message(in: $0) }.filter { $0.text == text }.count
+    listRows(e.room.table).map { content(of: $0).message }.filter { $0.text == text }.count
 }
 
 test("send --accept-edited: text edited again during the wait → exit 8, not pressed, left as it is") {

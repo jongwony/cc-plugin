@@ -45,7 +45,7 @@ public final class Engine {
             case .locate(let room): return try locate(room)
             case .shot(let room, let w, let out): return try shot(room, w, out)
             case .fullFind(let room, let cut): return try fullFind(room, cut)
-            case .fullTake(let room, let cut, let known, let scroll, let wait): return try fullTake(room, cut, known, scroll, wait)
+            case .fullTake(let room, let begins, let known, let scroll, let wait): return try fullTake(room, begins, known, scroll, wait)
             }
         } catch let a as Abort {
             return a.outcome
@@ -171,15 +171,15 @@ public final class Engine {
     }
 
     /// What `row` holds, or nil where it leaves a read unanswered.
-    func rowMessage(_ row: UINode) -> Message? {
+    func rowContent(_ row: UINode) -> (message: Message, fullView: UINode?)? {
         let before = driver.unansweredReads
-        return answered { message(in: row) { driver.unansweredReads == before } }
+        return answered { content(of: row) { driver.unansweredReads == before } }
     }
 
     /// The loaded rows, and a line for each read of one that went unanswered. A row that does not answer is
     /// read again out of the list as it stands then, and the walk goes on from there. One that still does not
-    /// answer is given as an unanswered row, and so are all that are left once the walk's rereads are used
-    /// up; without `gaps` the walk ends there instead. Nil where it ends so, or no row gives a message.
+    /// answer is given as an unanswered row; once the walk's rereads are used up, every later row is read
+    /// once. Without `gaps` the walk ends there instead. Nil where it ends so, or no row gives a message.
     func loadedRows(_ cmd: String, _ b: Bound, gaps: Bool) throws -> (rows: [Message], misses: [String])? {
         guard var nodes = rowNodes(b) ?? rowNodes(b) else { return nil }
         var read: [Message] = []
@@ -187,7 +187,7 @@ public final class Engine {
         var tries = 0, startedOver = false
         let gap = Message(texts: [], unanswered: true)
         while read.count < nodes.count {
-            if let m = rowMessage(nodes[read.count]) {
+            if let m = rowContent(nodes[read.count])?.message {
                 read.append(m)
                 tries = 0
                 continue
@@ -195,24 +195,27 @@ public final class Engine {
             misses.append("row \(read.count + 1) of \(nodes.count): \(driver.lastUnanswered ?? "no answer")")
             _ = try runningVersion(cmd)
             tries += 1
-            let spent = misses.count > config.maxRereads
-            if spent || tries > config.rereadsPerRow {
+            if tries > config.rereadsPerRow || misses.count > config.maxRereads {
                 guard gaps else { return nil }
-                read += Array(repeating: gap, count: spent ? nodes.count - read.count : 1)
+                read.append(gap)
                 tries = 0
                 continue
             }
             clock.sleep(config.rereadPause)
             guard let fresh = rowNodes(b) else { continue }
             // Rows may have come and gone meanwhile: the last message read tells whether they stand where they did.
-            if let last = read.lastIndex(where: { !$0.body.isEmpty }) {
-                guard last < fresh.count, let again = rowMessage(fresh[last]) else { continue }
-                if again.body == read[last].body { nodes = fresh; continue }
-                if startedOver { continue }
+            guard let last = read.lastIndex(where: { !$0.body.isEmpty }) else {
+                if read.isEmpty { nodes = fresh }
+                continue
             }
-            startedOver = true
-            nodes = fresh
-            read = []
+            guard last < fresh.count, let again = rowContent(fresh[last])?.message else { continue }
+            if again.body == read[last].body {
+                nodes = fresh
+            } else if !startedOver {
+                startedOver = true
+                nodes = fresh
+                read = []
+            }
         }
         let rows = read.filter { !$0.body.isEmpty || $0.unanswered }
         return !misses.isEmpty && rows.allSatisfy(\.unanswered) ? nil : (rows, misses)

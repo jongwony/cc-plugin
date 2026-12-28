@@ -29,7 +29,7 @@ private let valueFlags: Set<String> = [
     "--room", "--window", "--text", "--text-file", "--after", "--limit",
     "--send-label", "--input-identifier", "--list-identifier",
     "--state-dir", "--min-interval", "--confirm-timeout", "--out", "--accept-edited",
-    "--cut", "--known", "--scroll", "--wait",
+    "--cut", "--begins", "--known", "--scroll", "--wait",
 ]
 private let commonFlags: Set<String> = ["--state-dir", "--min-interval", "--confirm-timeout"]
 private let allowed: [String: Set<String>] = [
@@ -41,7 +41,7 @@ private let allowed: [String: Set<String>] = [
     "locate": ["--room"],
     "shot": ["--room", "--window", "--out"],
     "full-find": ["--room", "--cut"],
-    "full-take": ["--room", "--cut", "--known", "--scroll", "--wait"],
+    "full-take": ["--room", "--begins", "--known", "--scroll", "--wait"],
 ]
 
 public let defaultMinInterval: Double = 20
@@ -98,10 +98,13 @@ public func parseArguments(_ argv: [String], env: [String: String],
     }
     if cmd == "locate" { return .run(.locate(room: room), config) }
 
-    if cmd.hasPrefix("full-") {
+    if cmd == "full-find" {
         guard let cut = one("--cut"), !cut.isEmpty else { return .usage("--cut is required: the cut_id that read gives") }
-        if cmd == "full-find" { return .run(.fullFind(room: room, cut: cut), config) }
-        return .run(.fullTake(room: room, cut: cut, known: (one("--known") ?? "").split(separator: ",").compactMap { UInt32($0) },
+        return .run(.fullFind(room: room, cut: cut), config)
+    }
+    if cmd == "full-take" {
+        guard let begins = one("--begins"), !begins.isEmpty else { return .usage("--begins is required: from full-find") }
+        return .run(.fullTake(room: room, begins: begins, known: (one("--known") ?? "").split(separator: ",").compactMap { UInt32($0) },
                               scroll: Double(one("--scroll") ?? "") ?? 1, wait: Double(one("--wait") ?? "") ?? 0), config)
     }
     let given = one("--window")

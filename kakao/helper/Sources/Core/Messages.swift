@@ -88,9 +88,9 @@ func listRows(_ list: UINode, while usable: () -> Bool = { true }) -> [UINode] {
     return rows.isEmpty ? kids : rows
 }
 
-/// What one row holds; a row without a message, such as a date line, has an empty body.
-/// Ends early once `usable` no longer holds.
-func message(in row: UINode, while usable: () -> Bool = { true }) -> Message {
+/// What one row holds, and the button that shows its cut bubble whole; a row without a message, such as a
+/// date line, has an empty body. Ends early once `usable` no longer holds.
+func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: Message, fullView: UINode?) {
     var texts: [String] = []
     var areas: [String] = []
     var buttons: [UINode] = []
@@ -103,13 +103,10 @@ func message(in row: UINode, while usable: () -> Bool = { true }) -> Message {
         texts.append(s)
         if role == "AXTextArea" { areas.append(s) }
     }
-    let cut = areas.contains(where: endsWithEllipsis)
-    return Message(texts: texts, body: areas.isEmpty ? nil : areas, hasFullView: cut && buttons.contains(where: isFullView))
-}
-
-/// The button under a cut bubble is the row's one button that carries no name.
-func isFullView(_ n: UINode) -> Bool {
-    n.role == "AXButton" && (n.title ?? "").isEmpty && (n.nodeDescription ?? "").isEmpty
+    // The button under a cut bubble is the row's one button that carries no name.
+    let fullView = areas.contains(where: endsWithEllipsis)
+        ? pick(buttons.filter { ($0.title ?? "").isEmpty && ($0.nodeDescription ?? "").isEmpty }).node : nil
+    return (Message(texts: texts, body: areas.isEmpty ? nil : areas, hasFullView: fullView != nil), fullView)
 }
 
 /// Line endings unified, outer whitespace trimmed. Used for every text comparison.

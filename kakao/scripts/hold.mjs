@@ -24,7 +24,7 @@ const helper = a => new Promise((done, fail) => {
 async function full(rest) {
   const found = await helper(["full-find", ...rest]);
   if (found.code !== 0) return found;
-  const { window_id, known, scroll, button: b } = JSON.parse(found.out);
+  const { room, window_id, begins, known, scroll, button: b } = JSON.parse(found.out);
   const near = (p, q) => Math.abs(p - q) < 3;
   let clicked = false;
   try {
@@ -35,7 +35,7 @@ async function full(rest) {
       await app.click(there[0].index, { clickMethod: "sky_click", clickCount: 1 });
     }
   } catch (e) { process.stderr.write(`kakao full: ${e?.message ?? e}\n`); }
-  return helper(["full-take", ...rest, "--known", known.join(","), "--scroll", String(scroll), "--wait", clicked ? VIEWER_WAIT_S : "0"]);
+  return helper(["full-take", "--room", room, "--begins", begins, "--known", known.join(","), "--scroll", String(scroll), "--wait", clicked ? VIEWER_WAIT_S : "0"]);
 }
 
 let result;

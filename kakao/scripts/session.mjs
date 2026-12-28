@@ -36,10 +36,11 @@ async function wake(force) {
   await sleep(WAKE_SETTLE_MS);
 }
 
-/// The helper's result, `not_opened` with the reason where the helper never ran, or null where its end is unknown.
+/// The helper's result, without a `code` where it was cut off; `not_opened` with the reason where the helper
+/// never ran; or null where the ocu run gave neither.
 function inOpenSession(stdin) {
   const r = spawnSync("ocu", ["js", "--timeout", String(RUN_MS), "--file", HOLD], {
-    encoding: "utf8", timeout: RUN_MS + 15000, maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "inherit"], encoding: "utf8", timeout: RUN_MS + 15000, maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, KAKAO_RUN: JSON.stringify({ bin, args, stdin }) },
   });
   const line = (r.stdout ?? "").split("\n").reverse().find(l => l.startsWith("KAKAO_RESULT "));
@@ -72,11 +73,11 @@ if (r?.not_opened) {
   if (wasLocked) end(9, "screen_locked", `the Mac is locked and ocu did not open it: ${why}`);
   end(9, "unavailable", `ocu gave no session: ${why}`);
 }
-if (!r) {
-  const failed = "the ocu run ended before the helper's result";
+if (r?.code == null) {
+  const failed = "the run ended without the helper's result";
   if (args[0] === "send") end(7, "send_unconfirmed", failed);
   end(9, "unavailable", failed);
 }
 fs.writeSync(1, r.out);
 if (wasLocked) await relocked(10000);
-process.exit(r.code ?? 9);
+process.exit(r.code);

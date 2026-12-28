@@ -31,7 +31,7 @@ globalThis.nodeRepl = { write: s => process.stdout.write(s) };
 const at = (index, y) => ({ index, bounds: { x: 10, y, w: 250, h: 35 } });
 globalThis.cua = { getApp: async () => ({ click: async (...a) => fs.appendFileSync(S + "/clicks", JSON.stringify(a) + "\\n"), query: async q => {
   if (q.role === "AXButton") return { matches: process.env.TWO_BUTTONS ? [at(3, 20), at(4, 21)] : [at(3, 20), at(4, 90)] };
-  if (nth === 1 && process.env.HELD) { setTimeout(() => fs.writeFileSync(S + "/lock", ""), 500); throw new Error("Locked Use belongs to another connection; GUI access is unavailable."); }
+  if (nth === 1 && process.env.HELD) throw new Error("Locked Use belongs to another connection; GUI access is unavailable.");
   if (nth <= Number(process.env.FAIL_OPENS ?? 0)) throw new Error("Locked Use could not observe a protected GUI session becoming unlocked");
   fs.rmSync(S + "/lock", { force: true });
 } }) };

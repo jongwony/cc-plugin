@@ -93,7 +93,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 - **No blind resend.** After exit 7 the caller reads the room first; the tool never presses twice for one call. Where `send` finds that its draft has left the box, a person may have sent it, so it ends in exit 7 without pressing; the `send --text` after that goes through. A text that a person types and sends themselves while `send` waits is not noticed, so it can go out twice.
 - **An approval names one text.** Without `--text`, `send` presses only for this tool's own draft or for the text whose `edited_id` is passed. The approval is one given after the exit 8 that named the text: what is edited after that exit, outer whitespace aside, stays unsent, whether before the next command, during its wait or before a retry; only what a person types in the instant between the last look at the box and the press is not caught.
 - **Nothing left out without a word.** A row that does not answer is told in its place. Rows are known by their text alone, so in rare cases a message is passed over unnoticed: `read --after` can miss a new message where the loaded list is one row, or a short one that begins and ends alike (`a, b, a`), and the new list looks the same; and a `read` can pass over a message where the list moves while a row is read again and the text above that row repeats. `send` and `draft` put nothing into a box that does not answer, and `send` does not press beside a list that does not.
-- **Per-room minimum interval.** `send` waits until at least 20 seconds (`KAKAO_MIN_INTERVAL`, `--min-interval`) have passed since the last send in that room, then re-checks the window before pressing. On a locked Mac a run ends after 280 s, so a longer interval is not waited out there.
+- **Per-room minimum interval.** `send` waits until at least 20 seconds (`KAKAO_MIN_INTERVAL`, `--min-interval`) have passed since the last send in that room, then re-checks the window before pressing. On a locked Mac the command answers after 280 s at the latest, with exit 7 where `send` still waits; that wait goes on in the background and can end in a press.
 - **One room, one session.** The tool does not stop two sessions from binding the same room; that is how it is meant to be run.
 
 ## State
@@ -149,7 +149,7 @@ What the run showed:
 - `send --accept-edited <edited_id>`, and the exit 7 for a draft that a person sent (tested with fakes only).
 - The time-based `list_jumped` signal.
 - A `read` during which the Mac locks, and a `partial` one (tested with fakes only).
-- `full` on an unlocked Mac.
+- `full` on an unlocked Mac, and on a locked one any command but `read` and `full` through the launcher.
 - Whether a new bubble shows up in the loaded rows when the window is scrolled up; if not, `send` reports exit 7.
 - Whether AX reaches a window on another Space or a minimized window.
 - The bounds-based fallback for the window id, for when the private `_AXUIElementGetWindow` call fails (the private call worked in the run above).

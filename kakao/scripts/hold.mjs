@@ -6,7 +6,7 @@ const { bin, args, stdin } = JSON.parse(process.env.KAKAO_RUN);
 const KEEP_OPEN_MS = 10000; // Locked Use closes a session 30 s after its last call on an app
 const VIEWER_WAIT_S = "10";
 
-const app = await cua.getApp("com.kakao.KakaoTalkMac", { initialState: false });
+const app = await cua.getApp(process.env.KAKAO_BUNDLE_ID || "com.kakao.KakaoTalkMac", { initialState: false });
 const touch = () => app.query({ role: "AXWindow", limit: 1, maxNodes: 5 });
 
 const helper = a => new Promise((done, fail) => {

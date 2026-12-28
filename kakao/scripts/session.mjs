@@ -13,6 +13,7 @@ const RUN_MS = 280000; // Locked Use ends a session 300 s after it opened
 const WAKE_SETTLE_MS = 2000;
 const RELOCK_MS = 45000;
 const RELOCK_SETTLE_MS = 6000;
+const OTHERS = "Locked Use belongs to another connection";
 const UNSEEN = "could not observe a protected GUI session becoming unlocked";
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -61,7 +62,9 @@ if (wasLocked && !use?.available) {
 const stdin = args.some((a, i) => a === "-" && args[i - 1] === "--text-file") ? fs.readFileSync(0, "utf8") : null;
 if (wasLocked) await wake(false);
 let r = inOpenSession(stdin);
-if (r?.not_opened && wasLocked) {
+// While another session holds the Mac open it does not read locked, but ocu refuses `full`.
+const lockedUse = wasLocked || !!r?.not_opened?.includes(OTHERS);
+if (r?.not_opened && lockedUse) {
   // The helper has not run, so once more changes nothing twice: after a dark display at once, and after
   // another session's run once that one has locked the Mac again.
   if (!r.not_opened.includes(UNSEEN) && await relocked(RELOCK_MS)) await sleep(RELOCK_SETTLE_MS);
@@ -70,7 +73,7 @@ if (r?.not_opened && wasLocked) {
 }
 if (r?.not_opened) {
   const why = r.not_opened.slice(0, 400);
-  if (wasLocked) end(9, "screen_locked", `the Mac is locked and ocu did not open it: ${why}`);
+  if (lockedUse) end(9, "screen_locked", `the Mac is locked and ocu did not open it: ${why}`);
   end(9, "unavailable", `ocu gave no session: ${why}`);
 }
 if (r?.code == null) {
@@ -79,5 +82,5 @@ if (r?.code == null) {
   end(9, "unavailable", failed);
 }
 fs.writeSync(1, r.out);
-if (wasLocked) await relocked(10000);
+if (lockedUse) await relocked(10000);
 process.exit(r.code);

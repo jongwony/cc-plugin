@@ -486,6 +486,19 @@ test("read: only the row that did not answer is read again, out of the list as i
     expect(firstReads == 1 && (o.body["unanswered_reads"] as? [String])?.count == 1, "\(firstReads) \(o.json)")
 }
 
+test("read: a row under a date line, drawn anew while it does not answer, is read out of the new list") {
+    let e = makeEnv(messages: ["one", "two"])
+    handshake(e)
+    e.room.table.children.insert(FakeNode("AXRow", children: [FakeNode("AXCell")]), at: 0)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 99)
+    e.clock.onSleep = {
+        e.clock.onSleep = nil
+        e.room.table.children[1] = FakeNode("AXRow", children: [FakeNode("AXCell", children: [FakeNode("AXTextArea", value: "one")])])
+    }
+    let o = e.engine.run(.read(room: roomTitle, window: windowID, after: nil, limit: 5))
+    expect(o.body["status"] as? String == "ok" && texts(o) == ["one", "two"], o.json)
+}
+
 test("read: a message that arrives while a row does not answer moves the rows → none is lost or given twice") {
     let e = makeEnv(messages: ["one", "two", "three", "four"])
     handshake(e)
@@ -559,6 +572,10 @@ test("full: the button is brought into view and told by its place in the window;
     expect(o.body["begins"] as? String == "The beginning of a long", o.json)
     expect(at("x") == 20 && abs(at("y") + 50 - Double(button.frame!.minY)) < 0.01, o.json)
     expect(o.body["known"] as? [Int] == [1, Int(windowID)] && button.pressCount == 0, o.json)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 99)
+    let s = e.engine.run(.fullFind(room: roomTitle, cut: id))
+    expect(s.exit == .handshakeAgain && s.body["reason"] as? String == "element_unanswered", s.json)
+    e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 0)
     bar.numberValue = 0.7
     let p = e.engine.run(.fullFind(room: roomTitle, cut: "none"))
     expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_missing" && bar.numberValue == 0.7, p.json)

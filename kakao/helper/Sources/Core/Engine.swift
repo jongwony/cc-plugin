@@ -203,8 +203,9 @@ public final class Engine {
             }
             clock.sleep(config.rereadPause)
             guard let fresh = rowNodes(b) else { continue }
-            // Rows may have come and gone meanwhile: the last message read tells whether they stand where they did.
-            guard let last = read.lastIndex(where: { !$0.body.isEmpty }) else {
+            // Rows may have come and gone meanwhile: the last message read, or else the last row that
+            // answered, tells whether they stand where they did.
+            guard let last = read.lastIndex(where: { !$0.body.isEmpty }) ?? read.lastIndex(where: { !$0.unanswered }) else {
                 if read.isEmpty { nodes = fresh }
                 continue
             }
@@ -363,8 +364,7 @@ public final class Engine {
 
     // MARK: commands
 
-    func handshake(_ room: String, _ given: Hints) throws -> Outcome {
-        let cmd = "handshake"
+    func handshake(_ room: String, _ given: Hints, for cmd: String = "handshake") throws -> Outcome {
         let version = try runningVersion(cmd)
         let hints = given.over(store.load(room)?.hints)
         let wins = try appWindows(cmd)
@@ -413,7 +413,7 @@ public final class Engine {
 
     /// Binds the room as `handshake` does; gives its window's id.
     func bind(_ cmd: String, _ room: String) throws -> UInt32 {
-        _ = try handshake(room, Hints())
+        _ = try handshake(room, Hints(), for: cmd)
         guard let id = store.load(room)?.windowID else { throw again(cmd, room, "no_handshake") }
         return id
     }
@@ -527,7 +527,7 @@ public final class Engine {
             let last = clock.now() >= deadline
             // After the press an unanswered read is no confirmation, and never a reason to send again.
             // The box is asked last: a bubble seen before it is still there, an empty box may fill again.
-            let now = (try? loadedRows(cmd, b, gaps: false)) ?? nil
+            let now = try? loadedRows(cmd, b, gaps: false)
             appeared = now.map { sentAppeared(before: before, after: $0.rows, sent: expected) } ?? false
             let box = answered { normalize(b.input.stringValue ?? "") }
             inputCleared = box?.isEmpty ?? false

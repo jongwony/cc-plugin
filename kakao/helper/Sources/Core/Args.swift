@@ -41,7 +41,8 @@ private let allowed: [String: Set<String>] = [
     "locate": ["--room"],
     "shot": ["--room", "--window", "--out"],
     "full-find": ["--room", "--cut"],
-    "full-take": ["--room", "--begins", "--known", "--scroll", "--wait"],
+    // hold.mjs gives the flags of `full` to both halves.
+    "full-take": ["--room", "--cut", "--begins", "--known", "--scroll", "--wait"],
 ]
 
 public let defaultMinInterval: Double = 20

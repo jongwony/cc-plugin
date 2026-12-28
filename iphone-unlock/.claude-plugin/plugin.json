@@ -1,7 +1,7 @@
 {
   "name": "iphone-unlock",
   "description": "Unlock a test iPhone attached by USB without touching it: a small tool types the passcode kept in the macOS Keychain, started only on the user's yes; and, for one app the user sets, confirm its Sign in with Apple the same way",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "userConfig": {
     "device_udid": {
       "type": "string",
@@ -18,7 +18,7 @@
     "signin_app_name": {
       "type": "string",
       "title": "Sign-in app: name",
-      "description": "Only for `iphone-unlock signin`: that app's name as Apple's sheet shows it",
+      "description": "Only for `iphone-unlock signin`: that app's name as Apple's sheet shows it. The app's first screen has to show it too, and its sign-in button has to carry words",
       "required": false
     }
   },

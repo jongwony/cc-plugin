@@ -26,14 +26,17 @@ final class FakePhone: Phone {
     func locked() throws -> Bool {
         if typed > 0 { reads += 1 }
         if lostAnswers?.contains(reads) == true { throw Stop("no answer") }
+        if typed > 0, reads == slowLockRead { time += 6 }
         return isLocked
     }
     func lit() -> Bool { isLit }
     func pressHome() { isLit = true; log.append("home") }
     var picture = 0, lostPicture = 0    // the picture that cannot be taken, counted from 1
+    var time = 0.0, slowPicture = 0, slowLockRead = 0       // the picture, and the lock-state read after the first digit, that take 6 s
     func screen() throws -> Screen {
         picture += 1
         if picture == lostPicture { throw Stop("no picture") }
+        if picture == slowPicture { time += 6 }
         darkAfterReads -= 1
         if darkAfterReads == 0 { isLit = false }
         opensAfterReads -= 1
@@ -206,6 +209,8 @@ let blank = screen([])
 let banner = [("메시지", 0.07), ("지금", 0.07), ("내일 봐요", 0.09)]
 let sheetLines = zip(sheet.spots.map(\.text), sheet.spots.map(\.middle.y)).map { ($0, Double($1)) }
 let sheetWithStatusBar = screen([("11:13", 0.03), ("100", 0.04)] + sheetLines), sheetWithBanner = screen(banner + sheetLines)
+let sheetUnderBanner = screen(banner + sheetLines.dropFirst(banner.count))
+let otherSheetWithText = screen([(sentence.0, 0.08), ("Apple로 로그인", 0.639), ("Apple 계정을 사용하여 다른앱에 로그인하십시오.", 0.717), ("로그인", 0.901)])
 func saved(_ options: String) -> Data { Data(#"{"pluginConfigs":{"iphone-unlock@cc-plugin":{"options":\#(options)}}}"#.utf8) }
 let app = try SignInApp(settings: saved(#"{"signin_bundle_id":"com.example.app","signin_app_name":"예시앱"}"#))
 expect("the app comes from the user's saved options", app.bundle == "com.example.app" && app.name == "예시앱")
@@ -222,6 +227,7 @@ do {
     expect("its widget alone is not the app", try !up([own], [process("com.example.app", "PlugIns/W.appex/W")]))
     expect("an app that is not installed does not run", try !up([other], [process("com.example.app")]))
     expect("a running app of the same name stops it", stopped { _ = try up([own, twin], [process("com.example.app"), process("com.example.app.dev")]) }?.contains("이름이 같은") == true)
+    expect("so does one whose name differs in spaces or capitals only", stopped { _ = try up([own, installed("com.example.app.dev", "exam ple")], [process("com.example.app"), process("com.example.app.dev")]) } != nil)
     expect("an app of the same name that does not run is no matter", try up([own, twin], [process("com.example.app")]))
 }
 
@@ -231,7 +237,7 @@ func openPhone(_ screens: [Screen]) -> FakePhone {
     return phone
 }
 do {
-    let phone = openPhone([sheet, sheetWithStatusBar, blank] + Array(repeating: title, count: 9) + [faceID, signedIn]), attempts = fresh()
+    let phone = openPhone([sheet, sheetWithStatusBar] + Array(repeating: title, count: 9) + [faceID, signedIn]), attempts = fresh()
     var countAtFirstDigit = -1
     phone.onDigit = { if countAtFirstDigit < 0 { countAtFirstDigit = attempts.count } }
     let said = try signIn(phone, app, attempts, clock: { 0 }) { code }
@@ -241,12 +247,15 @@ do {
 }
 let refusals: [(String, [Screen], Int, String)] = [
     ("another app's sheet", [otherSheet], 0, "보이지 않습니다"),
+    ("another app's sheet under text that names the app", [otherSheetWithText, title], 0, "보이지 않습니다"),
     ("the app without the sheet", [screen(behind)], 0, "보이지 않습니다"),
     ("the sheet still at Face ID", [faceID], 0, "보이지 않습니다"),
     ("a passcode screen already up", [title], 0, "이미 떠 있습니다"),
     ("Face ID after the press", [sheet, faceID], 1, "Face ID"),
     ("another screen after the press", [sheet, signedIn, title], 1, "다른 화면"),
     ("a banner over the sheet after the press", [sheet, sheetWithBanner, title], 1, "다른 것이 떴습니다"),
+    ("a banner in place of as many lines of the sheet", [sheet, sheetUnderBanner, title], 1, "다른 것이 떴습니다"),
+    ("a picture without words after the press", [sheet, blank, title], 1, "다른 화면"),
     ("a banner over the passcode screen", [sheet, covered, title], 1, "다른 화면"),
     ("another app's sheet after the press", [sheet, otherSheet, title], 1, "다른 화면"),
 ]
@@ -268,6 +277,12 @@ do {
     let message = stopped { _ = try signIn(phone, app, attempts, clock: { time }) { time = 11; return code } }
     expect("signin: a wait after the passcode screen was read gets no digit and is not counted", message?.contains("10초") == true && message?.contains("6개 중 0개") == true && phone.typed == 0 && attempts.count == 0)
 }
+for (name, slowPicture, slowLockRead, typed, presses) in [("the sheet", 1, 0, 0, 0), ("the passcode screen before the first digit", 3, 0, 0, 1), ("the lock before the third digit", 0, 2, 2, 1)] {
+    let phone = openPhone([sheet, title]), attempts = fresh()
+    (phone.slowPicture, phone.slowLockRead) = (slowPicture, slowLockRead)
+    let message = stopped { _ = try signIn(phone, app, attempts, clock: { phone.time }) { code } }
+    expect("signin: \(name) read too slowly stops it there", message?.contains("5초") == true && phone.typed == typed && phone.presses.count == presses && attempts.count == (typed > 0 ? 1 : 0))
+}
 for (name, change) in [("a banner", { $0.screens = [covered] }), ("a call", { $0.screens = [screen([("휴대전화", 0.1), ("밀어서 응답하기", 0.9)])] }),
                        ("a lock", { $0.isLocked = true }), ("a dark screen", { $0.isLit = false })] as [(String, (FakePhone) -> Void)] {
     let phone = openPhone([sheet, title]), attempts = fresh()
@@ -283,6 +298,8 @@ for (name, change) in [("a banner", { $0.screens = [covered] }), ("another scree
 for (name, after, lost, accepted) in [("one screen without the button, then the button", [signedIn, screen(behind)], 0, false),
                                       ("the button worded otherwise", [screen([("예시앱", 0.163), ("Apple로 계속하기", 0.432)])], 0, false),
                                       ("an English button", [screen([("예시앱", 0.163), ("Continue with Apple", 0.432)])], 0, false),
+                                      ("a plain button", [screen([("예시앱", 0.163), ("로그인", 0.432)])], 0, false),
+                                      ("Apple's sheet read in part", [screen([("예시앱", 0.163), sentence, ("홍길동", 0.815)])], 0, false),
                                       ("two screens without the button, a picture lost between them", [signedIn, signedIn, screen(behind)], 10, true)] as [(String, [Screen], Int, Bool)] {
     let phone = openPhone([sheet] + Array(repeating: title, count: 7) + after), attempts = fresh()
     phone.lostPicture = lost
@@ -319,6 +336,20 @@ do {
     good.unlocksAfter = 6
     _ = try unlock(good, attempts) { code }
     expect("an accepted entry clears both", attempts.count == 0)
+}
+do {
+    let phone = openPhone([sheet] + Array(repeating: title, count: 7) + [signedIn]), attempts = fresh()
+    try attempts.add()
+    try attempts.add(signIn: true)
+    _ = try signIn(phone, app, attempts, clock: { 0 }) { code }
+    attempts.clear()
+    expect("signin: one that goes through leaves earlier failures of both kinds", attempts.count == 1)
+}
+do {
+    let phone = openPhone([sheet] + Array(repeating: title, count: 7) + [signedIn]), attempts = fresh()
+    try attempts.add()
+    _ = try signIn(phone, app, attempts, clock: { 0 }) { code }
+    expect("signin: one that goes through leaves the Lock Screen's failure", attempts.count == 1)
 }
 do {
     let attempts = fresh()

@@ -18,7 +18,7 @@ description: >
 
 - macOS with Xcode 27 or later, and an Apple Development certificate in the login keychain (Xcode → Settings → Accounts).
 - The iPhone paired, on USB, Developer Mode on, StandBy off (Settings → StandBy), a passcode of 4 or 6 digits, its language Korean or English.
-- Plugin option: `device_udid`. Where a command below shows it empty or as literal `${user_config.…}` text, have the user set it (`/plugin configure iphone-unlock@cc-plugin` in Claude Code, or the README's `--values-stdin` line) before running that command.
+- Plugin options: `device_udid` and, for `signin`, `signin_bundle_id` and `signin_app_name`. Where a line below that you need shows one empty or as literal `${user_config.…}` text, have the user set it (`/plugin configure iphone-unlock@cc-plugin` in Claude Code, or the README's `--values-stdin` line) before you act on that line.
 - The tool, `~/.local/bin/iphone-unlock`, built from the installed plugin version. This line rebuilds it where the two versions differ or the tool is missing:
 
   `[ "$(~/.local/bin/iphone-unlock version)" = "$(plutil -extract version raw "${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json")" ] || "${CLAUDE_PLUGIN_ROOT}/scripts/build.sh"`
@@ -35,13 +35,13 @@ description: >
 
 ## When the app's Sign in with Apple asks for a face
 
-`signin` presses 로그인 on Apple's sheet and types the stored passcode into the passcode screen that this press opens. iOS leaves that screen's field, keypad and app name out of every screenshot, so what shows whose screen it is, is the chain within one run: the set app is running, Apple's sheet names it, the tool itself presses the sheet's button, and the passcode screen is the next thing on the screen, within 6 seconds. A passcode screen reached any other way gets no digit, from this tool or by any other means.
+`signin` presses 로그인 on Apple's sheet and types the stored passcode into the passcode screen that this press opens. iOS leaves that screen's field, keypad and app name out of every screenshot, so what shows whose screen it is, is the chain within one run: the set app is running, Apple's sheet names it, the tool itself presses the sheet's button, and the passcode screen is the next thing on the screen, within seconds. A passcode screen reached any other way gets no digit, from this tool or by any other means.
 
-- The app is the one in the plugin options `signin_bundle_id` and `signin_app_name`; the tool reads them from the user's Claude Code settings and takes no app as an argument. Which app they name is the user's decision.
+- The app is `${user_config.signin_app_name}` (`${user_config.signin_bundle_id}`), as the plugin options name it; the tool reads them from the user's Claude Code settings and takes no app as an argument. Which app they name is the user's decision. The tool does not see which app is in front: where another app that Apple's sheet calls by the same name runs on the iPhone, end it before the run.
 - Beyond the prerequisites above: the iPhone unlocked, in Korean, the app open on it and the screen kept on. Pressing the screen up to the sheet is another tool's work.
 - Bring the sheet to where it shows 로그인 (the app's Apple로 로그인 opens it). At the first press of 로그인 the sheet looks for a face and stays there; one press on its Face ID sign brings 로그인 back, and from then on 로그인 opens the passcode screen. Close a passcode screen that is up with its X before the run.
-- On the user's yes, run `~/.local/bin/iphone-unlock signin '${user_config.device_udid}'`; without one yet, ask whether to type the stored passcode into the test iPhone now to sign in to ${user_config.signin_app_name} with Apple.
-- Exit 0 says that the app no longer shows a sign-in button. Whether it is signed in is read from the app, and from its server where there is one.
+- On the user's yes, run `~/.local/bin/iphone-unlock signin '${user_config.device_udid}'`; without one yet, ask whether to type the stored passcode into the test iPhone now to sign in to ${user_config.signin_app_name} with Apple. Where your own instructions keep you from typing a passcode, the user starts it as above, with this command as the `!` line.
+- Once digits went in, whether the app is signed in is read from the app, and from its server where there is one, whatever the exit code: exit 0 says only that the app no longer shows a sign-in button.
 
 ## Outcomes
 

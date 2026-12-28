@@ -42,19 +42,30 @@ struct Attempts {
 
     /// Reaches the disk before the first digit is typed, so a crash part-way counts as a failure.
     func add(signIn: Bool = false) throws {
-        let file = signIn ? signInFile : file, temporary = file.appendingPathExtension("new")
+        let file = signIn ? signInFile : file
+        try write(failures(file) + 1, to: file)
+    }
+
+    private func write(_ n: Int, to file: URL) throws {
+        let temporary = file.appendingPathExtension("new")
         let fd = open(temporary.path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
         guard fd >= 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
-        let bytes = Array(String(failures(file) + 1).utf8)
+        let bytes = Array(String(n).utf8)
         let written = Foundation.write(fd, bytes, bytes.count) == bytes.count && fsync(fd) == 0
         close(fd)
         guard written, rename(temporary.path, file.path) == 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
     }
 
     /// An iPhone found unlocked clears the Lock Screen's failures only: the sign-in fails on an unlocked iPhone.
-    /// `entered`: this tool's own entry was accepted, which clears both.
+    /// `entered`: the iPhone opened on this tool's own entry, which clears both.
     func clear(entered: Bool = false) {
         for file in entered ? [file, signInFile] : [file] { try? FileManager.default.removeItem(at: file) }
+    }
+
+    /// After a sign-in that seems to have gone through: the app's screen speaks for that entry only, so earlier failures stay.
+    func takeBackSignIn() {
+        let n = failures(signInFile) - 1
+        if n > 0 { try? write(n, to: signInFile) } else { try? FileManager.default.removeItem(at: signInFile) }
     }
 }
 

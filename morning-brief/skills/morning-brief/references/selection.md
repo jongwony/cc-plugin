@@ -28,16 +28,19 @@ Every candidate that could be the user's open act, a promise item excepted (§Pr
 - Open or the user's failed: dropped, with its reason. An action dropped because the user's part is only inferred stays visible as an estimate on its news.
 - A condition unreached: checked once more, then named in the closing with its provisional verdict, its source link and the missing condition.
 
-## Questions shown once
+## Questions asked once
 
-Where the user's instructions have a question asked of the user once and shown in the brief once, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker issues ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, an act that is more than an answer, and a gate nobody has reached yet are ordinary candidates.
+Where the user's instructions have a question asked of the user once and say when the brief shows it, this section comes before every placement rule but §Rest day's, for a question that the user's own sessions, agents or their tracker issues ask and that waits only on the user's answer. A question another person asks, or that another person's work waits on, an act that is more than an answer, and a gate nobody has reached yet are ordinary candidates.
 
-- **Its time to answer, as those instructions count it from the asking, still runs** → not placed, unless a deadline of its own ends that time before the next brief that takes its area's items. Held back, it has its record in the saved file (`SKILL.md` step 7), and the area's next brief takes it as a candidate again.
-- **That time is over, or ends by such a deadline, and no brief of an earlier day placed it** → placed, where the other rules put it, with what its asking says holds without an answer.
-- **A brief of an earlier day placed it** → not placed again in any section, the opening, a grouped line and a figure included. New ground that changes what is being decided makes it a new question, placed at once with that ground.
+- **It has a deadline of its own** → placed in every brief while that deadline is ahead, and in none after it.
+- **It has none:**
+  - Its time to answer, as those instructions count it from the asking, still runs → held back: not placed, with its record in the saved file (`SKILL.md` step 7), and the area's next brief takes it as a candidate again.
+  - That time is over, and no brief of an earlier day placed it → placed.
+  - A brief of an earlier day placed it → not placed again.
+- A question placed stands where the other rules put it, with what its asking says holds without an answer. One not placed stands in no section, the opening, a grouped line and a figure included. New ground that changes what is being decided makes it a new question, placed at once with that ground.
 - Whether a brief placed it is read from the files saved in `<dir>` since it was first asked, outside their recent-work block: an entry placed it by putting this same question to the user, whatever record that entry names; naming its record alone is not placing it. In doubt, it is placed.
-- A question of the brief's own (§Shape: beside a stale line, in the closing) is put once as well, by the same test.
-- The closing gives one line per area for the questions left out after their showing: how many of them this run found still undecided and where they are recorded, none of them named. It stands for them where §Continuity would name what left.
+- A question of the brief's own (§Shape: beside a stale line, in the closing) is put by the same rules, the brief that first puts it being its one showing.
+- The closing gives one line per area for the questions left out after their deadline or their showing: how many of them this run found still undecided and where they are recorded, none of them named. It stands for them where §Continuity would name what left.
 - A promise project's line (§Promise items) keeps its quotation, whatever it says of a decision.
 
 ## Promise items
@@ -85,7 +88,7 @@ In this order:
 - **Today** — the day's occasions from the user's own calendars and records, across every area in one time order, each marked with the area of its source, each time from a record labelled as a record time, half-day leave among them with its hours where known. A conflict among them, an occasion inside leave hours included, is stated with the choice it forces.
 - **Recent work** — as `recent-work.md` states.
 - **Ahead** — the next day's shape; on the week's first working-day brief (`gathering.md`), the rest of the week; and the occasions the user's open work leads to; in the same one time order and marking.
-- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; the closable projects an area's instructions withheld (§Promise items); questions for the user; the count of the undecided (§Questions shown once); where `<weather location>` is set, its source (Open-Meteo, with its CC-BY 4.0 attribution) or its failure; and what left the previous brief with no place here, or that none was found, grouped by baseline where the areas' baselines differ (§Continuity). A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
+- **Closing** — what bounds this brief's coverage and what only the user can supply: the as-of time; how far back each read went, and what was covered of a source too large to read whole; the sources that failed, with what was tried; what ran without a dependency a step names; what no route could read or no check could reach; the closable projects an area's instructions withheld (§Promise items); questions for the user; the count of the undecided (§Questions asked once); where `<weather location>` is set, its source (Open-Meteo, with its CC-BY 4.0 attribution) or its failure; and what left the previous brief with no place here, or that none was found, grouped by baseline where the areas' baselines differ (§Continuity). A line about one source sits within the closing, under that source's area; every other line, the as-of time included, stays shared.
 
 Today and Ahead carry no verdicts; another person's state appears only beside an item that depends on that person. Each item is placed once, with the project or line of work it belongs to named on the item; the opening and Ahead restate by title. An empty section is left out, except to-dos and today, which say that they are empty; an area with no items at all is one line saying so, which stands as its part. An empty area, to-dos or today any of whose sources went unread or were read only in part says which and how far, not that it is empty; the closing names those sources.
 

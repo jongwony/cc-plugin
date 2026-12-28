@@ -210,6 +210,7 @@ let banner = [("메시지", 0.07), ("지금", 0.07), ("내일 봐요", 0.09)]
 let sheetLines = zip(sheet.spots.map(\.text), sheet.spots.map(\.middle.y)).map { ($0, Double($1)) }
 let sheetWithStatusBar = screen([("11:13", 0.03), ("100", 0.04)] + sheetLines), sheetWithBanner = screen(banner + sheetLines)
 let sheetUnderBanner = screen(banner + sheetLines.dropFirst(banner.count))
+let sheetWithTitle = screen([("암호로 계속하기", 0.235)] + sheetLines)
 let otherSheetWithText = screen([(sentence.0, 0.08), ("Apple로 로그인", 0.639), ("Apple 계정을 사용하여 다른앱에 로그인하십시오.", 0.717), ("로그인", 0.901)])
 func saved(_ options: String) -> Data { Data(#"{"pluginConfigs":{"iphone-unlock@cc-plugin":{"options":\#(options)}}}"#.utf8) }
 let app = try SignInApp(settings: saved(#"{"signin_bundle_id":"com.example.app","signin_app_name":"예시앱"}"#))
@@ -251,6 +252,7 @@ let refusals: [(String, [Screen], Int, String)] = [
     ("the app without the sheet", [screen(behind)], 0, "보이지 않습니다"),
     ("the sheet still at Face ID", [faceID], 0, "보이지 않습니다"),
     ("a passcode screen already up", [title], 0, "이미 떠 있습니다"),
+    ("a passcode screen's title read together with the sheet", [sheetWithTitle, title], 0, "이미 떠 있습니다"),
     ("Face ID after the press", [sheet, faceID], 1, "Face ID"),
     ("another screen after the press", [sheet, signedIn, title], 1, "다른 화면"),
     ("a banner over the sheet after the press", [sheet, sheetWithBanner, title], 1, "다른 것이 떴습니다"),

@@ -33,7 +33,7 @@ struct Attempts {
 
     func requireRoom() throws {
         if failures(signInFile) >= Self.limit {
-            throw Stop("로그인 화면의 비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone에 비밀번호를 직접 넣어 맞는 것을 확인한 뒤 '\(signInFile.path)' 파일을 직접 지우면 다시 쓸 수 있습니다.")
+            throw Stop("로그인 화면의 비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone에 비밀번호를 직접 넣어 맞는 것을 확인한 뒤 '\(signInFile.path)' 파일을 직접 지우면 다시 쓸 수 있습니다. 저장된 비밀번호가 틀렸다면 그 전에 store로 다시 저장하세요.")
         }
         if count >= Self.limit {
             throw Stop("비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone을 직접 푼 뒤 check를 실행하면 다시 쓸 수 있습니다. 저장된 비밀번호가 틀렸다면 그 전에 store로 다시 저장하세요.")

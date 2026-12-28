@@ -80,10 +80,8 @@ func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () ->
     guard try phone.running(app.bundle) else { throw Stop("\(app.name) 앱이 떠 있지 않습니다. \(nothing)") }
     guard try phone.lit() else { throw Stop("iPhone 화면이 꺼져 있습니다. \(nothing)") }
     let taken = clock(), sheet = try phone.screen()
-    guard let button = sheet.signInButton(app) else {
-        if sheet.hasSignInPasscodeTitle { throw Stop("암호 화면이 이미 떠 있습니다. 이 실행이 연 화면이 아니라서 쓰지 않습니다. X로 닫고 다시 하세요. \(nothing)") }
-        throw Stop("\(app.name)의 Apple 로그인 시트와 그 안의 로그인 단추가 보이지 않습니다. \(nothing)")
-    }
+    guard !sheet.hasSignInPasscodeTitle else { throw Stop("암호 화면이 이미 떠 있습니다. 이 실행이 연 화면이 아니라서 쓰지 않습니다. X로 닫고 다시 하세요. \(nothing)") }
+    guard let button = sheet.signInButton(app) else { throw Stop("\(app.name)의 Apple 로그인 시트와 그 안의 로그인 단추가 보이지 않습니다. \(nothing)") }
     try requireFresh(taken)
     let pressed = clock()
     try phone.press(button)

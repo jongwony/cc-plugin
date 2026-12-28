@@ -29,7 +29,7 @@ struct USBPhone: Phone {
             }
             try await Task.sleep(for: .milliseconds(250))
         }
-        throw Stop("iPhone의 버튼·키 입력 기능을 열지 못했습니다. USB 연결과 개발자 모드를 확인하세요.")
+        throw Stop("iPhone의 버튼·키 입력\(touch ? "·화면 누르기" : "") 기능을 열지 못했습니다. USB 연결과 개발자 모드를 확인하세요.")
     }
 
     /// Stops unless the phone whose hardware UDID is `udid` is on USB. Returns the identifier CoreDevice knows it by.

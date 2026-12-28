@@ -64,9 +64,9 @@ if (wasLocked) await wake(false);
 let r = inOpenSession(stdin);
 // While another session holds the Mac open it does not read locked, but ocu refuses `full`.
 const lockedUse = wasLocked || !!r?.not_opened?.includes(OTHERS);
-if (r?.not_opened && lockedUse) {
-  // The helper has not run, so once more changes nothing twice: after a dark display at once, and after
-  // another session's run once that one has locked the Mac again.
+// The helper has not run, so once more changes nothing twice: after a dark display at once, and after another
+// session's run once that one has locked the Mac again. Twice, as that run may still have been opening it.
+for (let n = 0; n < 2 && r?.not_opened && lockedUse; n++) {
   if (!r.not_opened.includes(UNSEEN) && await relocked(RELOCK_MS)) await sleep(RELOCK_SETTLE_MS);
   await wake(true);
   r = inOpenSession(stdin);

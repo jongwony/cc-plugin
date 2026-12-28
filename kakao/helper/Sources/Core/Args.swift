@@ -29,7 +29,7 @@ private let valueFlags: Set<String> = [
     "--room", "--window", "--text", "--text-file", "--after", "--limit",
     "--send-label", "--input-identifier", "--list-identifier",
     "--state-dir", "--min-interval", "--confirm-timeout", "--out", "--accept-edited",
-    "--cut", "--begins", "--known", "--scroll", "--wait",
+    "--cut", "--begins", "--known", "--from-end", "--wait",
 ]
 private let commonFlags: Set<String> = ["--state-dir", "--min-interval", "--confirm-timeout"]
 private let allowed: [String: Set<String>] = [
@@ -42,7 +42,7 @@ private let allowed: [String: Set<String>] = [
     "shot": ["--room", "--window", "--out"],
     "full-find": ["--room", "--cut"],
     // hold.mjs gives the flags of `full` to both halves.
-    "full-take": ["--room", "--cut", "--begins", "--known", "--scroll", "--wait"],
+    "full-take": ["--room", "--cut", "--begins", "--known", "--from-end", "--wait"],
 ]
 
 public let defaultMinInterval: Double = 20
@@ -106,7 +106,7 @@ public func parseArguments(_ argv: [String], env: [String: String],
     if cmd == "full-take" {
         guard let begins = one("--begins"), !begins.isEmpty else { return .usage("--begins is required: from full-find") }
         return .run(.fullTake(room: room, begins: begins, known: (one("--known") ?? "").split(separator: ",").compactMap { UInt32($0) },
-                              scroll: Double(one("--scroll") ?? "") ?? 1, wait: Double(one("--wait") ?? "") ?? 0), config)
+                              fromEnd: Double(one("--from-end") ?? "") ?? 0, wait: Double(one("--wait") ?? "") ?? 0), config)
     }
     let given = one("--window")
     guard given != nil || cmd == "read" else { return .usage("--window is required (from handshake)") }

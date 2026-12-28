@@ -180,7 +180,7 @@ public enum Command {
     case shot(room: String, window: UInt32, out: String?)
     /// The two halves of `full`, before and after the click on the full-view button (scripts/hold.mjs).
     case fullFind(room: String, cut: String)
-    case fullTake(room: String, begins: String, known: [UInt32], scroll: Double, wait: Double)
+    case fullTake(room: String, begins: String, known: [UInt32], fromEnd: Double, wait: Double)
 
     public var name: String {
         switch self {

@@ -37,7 +37,7 @@ flowchart LR
   C[kakao command] --> K{Mac locked?}
   K -->|no| H[helper]
   K -->|yes| W[display on] --> O[ocu js opens the lock] --> H2[helper, while ocu keeps the session open] --> J[JSON] --> L[the Mac locks again]
-  O -->|not opened| W2[wait for the lock, display on, once more] --> H2
+  O -->|not opened| W2[wait for the lock, display on, up to twice more] --> H2
 ```
 
 ## Install
@@ -98,7 +98,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 
 ## State
 
-`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends, drafts and clears in the same room; a send holds it from its wait for the interval to its press. Nothing keeps running between commands.
+`~/.local/state/kakao/rooms/<hash>.json` (override with `KAKAO_STATE_DIR`): one small file per room with the window id, app version, hints, the last send time and the draft this tool placed. A `flock` on a sibling lock file serializes sends, drafts and clears in the same room; a send holds it from its wait for the interval to its press. Nothing keeps running between commands, except a `send` on a locked Mac whose wait for the interval outlives the ocu run: it answers exit 7, waits on, and can still press.
 
 ## Checks
 

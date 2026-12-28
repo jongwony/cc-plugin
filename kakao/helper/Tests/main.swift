@@ -584,6 +584,14 @@ test("read: a row that is built anew while it is read is brought into view, read
     expect(o.body["unanswered_reads"] as? [String] == ["row 3 of 4: its parts changed while they were read"], o.json)
 }
 
+test("read: where older rows come in above while the list is moved, it goes back to the same place from its end") {
+    let (e, bar, _) = restlessRoom()
+    let move = bar.onNumber!
+    bar.onNumber = { move($0); e.room.table.frame!.size.height = 2400 }
+    let o = e.engine.run(.read(room: roomTitle, window: nil, after: nil, limit: 9))
+    expect(o.body["status"] as? String == "ok" && bar.numberValue == 0.75, "500 points from the end: \(bar.numberValue!)")
+}
+
 test("read: a row that gives no parts once, half built, is read again and not left out") {
     let e = makeEnv(messages: ["one", "two", "three"])
     handshake(e)
@@ -640,7 +648,7 @@ test("full: the button is brought into view and told by its place in the window;
     e.driver.silence(e.room.table.children[1] as! FakeNode)
     let o = e.engine.run(.fullFind(room: roomTitle, cut: id))
     let b = o.body["button"] as? [String: Any]
-    expect(o.exit == .ok && (100...400).contains(button.frame!.midY) && o.body["scroll"] as? Double == 1, o.json)
+    expect(o.exit == .ok && (100...400).contains(button.frame!.midY) && o.body["from_end"] as? Double == 0, o.json)
     func at(_ k: String) -> Double { (b?[k] as? CGFloat).map(Double.init) ?? .nan }
     expect(o.body["begins"] as? String == "The beginning of a long", o.json)
     expect(at("x") == 20 && abs(at("y") + 50 - Double(button.frame!.minY)) < 0.01, o.json)
@@ -651,7 +659,7 @@ test("full: the button is brought into view and told by its place in the window;
     e.driver.silence(e.room.table.children[1] as! FakeNode, reads: 0)
     bar.numberValue = 0.7
     let p = e.engine.run(.fullFind(room: roomTitle, cut: "none"))
-    expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_missing" && bar.numberValue == 0.7, p.json)
+    expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_missing" && abs(bar.numberValue! - 0.7) < 1e-9, p.json)
 }
 
 test("full: the text comes from the new window that begins as the bubble does, which is closed, and the list goes back") {
@@ -662,13 +670,15 @@ test("full: the text comes from the new window that begins as the bubble does, w
         let close = FakeNode("AXButton"); close.subrole = "AXCloseButton"
         return (WindowInfo(windowID: n, title: "v", isFocused: false, node: FakeNode("AXWindow", children: [close, FakeNode("AXTextArea", value: text)])), close)
     }
-    let (other, otherClose) = viewer(9, "something else"), (whole, close) = viewer(10, "The beginning of a long story, to its end")
+    let (other, otherClose) = viewer(9, "something else") // a room that holds the same message
+    (other.node as! FakeNode).children += [FakeNode("AXTable", children: [FakeNode("AXTextArea", value: "The beginning of a long…")])]
+    let (whole, close) = viewer(10, "The beginning of a long story, to its end")
     e.clock.onSleep = { e.clock.onSleep = nil; e.driver.wins += [other, whole] }
-    let o = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, scroll: 1, wait: 5))
+    let o = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, fromEnd: 0, wait: 5))
     expect(o.exit == .ok && o.body["text"] as? String == "The beginning of a long story, to its end" && o.body["viewer_closed"] as? Bool == true, o.json)
     expect(close.pressCount == 1 && otherClose.pressCount == 0 && bar.numberValue == 1, "only its own window is closed")
     e.driver.wins.removeLast()
-    let p = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, scroll: 1, wait: 5))
+    let p = e.engine.run(.fullTake(room: roomTitle, begins: "The beginning of a long", known: known, fromEnd: 0, wait: 5))
     expect(p.exit == .unavailable && p.body["status"] as? String == "full_view_not_shown" && p.body["new_windows"] as? [Int] == [9], p.json)
 }
 

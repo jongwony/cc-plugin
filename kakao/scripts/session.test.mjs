@@ -16,7 +16,7 @@ echo "$*" >> "$STUB/helper-runs"
 [ ! -e "$STUB/lock" ] || { echo '{"status":"screen_locked"}'; exit 9; }
 case "$*" in *"--text-file -"*) cat > "$STUB/stdin" ;; esac
 case "$1" in
-  full-find) echo '{"begins":"The beginning","window_id":5,"known":[5,6],"scroll":0.5,"button":{"x":10,"y":20,"w":250,"h":35}}'; exit 0 ;;
+  full-find) echo '{"begins":"The beginning","window_id":5,"known":[5,6],"from_end":120,"button":{"x":10,"y":20,"w":250,"h":35}}'; exit 0 ;;
 esac
 [ -z "$HELPER_DIES" ] || kill -9 $$
 echo '{"status":"stand-in"}'; exit "\${HELPER_EXIT:-0}"
@@ -31,7 +31,7 @@ globalThis.nodeRepl = { write: s => process.stdout.write(s) };
 const at = (index, y) => ({ index, bounds: { x: 10, y, w: 250, h: 35 } });
 globalThis.cua = { getApp: async () => ({ click: async (...a) => fs.appendFileSync(S + "/clicks", JSON.stringify(a) + "\\n"), query: async q => {
   if (q.role === "AXButton") return { matches: process.env.TWO_BUTTONS ? [at(3, 20), at(4, 21)] : [at(3, 20), at(4, 90)] };
-  if (nth === 1 && process.env.HELD) throw new Error("Locked Use belongs to another connection; GUI access is unavailable.");
+  if (nth <= Number(process.env.HELD ?? 0)) throw new Error("Locked Use belongs to another connection; GUI access is unavailable.");
   if (nth <= Number(process.env.FAIL_OPENS ?? 0)) throw new Error("Locked Use could not observe a protected GUI session becoming unlocked");
   fs.rmSync(S + "/lock", { force: true });
 } }) };
@@ -95,13 +95,13 @@ test("launcher", { concurrency: true }, async t => {
     t.test("full: one click on the one button at the place the helper gave, on an unlocked Mac too; none where two match", async () => {
       const r = await kakao(["full", "--room", "R", "--cut", "c", "--state-dir", "/d"], { locked: false });
       assert.deepEqual([r.json.status, r.clicks, r.wakes], ["stand-in", ['[3,{"clickMethod":"sky_click","clickCount":1}]'], []]);
-      assert.deepEqual(r.helper, ["full-find --room R --cut c --state-dir /d", "full-take --room R --cut c --state-dir /d --begins The beginning --known 5,6 --scroll 0.5 --wait 10"]);
+      assert.deepEqual(r.helper, ["full-find --room R --cut c --state-dir /d", "full-take --room R --cut c --state-dir /d --begins The beginning --known 5,6 --from-end 120 --wait 10"]);
       const two = await kakao(["full", "--room", "R", "--cut", "c"], { env: { TWO_BUTTONS: "1" } });
       assert.deepEqual([two.clicks, two.helper.at(-1).split(" ").at(-1)], [[], "0"]);
     }),
     t.test("full: while another session holds the Mac open, it waits for the lock and opens it itself", async () => {
-      const r = await kakao(["full", "--room", "R", "--cut", "c"], { locked: false, env: { HELD: "1" } });
-      assert.deepEqual([r.json.status, r.ocu, r.clicks.length, r.wakes.length], ["stand-in", ["js", "js"], 1, 1]);
+      const r = await kakao(["full", "--room", "R", "--cut", "c"], { locked: false, env: { HELD: "2" } });
+      assert.deepEqual([r.json.status, r.ocu, r.clicks.length, r.wakes.length], ["stand-in", ["js", "js", "js"], 1, 2]);
     }),
     t.test("unlocked: the helper runs by itself", async () => {
       const r = await kakao(read, { locked: false });

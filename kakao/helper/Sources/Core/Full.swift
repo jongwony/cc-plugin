@@ -1,6 +1,36 @@
 import CoreGraphics
 import Foundation
 
+/// The scroll area that holds the message list, with the list and its scroll bar.
+struct Scroller {
+    let area: UINode, list: UINode, bar: UINode
+
+    /// How far the list can move, in points.
+    private var travel: Double? {
+        guard let l = list.frame, let a = area.frame else { return nil }
+        return max(Double(l.height - a.height), 1)
+    }
+
+    /// How far the view stands from the list's end. Older rows that come in above change the bar's value for
+    /// the same place, and not this.
+    var fromEnd: Double? {
+        guard let at = bar.numberValue, let travel else { return nil }
+        return (1 - at) * travel
+    }
+
+    func move(fromEnd d: Double) -> Bool {
+        travel.map { bar.setNumberValue(min(max(1 - d / $0, 0), 1)) } ?? false
+    }
+
+    func shows(_ f: CGRect) -> Bool { area.frame?.contains(CGPoint(x: f.midX, y: f.midY)) ?? false }
+
+    /// Brings the middle of `f` into view; false where it is there already or the list cannot be moved.
+    func show(_ f: CGRect) -> Bool {
+        guard !shows(f), let a = area.frame, let d = fromEnd else { return false }
+        return move(fromEnd: d - Double(f.midY - a.midY))
+    }
+}
+
 /// The full text of a cut bubble. KakaoTalk shows it in a window of its own, which only a click on the button
 /// under the bubble opens: `fullFind` brings that button into view and says where it is, the caller clicks it
 /// through ocu, and `fullTake` reads the window that came, closes it and puts the list back.
@@ -17,69 +47,59 @@ extension Engine {
         return (nil, unread)
     }
 
-    /// The scroll area that holds the message list, and its scroll bar.
-    func scroller(_ b: Bound) -> (area: UINode, bar: UINode)? {
+    func scroller(_ b: Bound) -> Scroller? {
         for v in walk(b.window.node, prune: { listRoles.contains($0.role ?? "") }).visited where v.node.role == "AXScrollArea" {
             let kids = v.node.children
-            if kids.contains(where: { listRoles.contains($0.role ?? "") }), let bar = kids.first(where: { $0.role == "AXScrollBar" }) {
-                return (v.node, bar)
+            if let list = kids.first(where: { listRoles.contains($0.role ?? "") }), let bar = kids.first(where: { $0.role == "AXScrollBar" }) {
+                return Scroller(area: v.node, list: list, bar: bar)
             }
         }
         return nil
     }
 
-    /// Moves the list so that the middle of `f` comes into view; false where it is there already, or a frame
-    /// or the bar cannot be read.
-    func scroll(_ f: CGRect, into area: UINode, _ bar: UINode, _ b: Bound) -> Bool {
-        guard let a = area.frame, let list = b.list.frame, let at = bar.numberValue,
-              !a.contains(CGPoint(x: f.midX, y: f.midY)) else { return false }
-        let travel = max(Double(list.height - a.height), 1)
-        return bar.setNumberValue(min(max(at + Double(f.midY - a.midY) / travel, 0), 1))
-    }
-
     func fullFind(_ room: String, _ id: String) throws -> Outcome {
         let cmd = "full"
         let b = try resolve(cmd, room, try bind(cmd, room), needs: ["message_list"])
-        try checkPresence(cmd, b)
-        guard let (area, bar) = scroller(b), let start = bar.numberValue, let origin = b.window.node.frame?.origin else {
+        guard let list = scroller(b), let start = list.fromEnd, let origin = b.window.node.frame?.origin else {
             throw abort(cmd, .unavailable, "full_view_missing", ["room": room, "reason": "the room's scroll bar or position cannot be read"])
         }
         var place: CGRect?
         var begins = ""
         var silent = false
         for _ in 0..<8 {
+            try checkPresence(cmd, b)
             let before = driver.unansweredReads
             let (cut, unread) = cutBubble(b, id)
             // The row may be the one that could not be read: it is brought into view and looked at again.
             silent = cut == nil && (unread != nil || driver.unansweredReads > before)
             if let f = (cut?.button ?? unread)?.frame {
-                if let cut, area.frame?.contains(CGPoint(x: f.midX, y: f.midY)) ?? false { (place, begins) = (f, cut.begins); break }
-                _ = scroll(f, into: area, bar, b)
+                if let cut, list.shows(f) { (place, begins) = (f, cut.begins); break }
+                _ = list.show(f)
             } else if !silent { break }
             clock.sleep(config.rereadPause)
         }
         guard let place else {
-            _ = bar.setNumberValue(start)
+            _ = list.move(fromEnd: start)
             if silent { throw try unanswered(cmd, b) }
             throw abort(cmd, .unavailable, "full_view_missing",
                         ["room": room, "reason": "no loaded row with that cut_id has a full-view button that can be brought into view"])
         }
         return outcome(cmd, .ok, "found", [
-            "room": room, "window_id": Int(b.state.windowID), "scroll": start, "begins": begins,
+            "room": room, "window_id": Int(b.state.windowID), "from_end": start, "begins": begins,
             "known": driver.windows().compactMap(\.windowID).map(Int.init),
             "button": ["x": place.minX - origin.x, "y": place.minY - origin.y, "w": place.width, "h": place.height],
         ])
     }
 
     /// `begins`: how the cut bubble's text begins, by which its window is known among the new ones.
-    func fullTake(_ room: String, _ begins: String, _ known: [UInt32], _ scroll: Double, _ wait: Double) throws -> Outcome {
+    func fullTake(_ room: String, _ begins: String, _ known: [UInt32], _ fromEnd: Double, _ wait: Double) throws -> Outcome {
         let cmd = "full"
         guard let window = store.load(room)?.windowID else { throw again(cmd, room, "no_handshake") }
-        defer { if let b = try? resolve(cmd, room, window, needs: []), let (_, bar) = scroller(b) { _ = bar.setNumberValue(scroll) } }
+        defer { if let b = try? resolve(cmd, room, window, needs: []), !personIsAt(b) { _ = scroller(b)?.move(fromEnd: fromEnd) } }
         let deadline = clock.now() + wait
         while clock.now() < deadline {
             for w in driver.windows() where w.windowID.map({ !known.contains($0) }) ?? false {
-                let parts = walk(w.node).visited.map(\.node)
+                let parts = walk(w.node, prune: { listRoles.contains($0.role ?? "") }).visited.map(\.node)
                 guard let text = parts.lazy.filter({ $0.role == "AXTextArea" }).compactMap(\.stringValue)
                     .first(where: { normalize($0).hasPrefix(begins) }) else { continue }
                 let closed = parts.first { $0.subrole == "AXCloseButton" }?.press() ?? false

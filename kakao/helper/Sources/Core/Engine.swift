@@ -47,7 +47,7 @@ public final class Engine {
             case .locate(let room): return try locate(room)
             case .shot(let room, let w, let out): return try shot(room, w, out)
             case .fullFind(let room, let cut): return try fullFind(room, cut)
-            case .fullTake(let room, let begins, let known, let scroll, let wait): return try fullTake(room, begins, known, scroll, wait)
+            case .fullTake(let room, let begins, let known, let fromEnd, let wait): return try fullTake(room, begins, known, fromEnd, wait)
             }
         } catch let a as Abort {
             return a.outcome
@@ -188,11 +188,11 @@ public final class Engine {
     /// Runs `body` with a way to bring a row of the list into view, where KakaoTalk keeps its parts as they
     /// are, and puts the list back at the end. While a person is at the window the list is not moved.
     func showingRows<T>(_ b: Bound, _ body: (_ show: (UINode) -> Void) throws -> T) rethrows -> T {
-        var moved: (bar: UINode, from: Double)?
-        defer { if let m = moved, !personIsAt(b) { _ = m.bar.setNumberValue(m.from) } }
+        var moved: (list: Scroller, from: Double)?
+        defer { if let m = moved, !personIsAt(b) { _ = m.list.move(fromEnd: m.from) } }
         return try body { row in
-            if !personIsAt(b), let (area, bar) = scroller(b), let start = bar.numberValue, let f = row.frame,
-               scroll(f, into: area, bar, b), moved == nil { moved = (bar, start) }
+            if !personIsAt(b), let list = scroller(b), let start = list.fromEnd, let f = row.frame,
+               list.show(f), moved == nil { moved = (list, start) }
             clock.sleep(config.rereadPause)
         }
     }

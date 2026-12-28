@@ -39,8 +39,9 @@ extension Screen {
     func showsNoSignIn(_ app: SignInApp) -> Bool { plain.contains(squeezed(app.name)) && !plain.joined().contains("apple로로그인") && !hasSignInPasscodeTitle }
 }
 
-/// One entry, into the passcode screen that this run's own press on Apple's sheet opened. `clock` is in seconds.
-func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () -> Double = { ProcessInfo.processInfo.systemUptime }, passcode: () throws -> [UInt8]) throws -> String {
+/// One entry, into the passcode screen that this run's own press on Apple's sheet opened. `clock` is in seconds
+/// and goes on while the Mac sleeps.
+func signIn(_ phone: Phone, _ app: SignInApp, _ attempts: Attempts, clock: () -> Double = { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }, passcode: () throws -> [UInt8]) throws -> String {
     let nothing = "아무 숫자도 넣지 않았습니다."
     guard try !phone.locked() else { throw Stop("iPhone이 잠겨 있습니다. 먼저 잠금을 푸세요. \(nothing)") }
     try attempts.requireRoom()

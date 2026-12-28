@@ -255,6 +255,12 @@ for (name, change) in [("another screen", { $0.screens = [signedIn] }), ("a lock
     let message = stopped { _ = try signIn(phone, app, attempts, clock: { 0 }) { code } }
     expect("signin: \(name) part-way gets no further digit and stays counted", message?.contains("6개 중 3개") == true && phone.typed == 3 && phone.down.isEmpty && attempts.count == 1)
 }
+do {
+    let phone = openPhone([sheet, title]), attempts = fresh()
+    phone.onDigit = { if phone.typed == 2 { phone.screens = [covered] } }
+    let message = stopped { _ = try signIn(phone, app, attempts, clock: { 0 }) { code } }
+    expect("signin: a banner part-way, with the title still read, does not break off the one entry", phone.typed == 6 && message?.contains("그대로") == true && attempts.count == 1)
+}
 for (name, change, words) in [("a locked iPhone", { $0.isLocked = true }, "잠겨"), ("a dark screen", { $0.isLit = false }, "꺼져"), ("an app that is not running", { $0.runs = false }, "떠 있지")] as [(String, (FakePhone) -> Void, String)] {
     let phone = openPhone([sheet, title])
     change(phone)

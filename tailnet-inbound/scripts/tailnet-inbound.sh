@@ -11,7 +11,7 @@ SOCK="$STATE/tailscaled.sock"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 LABEL=io.github.jongwony.tailnet-inbound
 DOMAIN="gui/$(id -u)"
-# This file present = launchd starts the daemon at each login: on writes it, off removes it.
+# launchd starts the daemon at each login from this file, unless macOS has the job switched off: on writes it, off removes it.
 JOB_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 # Where versions before 0.2.0 kept it, which launchd does not read at login.
 OLD_PLIST="$STATE/$LABEL.plist"
@@ -177,10 +177,10 @@ cmd_status() {
     else
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
-    if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start"; else echo "at login:    does not start (on sets it)"; fi
+    if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start, unless switched off in Login Items"; else echo "at login:    does not start (on sets it)"; fi
   elif [ -f "$JOB_PLIST" ]; then
-    echo "daemon:      not loaded, though set to start at login; log: $LOG"
-    echo "at login:    set to start"
+    echo "daemon:      not loaded, though set to start at login (on tries again and prints launchctl's error)"
+    echo "at login:    set to start, unless switched off in Login Items"
   else
     echo "daemon:      off"
     echo "at login:    does not start"

@@ -30,7 +30,7 @@ const MARKS = ["아직 전송 중", "전달 확인되지 않음"];
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
 const ROW_UNREAD_SUFFIX = " 읽지 않은 업데이트";
-// What stands in place of the rows until Muse has connected to its server.
+// What can stand in place of the rows while Muse has not connected to its server.
 const LIST_LOADING = "사이드 채팅 읽어들이는 중";
 // The row of this chat: exactly the name, or the name plus the unread badge, so
 // a chat whose name only starts with this one never matches.
@@ -208,7 +208,7 @@ async function listLoaded() {
   const until = Date.now() + LIST_MS;
   while ((await app.query({ text: LIST_LOADING, role: "AXGroup", limit: QUERY_LIMIT, maxNodes: MAX_NODES })).matches.length > 0) {
     if (Date.now() >= until) {
-      throw new Stop(9, "muse_not_connected", `Muse still shows its side chats as loading ${LIST_MS / 1000} s after the click on its composer, as it does while it has no connection to its server; nothing typed`);
+      throw new Stop(9, "muse_not_connected", `Muse still shows its side chats as loading ${LIST_MS / 1000} s after the click on its composer, as it can while it has no connection to its server; nothing typed`);
     }
     await sleep(500);
   }
@@ -232,8 +232,8 @@ async function sidebarRow(box) {
 
 async function select() {
   // Muse 20.1 connects to its server only while its window had input in the last
-  // minutes. Until it has first connected it lists no side chats, and while
-  // unconnected it delivers no message.
+  // minutes. While unconnected it delivers no message, and can keep its side chats
+  // loading.
   const { index } = await firstRead(composer);
   requireCaller("before the click on the composer");
   await app.click(index, { clickMethod: "sky_click" });

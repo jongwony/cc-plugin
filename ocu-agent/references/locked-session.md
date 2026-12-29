@@ -5,7 +5,7 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 ## The two states
 
 - `caffeinate -u` turns the display on. The lock opens through an ocu call under Locked Use.
-- Lock readers: `ocu locked-use status --json` (`session.state`), answered through ocu's shared app agent and so silent while that agent is stuck, or `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, a key present only while locked. `IOConsoleLocked` reads `No` on a locked Mac.
+- Lock readers: `ocu locked-use status --json` (`session.state`), answered through ocu's shared app agent and so silent while that agent is stuck, or `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, a key present only while locked. `IOConsoleLocked` can read `No` on a locked Mac.
 
 ## Before the act
 

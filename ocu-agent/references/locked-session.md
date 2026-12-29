@@ -34,7 +34,7 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 
 - The user is never asked to unlock the Mac, in a reply, a handoff or a push. The session goes on with its other work, tries the act again later and once the user has unlocked the Mac, and names it in its report as unfinished, with the error, where it is still undone.
 - The Mac also reads unlocked while an ocu run holds it open, and `OCUGuardian` runs then: the user has unlocked it where a lock reader reads unlocked and `pgrep -x OCUGuardian` finds nothing.
-- After a Locked Use error, read an app through ocu then, before the Mac locks again, and in the refused client where that still runs: `awaitingManualUnlock` (§Failures) ends only with such a read, whichever session makes it. (Measured on 1.1.5.)
+- After a Locked Use error, read an app through ocu then, before the Mac locks again: `awaitingManualUnlock` (§Failures) ends with such a read, whichever session makes it, but the client whose run was cut short into it stays refused until it makes one itself. (1.1.5; the phase measured, the client from the source.)
 
 ## How long it stays open
 

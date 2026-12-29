@@ -136,14 +136,15 @@ cmd_on() {
 # The files go before the stop, so a failed stop still does not start at the next
 # login. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
-  local i
+  local i kept=""
   rm -f "$TURNING_ON"
-  rm -f "$JOB_PLIST"
-  loaded || return 0
-  launchctl bootout "$DOMAIN/$LABEL" || true
-  for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
-  echo "off failed: job still loaded after 30s; it will not start at the next login" >&2
-  exit 1
+  rm -f "$JOB_PLIST" || kept=1
+  if loaded; then
+    launchctl bootout "$DOMAIN/$LABEL" || true
+    for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || break; done
+    if loaded; then echo "off failed: job still loaded after 30s" >&2; exit 1; fi
+  fi
+  [ -z "$kept" ] || { echo "off failed: stopped, but it starts again at the next login: could not remove $JOB_PLIST" >&2; exit 1; }
 }
 
 backend() {
@@ -176,7 +177,7 @@ cmd_status() {
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
   elif [ -f "$JOB_PLIST" ]; then
-    echo "daemon:      not loaded: no Mac login yet, or the start failed (on tries again and prints any launchctl error; off clears the login start)"
+    echo "daemon:      not loaded: no Mac login yet, a failed start, or an off by a version before 0.2.0 (on starts it or prints launchctl's error; off clears the login start)"
   else
     echo "daemon:      off"
   fi
@@ -184,7 +185,7 @@ cmd_status() {
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
-    echo "built:       ${have:-none}   target: $want   (off then on rebuilds)"
+    echo "built:       ${have:-none}   target: $want   (turning on from off rebuilds)"
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi

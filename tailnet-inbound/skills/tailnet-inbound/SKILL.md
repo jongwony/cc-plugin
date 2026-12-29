@@ -17,7 +17,7 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`; report what it prints as is.
 
-- **Toggle** → `toggle` (or `on` / `off`), run as a background Bash: a rebuild can outlast the Bash tool's timeout. While it builds, run nothing but `status`, or `off`, which leaves it off once the build ends. After `STARTED`, give the daemon a few seconds to start, then read `status`; backend `NeedsLogin` → login.
+- **Toggle** → `toggle` (or `on` / `off`), run as a background Bash: a rebuild can outlast the Bash tool's timeout. While it builds, the only change to make is `off`, which leaves it off once the build ends. After `STARTED`, give the daemon a few seconds to start, then read `status`; backend `NeedsLogin` → login.
 - **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`).
 - **Login** → `login '${user_config.hostname}'` as a background Bash; hand the `https://login.tailscale.com/a/…` URL from its output to the user, whose browser approval completes it.
 - **Remove** → `uninstall`. The node stays in the tailnet's admin console until the user deletes it there.

@@ -162,7 +162,7 @@ async function preflight(req) {
     out({ exit: 9, status: "unavailable", reason: `ocu locked-use status exited ${lock.code} with session.state ${JSON.stringify(state ?? null)}; the lock state could not be read`, stderr: lock.stderr.slice(-400) });
   }
   if (state === "locked") {
-    if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
+    if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; nothing typed; run again later, or once the Mac reads unlocked", blockers: st.blockers });
     wakeDisplay(req);
     await sleep(2000);
   }

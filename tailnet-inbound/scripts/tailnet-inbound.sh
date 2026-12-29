@@ -63,8 +63,7 @@ build() {
   (cd / && GOFLAGS=-mod=mod GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
     || { rm -rf "$STAGE"; return 1; }
   # tailscale last: built_version reads it, so an interrupted move reads as stale.
-  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" \
-    || { rm -rf "$STAGE"; return 1; }
+  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" || return 1
   rmdir "$STAGE" 2>/dev/null || true
 }
 
@@ -116,13 +115,13 @@ PL
   fi
 }
 
-# A loaded job keeps running as it is and only gets its login file: updates
-# happen when turning on from off.
+# A loaded job with its binaries keeps running as it is and only gets its login
+# file: updates happen when turning on from off.
 cmd_on() {
   local failed=""
   mkdir -p "$STATE"
   : > "$TURNING_ON"
-  loaded || ensure_current
+  { loaded && [ -n "$(built_version)" ]; } || ensure_current
   if [ -f "$TURNING_ON" ]; then
     write_job_plist
     if ! loaded; then
@@ -172,7 +171,7 @@ cmd_status() {
   if loaded; then
     st="$(job_state)"
     if [ "${st%%,*}" = running ]; then
-      echo "daemon:      running"
+      echo "daemon:      $st"
     else
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi

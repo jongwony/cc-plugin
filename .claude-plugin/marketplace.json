@@ -199,6 +199,14 @@
       "source": "./prompt-jump",
       "tags": ["opt-in"],
       "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
+    },
+    {
+      "name": "real-estate",
+      "source": "./real-estate",
+      "tags": [
+        "opt-in"
+      ],
+      "description": "Find a building in Korea by name or address, confirm it, and list its reported deals (국토교통부 실거래가) — an address-search skill, a real-estate skill, and the korea-realestate MCP server they call"
     }
   ]
 }

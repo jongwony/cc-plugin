@@ -11,13 +11,13 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 ## State
 
-- A second userspace tailscaled on a second tailnet, beside Tailscale.app, which is never switched here. Once on, launchd starts it at each login and restarts it if it dies; `off` stops it and holds across logins until `on`. It rebuilds only when turned on from off. The ACL warning and statusline signature are in `${CLAUDE_PLUGIN_ROOT}/README.md`.
+- A second userspace tailscaled on a second tailnet, beside Tailscale.app, which is never switched here. `on` has launchd start it at each login and restart it if it dies; `off` stops it and holds across logins until `on`. A newer Tailscale version takes `off` then `on`. The ACL warning and statusline signature are in `${CLAUDE_PLUGIN_ROOT}/README.md`.
 
 ## Procedure
 
 All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`; report what it prints as is.
 
-- **Toggle** → `toggle` (or `on` / `off`), run as a background Bash: a rebuild can outlast the Bash tool's timeout. While it builds, run nothing but `status`, or `off`, which cancels it. After `STARTED`, give the daemon a few seconds to start, then read `status`; backend `NeedsLogin` → login.
+- **Toggle** → `toggle` (or `on` / `off`), run as a background Bash: a rebuild can outlast the Bash tool's timeout. While it builds, run nothing but `status`, or `off`, which leaves it off once the build ends. After `STARTED`, give the daemon a few seconds to start, then read `status`; backend `NeedsLogin` → login.
 - **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`).
 - **Login** → `login '${user_config.hostname}'` as a background Bash; hand the `https://login.tailscale.com/a/…` URL from its output to the user, whose browser approval completes it.
 - **Remove** → `uninstall`. The node stays in the tailnet's admin console until the user deletes it there.

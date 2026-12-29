@@ -176,7 +176,7 @@ cmd_status() {
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
   elif [ -f "$JOB_PLIST" ]; then
-    echo "daemon:      not loaded, though set to start at login (on tries again and prints any launchctl error; off clears the login start)"
+    echo "daemon:      not loaded: no Mac login yet, or the start failed (on tries again and prints any launchctl error; off clears the login start)"
   else
     echo "daemon:      off"
   fi
@@ -184,7 +184,7 @@ cmd_status() {
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
-    echo "built:       ${have:-none}   target: $want   (rebuilt when turned on from off)"
+    echo "built:       ${have:-none}   target: $want   (off then on rebuilds)"
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi

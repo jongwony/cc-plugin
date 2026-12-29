@@ -95,12 +95,16 @@ public final class Engine {
     }
 
     /// The app's windows, or the locked-screen outcome when two or more windows all report one
-    /// of the app's own names as their title (what AX shows while the screen is locked).
+    /// of the app's own names as their title (what AX shows while the screen is locked), or the
+    /// signed-out outcome when the main window carries the sign-in title.
     func appWindows(_ cmd: String) throws -> [WindowInfo] {
         let wins = driver.windows()
         let names = driver.appNames()
         if wins.count >= 2, let first = wins[0].title, names.contains(first), wins.allSatisfy({ $0.title == first }) {
             throw abort(cmd, .unavailable, "screen_locked", ["reason": "every window reports the app's name as its title"])
+        }
+        if wins.contains(where: { $0.title.map(config.signInTitles.contains) ?? false && $0.node.identifier == config.mainWindowIdentifier }) {
+            throw abort(cmd, .unavailable, "signed_out", ["reason": "KakaoTalk is signed out and shows its sign-in window"])
         }
         return wins
     }

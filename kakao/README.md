@@ -80,7 +80,7 @@ Handshake hints, for when the defaults do not find an element: `--send-label <la
 | 6 | not verified — this tool sent nothing |
 | 7 | send unconfirmed — the button was pressed, the draft left the box before that, or the run on a locked Mac ended without a result; whether the text went out is unknown |
 | 8 | draft changed — the box does not hold the text to send: this tool's draft, or the edited text that was approved. Where it holds other text, `edited_id` names that |
-| 9 | unavailable — no permission, app not running, no toolchain, the screen is locked (`screen_locked`), ocu missing or not answering, or, for `full`, no button or no window with the whole text |
+| 9 | unavailable — no permission, app not running, no toolchain, the screen is locked (`screen_locked`), KakaoTalk is signed out (`signed_out`), ocu missing or not answering, or, for `full`, no button or no window with the whole text |
 | 10 | room not unique — zero or several windows (or, for `locate`, chat-list rows) carry the title |
 
 ## Safety rules
@@ -141,6 +141,8 @@ What the run showed:
 - 2026-12-28, locked Mac, a room with 49 loaded messages: `read --room` from the call to its JSON took 12.7 s, 13.3 s and 13.5 s, one right after the other. About 2 s is the display, 2–4 s the opening of the lock, 0.6 s the handshake and 7 s the read. The Mac was locked again within 2 s.
 - The night before, eight of ten `read`s of that room within eight minutes had ended in exit 4, `element_unanswered` where the reason was kept. What most likely caused it was seen the next day: one row, a link-preview card just below the view, whose parts KakaoTalk built anew at nearly every question while the row was out of view. An element held from one question to the next answered AXError -25201, or as another part of the row. Six reads of that row gave six different sets of texts, texts missing or given twice, and only one of the six came with an error; the other rows checked gave the same texts each time. With the row in view, eight of eight reads were the same. After the change, four `read`s in that state gave the same 49 messages, in 13.2–13.6 s and once 21.9 s, with one extra try each.
 - Read from the code of KakaoTalk 26.9.0, not tried in a room with unread messages: the app reports a room as read a moment after its window becomes the key or main window, and holds that back when the window stops being key. Its handler for scrolling makes no such call, so the scroll of `read` does not. The ocu click of `full` gives the room's window the key state for a moment, so `full` can.
+- 2026-12-29, KakaoTalk 26.9.0: the unread count on the chat tab's button is an `AXStaticText` directly under the main window, before the title of the tab that shows. With a count of 3, `locate` located a room on the chat tab and ended in `chat_tab_not_showing` on the friends and more tabs, whose only other text there is their own title.
+- The same day, signed out: one window, with the main window's identifier `Main Window` and the title `로그인`. The English title, `Log in`, is from the app's string table.
 - `read` stays slower in a chat of long bubbles (about 2.4 s for 29 loaded rows) than in a short one (0.4 s); the cost grows with the AX calls per row.
 - A closed chat window could be reopened from the main window through OCU, with its `sky_click` method (search field, friends tab, double-click on the row); default clicks did nothing in the background.
 - 2026-11-02, self-test bot room: the chat-list row exposes no press or open action (AXPress/AXOpen -25206; AXSelected and AXConfirm open nothing; AXShowMenu shows no menu in the background), so opening stays OCU's one step. `locate` (AX: exact-title row, scroll-bar value) then one OCU `sky_click` double-click opened the room with the person's foreground app unchanged; handshake/read/draft/send worked on it unchanged; `shot` (`screencapture -l`) captured it while covered and while minimized, and a bot reply arrived in `read --after` within about 5–10 s in both states.
@@ -148,6 +150,7 @@ What the run showed:
 ## Not yet verified against the live app
 
 - `send --accept-edited <edited_id>`, and the exit 7 for a draft that a person sent (tested with fakes only).
+- `signed_out` (tested with a fake of the window seen).
 - The time-based `list_jumped` signal.
 - A `read` during which the Mac locks, and a `send` in a room with a row that KakaoTalk builds anew (tested with fakes only).
 - `full` on an unlocked Mac, and on a locked one any command but `read`, `locate` and `full` through the launcher.

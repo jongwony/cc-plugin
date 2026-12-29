@@ -385,7 +385,7 @@ test("screen locked: reported as such by the app state or by every window titled
     expect(e.engine.run(.handshake(room: roomTitle, hints: Hints())).exit == .roomNotUnique, "one window titled with the app name")
 }
 
-test("signed out: every command that reads the windows says so; a room with the sign-in title is a room") {
+test("signed out: locate, handshake and read say so; a room with the sign-in title is a room") {
     let e = makeEnv()
     handshake(e)
     let room = e.driver.wins

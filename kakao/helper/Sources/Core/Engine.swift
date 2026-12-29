@@ -104,7 +104,7 @@ public final class Engine {
             throw abort(cmd, .unavailable, "screen_locked", ["reason": "every window reports the app's name as its title"])
         }
         if wins.contains(where: { $0.title.map(config.signInTitles.contains) ?? false && $0.node.identifier == config.mainWindowIdentifier }) {
-            throw abort(cmd, .unavailable, "signed_out", ["reason": "KakaoTalk is signed out and shows its sign-in window; a person signs in"])
+            throw abort(cmd, .unavailable, "signed_out", ["reason": "KakaoTalk is signed out and shows its sign-in window"])
         }
         return wins
     }

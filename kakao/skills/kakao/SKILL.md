@@ -19,7 +19,7 @@ description: >
 ## Running
 
 - Every command is one Bash call: `"${CLAUDE_PLUGIN_ROOT}/scripts/kakao" <command> --room "<title>" [--window <id>] ...`. It prints one JSON object; `status` and the exit code say what happened.
-- On a locked Mac the same call turns the display on, opens the lock through ocu for that one command and lets the Mac lock again. That can take minutes while another session holds the Mac open: give the call a long timeout. Nothing goes before it or beside it: no `caffeinate`, no ocu run. An OCU step of your own opens the lock itself, but needs the display on first: `caffeinate -u -t 120`, detached, then 2 s.
+- On a locked Mac the same call turns the display on, opens the lock through ocu for that one command and lets the Mac lock again. That can take minutes while another session holds the Mac open: give the call a long timeout. Nothing goes before it or beside it: no `caffeinate`, no ocu run. An OCU step of your own opens the lock itself, but needs the display on first: `caffeinate -u -t 120`, detached, then 4 s.
 - Run one command at a time for the room and read its JSON before the next.
 - Text with newlines or quotes goes through `--text-file <path>` (or `--text-file -` with stdin) instead of `--text`.
 

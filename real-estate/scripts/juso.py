@@ -31,29 +31,43 @@ def api_key():
     return key
 
 
+def refused(key, code, message):
+    """The API's own error, with a hint where the key looks cut: a key is base64, so its length is a multiple of 4."""
+    text = f"{code} {message}".replace(key, "***")
+    if code == "E0001" and len(key) % 4:
+        text += " 저장된 승인키의 길이가 맞지 않습니다. 복사할 때 끝의 '='가 빠졌을 수 있습니다."
+    return Stop(text)
+
+
 def search(query, limit):
     # The API rejects these characters as an attack.
     word = re.sub(r"[%=<>\[\]]", " ", query).strip()
     if len(word) < 2:
         raise Stop("검색어는 두 글자 이상이어야 합니다.")
-    body = urllib.parse.urlencode({"confmKey": api_key(), "currentPage": 1, "countPerPage": limit,
+    key = api_key()
+    body = urllib.parse.urlencode({"confmKey": key, "currentPage": 1, "countPerPage": limit,
                                    "keyword": word, "resultType": "json"}).encode()
     try:
         with urllib.request.urlopen(urllib.request.Request(API, data=body), timeout=20) as r:
             res = json.load(r)["results"]
     except Exception as e:
         raise Stop(f"주소 검색 서버의 응답을 받지 못했습니다 ({type(e).__name__}).") from None
-    common = res["common"]
-    if common["errorCode"] != "0":
-        raise Stop(f"{common['errorCode']} {common['errorMessage']}")
-    return int(common["totalCount"]), res["juso"] or []
+    try:
+        common = res["common"]
+        if common["errorCode"] != "0":
+            raise refused(key, common["errorCode"], common["errorMessage"])
+        total, rows = int(common["totalCount"]), [row(j) for j in res["juso"] or []]
+    except (KeyError, TypeError, ValueError):
+        raise Stop("주소 검색 서버의 응답 형식이 예상과 다릅니다.") from None
+    if total and not rows:
+        raise Stop("주소 검색 서버가 건수만 주고 목록을 주지 않았습니다.")
+    return total, rows
 
 
-def lot(j):
-    number = str(int(j["lnbrMnnm"]))
-    if int(j["lnbrSlno"] or 0):
-        number += f"-{int(j['lnbrSlno'])}"
-    return ("산" if j.get("mtYn") == "1" else "") + number
+def row(j):
+    lot = str(int(j["lnbrMnnm"])) + (f"-{int(j['lnbrSlno'])}" if int(j["lnbrSlno"] or 0) else "")
+    return {"road": j["roadAddr"], "lotAddress": j["jibunAddr"], "building": j.get("bdNm") or "", "zip": j["zipNo"],
+            "regionCode": j["admCd"], "lot": ("산" if j.get("mtYn") == "1" else "") + lot}
 
 
 def main():
@@ -62,9 +76,7 @@ def main():
     p.add_argument("--limit", type=int, default=10, choices=range(1, 101), metavar="1-100")
     p.add_argument("--json", action="store_true")
     a = p.parse_args()
-    total, found = search(a.query, a.limit)
-    rows = [{"road": j["roadAddr"], "lotAddress": j["jibunAddr"], "building": j.get("bdNm", ""), "zip": j["zipNo"],
-             "regionCode": j["admCd"], "lot": lot(j)} for j in found]
+    total, rows = search(a.query, a.limit)
     if a.json:
         print(json.dumps({"total": total, "results": rows}, ensure_ascii=False))
     else:

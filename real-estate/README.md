@@ -21,31 +21,50 @@ flowchart LR
 
 조회는 정부 서버(`business.juso.go.kr`, `apis.data.go.kr`)로만 갑니다. MCP 서버 프로그램은 처음 실행할 때 npm에서 내려받습니다.
 
-## 설치
+## 준비
 
-```
-claude plugin install real-estate@cc-plugin
-```
+**1. 프로그램**
 
-Node.js 22 이상과 `python3`가 필요합니다. 같은 MCP 서버를 따로 등록해 두었다면 하나를 지우세요.
+| 필요한 것 | 쓰는 곳 | 확인 |
+|---|---|---|
+| Node.js 22 이상 | 실거래가 MCP 서버 | `node -v` |
+| `python3` | 주소 검색 | `python3 --version` |
 
-## 키 준비
-
-둘 다 무료입니다. 환경변수가 있으면 그 값을 쓰고, 없으면 macOS 로그인 Keychain에서 읽습니다. 키를 대화창에 붙여 넣지 마세요.
+**2. 키** (둘 다 무료)
 
 | 키 | 받는 곳 | 환경변수 | Keychain 항목 |
 |---|---|---|---|
 | 주소 검색 승인키 | [주소기반산업지원서비스](https://business.juso.go.kr) → 주소정보 API 연계 → 도로명주소 **검색 API** | `JUSO_CONFM_KEY` | `api-key/juso-go-kr` |
-| 공공데이터포털 일반 인증키 | [공공데이터포털](https://www.data.go.kr) | `DATA_GO_KR_SERVICE_KEY` | `api-key/data-go-kr` |
+| 공공데이터포털 일반 인증키 | [공공데이터포털](https://www.data.go.kr) → 마이페이지 | `DATA_GO_KR_SERVICE_KEY` | `api-key/data-go-kr` |
 
-- 주소 검색 승인키의 운영용은 본인인증이 필요하고, 개발용은 본인인증 없이 나오지만 기간이 정해져 있습니다. 승인키는 `=`로 끝날 수 있습니다. 두 번 눌러 고르면 `=`가 빠져 `E0001 승인되지 않은 KEY` 오류가 나니 끝까지 복사하세요.
-- 공공데이터포털은 자료마다 활용신청을 따로 합니다. 빌라는 [매매](https://www.data.go.kr/data/15126467/openapi.do)·[전월세](https://www.data.go.kr/data/15126473/openapi.do), 아파트는 [매매](https://www.data.go.kr/data/15126469/openapi.do)·[전월세](https://www.data.go.kr/data/15126474/openapi.do), 오피스텔은 [매매](https://www.data.go.kr/data/15126464/openapi.do)·[전월세](https://www.data.go.kr/data/15126475/openapi.do)입니다. 자동승인이며, 24개월마다 연장해야 합니다.
+- 승인키는 운영용과 개발용이 있습니다. 운영용은 본인인증이 필요하고, 개발용은 본인인증 없이 나오지만 기간이 정해져 있습니다.
+- 승인키는 끝의 `=`까지 복사하세요. 두 번 눌러 고르면 `=`가 빠질 수 있습니다.
 
-신청 상태는 이 명령으로 봅니다.
+**3. 활용신청** — 공공데이터포털은 자료마다 따로 신청합니다. 자동승인이고 24개월마다 연장합니다.
+
+| 종류 | 매매 | 전월세 |
+|---|---|---|
+| 연립·다세대(빌라) | [신청](https://www.data.go.kr/data/15126467/openapi.do) | [신청](https://www.data.go.kr/data/15126473/openapi.do) |
+| 아파트 | [신청](https://www.data.go.kr/data/15126469/openapi.do) | [신청](https://www.data.go.kr/data/15126474/openapi.do) |
+| 오피스텔 | [신청](https://www.data.go.kr/data/15126464/openapi.do) | [신청](https://www.data.go.kr/data/15126475/openapi.do) |
+
+단독·다가구, 토지, 상업업무용, 공장·창고, 분양·입주권은 볼 때 신청하면 됩니다.
+
+**4. 키 저장** — 환경변수가 있으면 그 값을 쓰고, 없으면 macOS 로그인 Keychain에서 읽습니다. 터미널에서 아래 명령을 실행하면 값을 묻습니다. 키를 대화창에 붙여 넣지 마세요. 플러그인을 설치한 뒤에 공공데이터포털 키를 저장했다면 새 세션을 열어야 적용됩니다.
 
 ```
-bash scripts/korea-realestate.sh doctor
+security add-generic-password -U -a "$USER" -s api-key/juso-go-kr -w
+security add-generic-password -U -a "$USER" -s api-key/data-go-kr -w
 ```
+
+## 설치
+
+```
+claude plugin marketplace add jongwony/cc-plugin
+claude plugin install real-estate@cc-plugin
+```
+
+같은 MCP 서버를 따로 등록해 두었다면 하나를 지우세요. 조회가 막히면 Claude에게 "실거래가 키 상태 확인해 줘"라고 하면 됩니다. Claude가 [`references/setup.md`](references/setup.md)를 읽고 어느 키나 신청이 빠졌는지 찾습니다.
 
 ## 알아 둘 점
 

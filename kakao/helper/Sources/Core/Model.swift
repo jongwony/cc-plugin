@@ -157,6 +157,9 @@ public struct Config {
     public var rereadsPerRow = 3
     public var maxRereads = 12
     public var defaultSendLabels: [String] = ["전송", "보내기", "Send"]
+    /// The main window's identifier, signed in or out, and its title while signed out.
+    public var mainWindowIdentifier = "Main Window"
+    public var signInTitles: [String] = ["로그인", "Log in"]
     /// The main window's header text while its chat tab shows (the friends tab shows another).
     public var chatTabHeaders: [String] = ["채팅", "Chats"]
     /// How long `locate` holds the app-wide open lease for its room, until that room's handshake.

@@ -47,10 +47,11 @@ extension Engine {
             throw abort(cmd, .unavailable, "main_window_offscreen",
                         ["room": room, "reason": "the main window is not on a connected display"])
         }
-        let header = main.node.children.first { $0.role == "AXStaticText" }?.stringValue
-        guard let h = header, config.chatTabHeaders.contains(h) else {
+        // The window's own texts: the title of the tab that shows, and the unread count on a tab button.
+        let texts = main.node.children.filter { $0.role == "AXStaticText" }.compactMap(\.stringValue)
+        guard texts.contains(where: config.chatTabHeaders.contains) else {
             throw abort(cmd, .unavailable, "chat_tab_not_showing", [
-                "room": room, "header": header ?? NSNull(), "main_window_id": Int(mainID),
+                "room": room, "header_texts": texts, "main_window_id": Int(mainID),
                 "reason": "the main window does not show its chat tab (채팅)",
             ])
         }

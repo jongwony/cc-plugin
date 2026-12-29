@@ -385,6 +385,21 @@ test("screen locked: reported as such by the app state or by every window titled
     expect(e.engine.run(.handshake(room: roomTitle, hints: Hints())).exit == .roomNotUnique, "one window titled with the app name")
 }
 
+test("signed out: every command that reads the windows says so; a room with the sign-in title is a room") {
+    let e = makeEnv()
+    handshake(e)
+    let room = e.driver.wins
+    e.driver.wins = [WindowInfo(windowID: 7, title: "로그인", isFocused: false,
+                                node: FakeNode("AXWindow", title: "로그인", id: "Main Window"))]
+    for c in [Command.locate(room: roomTitle), .handshake(room: roomTitle, hints: Hints()),
+              .read(room: roomTitle, window: nil, after: nil, limit: 5), .read(room: roomTitle, window: windowID, after: nil, limit: 5)] {
+        let o = e.engine.run(c)
+        expect(o.exit == .unavailable && o.body["status"] as? String == "signed_out", o.json)
+    }
+    e.driver.wins = room + [WindowInfo(windowID: 8, title: "로그인", isFocused: false, node: FakeRoom(messages: ["x"]).window)]
+    handshake(e)
+}
+
 /// The window stops answering once a walk reaches row `i`: that row and the later ones read as empty.
 func stopAnswering(_ e: Env, atRow i: Int, titleToo: Bool, then: @escaping () -> Void = {}) {
     let rows = e.room.table.children.map { $0 as! FakeNode }
@@ -1597,7 +1612,7 @@ test("json: output is one object with ok/status/exit/command") {
 
 /// A main window whose chat list scrolls: row i sits at y = 100 + 60*i - offset, the area shows y 100..400.
 @discardableResult
-func makeChatList(_ titles: [String], into e: Env, header: String = "채팅", minimized: Bool = false,
+func makeChatList(_ titles: [String], into e: Env, header: String = "채팅", badge: String? = nil, minimized: Bool = false,
                   keep: [WindowInfo] = []) -> (bar: FakeNode, rows: [FakeNode]) {
     let table = FakeNode("AXTable")
     let bar = FakeNode("AXScrollBar")
@@ -1616,7 +1631,8 @@ func makeChatList(_ titles: [String], into e: Env, header: String = "채팅", mi
     }
     layout(0)
     bar.onNumber = layout
-    let main = FakeNode("AXWindow", title: "카카오톡", children: [FakeNode("AXStaticText", value: header), area])
+    let texts = [badge, header].compactMap { $0 }.map { FakeNode("AXStaticText", value: $0) }
+    let main = FakeNode("AXWindow", title: "카카오톡", children: texts + [area])
     main.frame = CGRect(x: 0, y: 0, width: 300, height: 500)
     e.driver.wins = keep + [WindowInfo(windowID: 7, title: "카카오톡", isFocused: false, isMinimized: minimized, node: main)]
     return (bar, rows)
@@ -1674,6 +1690,17 @@ test("locate: minimized, off-screen main window and another tab each refuse with
     let oc = c.engine.run(.locate(room: roomTitle))
     expect(oc.body["status"] as? String == "chat_tab_not_showing" && oc.exit == .unavailable && oc.body["reason"] != nil
            && oc.body["main_window_id"] as? Int != nil, oc.json)
+}
+
+test("locate: an unread count before the header → located on the chat tab, refused on another") {
+    let e = makeEnv()
+    makeChatList([roomTitle], into: e, badge: "2")
+    let o = e.engine.run(.locate(room: roomTitle))
+    expect(o.body["status"] as? String == "located", o.json)
+    let f = makeEnv()
+    makeChatList([roomTitle], into: f, header: "친구", badge: "2")
+    let of = f.engine.run(.locate(room: roomTitle))
+    expect(of.body["status"] as? String == "chat_tab_not_showing" && of.body["header_texts"] as? [String] == ["2", "친구"], of.json)
 }
 
 test("locate: another room's live open lease → exit 5 open_busy; handshake releases; expiry frees it") {

@@ -267,7 +267,7 @@ def read_find_my(result, args, again=False):
     result["locked_session"] = locked = bool(status and status[0] == "locked")
     if locked and not status[1]:
         raise OcuError("the Mac is locked and Open Computer Use's Locked Use is not available"
-                       + (": " + status[2] if status[2] else "") + "; unlock the Mac or enable Locked Use (ocu locked-use enable)")
+                       + (" (" + status[2] + ")" if status[2] else "") + "; enabling it is the user's act")
     if locked:
         wake_display(force=again)
     result["cold_start"] = cold = result["cold_start"] or not find_my_running()

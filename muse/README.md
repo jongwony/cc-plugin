@@ -12,10 +12,10 @@ flowchart TD
   L -->|held by another run| X5L[exit 5 lock_busy]
   L --> C0{one text area that is the composer?}
   C0 -->|no| X9C[exit 9 composer_not_found]
-  C0 -->|yes| T[sky_click the composer, on which Muse connects to its server] --> S{composer title and page are the target chat?}
-  S -->|no| LD{side chats loaded in time?}
+  C0 -->|yes| T[sky_click the composer, on which Muse connects to its server] --> LD{side chats loaded in time?}
   LD -->|no| X9N[exit 9 muse_not_connected]
-  LD -->|yes| U{exactly one sidebar row named the chat?}
+  LD -->|yes| S{composer title and page are the target chat?}
+  S -->|no| U{exactly one sidebar row named the chat?}
   U -->|no, or query stopped early| X10[exit 10 / exit 9]
   U -->|yes| C[caller alive; then sky_click the sidebar row] --> S2{target composer on a new page in time?}
   S2 -->|no| X4[exit 4 selection_failed]
@@ -34,7 +34,7 @@ flowchart TD
 
 The helper finds the composer by its Accessibility role: it is the page's one text area (`AXTextArea`). Its title says which chat is open: `Message in <chat>` for a side chat, `메시지 보내기` for the main thread. Where a page shows several text areas, the one with such a title is the composer. Its value is the draft. The buttons beside it are separate elements: `보내기` (send) is there only while the composer holds text, and `중지` (stop) stands in its place while a message is on its way or Muse answers. A button counts only when it stands right of the composer and shares some of its height, so one with the same name elsewhere in the window, the chat above included, is ignored; one whose position `ocu` does not give stops the run.
 
-Muse 20.1 connects to its server only while its window had input in the last minutes, a rule its server switches on. Unconnected, it shows no side chats and delivers no message. Every run therefore clicks the composer once, the same ordinary click as the one on a sidebar row, before it looks for the chat; Muse then connected within 3 s, on a locked Mac too. The helper waits up to 10 s for the side chats and ends with `muse_not_connected` if they still load then. It changes none of Muse's settings: should Muse stop counting such a click as input, that exit, or exit 7 where the chat was already open, is what shows it.
+Muse 20.1 connects to its server only while its window had input in the last minutes, a rule its server switches on. Unconnected, it shows no side chats and delivers no message. Every run therefore clicks the composer once, the same ordinary click as the one on a sidebar row, before it looks for the chat; Muse then connected within 3 s, on a locked Mac too. Whichever chat is open, the helper then waits up to 10 s for the side chats and ends with `muse_not_connected` if they still load. It changes none of Muse's settings: should Muse stop counting such a click as input, that exit, or exit 7 where the side chats already stood loaded, is what shows it.
 
 "Same chat" means the page is the one pinned at selection and the composer fits it: a side chat by its thread id and its exact title, the main thread by `https://muse.ai` with path `/` and that exact title; query and fragment are ignored. A switch counts once the composer fits the target and the page has left the thread it was on. A sidebar row matches when its title is exactly the chat name, or the name followed by Muse's unread badge ` 읽지 않은 업데이트`; a chat whose name only starts with the requested one does not match. A row also ends well left of the composer, so the composer's own buttons, `파일 첨부` (attach) on its left included, do not match while `ocu` gives their position.
 

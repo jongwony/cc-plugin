@@ -30,6 +30,8 @@ const MARKS = ["아직 전송 중", "전달 확인되지 않음"];
 // badge (measured, Muse 16.1: `기본 채팅 읽지 않은 업데이트`). Rows are read only
 // when switching; chat names must be unique in the sidebar.
 const ROW_UNREAD_SUFFIX = " 읽지 않은 업데이트";
+// What can stand in place of the rows while Muse has not connected to its server.
+const LIST_LOADING = "사이드 채팅 읽어들이는 중";
 // The row of this chat: exactly the name, or the name plus the unread badge, so
 // a chat whose name only starts with this one never matches.
 const isChatRow = title => {
@@ -48,6 +50,9 @@ const QUERY_LIMIT = 100;
 const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
+// How long LIST_LOADING may stand after the click on the composer; Muse showed the
+// rows within 3 s of it.
+const LIST_MS = 10000;
 const CONFIRM_MS = 20000;
 // How long after the composer was first seen empty, which Muse does as it draws the
 // message, a read without a mark counts: the 5 s before Muse writes one, and a
@@ -171,11 +176,11 @@ const samePlace = (title, pageUrl, pinned) => isTarget(title, pageUrl) && placeO
 // An absolute URL: null and relative or unparseable values are not.
 const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { return false; } };
 
-// The first reads of a run, before any click: right after ocu Locked Use opens
-// the session, a query can stop with "ax_error" (or the AX read can throw) and
-// succeed when read again. These and the wait for an answer to end are read again
-// after either; the poll that lets the composer settle reads again only after a
-// query that stopped early. Nothing is retried around an act.
+// The composer and the URL as a run reads them before it switches the chat: right
+// after ocu Locked Use opens the session, a query can stop with "ax_error" (or the AX
+// read can throw) and succeed when read again. These and the wait for an answer to end
+// are read again after either; the poll that lets the composer settle reads again only
+// after a query that stopped early. No act is retried.
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))
@@ -190,17 +195,30 @@ async function firstRead(read) {
 }
 
 // The page's URL, read again up to 3 times while it is unreadable or not an
-// absolute URL; still so → exit 4, nothing clicked.
+// absolute URL; still so → exit 4, nothing typed.
 async function readableUrl(u) {
   for (let i = 0; i < 3 && !parseable(u); i++) { await sleep(200); u = await url(); }
-  if (!parseable(u)) throw new Stop(4, "selection_failed", "the open page's URL could not be read; nothing clicked", { url: u });
+  if (!parseable(u)) throw new Stop(4, "selection_failed", "the open page's URL could not be read; nothing typed", { url: u });
   return u;
+}
+
+// Waits while LIST_LOADING stands. A list loaded before the click ends the wait at
+// once, whether or not Muse is connected.
+async function listLoaded() {
+  const until = Date.now() + LIST_MS;
+  while ((await app.query({ text: LIST_LOADING, role: "AXGroup", limit: QUERY_LIMIT, maxNodes: MAX_NODES })).matches.length > 0) {
+    if (Date.now() >= until) {
+      throw new Stop(9, "muse_not_connected", `Muse still shows its side chats as loading ${LIST_MS / 1000} s after the click on its composer, as it can while it has no connection to its server; nothing typed`);
+    }
+    await sleep(500);
+  }
 }
 
 // The sidebar row for the chat, read only when switching. A row ends
 // more than ROW_GAP left of the composer; the attach button stands closer.
 // A match without a position stays in: a second one refuses the run, and a lone
-// one is clicked where ocu then finds it.
+// one is clicked where ocu then finds it. It is read after listLoaded(), so a list
+// still loading is not taken for one without the chat.
 async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
   if (incomplete(r)) throw new Stop(9, "query_truncated", `the AX query for the sidebar stopped early (${why(r)}); the chat could not be shown unique`);
@@ -213,6 +231,15 @@ async function sidebarRow(box) {
 }
 
 async function select() {
+  // Muse 20.1 connects to its server only while its window had input in the last
+  // minutes. While unconnected it delivers no message, and can keep its side chats
+  // loading.
+  const { index } = await firstRead(composer);
+  requireCaller("before the click on the composer");
+  await app.click(index, { clickMethod: "sky_click" });
+  await listLoaded();
+  // The open chat is read only now: until the list has loaded, Muse can title a
+  // side chat's composer as the main thread's.
   let c = await firstRead(composer);
   // An unreadable URL is never taken as another chat, nor as a page that moved.
   let u = await readableUrl(await firstRead(url));
@@ -220,7 +247,6 @@ async function select() {
   // The composer can re-render before the URL moves: a switch counts only once
   // the page has left the thread it was on. The sidebar query is the last AX
   // read before its click, so the row index it returns is the one clicked.
-  u = await readableUrl(await url());
   const fromPlace = placeOf(u);
   const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");

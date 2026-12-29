@@ -162,7 +162,7 @@ async function preflight(req) {
     out({ exit: 9, status: "unavailable", reason: `ocu locked-use status exited ${lock.code} with session.state ${JSON.stringify(state ?? null)}; the lock state could not be read`, stderr: lock.stderr.slice(-400) });
   }
   if (state === "locked") {
-    if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; a person must unlock it", blockers: st.blockers });
+    if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; nothing typed; run again later, or once the Mac reads unlocked", blockers: st.blockers });
     wakeDisplay(req);
     await sleep(2000);
   }
@@ -277,7 +277,7 @@ try {
     let r = await runOnce(Math.min(runTimeoutMs, firstLeft));
     // ocu-agent references/locked-session.md §Failures: when Locked Use did not
     // see the session open, wake the display again and retry once. Only a run
-    // that did nothing (no phase) is retried, and only while the lock wait and a
+    // that set no text (no phase) is retried, and only while the lock wait and a
     // full run still fit before RUN_CEILING_MS; the retry gets just the time
     // left, otherwise the first failure is reported.
     if (lockState === "locked" && missedUnlock(r) && readPhase() === null) {

@@ -8,7 +8,7 @@ import path from "node:path";
 import test from "node:test";
 
 const SOURCE = fs.readFileSync(new URL("./driver.mjs", import.meta.url), "utf8")
-  .replace('await import("node:fs")', "__fs");
+  .replace('await import("node:fs")', "__fs").replace('await import("node:child_process")', "__cp");
 const Driver = Object.getPrototypeOf(async function () {}).constructor;
 
 const MAIN = "기본 채팅", SIDE = "To Muse";
@@ -19,7 +19,7 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null, cutOff: false,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null, listed: false, cutOff: false,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
@@ -43,7 +43,9 @@ class Muse {
     if (t >= gaveUp) return { mark: FAILED };
     return { stop: true, mark: t >= 5000 ? SENDING : undefined };
   }
-  get loaded() { return this.connected || (this.touched !== null && this.now - this.touched >= this.connects); }
+  get online() { return this.connected || (this.touched !== null && this.now - this.touched >= this.connects); }
+  // A list shown once stays while the connection is gone (listed).
+  get loaded() { return this.listed || this.online; }
   elements() {
     const out = this.outgoingState();
     const marks = [...this.failed.map(i => [i, FAILED]), ...(out.mark ? [[this.sent.i, out.mark]] : [])];
@@ -121,13 +123,14 @@ async function run(muse, req, { callerGone = () => false } = {}) {
   fs.writeFileSync(file, JSON.stringify({ chat: SIDE, waitSeconds: 0, budgetMs: 60000, ...req }));
   let written = "";
   try {
-    await new Driver("cua", "nodeRepl", "setTimeout", "Date", "process", "__fs", SOURCE)(
+    await new Driver("cua", "nodeRepl", "setTimeout", "Date", "process", "__fs", "__cp", SOURCE)(
       { getApp: async () => muse.app() },
       { write: s => { written += s; } },
       (fn, ms) => { muse.now += ms; setImmediate(fn); },
       { now: () => muse.now },
       { env: { MUSE_REQ: file, MUSE_CLI_PID: "1" }, kill: () => { if (callerGone()) throw Object.assign(new Error("gone"), { code: "ESRCH" }); } },
-      fs);
+      fs,
+      { spawnSync: () => ({ stdout: muse.online ? "1234\n" : "" }) });
     assert.equal(fs.existsSync(file), false, "the request file stays on disk");
     const phase = fs.existsSync(`${file}.phase`) ? fs.readFileSync(`${file}.phase`, "utf8") : null;
     return { ...JSON.parse(written.replace(/^MUSE_RESULT /, "")), phase };
@@ -160,14 +163,16 @@ test("check: a row with the unread badge is the chat's row", async () => {
 });
 for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open main thread", MAIN, MAIN], ["a chat to switch to", MAIN, SIDE]]) {
   test(`${name}: a Muse that connects only after a click on its composer gets the message once connected`, async () => {
-    let loadedAtPress = null;
-    const m = new Muse({ open, connected: false, connects: 8000, onPress() { loadedAtPress = this.loaded; this.bubbles.push(this.value); this.value = ""; this.answering = true; } });
-    const r = await send(m, "first line", { chat });
-    assert.deepEqual([r.exit, m.open, m.bubbles, loadedAtPress], [0, chat, ["first line"], true]);
+    for (const listed of [false, true]) {
+      let onlineAtPress = null;
+      const m = new Muse({ open, connected: false, listed, connects: 8000, onPress() { onlineAtPress = this.online; this.bubbles.push(this.value); this.value = ""; this.answering = true; } });
+      const r = await send(m, "first line", { chat });
+      assert.deepEqual([r.exit, m.open, m.bubbles, onlineAtPress], [0, chat, ["first line"], true]);
+    }
   });
   test(`${name}: a Muse that does not connect is named`, async () => {
-    for (const command of ["send", "check"]) {
-      const m = new Muse({ open, connected: false, connects: Infinity }), r = await run(m, { command, chat, text: "first line" });
+    for (const command of ["send", "check"]) for (const listed of [false, true]) {
+      const m = new Muse({ open, connected: false, listed, connects: Infinity }), r = await run(m, { command, chat, text: "first line" });
       assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
       untouched(m);
     }

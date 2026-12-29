@@ -6,6 +6,7 @@
 // "MUSE_RESULT <json>" as its last output. Callers: cli.mjs, and
 // driver.test.mjs with a fake app.
 const fs = await import("node:fs");
+const cp = await import("node:child_process");
 const req = JSON.parse(fs.readFileSync(process.env.MUSE_REQ, "utf8"));
 try { fs.unlinkSync(process.env.MUSE_REQ); } catch {}
 const PHASE_FILE = `${process.env.MUSE_REQ}.phase`;
@@ -50,9 +51,9 @@ const QUERY_LIMIT = 100;
 const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
-// How long LIST_LOADING may stand after the click on the composer; Muse showed the
-// rows within 8 s of it, on a Mac busy from a restart.
-const LIST_MS = 15000;
+// How long after the click on the composer Muse may take to connect and show the
+// rows; it took 8 s at most, on a Mac busy from a restart.
+const READY_MS = 15000;
 const CONFIRM_MS = 20000;
 // How long after the composer was first seen empty, which Muse does as it draws the
 // message, a read without a mark counts: the 5 s before Muse writes one, and a
@@ -220,13 +221,17 @@ async function readableUrl(u) {
   return u;
 }
 
-// Waits while LIST_LOADING stands. A list loaded before the click ends the wait at
-// once, whether or not Muse is connected.
-async function listLoaded() {
-  const until = Date.now() + LIST_MS;
-  while ((await app.query({ text: LIST_LOADING, role: "AXGroup", limit: QUERY_LIMIT, maxNodes: MAX_NODES })).matches.length > 0) {
+// Muse 20.1 holds a TCP connection, the one to its server, only while it is connected.
+const connected = () => !!cp.spawnSync("/usr/sbin/lsof", ["-nP", "-a", "-c", "Muse", "-iTCP", "-sTCP:ESTABLISHED", "-t"], { encoding: "utf8", timeout: 5000 }).stdout?.trim();
+
+// Waits until Muse is connected and LIST_LOADING is gone.
+async function museReady() {
+  const until = Date.now() + READY_MS;
+  for (;;) {
+    const online = connected();
+    if (online && !(await app.query({ text: LIST_LOADING, role: "AXGroup", limit: QUERY_LIMIT, maxNodes: MAX_NODES })).matches.length) return;
     if (Date.now() >= until) {
-      throw new Stop(9, "muse_not_connected", `Muse still shows its side chats as loading ${LIST_MS / 1000} s after the click on its composer, as it can while it has no connection to its server; nothing typed`);
+      throw new Stop(9, "muse_not_connected", `${READY_MS / 1000} s after the click on its composer Muse ${online ? "still loads its side chats" : "has no connection to its server, as while other windows cover its whole window"}; nothing typed: run again once the Mac reads locked, or, where it already does, look at the network`);
     }
     await sleep(500);
   }
@@ -235,7 +240,7 @@ async function listLoaded() {
 // The sidebar row for the chat, read only when switching. A row ends
 // more than ROW_GAP left of the composer; the attach button stands closer.
 // A match without a position stays in: a second one refuses the run, and a lone
-// one is clicked where ocu then finds it. It is read after listLoaded(), so a list
+// one is clicked where ocu then finds it. It is read after museReady(), so a list
 // still loading is not taken for one without the chat.
 async function sidebarRow(box) {
   const r = await app.query({ text: req.chat, role: "AXButton", limit: QUERY_LIMIT, maxNodes: MAX_NODES });
@@ -255,7 +260,7 @@ async function select() {
   const { index, title } = await firstRead(composer);
   requireCaller("before the click on the composer");
   await act(index, composerLine(title), i => app.click(i, { clickMethod: "sky_click" }));
-  await listLoaded();
+  await museReady();
   // The open chat is read only now: until the list has loaded, Muse can title a
   // side chat's composer as the main thread's.
   let c = await firstRead(composer);

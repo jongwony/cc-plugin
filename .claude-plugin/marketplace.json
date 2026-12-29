@@ -174,7 +174,7 @@
       "name": "tailnet-inbound",
       "source": "./tailnet-inbound",
       "tags": ["opt-in"],
-      "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled toggled on and off like caffeinate"
+      "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled that starts at each login until turned off"
     },
     {
       "name": "iphone-unlock",

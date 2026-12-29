@@ -11,8 +11,13 @@ SOCK="$STATE/tailscaled.sock"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 LABEL=io.github.jongwony.tailnet-inbound
 DOMAIN="gui/$(id -u)"
-# Kept in the state folder, never in ~/Library/LaunchAgents: nothing loads it at login.
-JOB_PLIST="$STATE/$LABEL.plist"
+# launchd starts the daemon at each login from this file, unless macOS has the job switched off: on writes it, off removes it.
+JOB_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+# Where versions before 0.2.0 kept it, which launchd does not read at login.
+OLD_PLIST="$STATE/$LABEL.plist"
+LOG="$STATE/tailscaled.log"
+# on writes this first and off removes it first: gone when on ends = turned off meanwhile.
+TURNING_ON="$STATE/turning-on"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
 # launchctl print: 112 no such domain (no GUI login), 113 no such service.
@@ -81,7 +86,9 @@ ensure_current() {
 }
 
 write_job_plist() {
-  cat > "$JOB_PLIST" <<PL
+  local tmp="$STATE/$LABEL.plist.tmp"
+  mkdir -p "$STATE" "$(dirname "$JOB_PLIST")"
+  cat > "$tmp" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -95,31 +102,48 @@ write_job_plist() {
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$STATE/tailscaled.log</string>
-  <key>StandardErrorPath</key><string>$STATE/tailscaled.log</string>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
 </dict></plist>
 PL
-  plutil -lint "$JOB_PLIST" >/dev/null
+  plutil -lint "$tmp" >/dev/null
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$JOB_PLIST"
+  if [ -f "$OLD_PLIST" ]; then
+    rm -f "$OLD_PLIST"
+    echo "now set to start at login. A Claude Code session opened before this update still turns off with the older script, which leaves the login start: reload plugins there first" >&2
+  fi
 }
 
-# A loaded job is left as it is: updates happen when turning on from off.
+# A loaded job with its binaries keeps running as it is and only gets its login
+# file: updates happen when turning on from off.
 cmd_on() {
-  loaded && return 0
-  ensure_current
+  local failed=""
   mkdir -p "$STATE"
-  mv -f "$STATE/tailscaled.log" "$STATE/tailscaled.log.1" 2>/dev/null || true
-  write_job_plist
-  launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || { echo "on failed: launchctl bootstrap" >&2; exit 1; }
+  : > "$TURNING_ON"
+  { loaded && [ -n "$(built_version)" ]; } || ensure_current
+  if [ -f "$TURNING_ON" ]; then
+    write_job_plist
+    if ! loaded; then
+      mv -f "$LOG" "$LOG.1" 2>/dev/null || true
+      launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || failed=1
+    fi
+  fi
+  [ -f "$TURNING_ON" ] || { cmd_off; echo "on stopped: turned off meanwhile; stays off" >&2; exit 1; }
+  [ -z "$failed" ] || { echo "on failed: launchctl bootstrap (its error is above); the login file is written: $JOB_PLIST" >&2; exit 1; }
 }
 
-# launchd stops the process and does not restart it; the state stays.
+# The files go before the stop, which can fail or outlast the wait. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
-  local i
-  loaded || return 0
-  launchctl bootout "$DOMAIN/$LABEL" || true
-  for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
-  echo "off failed: job still loaded after 30s" >&2
-  exit 1
+  local i kept=""
+  rm -f "$TURNING_ON"
+  rm -f "$JOB_PLIST" || kept=1
+  if loaded; then
+    launchctl bootout "$DOMAIN/$LABEL" || true
+    for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || break; done
+    if loaded; then echo "off failed: job still loaded after 30s" >&2; exit 1; fi
+  fi
+  [ -z "$kept" ] || { echo "off failed: stopped, but it starts again at the next login: could not remove $JOB_PLIST" >&2; exit 1; }
 }
 
 backend() {
@@ -136,18 +160,31 @@ node_hostname() {
   printf '%s' "$h"
 }
 
+# The job's state, then each last-exit line launchctl print has for it.
+job_state() {
+  launchctl print "$DOMAIN/$LABEL" 2>/dev/null \
+    | awk '{sub(/^[[:space:]]+/, "")} /^state = / && !st {st = substr($0, 9)} /^last (exit|terminating) / {last = last ", " $0} END {print st last}' || true
+}
+
 cmd_status() {
   local have want st
   if loaded; then
-    st="$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk -F' = ' '$1 ~ /^[[:space:]]*state$/ {print $2; exit}' || true)"
-    if [ "$st" = running ]; then echo "daemon:      running"; else echo "daemon:      loaded, not running (${st:-unknown})"; fi
+    st="$(job_state)"
+    if [ "${st%%,*}" = running ]; then
+      echo "daemon:      $st"
+    else
+      echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
+    fi
+  elif [ -f "$JOB_PLIST" ]; then
+    echo "daemon:      not loaded, though its login file is there (on starts it or prints launchctl's error; off removes the file)"
   else
     echo "daemon:      off"
   fi
+  if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start, unless switched off in Login Items"; else echo "at login:    does not start (on sets it)"; fi
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
-    echo "built:       ${have:-none}   target: $want   (rebuilt when turned on from off)"
+    echo "built:       ${have:-none}   target: $want   (turning on from off rebuilds)"
   else
     echo "built:       ${have:-none}   target: ${want:-unknown}"
   fi
@@ -162,7 +199,7 @@ if s.get("DNSName") or ips:
     print("self:       ", (s.get("DNSName") or "").rstrip(".") or "-", ips[0] if ips else "-", "keyExpiry", s.get("KeyExpiry"))
 for p in (d.get("Peer") or {}).values():
     print("  peer:     ", p["DNSName"].rstrip("."), (p.get("TailscaleIPs") or [""])[0], "online" if p.get("Online") else "offline")
-' 2>/dev/null || echo "backend:     unreachable"
+' 2>/dev/null || echo "backend:     unreachable; log: $LOG"
   fi
   if [ -x "$APP_CLI" ]; then
     echo "app tailnet: $("$APP_CLI" status --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("BackendState"),(d.get("CurrentTailnet") or {}).get("Name"))' 2>/dev/null || echo unreachable)"

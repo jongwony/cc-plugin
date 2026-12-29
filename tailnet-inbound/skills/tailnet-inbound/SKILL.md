@@ -11,7 +11,7 @@ description: Toggle, check, log in or remove the second tailscaled that keeps th
 
 ## State
 
-- A second userspace tailscaled on a second tailnet, beside Tailscale.app, which is never switched here. It runs as a launchd job loaded from its state folder: launchd restarts it if it dies, `off` stops it for good, and it stays off after a reboot or logout. It rebuilds only when turned on from off. The ACL warning and statusline signature are in `${CLAUDE_PLUGIN_ROOT}/README.md`.
+- A second userspace tailscaled on a second tailnet, beside Tailscale.app, which is never switched here. Once on, launchd starts it at each login and restarts it if it dies; `off` stops it and holds across logins until `on`. It rebuilds only when turned on from off, so an update takes `off` then `on`. The ACL warning and statusline signature are in `${CLAUDE_PLUGIN_ROOT}/README.md`.
 
 ## Procedure
 

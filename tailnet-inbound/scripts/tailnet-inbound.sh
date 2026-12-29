@@ -11,8 +11,11 @@ SOCK="$STATE/tailscaled.sock"
 APP_CLI=/Applications/Tailscale.app/Contents/MacOS/Tailscale
 LABEL=io.github.jongwony.tailnet-inbound
 DOMAIN="gui/$(id -u)"
-# Kept in the state folder, never in ~/Library/LaunchAgents: nothing loads it at login.
-JOB_PLIST="$STATE/$LABEL.plist"
+# This file present = launchd starts the daemon at each login: on writes it, off removes it.
+JOB_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+# Where versions before 0.2.0 kept it, which launchd does not read at login.
+OLD_PLIST="$STATE/$LABEL.plist"
+LOG="$STATE/tailscaled.log"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
 # launchctl print: 112 no such domain (no GUI login), 113 no such service.
@@ -81,7 +84,9 @@ ensure_current() {
 }
 
 write_job_plist() {
-  cat > "$JOB_PLIST" <<PL
+  local tmp="$STATE/$LABEL.plist.tmp"
+  mkdir -p "$STATE" "$(dirname "$JOB_PLIST")"
+  cat > "$tmp" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
@@ -95,30 +100,36 @@ write_job_plist() {
   </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$STATE/tailscaled.log</string>
-  <key>StandardErrorPath</key><string>$STATE/tailscaled.log</string>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
 </dict></plist>
 PL
-  plutil -lint "$JOB_PLIST" >/dev/null
+  plutil -lint "$tmp" >/dev/null
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$JOB_PLIST"
+  rm -f "$OLD_PLIST"
 }
 
-# A loaded job is left as it is: updates happen when turning on from off.
+# A loaded job keeps running as it is and only gets its login file: updates
+# happen when turning on from off.
 cmd_on() {
-  loaded && return 0
+  if loaded; then write_job_plist; return 0; fi
   ensure_current
-  mkdir -p "$STATE"
-  mv -f "$STATE/tailscaled.log" "$STATE/tailscaled.log.1" 2>/dev/null || true
+  mv -f "$LOG" "$LOG.1" 2>/dev/null || true
   write_job_plist
-  launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || { echo "on failed: launchctl bootstrap" >&2; exit 1; }
+  launchctl bootstrap "$DOMAIN" "$JOB_PLIST" \
+    || { echo "on failed: launchctl bootstrap; still set to start at the next login" >&2; exit 1; }
 }
 
-# launchd stops the process and does not restart it; the state stays.
+# The login file goes first, so a failed stop still does not start at the next
+# login. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
   local i
+  rm -f "$JOB_PLIST"
   loaded || return 0
   launchctl bootout "$DOMAIN/$LABEL" || true
   for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
-  echo "off failed: job still loaded after 30s" >&2
+  echo "off failed: job still loaded after 30s; it will not start at the next login" >&2
   exit 1
 }
 
@@ -136,13 +147,29 @@ node_hostname() {
   printf '%s' "$h"
 }
 
+# First "<name> = <value>" line of launchctl print for the job, or empty.
+job_field() {
+  launchctl print "$DOMAIN/$LABEL" 2>/dev/null \
+    | awk -F' = ' -v k="$1" '{n = $1; sub(/^[[:space:]]+/, "", n)} n == k && !d {print $2; d = 1}' || true
+}
+
 cmd_status() {
-  local have want st
+  local have want st code
   if loaded; then
-    st="$(launchctl print "$DOMAIN/$LABEL" 2>/dev/null | awk -F' = ' '$1 ~ /^[[:space:]]*state$/ {print $2; exit}' || true)"
-    if [ "$st" = running ]; then echo "daemon:      running"; else echo "daemon:      loaded, not running (${st:-unknown})"; fi
+    st="$(job_field state)"
+    if [ "$st" = running ]; then
+      echo "daemon:      running"
+    else
+      code="$(job_field 'last exit code')"
+      echo "daemon:      loaded, not running (${st:-unknown}, last exit code ${code:-unknown}); log: $LOG"
+    fi
+    if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start"; else echo "at login:    does not start (on sets it)"; fi
+  elif [ -f "$JOB_PLIST" ]; then
+    echo "daemon:      not loaded, though set to start at login; log: $LOG"
+    echo "at login:    set to start"
   else
     echo "daemon:      off"
+    echo "at login:    does not start"
   fi
   have="$(built_version)"
   want="$(target_version)"

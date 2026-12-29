@@ -51,8 +51,8 @@ const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 // How long LIST_LOADING may stand after the click on the composer; Muse showed the
-// rows within 3 s of it.
-const LIST_MS = 10000;
+// rows within 8 s of it, on a Mac busy from a restart.
+const LIST_MS = 15000;
 const CONFIRM_MS = 20000;
 // How long after the composer was first seen empty, which Muse does as it draws the
 // message, a read without a mark counts: the 5 s before Muse writes one, and a
@@ -101,6 +101,22 @@ function requireCaller(when) {
 
 class Stop extends Error {
   constructor(exit, status, reason, extra = {}) { super(reason); Object.assign(this, { exit, status, reason, extra }); }
+}
+
+// Runs an act on a queried element. A Muse that started without coming to the front
+// can leave its page with no way up to the window in the Accessibility tree: ocu then
+// refuses a queried element before acting on it, and takes the same element by its
+// index in the full state. `line` is how that state writes the element.
+const CUT_OFF = /no longer belongs to its window/;
+const quoted = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const composerLine = title => new RegExp(`^\\t*\\d+ .*\\(settable, string\\) ${quoted(title)}(?:$| Value: )`);
+const buttonLine = title => new RegExp(`^\\t*\\d+ 버튼 ${quoted(title)}$`);
+async function act(index, line, run) {
+  try { return await run(index); } catch (e) { if (!CUT_OFF.test(String(e?.message ?? e))) throw e; }
+  const state = await app.getAXState({ includeScreenshot: false, maxTreeNodes: MAX_NODES, textLimit: 200, emit: false });
+  const lines = state.split("\n").filter(l => line.test(l));
+  if (lines.length !== 1) throw new Stop(9, "ocu_error", `Muse's page is cut off from its window, and its full state shows ${lines.length} elements for the one to act on, not 1`);
+  return run(Number(lines[0].match(/\d+/)[0]));
 }
 
 // The composer and sidebar queries count as finished when the traversal
@@ -234,9 +250,9 @@ async function select() {
   // Muse 20.1 connects to its server only while its window had input in the last
   // minutes. While unconnected it delivers no message, and can keep its side chats
   // loading.
-  const { index } = await firstRead(composer);
+  const { index, title } = await firstRead(composer);
   requireCaller("before the click on the composer");
-  await app.click(index, { clickMethod: "sky_click" });
+  await act(index, composerLine(title), i => app.click(i, { clickMethod: "sky_click" }));
   await listLoaded();
   // The open chat is read only now: until the list has loaded, Muse can title a
   // side chat's composer as the main thread's.
@@ -250,7 +266,7 @@ async function select() {
   const fromPlace = placeOf(u);
   const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");
-  await app.click(row.index, { clickMethod: "sky_click" });
+  await act(row.index, buttonLine(row.title), i => app.click(i, { clickMethod: "sky_click" }));
   const until = Date.now() + SELECT_MS;
   let last = null, observed = false;
   while (Date.now() < until) {
@@ -432,7 +448,7 @@ async function send() {
   // 글이 있다면 지우고 보내겠습니다."), line breaks included, with no key pressed.
   draftSeen = c.state === "draft";
   setPhase("typing");
-  await app.setValue(c.index, req.text);
+  await act(c.index, composerLine(c.title), i => app.setValue(i, req.text));
   const settleBy = Date.now() + DRAFT_SETTLE_MS;
   let holds = false, button = false;
   do {
@@ -459,7 +475,7 @@ async function send() {
   }
   setPhase("returned");
   // An AX action: it needs no focus and sends no mouse event.
-  await app.click(buttons[0].index, { clickMethod: "accessibility" });
+  await act(buttons[0].index, buttonLine(SEND_BUTTON), i => app.click(i, { clickMethod: "accessibility" }));
   // Arrival: in the pinned chat the composer no longer holds the draft, a sign of
   // the new message was seen (중지, or a risen count of the first line), and a read
   // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The

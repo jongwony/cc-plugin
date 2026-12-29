@@ -19,11 +19,12 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null, cutOff: false,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
     this.handles = new Map();
+    this.queried = 0;
   }
   // An outgoing message as Muse 20.1 shows it: 중지 stands from the press on; the
   // line is drawn and the composer emptied together, `after` ms later; SENDING
@@ -63,6 +64,19 @@ class Muse {
       ...this.extra,
     ];
   }
+  // An act on a queried element of a page cut off from its window, as ocu 1.1.5 refuses it.
+  target(index) {
+    if (this.cutOff && index > 1000000) throw new Error("Query target no longer belongs to its window; run query again");
+    return this.handles.get(index);
+  }
+  state() {
+    const lines = this.elements().map((e, i) => {
+      this.handles.set(i + 1, e);
+      const role = e.role === "AXTextArea" ? "텍스트 엔트리 영역 (settable, string)" : e.role === "AXButton" ? "버튼" : "텍스트";
+      return `\t${i + 1} ${role} ${[e.title, e.value && `${e.title ? "Value: " : ""}${e.value.replace(/\n/g, "\\n")}`].filter(Boolean).join(" ")}`;
+    });
+    return [`HTML 콘텐츠, URL: ${URLS[this.open]}`, ...lines].join("\n");
+  }
   app() {
     return {
       query: async ({ text = "", role, limit }) => {
@@ -72,23 +86,23 @@ class Muse {
         const all = this.elements();
         const matches = all.filter(e => (!role || e.role === role) && [e.title, e.value].some(s => s?.includes(text) || text === ""))
           .slice(0, limit).map(e => {
-            const index = 1000001 + this.handles.size;
+            const index = 1000001 + this.queried++;
             this.handles.set(index, e);
             return { index, role: e.role, title: e.title, value: cut(e.value), bounds: e.bounds };
           });
         const long = all.some(e => [e.title, e.value].some(s => s && [...s].length > 1000));
         return { matches, stop_reason: this.stop !== "complete" ? this.stop : long ? "text_limit" : "complete" };
       },
-      getAXState: async () => { this.now += 100; this.onUrl(); return `HTML 콘텐츠, URL: ${URLS[this.open]}\n`; },
+      getAXState: async () => { this.now += 100; this.onUrl(); return this.state(); },
       setValue: async (index, text) => {
-        assert.ok(this.handles.get(index).composer, "setValue went to another element");
+        assert.ok(this.target(index).composer, "setValue went to another element");
         this.now += 400;
         this.sets.push(text);
         this.value = this.store(text);
         this.onSet();
       },
       click: async (index, { clickMethod }) => {
-        const e = this.handles.get(index);
+        const e = this.target(index);
         this.now += 300;
         if (e.composer) { assert.equal(clickMethod, "sky_click"); this.touched ??= this.now; return; }
         this.clicks.push(e.title);
@@ -161,6 +175,12 @@ for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open 
 test("a message that quotes the loading label is not the list loading", async () => {
   const m = new Muse({ bubbles: ["the list says 사이드 채팅 읽어들이는 중"] });
   assert.equal((await check(m)).exit, 0);
+});
+test("a page cut off from its window is worked through the full state", async () => {
+  for (const value of ["", "left\nover"]) {
+    const m = new Muse({ open: MAIN, connected: false, cutOff: true, value }), r = await send(m);
+    assert.deepEqual([r.exit, r.selected, m.bubbles, m.presses], [0, "switched", ["first line"], 1]);
+  }
 });
 test("check: an answering chat and a draft are reported", async () => {
   assert.equal((await check(new Muse({ answering: true }))).composer_state, "running");

@@ -39,5 +39,5 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 ## How long it stays open
 
 - A run ends as its client disconnects (an `ocu js` run, at the end of its script), and at the latest 30 s after its last call on an app or 300 s after it opened. The MCP tool `list_apps` and `cua.listApps()` neither open the lock nor keep it open. Locked Use then locks the Mac again; the lock readers show when it has. Add no relock step. (Locked Use 1.1.5; `ocu locked-use status` shows the installed version.)
-- While it is open, ocu's shield covers every display, and a system-wide key or mouse event, a program's as much as a person's, ends the run, locks the Mac, and has Locked Use refuse later runs, as §An act that waits says (1.1.5's source; not measured).
+- While it is open, ocu's shield covers every display, and a system-wide key or mouse event, a program's as much as a person's, ends the run, locks the Mac, and has Locked Use refuse later runs, as §Failures says (1.1.5's source; not measured).
 - So an act that sends such an event, or that needs the session open where no ocu run can hold it open, is not done through Locked Use: it waits for the user's own unlock (§An act that waits), and the report says why Locked Use does not reach it.

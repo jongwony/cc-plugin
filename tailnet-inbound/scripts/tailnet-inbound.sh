@@ -16,7 +16,7 @@ JOB_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 # Where versions before 0.2.0 kept it, which launchd does not read at login.
 OLD_PLIST="$STATE/$LABEL.plist"
 LOG="$STATE/tailscaled.log"
-# on writes this before it builds and off removes it: gone after the build = turned off meanwhile.
+# on writes this first and off removes it first: gone when on ends = turned off meanwhile.
 TURNING_ON="$STATE/turning-on"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
@@ -109,28 +109,38 @@ PL
   plutil -lint "$tmp" >/dev/null
   chmod 644 "$tmp"
   mv -f "$tmp" "$JOB_PLIST"
-  rm -f "$OLD_PLIST"
+  if [ -f "$OLD_PLIST" ]; then
+    rm -f "$OLD_PLIST"
+    echo "now set to start at login. A Claude Code session opened before this update still turns off with the older script, which leaves the login start: reload plugins there first" >&2
+  fi
 }
 
 # A loaded job keeps running as it is and only gets its login file: updates
 # happen when turning on from off.
 cmd_on() {
-  if loaded; then write_job_plist; return 0; fi
+  local failed=""
   mkdir -p "$STATE"
   : > "$TURNING_ON"
-  ensure_current
-  [ -f "$TURNING_ON" ] || { echo "on stopped: turned off while it was building; stays off" >&2; exit 1; }
-  mv -f "$LOG" "$LOG.1" 2>/dev/null || true
-  write_job_plist
-  launchctl bootstrap "$DOMAIN" "$JOB_PLIST" \
-    || { echo "on failed: launchctl bootstrap (its error is above); the login file is written: $JOB_PLIST" >&2; exit 1; }
+  if loaded; then
+    write_job_plist
+  else
+    ensure_current
+    if [ -f "$TURNING_ON" ]; then
+      mv -f "$LOG" "$LOG.1" 2>/dev/null || true
+      write_job_plist
+      launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || failed=1
+    fi
+  fi
+  [ -f "$TURNING_ON" ] || { cmd_off; echo "on stopped: turned off meanwhile; stays off" >&2; exit 1; }
+  [ -z "$failed" ] || { echo "on failed: launchctl bootstrap (its error is above); the login file is written: $JOB_PLIST" >&2; exit 1; }
 }
 
-# The login file goes first, so a failed stop still does not start at the next
+# The files go before the stop, so a failed stop still does not start at the next
 # login. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
   local i
-  rm -f "$JOB_PLIST" "$TURNING_ON"
+  rm -f "$TURNING_ON"
+  rm -f "$JOB_PLIST"
   loaded || return 0
   launchctl bootout "$DOMAIN/$LABEL" || true
   for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
@@ -152,22 +162,20 @@ node_hostname() {
   printf '%s' "$h"
 }
 
-# First "<name> = <value>" line of launchctl print for the job, or empty.
-job_field() {
+# The job's state, then each last-exit line launchctl print has for it.
+job_state() {
   launchctl print "$DOMAIN/$LABEL" 2>/dev/null \
-    | awk -F' = ' -v k="$1" '{n = $1; sub(/^[[:space:]]+/, "", n)} n == k && !d {print $2; d = 1}' || true
+    | awk '{sub(/^[[:space:]]+/, "")} /^state = / && !st {st = substr($0, 9)} /^last (exit|terminating) / {last = last ", " $0} END {print st last}' || true
 }
 
 cmd_status() {
-  local have want st last
+  local have want st
   if loaded; then
-    st="$(job_field state)"
-    if [ "$st" = running ]; then
+    st="$(job_state)"
+    if [ "${st%%,*}" = running ]; then
       echo "daemon:      running"
     else
-      last="$(job_field 'last exit code')"
-      last="${last:-$(job_field 'last terminating signal')}"
-      echo "daemon:      loaded, not running (${st:-unknown}, last exit ${last:-unknown}); log: $LOG"
+      echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
     if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start"; else echo "at login:    does not start (on sets it)"; fi
   elif [ -f "$JOB_PLIST" ]; then

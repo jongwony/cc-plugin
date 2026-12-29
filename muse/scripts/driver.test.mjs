@@ -19,7 +19,7 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null, listed: false, cutOff: false,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, lists: 1000, touched: null, listed: false, cutOff: false,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
@@ -44,8 +44,8 @@ class Muse {
     return { stop: true, mark: t >= 5000 ? SENDING : undefined };
   }
   get online() { return this.connected || (this.touched !== null && this.now - this.touched >= this.connects); }
-  // A list shown once stays while the connection is gone (listed).
-  get loaded() { return this.listed || this.online; }
+  // The list loads `lists` ms after the connection; shown once, it stays while the connection is gone (listed).
+  get loaded() { return this.listed || this.connected || (this.touched !== null && this.now - this.touched >= this.connects + this.lists); }
   elements() {
     const out = this.outgoingState();
     const marks = [...this.failed.map(i => [i, FAILED]), ...(out.mark ? [[this.sent.i, out.mark]] : [])];
@@ -174,8 +174,15 @@ for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open 
     for (const command of ["send", "check"]) for (const listed of [false, true]) {
       const m = new Muse({ open, connected: false, listed, connects: Infinity }), r = await run(m, { command, chat, text: "first line" });
       assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
+      assert.match(r.reason, /no connection to its server.*once the Mac reads locked/);
       untouched(m);
     }
+  });
+  test(`${name}: a connected Muse whose side chats do not load is named, to be run again`, async () => {
+    const m = new Muse({ open, connected: false, lists: Infinity }), r = await send(m, "first line", { chat });
+    assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
+    assert.match(r.reason, /still loads its side chats; nothing typed: run again$/);
+    untouched(m);
   });
 }
 test("a message that quotes the loading label is not the list loading", async () => {

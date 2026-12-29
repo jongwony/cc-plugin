@@ -231,7 +231,7 @@ async function museReady() {
     const online = connected();
     if (online && !(await app.query({ text: LIST_LOADING, role: "AXGroup", limit: QUERY_LIMIT, maxNodes: MAX_NODES })).matches.length) return;
     if (Date.now() >= until) {
-      throw new Stop(9, "muse_not_connected", `${READY_MS / 1000} s after the click on its composer Muse ${online ? "still loads its side chats" : "has no connection to its server, as while other windows cover its whole window"}; nothing typed: run again once the Mac reads locked, or, where it already does, look at the network`);
+      throw new Stop(9, "muse_not_connected", `${READY_MS / 1000} s after the click on its composer Muse ${online ? "still loads its side chats; nothing typed: run again" : "has no connection to its server, as while other windows cover its whole window; nothing typed: run again once the Mac reads locked, where the run uncovers it, or, where it already does, look at the network"}`);
     }
     await sleep(500);
   }

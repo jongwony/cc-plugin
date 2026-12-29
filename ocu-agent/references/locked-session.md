@@ -22,6 +22,7 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 ## Failures
 
 - A script whose own skill says how to handle its failure → do that.
+- **Any Locked Use error** → first read the last phase of ocu's lock service: `log show --last 1d --style compact --predicate 'subsystem == "dev.opencomputeruse.locked-use" AND category == "Broker" AND eventMessage BEGINSWITH "phase="' | tail -1`. `awaitingManualUnlock` → ocu refuses every session's runs on the locked Mac, though the status reads `available` true, and no wait, retry or lit display ends that: the act waits (§An act that waits), untried until the user has unlocked the Mac. Any other phase, or no line → the error's own entry below.
 - **"Locked Use could not observe a protected GUI session becoming unlocked"** means Locked Use did not see the session open. A dark display causes it, and so does a call made in the second the display comes on: wake the display again as above and retry once.
 - The same failure on the retry → the act waits (§An act that waits), and the report carries the lock state, the last `Display is turned` line of `pmset -g log`, the power source and the lid state: it has also occurred with the display reported on, and on battery with the lid closed `caffeinate -u` did not light the display; on AC power with the lid closed it did.
 - **Any other Locked Use error**, "is unavailable…" while the status reads `available` true included → wait until the lock reads locked and a few seconds more, 5 minutes at most, then repeat a read once; an action may have taken effect before the error, so read its result first. Refused again → the act waits (§An act that waits).
@@ -33,7 +34,7 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 
 - The user is never asked to unlock the Mac, in a reply, a handoff or a push. The session goes on with its other work, tries the act again later and once the user has unlocked the Mac, and names it in its report as unfinished, with the error, where it is still undone.
 - The Mac also reads unlocked while an ocu run holds it open, and `OCUGuardian` runs then: the user has unlocked it where a lock reader reads unlocked and `pgrep -x OCUGuardian` finds nothing.
-- After a Locked Use error, read an app through ocu then, before the Mac locks again, and in the refused client where that still runs: a run cut short can keep later runs refused until the user has unlocked the Mac and such a read has followed. (1.1.5's source.)
+- After a Locked Use error, read an app through ocu then, before the Mac locks again, and in the refused client where that still runs: `awaitingManualUnlock` (§Failures) ends only with such a read, whichever session makes it. (Measured on 1.1.5.)
 
 ## How long it stays open
 

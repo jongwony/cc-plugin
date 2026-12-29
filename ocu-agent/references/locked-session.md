@@ -32,8 +32,8 @@ Read by the session that is about to read or drive a window — an ocu call, a r
 ## An act that waits
 
 - The user is never asked to unlock the Mac, in a reply, a handoff or a push. The session goes on with its other work, tries the act again later and once the user has unlocked the Mac, and names it in its report as unfinished, with the error, where it is still undone.
-- The user has unlocked the Mac where a lock reader reads unlocked and `pgrep -x OCUGuardian` finds nothing; while that process runs, the Mac is open for an ocu run. A background command that ends at that moment: `until ! ioreg -n Root -d1 | rg -q CGSSessionScreenIsLocked && ! pgrep -xq OCUGuardian; do sleep 5; done`.
-- After a refusal, read an app through ocu then, before the Mac locks again, and in the refused client where that still runs: a run cut short can keep later runs refused until the user has unlocked the Mac and such a read has followed. (1.1.5's source.)
+- The Mac also reads unlocked while an ocu run holds it open, and `OCUGuardian` runs then: the user has unlocked it where a lock reader reads unlocked and `pgrep -x OCUGuardian` finds nothing.
+- After a Locked Use error, read an app through ocu then, before the Mac locks again, and in the refused client where that still runs: a run cut short can keep later runs refused until the user has unlocked the Mac and such a read has followed. (1.1.5's source.)
 
 ## How long it stays open
 

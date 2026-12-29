@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const [bin, ...args] = process.argv.slice(2);
 const HOLD = path.join(path.dirname(fileURLToPath(import.meta.url)), "hold.mjs");
 const RUN_MS = 280000; // Locked Use ends a session 300 s after it opened
-const WAKE_SETTLE_MS = 2000;
+const WAKE_SETTLE_MS = 4000; // the user's Apple Watch may unlock the Mac on the wake; a Locked Use run must not start meanwhile
 const RELOCK_MS = 45000;
 const RELOCK_SETTLE_MS = 6000;
 const UNSEEN = "could not observe a protected GUI session becoming unlocked";

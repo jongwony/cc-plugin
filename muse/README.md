@@ -85,5 +85,5 @@ Every command prints one JSON object with `ok`, `exit` and `status`; a run that 
 ## Checks
 
 ```bash
-muse/scripts/check.sh   # offline: syntax, the driver against a fake Muse window, the argument errors, accepted texts that stop at a stubbed ocu, the lowest ocu version, and the lock state read again after the wake
+muse/scripts/check.sh   # offline: syntax, the driver against a fake Muse window, the argument errors, accepted texts that stop at a stubbed ocu, the lowest ocu version, the lock state read again after the wake, and the retry
 ```

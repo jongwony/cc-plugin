@@ -289,7 +289,7 @@ try {
     // that set no text (no phase) is retried, and only while the lock wait and a
     // full run still fit before RUN_CEILING_MS; the retry gets just the time
     // left, otherwise the first failure is reported.
-    if (lockState === "locked" && missedUnlock(r) && readPhase() === null) {
+    if (missedUnlock(r) && readPhase() === null) {
       const remaining = T_START + RUN_CEILING_MS - Date.now() - WAKE_SETTLE_MS;
       if (remaining >= LOCK_WAIT_S * 1000 + req.budgetMs) {
         wakeDisplay(req);

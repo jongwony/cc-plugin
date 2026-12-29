@@ -47,7 +47,8 @@ class Muse {
     const marks = [...this.failed.map(i => [i, FAILED]), ...(out.mark ? [[this.sent.i, out.mark]] : [])];
     const lines = this.value ? Math.min(8, this.value.split("\n").length) : 1;
     const box = { x: 428, y: 958 - 24 * lines, w: 622, h: 24 * lines };
-    const title = this.open === MAIN ? "메시지 보내기" : `Message in ${this.open}`;
+    // Muse takes a side chat's name from the list, so it is the main title until then.
+    const title = this.open === MAIN || !this.loaded ? "메시지 보내기" : `Message in ${this.open}`;
     const button = (t, x) => ({ role: "AXButton", title: t, bounds: { x, y: 930, w: 32, h: 32 } });
     return [
       ...(this.loaded ? [] : [{ role: "AXGroup", title: "사이드 채팅 읽어들이는 중", bounds: { x: 91, y: 60, w: 215, h: 200 } }]),
@@ -154,6 +155,10 @@ for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open 
     untouched(m);
   });
 }
+test("a message that quotes the loading label is not the list loading", async () => {
+  const m = new Muse({ bubbles: ["the list says 사이드 채팅 읽어들이는 중"] });
+  assert.equal((await check(m)).exit, 0);
+});
 test("check: an answering chat and a draft are reported", async () => {
   assert.equal((await check(new Muse({ answering: true }))).composer_state, "running");
   assert.equal((await check(new Muse({ value: "left over" }))).composer_state, "draft");

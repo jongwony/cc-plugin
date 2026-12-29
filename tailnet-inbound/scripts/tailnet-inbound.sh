@@ -63,7 +63,8 @@ build() {
   (cd / && GOFLAGS=-mod=mod GOBIN="$STAGE" go install "tailscale.com/cmd/tailscale@v$1" "tailscale.com/cmd/tailscaled@v$1") \
     || { rm -rf "$STAGE"; return 1; }
   # tailscale last: built_version reads it, so an interrupted move reads as stale.
-  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" || return 1
+  mv -f "$STAGE/tailscaled" "$BIN/tailscaled" && mv -f "$STAGE/tailscale" "$BIN/tailscale" \
+    || { rm -rf "$STAGE"; return 1; }
   rmdir "$STAGE" 2>/dev/null || true
 }
 
@@ -121,13 +122,11 @@ cmd_on() {
   local failed=""
   mkdir -p "$STATE"
   : > "$TURNING_ON"
-  if loaded; then
+  loaded || ensure_current
+  if [ -f "$TURNING_ON" ]; then
     write_job_plist
-  else
-    ensure_current
-    if [ -f "$TURNING_ON" ]; then
+    if ! loaded; then
       mv -f "$LOG" "$LOG.1" 2>/dev/null || true
-      write_job_plist
       launchctl bootstrap "$DOMAIN" "$JOB_PLIST" || failed=1
     fi
   fi
@@ -177,14 +176,12 @@ cmd_status() {
     else
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
-    if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start, unless switched off in Login Items"; else echo "at login:    does not start (on sets it)"; fi
   elif [ -f "$JOB_PLIST" ]; then
-    echo "daemon:      not loaded, though set to start at login (on tries again and prints launchctl's error)"
-    echo "at login:    set to start, unless switched off in Login Items"
+    echo "daemon:      not loaded, though set to start at login (on tries again and prints any launchctl error; off clears the login start)"
   else
     echo "daemon:      off"
-    echo "at login:    does not start"
   fi
+  if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start, unless switched off in Login Items"; else echo "at login:    does not start (on sets it)"; fi
   have="$(built_version)"
   want="$(target_version)"
   if [ -n "$want" ] && [ "$have" != "$want" ]; then

@@ -176,11 +176,11 @@ const samePlace = (title, pageUrl, pinned) => isTarget(title, pageUrl) && placeO
 // An absolute URL: null and relative or unparseable values are not.
 const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { return false; } };
 
-// The first reads of a run, before any chat is switched: right after ocu Locked Use
-// opens the session, a query can stop with "ax_error" (or the AX read can throw) and
-// succeed when read again. These and the wait for an answer to end are read again
-// after either; the poll that lets the composer settle reads again only after a
-// query that stopped early. No act is retried.
+// The composer and the URL as a run reads them before it switches the chat: right
+// after ocu Locked Use opens the session, a query can stop with "ax_error" (or the AX
+// read can throw) and succeed when read again. These and the wait for an answer to end
+// are read again after either; the poll that lets the composer settle reads again only
+// after a query that stopped early. No act is retried.
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))

@@ -277,7 +277,7 @@ try {
     let r = await runOnce(Math.min(runTimeoutMs, firstLeft));
     // ocu-agent references/locked-session.md §Failures: when Locked Use did not
     // see the session open, wake the display again and retry once. Only a run
-    // that did nothing (no phase) is retried, and only while the lock wait and a
+    // that set no text (no phase) is retried, and only while the lock wait and a
     // full run still fit before RUN_CEILING_MS; the retry gets just the time
     // left, otherwise the first failure is reported.
     if (lockState === "locked" && missedUnlock(r) && readPhase() === null) {

@@ -127,6 +127,7 @@ for (const chat of [SIDE, MAIN]) {
     const m = new Muse({ open: chat }), r = await check(m, chat);
     assert.deepEqual([r.exit, r.status, r.selected, r.composer_state, r.url], [0, "selected", "already", "empty", URLS[chat]]);
     assert.deepEqual(m.clicks, []);
+    assert.notEqual(m.touched, null);
     untouched(m);
   });
   test(`check: switches to ${chat}`, async () => {

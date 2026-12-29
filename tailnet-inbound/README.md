@@ -6,13 +6,24 @@ Tailscale.app이 한 tailnet에 붙어 있는 Mac을, 다른 tailnet의 기기�
 
 ## 동작
 
+```mermaid
+stateDiagram-v2
+  [*] --> 꺼짐
+  꺼짐 --> 켜짐: on (버전이 다르면 먼저 빌드)
+  켜짐 --> 꺼짐: off
+  켜짐 --> 켜짐: 의도치 않게 죽으면 launchd가 다시 띄움
+  켜짐 --> 로그아웃: Mac 로그아웃·재부팅
+  로그아웃 --> 켜짐: Mac 로그인 (0.2.0부터)
+```
+
 - 두 번째 `tailscaled`는 `go install`로 `~/.local/tailnet-inbound/bin`에 빌드합니다. PATH에 넣지 않으므로 앱의 `tailscale` CLI를 가리지 않습니다.
 - `--tun=userspace-networking`으로 돕니다. macOS에 라우트나 DNS를 더하지 않고, 앱 쪽 tailnet과 충돌하지 않습니다. 두 번째 tailnet 주소로 들어온 연결은 이 Mac의 localhost로 이어집니다.
 - **들어오는 접속만** 다룹니다. 이 Mac에서 두 번째 tailnet의 기기로 나가려면 SOCKS5 프록시(`--socks5-server`)를 따로 설정해야 하며, 이 플러그인은 하지 않습니다.
 - 켜면(`on`이나 토글) `~/Library/LaunchAgents/io.github.jongwony.tailnet-inbound.plist`를 만들고 launchd 작업으로 띄웁니다. 의도치 않게 죽으면 launchd가 다시 띄웁니다. 재부팅하거나 로그아웃한 뒤에는 Mac에 로그인할 때 자동으로 켜집니다. 부팅만 하고 아직 로그인하지 않은 동안에는 켜지지 않습니다.
-- 끄면(`off`나 토글) 데몬을 멈추고 이 plist를 지웁니다. 다시 켤 때까지는 로그인해도 켜지지 않습니다. tailnet 로그인 상태는 남으므로 다시 켤 때 tailnet에 새로 로그인하지 않아도 됩니다.
+- 끄면(`off`나 토글) 데몬을 멈추고 이 plist를 지웁니다. 다시 켤 때까지는 로그인해도 켜지지 않습니다. `on`이 빌드하는 동안 `off`를 실행하면 빌드가 끝나도 켜지지 않습니다. tailnet 로그인 상태는 남으므로 다시 켤 때 tailnet에 새로 로그인하지 않아도 됩니다.
 - macOS는 이 작업을 시스템 설정 → 일반 → 로그인 항목에 표시합니다. 거기서 꺼도 Mac에 로그인할 때 자동으로 켜지지 않습니다. `status`는 plist가 있는지만 보므로 이 설정은 알려 주지 않습니다.
-- 0.2.0 이전 버전에서 켜 둔 상태라면 업데이트한 뒤 `on`을 한 번 실행합니다. 연결을 끊거나 tailnet에 다시 로그인하지 않고, 다음 Mac 로그인부터 자동으로 켜집니다.
+- 0.2.0 이전 버전에서 켜 둔 상태라면 업데이트한 뒤 `on`을 한 번 실행합니다. 연결을 끊거나 tailnet에 다시 로그인하지 않고, 다음 Mac 로그인부터 자동으로 켜집니다. 업데이트하기 전부터 열려 있던 Claude Code 세션은 예전 스크립트를 계속 씁니다. 예전 스크립트의 `off`와 `uninstall`은 로그인할 때 켜지게 하는 plist를 지우지 않아서, 다음 Mac 로그인에 데몬이 다시 뜹니다. 그런 세션에서는 `/reload-plugins`를 실행하거나 새 세션을 연 뒤에 끄거나 지우고, 스크립트를 직접 부를 때는 새 버전의 경로를 씁니다.
+- 로그는 `~/Library/Application Support/tailnet-inbound/tailscaled.log`에 쌓입니다. 꺼진 상태에서 켤 때만 새로 시작하고, 바로 전 로그 하나를 `tailscaled.log.1`로 남깁니다. 켜 둔 동안에는 계속 커지므로, 줄이려면 껐다가 켭니다.
 - 자동 업데이트는 없습니다. Mac에 로그인할 때는 이미 빌드된 버전을 그대로 띄우고, 이미 켜져 있을 때 `on`을 실행해도 다시 빌드하지 않습니다. 새 버전으로 올리려면 껐다가 켭니다. 꺼진 상태에서 `on`을 실행할 때마다 빌드된 버전을 Tailscale.app CLI 버전(앱이 없으면 최신 `tailscale.com` 모듈)과 비교하고, 다르면 먼저 다시 빌드합니다. 빌드는 1분 안팎 걸리고, Go 캐시가 비어 있는 첫 빌드는 더 오래 걸립니다.
 
 ## 사전 준비

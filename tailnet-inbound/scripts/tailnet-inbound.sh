@@ -16,6 +16,8 @@ JOB_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 # Where versions before 0.2.0 kept it, which launchd does not read at login.
 OLD_PLIST="$STATE/$LABEL.plist"
 LOG="$STATE/tailscaled.log"
+# on writes this before it builds and off removes it: gone after the build = turned off meanwhile.
+TURNING_ON="$STATE/turning-on"
 
 ts() { "$BIN/tailscale" --socket="$SOCK" "$@"; }
 # launchctl print: 112 no such domain (no GUI login), 113 no such service.
@@ -114,18 +116,21 @@ PL
 # happen when turning on from off.
 cmd_on() {
   if loaded; then write_job_plist; return 0; fi
+  mkdir -p "$STATE"
+  : > "$TURNING_ON"
   ensure_current
+  [ -f "$TURNING_ON" ] || { echo "on stopped: turned off while it was building; stays off" >&2; exit 1; }
   mv -f "$LOG" "$LOG.1" 2>/dev/null || true
   write_job_plist
   launchctl bootstrap "$DOMAIN" "$JOB_PLIST" \
-    || { echo "on failed: launchctl bootstrap; still set to start at the next login" >&2; exit 1; }
+    || { echo "on failed: launchctl bootstrap (its error is above); the login file is written: $JOB_PLIST" >&2; exit 1; }
 }
 
 # The login file goes first, so a failed stop still does not start at the next
 # login. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
   local i
-  rm -f "$JOB_PLIST"
+  rm -f "$JOB_PLIST" "$TURNING_ON"
   loaded || return 0
   launchctl bootout "$DOMAIN/$LABEL" || true
   for ((i = 0; i < 150; i++)); do /bin/sleep 0.2; loaded || return 0; done
@@ -154,14 +159,15 @@ job_field() {
 }
 
 cmd_status() {
-  local have want st code
+  local have want st last
   if loaded; then
     st="$(job_field state)"
     if [ "$st" = running ]; then
       echo "daemon:      running"
     else
-      code="$(job_field 'last exit code')"
-      echo "daemon:      loaded, not running (${st:-unknown}, last exit code ${code:-unknown}); log: $LOG"
+      last="$(job_field 'last exit code')"
+      last="${last:-$(job_field 'last terminating signal')}"
+      echo "daemon:      loaded, not running (${st:-unknown}, last exit ${last:-unknown}); log: $LOG"
     fi
     if [ -f "$JOB_PLIST" ]; then echo "at login:    set to start"; else echo "at login:    does not start (on sets it)"; fi
   elif [ -f "$JOB_PLIST" ]; then
@@ -189,7 +195,7 @@ if s.get("DNSName") or ips:
     print("self:       ", (s.get("DNSName") or "").rstrip(".") or "-", ips[0] if ips else "-", "keyExpiry", s.get("KeyExpiry"))
 for p in (d.get("Peer") or {}).values():
     print("  peer:     ", p["DNSName"].rstrip("."), (p.get("TailscaleIPs") or [""])[0], "online" if p.get("Online") else "offline")
-' 2>/dev/null || echo "backend:     unreachable"
+' 2>/dev/null || echo "backend:     unreachable; log: $LOG"
   fi
   if [ -x "$APP_CLI" ]; then
     echo "app tailnet: $("$APP_CLI" status --json 2>/dev/null | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("BackendState"),(d.get("CurrentTailnet") or {}).get("Name"))' 2>/dev/null || echo unreachable)"

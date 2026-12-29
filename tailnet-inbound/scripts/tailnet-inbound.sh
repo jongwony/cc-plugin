@@ -133,8 +133,7 @@ cmd_on() {
   [ -z "$failed" ] || { echo "on failed: launchctl bootstrap (its error is above); the login file is written: $JOB_PLIST" >&2; exit 1; }
 }
 
-# The files go before the stop, so a failed stop still does not start at the next
-# login. launchd stops the process and does not restart it; the state stays.
+# The files go before the stop, which can fail or outlast the wait. launchd stops the process and does not restart it; the state stays.
 cmd_off() {
   local i kept=""
   rm -f "$TURNING_ON"
@@ -177,7 +176,7 @@ cmd_status() {
       echo "daemon:      loaded, not running (${st:-unknown}); log: $LOG"
     fi
   elif [ -f "$JOB_PLIST" ]; then
-    echo "daemon:      not loaded: no Mac login yet, a failed start, or an off by a version before 0.2.0 (on starts it or prints launchctl's error; off clears the login start)"
+    echo "daemon:      not loaded, though its login file is there (on starts it or prints launchctl's error; off removes the file)"
   else
     echo "daemon:      off"
   fi

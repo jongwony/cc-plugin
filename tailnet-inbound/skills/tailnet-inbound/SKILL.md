@@ -20,4 +20,4 @@ All through `bash "${CLAUDE_PLUGIN_ROOT}/scripts/tailnet-inbound.sh"`; report wh
 - **Toggle** → `toggle` (or `on` / `off`), run as a background Bash: a rebuild can outlast the Bash tool's timeout. While it builds, the only change to make is `off`, which leaves it off once the build ends. After `STARTED`, give the daemon a few seconds to start, then read `status`; backend `NeedsLogin` → login.
 - **Status, or a device cannot connect** → `status`, then `check` (port 5900 by default, or `check <port>`).
 - **Login** → `login '${user_config.hostname}'` as a background Bash; hand the `https://login.tailscale.com/a/…` URL from its output to the user, whose browser approval completes it.
-- **Remove** → `uninstall`. The node stays in the tailnet's admin console until the user deletes it there.
+- **Remove** → `uninstall`, before the plugin itself is removed. The node stays in the tailnet's admin console until the user deletes it there.

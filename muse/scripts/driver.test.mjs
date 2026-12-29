@@ -150,9 +150,11 @@ for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open 
     assert.deepEqual([r.exit, m.open, m.bubbles, loadedAtPress], [0, chat, ["first line"], true]);
   });
   test(`${name}: a Muse that does not connect is named`, async () => {
-    const m = new Muse({ open, connected: false, connects: Infinity }), r = await send(m, "first line", { chat });
-    assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
-    untouched(m);
+    for (const command of ["send", "check"]) {
+      const m = new Muse({ open, connected: false, connects: Infinity }), r = await run(m, { command, chat, text: "first line" });
+      assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
+      untouched(m);
+    }
   });
 }
 test("a message that quotes the loading label is not the list loading", async () => {

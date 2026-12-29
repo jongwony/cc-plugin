@@ -19,7 +19,7 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
@@ -48,8 +48,10 @@ class Muse {
     const box = { x: 428, y: 958 - 24 * lines, w: 622, h: 24 * lines };
     const title = this.open === MAIN ? "메시지 보내기" : `Message in ${this.open}`;
     const button = (t, x) => ({ role: "AXButton", title: t, bounds: { x, y: 930, w: 32, h: 32 } });
+    const loaded = this.connected || (this.touched !== null && this.now - this.touched >= this.connects);
     return [
-      ...this.rows.map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
+      ...(loaded ? [] : [{ role: "AXGroup", title: "사이드 채팅 읽어들이는 중", bounds: { x: 91, y: 60, w: 215, h: 200 } }]),
+      ...(loaded ? this.rows : []).map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
       ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { ...this.bubbleBox, y: 100 + 40 * i, h: 30 } })),
       ...marks.map(([i, value]) => ({ role: "AXStaticText", value, bounds: { x: 700, y: 131 + 40 * i, w: 120, h: 8 } })),
       ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
@@ -87,6 +89,7 @@ class Muse {
       click: async (index, { clickMethod }) => {
         const e = this.handles.get(index);
         this.now += 300;
+        if (e.composer) { assert.equal(clickMethod, "sky_click"); this.touched ??= this.now; return; }
         this.clicks.push(e.title);
         if (e.send) { assert.equal(clickMethod, "accessibility"); this.presses++; this.onPress(); }
         else if (e.row) { assert.equal(clickMethod, "sky_click"); this.onRow(e.row); }
@@ -137,6 +140,20 @@ for (const chat of [SIDE, MAIN]) {
 test("check: a row with the unread badge is the chat's row", async () => {
   const m = new Muse({ open: MAIN, rows: [MAIN, `${SIDE} 읽지 않은 업데이트`, `${SIDE} 2`], onRow() { this.open = SIDE; } });
   assert.equal((await check(m)).selected, "switched");
+});
+test("a Muse that connects only after input in its window is clicked, and its list waited for", async () => {
+  const m = new Muse({ open: MAIN, connected: false }), r = await send(m);
+  assert.deepEqual([r.exit, r.selected, m.bubbles], [0, "switched", ["first line"]]);
+});
+test("an open chat is clicked too", async () => {
+  const m = new Muse();
+  await send(m);
+  assert.notEqual(m.touched, null);
+});
+test("a Muse that does not connect is named", async () => {
+  const m = new Muse({ open: MAIN, connected: false, connects: Infinity }), r = await send(m);
+  assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
+  untouched(m);
 });
 test("check: an answering chat and a draft are reported", async () => {
   assert.equal((await check(new Muse({ answering: true }))).composer_state, "running");

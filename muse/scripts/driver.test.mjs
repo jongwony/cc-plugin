@@ -190,6 +190,12 @@ test("send: a caller gone while the full state is read stops before the act", as
     assert.match(r.reason, /caller ended while the page's full state was read/);
   }
 });
+test("send: a second 보내기 button in the full state of a cut-off page stops before the press", async () => {
+  const m = new Muse({ cutOff: true, extra: [{ role: "AXButton", title: "보내기", bounds: { x: 700, y: 900, w: 60, h: 32 } }] });
+  const r = await send(m);
+  assert.deepEqual([m.sets, m.presses], [["first line"], 0]);
+  assert.match(r.reason, /shows 2 elements/);
+});
 test("check: an answering chat and a draft are reported", async () => {
   assert.equal((await check(new Muse({ answering: true }))).composer_state, "running");
   assert.equal((await check(new Muse({ value: "left over" }))).composer_state, "draft");

@@ -25,6 +25,7 @@ class Muse {
     }, over);
     this.handles = new Map();
     this.queried = 0;
+    this.refused = 0;
   }
   // An outgoing message as Muse 20.1 shows it: 중지 stands from the press on; the
   // line is drawn and the composer emptied together, `after` ms later; SENDING
@@ -57,7 +58,7 @@ class Muse {
       ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { ...this.bubbleBox, y: 100 + 40 * i, h: 30 } })),
       ...marks.map(([i, value]) => ({ role: "AXStaticText", value, bounds: { x: 700, y: 131 + 40 * i, w: 120, h: 8 } })),
       ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
-      { role: "AXStaticText", value: this.value || title, bounds: { ...box, y: box.y + 3 } },
+      { role: "AXStaticText", value: this.value || title, settable: !!this.value, bounds: { ...box, y: box.y + 3 } },
       button("파일 첨부", 388),
       ...(this.answering || out.stop ? [button("중지", 1098)] : this.value && this.sendButton ? [{ ...button("보내기", 1098), send: true }] : []),
       button("메시지 받아쓰기", this.value ? 1062 : 1098),
@@ -66,13 +67,13 @@ class Muse {
   }
   // An act on a queried element of a page cut off from its window, as ocu 1.1.5 refuses it.
   target(index) {
-    if (this.cutOff && index > 1000000) throw new Error("Query target no longer belongs to its window; run query again");
+    if (this.cutOff && index > 1000000) { this.refused++; throw new Error("Query target no longer belongs to its window; run query again"); }
     return this.handles.get(index);
   }
   state() {
     const lines = this.elements().map((e, i) => {
       this.handles.set(i + 1, e);
-      const role = e.role === "AXTextArea" ? "텍스트 엔트리 영역 (settable, string)" : e.role === "AXButton" ? "버튼" : "텍스트";
+      const role = e.role === "AXTextArea" ? "텍스트 엔트리 영역 (settable, string)" : e.role === "AXButton" ? "버튼" : e.settable ? "텍스트 (settable, string)" : "텍스트";
       return `\t${i + 1} ${role} ${[e.title, e.value && `${e.title ? "Value: " : ""}${e.value.replace(/\n/g, "\\n")}`].filter(Boolean).join(" ")}`;
     });
     return [`HTML 콘텐츠, URL: ${URLS[this.open]}`, ...lines].join("\n");
@@ -180,6 +181,13 @@ test("a page cut off from its window is worked through the full state", async ()
   for (const value of ["", "left\nover"]) {
     const m = new Muse({ open: MAIN, connected: false, cutOff: true, value }), r = await send(m);
     assert.deepEqual([r.exit, r.selected, m.bubbles, m.presses], [0, "switched", ["first line"], 1]);
+  }
+});
+test("send: a caller gone while the full state is read stops before the act", async () => {
+  for (const [refused, clicked, sets] of [[1, false, []], [2, true, []], [3, true, ["first line"]]]) {
+    const m = new Muse({ cutOff: true }), r = await send(m, "first line", {}, { callerGone: () => m.refused >= refused });
+    assert.deepEqual([m.refused, m.touched !== null, m.sets, m.presses], [refused, clicked, sets, 0]);
+    assert.match(r.reason, /caller ended while the page's full state was read/);
   }
 });
 test("check: an answering chat and a draft are reported", async () => {

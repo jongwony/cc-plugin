@@ -116,6 +116,7 @@ async function act(index, line, run) {
   const state = await app.getAXState({ includeScreenshot: false, maxTreeNodes: MAX_NODES, textLimit: 200, emit: false });
   const lines = state.split("\n").filter(l => line.test(l));
   if (lines.length !== 1) throw new Stop(9, "ocu_error", `Muse's page is cut off from its window, and its full state shows ${lines.length} elements for the one to act on, not 1`);
+  requireCaller("while the page's full state was read");
   return run(Number(lines[0].match(/\d+/)[0]));
 }
 
@@ -196,7 +197,8 @@ const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { re
 // after ocu Locked Use opens the session, a query can stop with "ax_error" (or the AX
 // read can throw) and succeed when read again. These and the wait for an answer to end
 // are read again after either; the poll that lets the composer settle reads again only
-// after a query that stopped early. No act is retried.
+// after a query that stopped early. An act is made again only where ocu refused it
+// before acting (act).
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))

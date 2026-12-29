@@ -263,8 +263,8 @@ async function select() {
   let u = await readableUrl(await firstRead(url));
   if (isTarget(c.title, u)) return { selected: "already", composer: c, url: u };
   // The composer can re-render before the URL moves: a switch counts only once
-  // the page has left the thread it was on. The sidebar query is the last AX
-  // read before its click, so the row index it returns is the one clicked.
+  // the page has left the thread it was on. The sidebar query is the last one
+  // before act(), so the row it returns is the one clicked.
   const fromPlace = placeOf(u);
   const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");
@@ -367,7 +367,7 @@ async function waitOut(c, deadline) {
   return c;
 }
 
-// Run immediately before each act of send(). The awaited AX reads come first,
+// Run before each act of send(). The awaited AX reads come first,
 // the page and then the composer; then the chat and the composer state are
 // compared and the caller is checked alive.
 async function guard(pinned, allowed, what) {
@@ -464,7 +464,7 @@ async function send() {
 
   // Counted as late as the guard allows, so history that rendered meanwhile is in it.
   const before = await count(fragment, c.bounds);
-  // The last reads before the press: the page, the composer, the send button.
+  // The last checks before the press: the page, the composer, the send button.
   c = await guard(pinned, ["draft"], "sending");
   const buttons = await buttonsBeside(c.bounds, SEND_BUTTON);
   if (!holdsText(c) || buttons.length !== 1) {

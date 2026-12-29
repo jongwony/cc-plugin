@@ -18,6 +18,9 @@ const MAX_CHARS = 4000;
 const OCU_MIN = [1, 1, 5];
 const OCU_CAP_MS = 300000;
 const LOCK_WAIT_S = 60;
+// A watch that unlocks the Mac does so within this time of the display coming on.
+// An ocu run still getting ready then is stopped, and Locked Use refuses later ones.
+const WAKE_SETTLE_MS = 4000;
 // A run without its --wait: selection, settling, setting the text, confirming.
 const BASE_MS = 60000;
 const USAGE = `usage: muse send [--chat <name>] (--text <text> | --text-file <path|->) [--wait <seconds>]
@@ -140,6 +143,20 @@ function wakeDisplay(req) {
   awaker.unref();
 }
 
+// The status is answered through ocu's shared app agent, which is silent while
+// that agent is stuck.
+function lockStatus() {
+  const lock = run("ocu", ["locked-use", "status", "--json"], { timeout: 15000 });
+  if (lock.error) out({ exit: 9, status: "unavailable", reason: `ocu locked-use status did not answer within 15 s (${lock.error.code ?? lock.error.message}); ocu's app agent may be stuck` });
+  let st;
+  try { st = JSON.parse(lock.stdout); } catch { out({ exit: 9, status: "unavailable", reason: "ocu locked-use status gave no JSON", stderr: lock.stderr.slice(-400) }); }
+  const state = st?.session?.state;
+  if (lock.code !== 0 || (state !== "locked" && state !== "unlocked")) {
+    out({ exit: 9, status: "unavailable", reason: `ocu locked-use status exited ${lock.code} with session.state ${JSON.stringify(state ?? null)}; the lock state could not be read`, stderr: lock.stderr.slice(-400) });
+  }
+  return st;
+}
+
 async function preflight(req) {
   const ver = run("ocu", ["--version"], { timeout: 10000 });
   if (ver.error?.code === "ENOENT") out({ exit: 9, status: "unavailable", reason: "ocu not found; install open-computer-use (npm i -g open-computer-use)" });
@@ -151,25 +168,17 @@ async function preflight(req) {
   if (!found || (differs >= 0 && found[differs] < OCU_MIN[differs])) {
     out({ exit: 9, status: "unavailable", reason: `ocu ${OCU_MIN.join(".")} or later is needed, found ${found?.join(".") ?? "no readable version"}; update it (npm i -g open-computer-use@latest)` });
   }
-  // The status is answered through ocu's shared app agent, which is silent while
-  // that agent is stuck.
-  const lock = run("ocu", ["locked-use", "status", "--json"], { timeout: 15000 });
-  if (lock.error) out({ exit: 9, status: "unavailable", reason: `ocu locked-use status did not answer within 15 s (${lock.error.code ?? lock.error.message}); ocu's app agent may be stuck` });
-  let st;
-  try { st = JSON.parse(lock.stdout); } catch { out({ exit: 9, status: "unavailable", reason: "ocu locked-use status gave no JSON", stderr: lock.stderr.slice(-400) }); }
-  const state = st?.session?.state;
-  if (lock.code !== 0 || (state !== "locked" && state !== "unlocked")) {
-    out({ exit: 9, status: "unavailable", reason: `ocu locked-use status exited ${lock.code} with session.state ${JSON.stringify(state ?? null)}; the lock state could not be read`, stderr: lock.stderr.slice(-400) });
-  }
-  if (state === "locked") {
+  let st = lockStatus();
+  if (st.session.state === "locked") {
     if (!st.available) out({ exit: 9, status: "screen_locked", reason: "the Mac is locked and ocu Locked Use is unavailable; nothing typed; run again later, or once the Mac reads unlocked", blockers: st.blockers });
     wakeDisplay(req);
-    await sleep(2000);
+    await sleep(WAKE_SETTLE_MS);
+    st = lockStatus();
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
     out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching can bring it to the front)" });
   }
-  return st?.session?.state ?? null;
+  return st.session.state;
 }
 
 // One lock path for every caller, whatever its environment: the runs it
@@ -281,10 +290,10 @@ try {
     // full run still fit before RUN_CEILING_MS; the retry gets just the time
     // left, otherwise the first failure is reported.
     if (lockState === "locked" && missedUnlock(r) && readPhase() === null) {
-      const remaining = T_START + RUN_CEILING_MS - Date.now() - 3000;
+      const remaining = T_START + RUN_CEILING_MS - Date.now() - WAKE_SETTLE_MS;
       if (remaining >= LOCK_WAIT_S * 1000 + req.budgetMs) {
         wakeDisplay(req);
-        await sleep(3000);
+        await sleep(WAKE_SETTLE_MS);
         r = await runOnce(Math.min(runTimeoutMs, remaining));
       }
     }

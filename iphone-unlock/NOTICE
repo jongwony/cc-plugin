@@ -1,7 +1,7 @@
 scripts/Interfaces/CoreDevice.swiftmodule/arm64-apple-macos.swiftinterface is
 trimmed from the hand-written CoreDevice interface of ios-remote-screen
 (https://github.com/agrim0312/ios-remote-screen, commit 31402e9). The keyboard
-declarations were added from the symbols CoreDevice.framework exports. The
+and touch declarations were added from the symbols CoreDevice.framework exports. The
 license of ios-remote-screen:
 
 MIT License

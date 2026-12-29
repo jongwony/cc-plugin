@@ -19,11 +19,13 @@ const LONG = Array.from({ length: 400 }, (_, i) => `word${i}`).join(" ");
 class Muse {
   constructor(over = {}) {
     Object.assign(this, {
-      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null,
+      open: SIDE, value: "", answering: false, now: 0, bubbles: [], extra: [], areas: null, sendButton: true, omitValue: false, stop: "complete", drawn: v => v, bubbleBox: { x: 428, w: 400 }, failed: [], sent: null, connected: true, connects: 3000, touched: null, cutOff: false,
       rows: [MAIN, "Other", SIDE], sets: [], presses: 0, clicks: [],
       store: v => v, onSet() {}, onUrl() {}, onQuery() {}, onPress() { this.bubbles.push(this.value); this.value = ""; this.answering = true; }, onRow(name) { this.open = name; },
     }, over);
     this.handles = new Map();
+    this.queried = 0;
+    this.refused = 0;
   }
   // An outgoing message as Muse 20.1 shows it: 중지 stands from the press on; the
   // line is drawn and the composer emptied together, `after` ms later; SENDING
@@ -41,24 +43,40 @@ class Muse {
     if (t >= gaveUp) return { mark: FAILED };
     return { stop: true, mark: t >= 5000 ? SENDING : undefined };
   }
+  get loaded() { return this.connected || (this.touched !== null && this.now - this.touched >= this.connects); }
   elements() {
     const out = this.outgoingState();
     const marks = [...this.failed.map(i => [i, FAILED]), ...(out.mark ? [[this.sent.i, out.mark]] : [])];
     const lines = this.value ? Math.min(8, this.value.split("\n").length) : 1;
     const box = { x: 428, y: 958 - 24 * lines, w: 622, h: 24 * lines };
-    const title = this.open === MAIN ? "메시지 보내기" : `Message in ${this.open}`;
+    // Muse takes a side chat's name from the list, so it is the main title until then.
+    const title = this.open === MAIN || !this.loaded ? "메시지 보내기" : `Message in ${this.open}`;
     const button = (t, x) => ({ role: "AXButton", title: t, bounds: { x, y: 930, w: 32, h: 32 } });
     return [
-      ...this.rows.map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
+      ...(this.loaded ? [] : [{ role: "AXGroup", title: "사이드 채팅 읽어들이는 중", bounds: { x: 91, y: 60, w: 215, h: 200 } }]),
+      ...(this.loaded ? this.rows : []).map((t, i) => ({ role: "AXButton", title: t, row: t, bounds: { x: 91, y: 60 + 36 * i, w: 215, h: 36 } })),
       ...this.bubbles.map((v, i) => ({ role: "AXStaticText", value: this.drawn(v), bounds: { ...this.bubbleBox, y: 100 + 40 * i, h: 30 } })),
       ...marks.map(([i, value]) => ({ role: "AXStaticText", value, bounds: { x: 700, y: 131 + 40 * i, w: 120, h: 8 } })),
       ...(this.areas ?? [{ role: "AXTextArea", title, ...(this.value && !this.omitValue ? { value: this.value } : {}), bounds: box, composer: true }]),
-      { role: "AXStaticText", value: this.value || title, bounds: { ...box, y: box.y + 3 } },
+      { role: "AXStaticText", value: this.value || title, settable: !!this.value, bounds: { ...box, y: box.y + 3 } },
       button("파일 첨부", 388),
       ...(this.answering || out.stop ? [button("중지", 1098)] : this.value && this.sendButton ? [{ ...button("보내기", 1098), send: true }] : []),
       button("메시지 받아쓰기", this.value ? 1062 : 1098),
       ...this.extra,
     ];
+  }
+  // An act on a queried element of a page cut off from its window, as ocu 1.1.5 refuses it.
+  target(index) {
+    if (this.cutOff && index > 1000000) { this.refused++; throw new Error("Query target no longer belongs to its window; run query again"); }
+    return this.handles.get(index);
+  }
+  state() {
+    const lines = this.elements().map((e, i) => {
+      this.handles.set(i + 1, e);
+      const role = e.role === "AXTextArea" ? "텍스트 엔트리 영역 (settable, string)" : e.role === "AXButton" ? "버튼" : e.settable ? "텍스트 (settable, string)" : "텍스트";
+      return `\t${i + 1} ${role} ${[e.title, e.value && `${e.title ? "Value: " : ""}${e.value.replace(/\n/g, "\\n")}`].filter(Boolean).join(" ")}`;
+    });
+    return [`HTML 콘텐츠, URL: ${URLS[this.open]}`, ...lines].join("\n");
   }
   app() {
     return {
@@ -69,24 +87,25 @@ class Muse {
         const all = this.elements();
         const matches = all.filter(e => (!role || e.role === role) && [e.title, e.value].some(s => s?.includes(text) || text === ""))
           .slice(0, limit).map(e => {
-            const index = 1000001 + this.handles.size;
+            const index = 1000001 + this.queried++;
             this.handles.set(index, e);
             return { index, role: e.role, title: e.title, value: cut(e.value), bounds: e.bounds };
           });
         const long = all.some(e => [e.title, e.value].some(s => s && [...s].length > 1000));
         return { matches, stop_reason: this.stop !== "complete" ? this.stop : long ? "text_limit" : "complete" };
       },
-      getAXState: async () => { this.now += 100; this.onUrl(); return `HTML 콘텐츠, URL: ${URLS[this.open]}\n`; },
+      getAXState: async () => { this.now += 100; this.onUrl(); return this.state(); },
       setValue: async (index, text) => {
-        assert.ok(this.handles.get(index).composer, "setValue went to another element");
+        assert.ok(this.target(index).composer, "setValue went to another element");
         this.now += 400;
         this.sets.push(text);
         this.value = this.store(text);
         this.onSet();
       },
       click: async (index, { clickMethod }) => {
-        const e = this.handles.get(index);
+        const e = this.target(index);
         this.now += 300;
+        if (e.composer) { assert.equal(clickMethod, "sky_click"); this.touched ??= this.now; return; }
         this.clicks.push(e.title);
         if (e.send) { assert.equal(clickMethod, "accessibility"); this.presses++; this.onPress(); }
         else if (e.row) { assert.equal(clickMethod, "sky_click"); this.onRow(e.row); }
@@ -123,6 +142,7 @@ for (const chat of [SIDE, MAIN]) {
     const m = new Muse({ open: chat }), r = await check(m, chat);
     assert.deepEqual([r.exit, r.status, r.selected, r.composer_state, r.url], [0, "selected", "already", "empty", URLS[chat]]);
     assert.deepEqual(m.clicks, []);
+    assert.notEqual(m.touched, null);
     untouched(m);
   });
   test(`check: switches to ${chat}`, async () => {
@@ -137,6 +157,44 @@ for (const chat of [SIDE, MAIN]) {
 test("check: a row with the unread badge is the chat's row", async () => {
   const m = new Muse({ open: MAIN, rows: [MAIN, `${SIDE} 읽지 않은 업데이트`, `${SIDE} 2`], onRow() { this.open = SIDE; } });
   assert.equal((await check(m)).selected, "switched");
+});
+for (const [name, open, chat] of [["an open side chat", SIDE, SIDE], ["the open main thread", MAIN, MAIN], ["a chat to switch to", MAIN, SIDE]]) {
+  test(`${name}: a Muse that connects only after a click on its composer gets the message once connected`, async () => {
+    let loadedAtPress = null;
+    const m = new Muse({ open, connected: false, connects: 8000, onPress() { loadedAtPress = this.loaded; this.bubbles.push(this.value); this.value = ""; this.answering = true; } });
+    const r = await send(m, "first line", { chat });
+    assert.deepEqual([r.exit, m.open, m.bubbles, loadedAtPress], [0, chat, ["first line"], true]);
+  });
+  test(`${name}: a Muse that does not connect is named`, async () => {
+    for (const command of ["send", "check"]) {
+      const m = new Muse({ open, connected: false, connects: Infinity }), r = await run(m, { command, chat, text: "first line" });
+      assert.deepEqual([r.exit, r.status, m.clicks], [9, "muse_not_connected", []]);
+      untouched(m);
+    }
+  });
+}
+test("a message that quotes the loading label is not the list loading", async () => {
+  const m = new Muse({ bubbles: ["the list says 사이드 채팅 읽어들이는 중"] });
+  assert.equal((await check(m)).exit, 0);
+});
+test("a page cut off from its window is worked through the full state", async () => {
+  for (const value of ["", "left\nover"]) {
+    const m = new Muse({ open: MAIN, connected: false, cutOff: true, value }), r = await send(m);
+    assert.deepEqual([r.exit, r.selected, m.bubbles, m.presses], [0, "switched", ["first line"], 1]);
+  }
+});
+test("send: a caller gone while the full state is read stops before the act", async () => {
+  for (const [refused, clicked, sets] of [[1, false, []], [2, true, []], [3, true, ["first line"]]]) {
+    const m = new Muse({ cutOff: true }), r = await send(m, "first line", {}, { callerGone: () => m.refused >= refused });
+    assert.deepEqual([m.refused, m.touched !== null, m.sets, m.presses], [refused, clicked, sets, 0]);
+    assert.match(r.reason, /caller ended while the page's full state was read/);
+  }
+});
+test("send: a second 보내기 button in the full state of a cut-off page stops before the press", async () => {
+  const m = new Muse({ cutOff: true, extra: [{ role: "AXButton", title: "보내기", bounds: { x: 700, y: 900, w: 60, h: 32 } }] });
+  const r = await send(m);
+  assert.deepEqual([m.sets, m.presses], [["first line"], 0]);
+  assert.match(r.reason, /shows 2 elements/);
 });
 test("check: an answering chat and a draft are reported", async () => {
   assert.equal((await check(new Muse({ answering: true }))).composer_state, "running");

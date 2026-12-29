@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline checks: unit tests against fakes, a compile of the real helper,
+# Offline checks: unit tests against fakes, a compile of the real helper, the launcher on a locked Mac,
 # CLI paths that exit before the app is reached, and a source scan for forbidden calls.
 # Nothing here talks to KakaoTalk.
 set -euo pipefail
@@ -17,6 +17,10 @@ swiftc -o "$out/tests" "$src"/Core/*.swift "$root"/helper/Tests/*.swift
 
 echo "== compile helper (Core + AX + CLI)"
 swiftc -O -o "$out/kakao" "$src"/Core/*.swift "$src"/AX/*.swift "$src"/CLI/main.swift
+echo "ok"
+
+echo "== launcher on a locked Mac (stand-ins)"
+node --test --test-reporter=dot "$root/scripts/session.test.mjs"
 echo "ok"
 
 echo "== CLI paths that exit before constructing the driver"

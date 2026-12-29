@@ -6,10 +6,16 @@ public struct Message: Equatable {
     /// The message itself: text areas when the row has any, otherwise the texts that are not
     /// counters or time labels. Markers and send confirmation look only at this.
     public let body: [String]
+    /// Stands for a row that left its reads unanswered: what it holds is not known.
+    public let unanswered: Bool
+    /// The row has the button that shows a cut bubble whole.
+    public let hasFullView: Bool
 
-    public init(texts: [String], body: [String]? = nil) {
+    public init(texts: [String], body: [String]? = nil, unanswered: Bool = false, hasFullView: Bool = false) {
         self.texts = texts
         self.body = body ?? texts.filter { !isVolatileLabel($0) }
+        self.unanswered = unanswered
+        self.hasFullView = hasFullView
     }
 
     public var text: String { body.joined(separator: "\n") }
@@ -20,7 +26,15 @@ public struct Message: Equatable {
     /// The body ends with an ellipsis: the bubble may be cut and need its full view.
     public var truncated: Bool { body.contains { endsWithEllipsis($0) } }
 
-    var asJSON: [String: Any] { ["text": text, "labels": labels, "truncated": truncated] }
+    /// Names a cut bubble that `full` can show whole.
+    var cutID: String? { hasFullView ? rowHash(self) : nil }
+
+    var asJSON: [String: Any] {
+        var d: [String: Any] = ["text": text, "labels": labels, "truncated": truncated]
+        if unanswered { d["unanswered"] = true }
+        if let id = cutID { d["cut_id"] = id }
+        return d
+    }
 }
 
 let textRoles: Set<String> = ["AXTextArea", "AXStaticText", "AXTextField"]
@@ -67,29 +81,42 @@ func endsWithEllipsis(_ s: String) -> Bool {
     return t.hasSuffix("…") || t.hasSuffix("...")
 }
 
-/// Rows of the message list, top to bottom. A row without body text is skipped.
-/// Ends early once `usable` no longer holds.
-func messages(in list: UINode, while usable: () -> Bool = { true }) -> [Message] {
+/// The rows of the message list, top to bottom. Ends early once `usable` no longer holds.
+func listRows(_ list: UINode, while usable: () -> Bool = { true }) -> [UINode] {
     let kids = list.children
     let rows = kids.filter { usable() && $0.role == "AXRow" }
-    guard usable() else { return [] }
-    var out: [Message] = []
-    for row in (rows.isEmpty ? kids : rows) {
-        var texts: [String] = []
-        var areas: [String] = []
-        // A text element's value already holds its whole text; its children (links, runs) are not read.
-        for v in walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited {
-            guard usable(), let role = v.node.role, textRoles.contains(role) else { continue }
-            let s = v.node.stringValue ?? v.node.title ?? ""
-            guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
-            texts.append(s)
-            if role == "AXTextArea" { areas.append(s) }
-        }
-        let m = Message(texts: texts, body: areas.isEmpty ? nil : areas)
-        guard usable() else { break }
-        if !m.body.isEmpty { out.append(m) }
+    return rows.isEmpty ? kids : rows
+}
+
+/// What one row holds, and the button that shows its cut bubble whole; a row without a message, such as a
+/// date line, has an empty body. Ends early once `usable` no longer holds. Nil where the row's parts are other
+/// elements once they are read: KakaoTalk may build a row that is out of view anew at each question, and what
+/// its parts then say is mixed up.
+func content(of row: UINode, while usable: () -> Bool = { true }) -> (message: Message, fullView: UINode?)? {
+    var texts: [String] = []
+    var areas: [String] = []
+    var buttons: [UINode] = []
+    // A text element's value already holds its whole text; its children (links, runs) are not read.
+    let visited = walk(row, maxNodes: 300, maxDepth: 20, while: usable, prune: { textRoles.contains($0.role ?? "") }).visited
+    for v in visited {
+        if v.node.role == "AXButton" { buttons.append(v.node) }
+        guard usable(), let role = v.node.role, textRoles.contains(role) else { continue }
+        let s = v.node.stringValue ?? v.node.title ?? ""
+        guard !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+        texts.append(s)
+        if role == "AXTextArea" { areas.append(s) }
     }
-    return out
+    // The button under a cut bubble is the row's one button that carries no name.
+    let fullView = areas.contains(where: endsWithEllipsis)
+        ? pick(buttons.filter { ($0.title ?? "").isEmpty && ($0.nodeDescription ?? "").isEmpty }).node : nil
+    // A part that had no parts of its own is asked too: a row half built has lost some.
+    let parts = Dictionary(grouping: visited.dropFirst(), by: { $0.path.dropLast() })
+    for v in visited where v.path.isEmpty || !textRoles.contains(v.node.role ?? "") {
+        guard usable() else { break }
+        let now = v.node.children, then = parts[v.path[...]] ?? []
+        guard now.count == then.count, zip(now, then).allSatisfy({ $0.isSame($1.node) }) else { return nil }
+    }
+    return (Message(texts: texts, body: areas.isEmpty ? nil : areas, hasFullView: fullView != nil), fullView)
 }
 
 /// Line endings unified, outer whitespace trimmed. Used for every text comparison.
@@ -142,7 +169,8 @@ private func onlyRepeats(_ hashes: ArraySlice<String>) -> Bool {
 func place(_ marker: String, in msgs: [Message]) -> Int? {
     let parts = marker.split(separator: ".", omittingEmptySubsequences: false)
     guard parts.count == 4 || parts.count == 5, parts[0] == "v3", let end = Int(parts[1]), end >= 0 else { return nil }
-    let hashes = msgs.map(rowHash)
+    // A row that did not answer is no known row: it never stands for one that the marker names.
+    let hashes = msgs.map { $0.unanswered ? "" : rowHash($0) }
     if end <= hashes.count, digest(hashes[..<end]) == parts[2] { return onlyRepeats(hashes[..<end]) ? nil : end }
     let tail = parts[3].split(separator: "-").map(String.init)
     guard tail.count == markerWindow else { return nil }

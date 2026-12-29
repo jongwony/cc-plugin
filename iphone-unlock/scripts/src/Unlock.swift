@@ -1,4 +1,5 @@
 // The unlock sequence and the failure count. Knows no device or Keychain, so tests run it on a fake phone.
+import CoreGraphics
 import Foundation
 
 /// Why a run stopped. The message is shown to the user; it never holds the passcode.
@@ -11,37 +12,54 @@ protocol Phone {
     func screen() throws -> Screen
     func key(_ usage: UInt16, down: Bool) throws
     func pause(_ seconds: Double)
+    func press(_ point: CGPoint) throws             // one finger, 0...1 from the top left
+    func running(_ bundle: String) throws -> Bool
 }
 
-/// Failed entries in a row, one small file per phone. An unreadable file counts as the limit.
+/// Failed entries in a row, one small file per phone: "<on the Lock Screen> <in the sign-in>", counted together.
+/// An unreadable file counts as the limit.
 struct Attempts {
     static let limit = 3
     let file: URL
 
-    var count: Int {
-        guard FileManager.default.fileExists(atPath: file.path) else { return 0 }
-        guard let text = try? String(contentsOf: file, encoding: .utf8), let n = Int(text), n >= 0 else { return Self.limit }
-        return n
+    var count: Int { parts.lock + parts.signIn }
+
+    private var parts: (lock: Int, signIn: Int) {
+        guard FileManager.default.fileExists(atPath: file.path) else { return (0, 0) }
+        let numbers = (try? String(contentsOf: file, encoding: .utf8))?.split(separator: " ", omittingEmptySubsequences: false).map { Int($0) ?? -1 } ?? []
+        guard (1...2).contains(numbers.count), numbers.allSatisfy({ (0...99).contains($0) }) else { return (Self.limit, 0) }
+        return (numbers[0], numbers.count == 2 ? numbers[1] : 0)
     }
 
     func requireRoom() throws {
+        if count >= Self.limit, parts.signIn > 0 {
+            throw Stop("비밀번호 입력이 로그인 화면을 포함해 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone에 비밀번호를 직접 넣어 맞는 것을 확인한 뒤 '\(file.path)' 파일을 직접 지우면 다시 쓸 수 있습니다.")
+        }
         if count >= Self.limit {
             throw Stop("비밀번호 입력이 \(Self.limit)번 이어서 실패해 멈췄습니다. iPhone을 직접 푼 뒤 check를 실행하면 다시 쓸 수 있습니다. 저장된 비밀번호가 틀렸다면 그 전에 store로 다시 저장하세요.")
         }
     }
 
     /// Reaches the disk before the first digit is typed, so a crash part-way counts as a failure.
-    func add() throws {
-        let next = count + 1, temporary = file.appendingPathExtension("new")
+    func add(signIn: Bool = false) throws {
+        try write(lock: parts.lock + (signIn ? 0 : 1), signIn: parts.signIn + (signIn ? 1 : 0))
+    }
+
+    private func write(lock: Int, signIn: Int) throws {
+        let temporary = file.appendingPathExtension("new")
         let fd = open(temporary.path, O_WRONLY | O_CREAT | O_TRUNC, 0o600)
         guard fd >= 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
-        let bytes = Array(String(next).utf8)
-        let written = write(fd, bytes, bytes.count) == bytes.count && fsync(fd) == 0
+        let bytes = Array((signIn == 0 ? "\(lock)" : "\(lock) \(signIn)").utf8)
+        let written = Foundation.write(fd, bytes, bytes.count) == bytes.count && fsync(fd) == 0
         close(fd)
         guard written, rename(temporary.path, file.path) == 0 else { throw Stop("시도 횟수를 기록하지 못해 입력하지 않았습니다.") }
     }
 
-    func clear() { try? FileManager.default.removeItem(at: file) }
+    /// An iPhone found unlocked clears the Lock Screen's failures only: the sign-in fails on an unlocked iPhone.
+    /// `entered`: this tool's own entry was accepted, which clears both.
+    func clear(entered: Bool = false) {
+        if !entered, parts.signIn > 0 { try? write(lock: 0, signIn: parts.signIn) } else { try? FileManager.default.removeItem(at: file) }
+    }
 }
 
 /// `details` (devicectl's device info) is the phone whose hardware UDID is `udid`, not one a name or another identifier reaches.
@@ -97,7 +115,7 @@ func unlock(_ phone: Phone, _ attempts: Attempts, passcode: () throws -> [UInt8]
     for _ in 1...8 {
         phone.pause(0.5)
         guard let locked = try? phone.locked() else { continue }        // one lost answer says nothing about the entry
-        if !locked { attempts.clear(); return "풀렸습니다." }
+        if !locked { attempts.clear(entered: true); return "풀렸습니다." }
         answered = true
     }
     throw Stop("숫자를 모두 넣었지만 \(answered ? "아직 잠겨 있습니다." : "풀렸는지 읽지 못했습니다.") \(failures)")

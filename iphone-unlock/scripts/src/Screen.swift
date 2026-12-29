@@ -2,10 +2,13 @@
 import CoreGraphics
 import Vision
 
+struct Spot { let text: String, middle: CGPoint }      // 0...1 from the top left
+
 struct Screen {
     let words: [String]         // recognised lines, top to bottom
     let corner: [String]        // those at the bottom right, where the passcode screen's last key is
     let sideways: Bool
+    var spots: [Spot] = []      // the same lines, with where they are
 
     /// False: not the passcode screen (yet). Throws where typing would be wrong however long one waits.
     func isEmptyPasscodeScreen() throws -> Bool {
@@ -31,7 +34,8 @@ struct Screen {
         let found = (request.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
         func words(_ lines: [VNRecognizedTextObservation]) -> [String] { lines.compactMap { $0.topCandidates(1).first?.string } }
         return Screen(words: words(found), corner: words(found.filter { $0.boundingBox.midX > 0.6 && $0.boundingBox.midY < 0.15 }),
-                      sideways: image.width > image.height)
+                      sideways: image.width > image.height,
+                      spots: found.compactMap { line in line.topCandidates(1).first.map { Spot(text: $0.string, middle: CGPoint(x: line.boundingBox.midX, y: 1 - line.boundingBox.midY)) } })
     }
 
     /// A new build's first recognition takes about 17 s, longer than the iPhone keeps its Lock Screen lit.

@@ -12,7 +12,7 @@ Each turn presents to the user:
 
 - what was tried and what was observed, from the report and from any turn since;
 - the case-record line below whose app and control match, if one does;
-- one next hypothesis to test, with the read that would settle it — another element of the same control, a read taken after the UI settles, an unlock or other precondition, or real input.
+- one next hypothesis to test, with the read that would settle it — another element of the same control, a read taken after the UI settles, a precondition not met, or real input.
 
 The user's hint or decision sets the next turn. A hypothesis other than real input is tested in the background (directly or by delegating again) and its observation opens the next turn.
 
@@ -38,7 +38,7 @@ Procedure:
 9. `ocu js` option keys are camelCase; a snake_case key is rejected.
 
 - **An authentication prompt during the run** stops it and hands the prompt to the user.
-- **A locked session (Locked Use) is outside this path**; real input on a locked Mac has not been tested.
+- **A locked session (Locked Use) is outside this path**: the act waits, as `locked-session.md` §An act that waits says.
 
 After the block is resolved, add the control's line to the case record.
 

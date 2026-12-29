@@ -364,8 +364,8 @@ claude rm  <jobId>     # retires it: removes worktree and job state
   machine is woken with `claude attach <jobId>`, or, from a shell with no terminal,
   `claude respawn <jobId>`.** The stopped or finished session restarts and takes a turn only on
   messages queued for it, so this is the wake for one whose last message already holds what the
-  user comes to read or answer; one whose last message does not is resumed as above and told to
-  restate it. `respawn` also restarts a running session and, where the saved conversation is
+  user comes to read, or whose conversation holds the question the user comes to answer; one with
+  neither is resumed as above and told to write it. `respawn` also restarts a running session and, where the saved conversation is
   gone, runs the first prompt again, so read first that its row has no `pid` and its transcript
   is on disk. Where the `remoteControlAtStartup` setting is on or the spawn carried
   `--remote-control`, it usually reconnects under its old `bridgeSessionId`: read that value once

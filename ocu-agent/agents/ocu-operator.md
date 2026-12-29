@@ -62,7 +62,7 @@ arrives in the delegation message.
   caller's read point, so the delegating session can wake the display and
   delegate again.
 - **A locked session without Locked Use ends GUI work.** Report the cause the
-  tool returned and stop.
+  tool returned, name the same file as the caller's read point, and stop.
 
 ## Background
 

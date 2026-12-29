@@ -51,8 +51,8 @@ const VALUE_LIMIT = 1000;
 const FRAGMENT_MAX = 120;
 const SELECT_MS = 6000;
 // How long LIST_LOADING may stand after the click on the composer; Muse showed the
-// rows within 3 s of it.
-const LIST_MS = 10000;
+// rows within 8 s of it, on a Mac busy from a restart.
+const LIST_MS = 15000;
 const CONFIRM_MS = 20000;
 // How long after the composer was first seen empty, which Muse does as it draws the
 // message, a read without a mark counts: the 5 s before Muse writes one, and a
@@ -101,6 +101,23 @@ function requireCaller(when) {
 
 class Stop extends Error {
   constructor(exit, status, reason, extra = {}) { super(reason); Object.assign(this, { exit, status, reason, extra }); }
+}
+
+// Runs an act on a queried element. A Muse that started without coming to the front
+// can leave its page with no way up to the window in the Accessibility tree: ocu then
+// refuses a queried element before acting on it, and takes the same element by its
+// index in the full state. `line` is how that state writes the element.
+const CUT_OFF = /no longer belongs to its window/;
+const quoted = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const composerLine = title => new RegExp(`^\\t*\\d+ .*\\(settable, string\\) ${quoted(title)}(?:$| Value: )`);
+const buttonLine = title => new RegExp(`^\\t*\\d+ 버튼 ${quoted(title)}$`);
+async function act(index, line, run) {
+  try { return await run(index); } catch (e) { if (!CUT_OFF.test(String(e?.message ?? e))) throw e; }
+  const state = await app.getAXState({ includeScreenshot: false, maxTreeNodes: MAX_NODES, textLimit: 200, emit: false });
+  const lines = state.split("\n").filter(l => line.test(l));
+  if (lines.length !== 1) throw new Stop(9, "ocu_error", `Muse's page is cut off from its window, and its full state shows ${lines.length} elements for the one to act on, not 1`);
+  requireCaller("while the page's full state was read");
+  return run(Number(lines[0].match(/\d+/)[0]));
 }
 
 // The composer and sidebar queries count as finished when the traversal
@@ -180,7 +197,8 @@ const parseable = pageUrl => { try { new URL(pageUrl); return true; } catch { re
 // after ocu Locked Use opens the session, a query can stop with "ax_error" (or the AX
 // read can throw) and succeed when read again. These and the wait for an answer to end
 // are read again after either; the poll that lets the composer settle reads again only
-// after a query that stopped early. No act is retried.
+// after a query that stopped early. An act is made again only where ocu refused it
+// before acting (act).
 const FIRST_READ_TRIES = 3;
 const FIRST_READ_GAP_MS = 500;
 const axTransient = e => (e instanceof Stop && e.status === "query_truncated" && /\(ax_error\)/.test(e.reason))
@@ -234,9 +252,9 @@ async function select() {
   // Muse 20.1 connects to its server only while its window had input in the last
   // minutes. While unconnected it delivers no message, and can keep its side chats
   // loading.
-  const { index } = await firstRead(composer);
+  const { index, title } = await firstRead(composer);
   requireCaller("before the click on the composer");
-  await app.click(index, { clickMethod: "sky_click" });
+  await act(index, composerLine(title), i => app.click(i, { clickMethod: "sky_click" }));
   await listLoaded();
   // The open chat is read only now: until the list has loaded, Muse can title a
   // side chat's composer as the main thread's.
@@ -245,12 +263,12 @@ async function select() {
   let u = await readableUrl(await firstRead(url));
   if (isTarget(c.title, u)) return { selected: "already", composer: c, url: u };
   // The composer can re-render before the URL moves: a switch counts only once
-  // the page has left the thread it was on. The sidebar query is the last AX
-  // read before its click, so the row index it returns is the one clicked.
+  // the page has left the thread it was on. The sidebar query is the last one
+  // before act(), so the row it returns is the one clicked.
   const fromPlace = placeOf(u);
   const row = await sidebarRow(c.bounds);
   requireCaller("before the sidebar click");
-  await app.click(row.index, { clickMethod: "sky_click" });
+  await act(row.index, buttonLine(row.title), i => app.click(i, { clickMethod: "sky_click" }));
   const until = Date.now() + SELECT_MS;
   let last = null, observed = false;
   while (Date.now() < until) {
@@ -349,7 +367,7 @@ async function waitOut(c, deadline) {
   return c;
 }
 
-// Run immediately before each act of send(). The awaited AX reads come first,
+// Run before each act of send(). The awaited AX reads come first,
 // the page and then the composer; then the chat and the composer state are
 // compared and the caller is checked alive.
 async function guard(pinned, allowed, what) {
@@ -432,7 +450,7 @@ async function send() {
   // 글이 있다면 지우고 보내겠습니다."), line breaks included, with no key pressed.
   draftSeen = c.state === "draft";
   setPhase("typing");
-  await app.setValue(c.index, req.text);
+  await act(c.index, composerLine(c.title), i => app.setValue(i, req.text));
   const settleBy = Date.now() + DRAFT_SETTLE_MS;
   let holds = false, button = false;
   do {
@@ -446,7 +464,7 @@ async function send() {
 
   // Counted as late as the guard allows, so history that rendered meanwhile is in it.
   const before = await count(fragment, c.bounds);
-  // The last reads before the press: the page, the composer, the send button.
+  // The last checks before the press: the page, the composer, the send button.
   c = await guard(pinned, ["draft"], "sending");
   const buttons = await buttonsBeside(c.bounds, SEND_BUTTON);
   if (!holdsText(c) || buttons.length !== 1) {
@@ -459,7 +477,7 @@ async function send() {
   }
   setPhase("returned");
   // An AX action: it needs no focus and sends no mouse event.
-  await app.click(buttons[0].index, { clickMethod: "accessibility" });
+  await act(buttons[0].index, buttonLine(SEND_BUTTON), i => app.click(i, { clickMethod: "accessibility" }));
   // Arrival: in the pinned chat the composer no longer holds the draft, a sign of
   // the new message was seen (중지, or a risen count of the first line), and a read
   // MARK_CLEAR_MS after the composer was first seen so finds no mark under it. The

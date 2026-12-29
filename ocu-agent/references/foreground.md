@@ -38,7 +38,7 @@ Procedure:
 9. `ocu js` option keys are camelCase; a snake_case key is rejected.
 
 - **An authentication prompt during the run** stops it and hands the prompt to the user.
-- **A locked session (Locked Use) is outside this path**; real input on a locked Mac has not been tested.
+- **A locked session (Locked Use) is outside this path**: the act waits, as `locked-session.md` §An act that waits says.
 
 After the block is resolved, add the control's line to the case record.
 

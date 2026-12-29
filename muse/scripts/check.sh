@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Offline checks: syntax of both modules, the driver against a fake Muse window,
-# the usage errors, accepted texts, which stop at the stubbed ocu, and the lowest
-# ocu version. Nothing here talks to Muse.
+# the usage errors, accepted texts, which stop at the stubbed ocu, the lowest ocu
+# version, the lock state read again after the wake, and the retry. Nothing here
+# talks to Muse.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,4 +71,25 @@ expect_reason() {
 expect_reason 1.1.4 "ocu 1.1.5 or later is needed, found 1.1.4"
 expect_reason 1.1.5 "found no readable version" 1
 for v in 1.1.5 1.1.10 1.10.0 2.0.0; do expect_reason "$v" "locked-use status gave no JSON"; done
+echo "ok"
+
+echo "== a Mac unlocked while its display wakes is reported unlocked, and a missed unlock is run once more"
+wake="$(mktemp -d)"
+trap 'rm -rf "$stub" "$wake"' EXIT
+cat > "$wake/ocu" <<'STUB'
+#!/bin/sh
+case "$1" in
+  --version) echo 1.1.5 ;;
+  locked-use)
+    if [ -e "$0.read" ]; then state=unlocked; else state=locked; : > "$0.read"; fi
+    echo "{\"available\":true,\"session\":{\"state\":\"$state\"}}" ;;
+  js) echo run >> "$0.runs"; echo "Locked Use could not observe a protected GUI session becoming unlocked." >&2; exit 1 ;;
+  *) exit 1 ;;
+esac
+STUB
+printf '#!/bin/sh\nexit 0\n' > "$wake/caffeinate"
+printf '#!/bin/sh\necho stub\n' > "$wake/lsappinfo"
+chmod +x "$wake"/*
+(PATH="$wake:$PATH" "$muse" check || true) | grep -qF '"lock_state":"unlocked"' || { echo "expected lock_state unlocked from the second reading" >&2; exit 1; }
+[ "$(wc -l < "$wake/ocu.runs")" -eq 2 ] || { echo "expected one retry after a missed unlock" >&2; exit 1; }
 echo "ok"

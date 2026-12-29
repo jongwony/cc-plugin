@@ -167,7 +167,7 @@ async function preflight(req) {
     await sleep(2000);
   }
   if (!run("lsappinfo", ["find", `bundleid=${BUNDLE}`], { timeout: 5000 }).stdout.trim()) {
-    out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching brings it to the front)" });
+    out({ exit: 9, status: "muse_not_running", reason: "Muse is not running; this helper does not launch it (launching can bring it to the front)" });
   }
   return st?.session?.state ?? null;
 }

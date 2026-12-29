@@ -232,7 +232,8 @@ async function sidebarRow(box) {
 
 async function select() {
   // Muse 20.1 connects to its server only while its window had input in the last
-  // minutes. Unconnected, it lists no side chats and delivers no message.
+  // minutes. Until it has first connected it lists no side chats, and while
+  // unconnected it delivers no message.
   const { index } = await firstRead(composer);
   requireCaller("before the click on the composer");
   await app.click(index, { clickMethod: "sky_click" });

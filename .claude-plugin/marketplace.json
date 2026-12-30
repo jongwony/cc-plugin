@@ -63,12 +63,6 @@
       "description": "Morning brief from connected work tools, every day — verified to-dos owed today, news, work to push forward, today's calendar and weather, the projects touched since the last morning, and the personal brief alone on rest days — in the user's language"
     },
     {
-      "name": "handwriting",
-      "source": "./handwriting",
-      "tags": ["opt-in"],
-      "description": "Apple Notes handwriting reader — scan Apple Pencil drawings via NoteStore.sqlite and read them multimodally"
-    },
-    {
       "name": "unfold",
       "source": "./unfold",
       "description": "Linear chart writer — logs a decision at the moment the direction changes, and collapses an accumulated open set into axes that each name what they absorbed; asks rather than infers what the user settled, reads the unit's chart — the project description and its decision comments — before the first write, and writes only structure and decisions, never state, except a backfilled issue's initial state, closing an issue no PR completes once its every criterion is verified, and the state writes the host's promise-unit rule gives a session"
@@ -103,11 +97,6 @@
       "name": "explain",
       "source": "./explain",
       "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive; a word, label or reference in the conversation or a report, resolved to what it stands for where it appeared; and a pull request around a drawn diff of the structure it reshapes"
-    },
-    {
-      "name": "higgsfield",
-      "source": "./higgsfield",
-      "description": "Generate Seedance 2.5 video on Higgsfield through the higgsfield CLI — multi-shot cinematic clips with native dialogue, image-to-video, audio lipsync, clip edit and extension"
     },
     {
       "name": "ink-figure",

@@ -5,7 +5,7 @@ description: Take, annotate and edit screenshots and demo videos of native app w
 
 # Codex Capture
 
-Prerequisite: Codex with its Capture plugin installed (under `$CODEX_HOME`, default `~/.codex`).
+Prerequisite: Codex with its Capture plugin installed (`codex plugin add capture@openai-curated-remote`; it lands under `$CODEX_HOME`, default `~/.codex`).
 
 - **Resolve the install at the start of each invocation**: `sh "${CLAUDE_SKILL_DIR}/resolve.sh"` prints the newest complete install's root; call it `CAPTURE_ROOT`. A Codex update adds a new version directory, so never carry a root over from an earlier invocation or write a version into anything. A non-zero exit means no install was found: report its message and stop.
 - **Pick the Capture skill**: read the frontmatter of each `$CAPTURE_ROOT/skills/*/SKILL.md`, take the one whose description fits the request, read that file in full, and follow it as written.

@@ -91,7 +91,7 @@ flowchart TD
 | `output_dir` | 그날 브리프를 저장할 절대 경로 | 플러그인 데이터 디렉터리 (`~/.claude/plugins/data/<id>/`) |
 | `language` | 브리프 언어 (`ko`, `en` 등) | 세션이 답하는 언어 |
 | `session_link` | 데스크톱에서 페이지의 세션 출처 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (aiward fleet이면 `http://127.0.0.1:8738/#/open/`). 휴대폰과 태블릿에서는 `phone_session_link`를 씁니다 | 데스크톱에서 세션은 링크 없는 글. 데스크톱의 Claude 앱 링크는 그대로 남습니다 |
-| `weather_location` | 오늘 일정의 날씨 카드가 보일 곳. 도시 이름(지역 없이 이름만, 예: `Seoul`이지 `Seoul, KR`이 아님), `위도,경도`, `위도,경도,이름` 가운데 하나이고, Open-Meteo 무료 API로 그곳의 예보를 받습니다 | 날씨 카드도, 날씨 요청도 없음 |
+| `weather_location` | 타임라인의 오늘 목록 위에 두는 날씨 카드가 보일 곳. 도시 이름(지역 없이 이름만, 예: `Seoul`이지 `Seoul, KR`이 아님), `위도,경도`, `위도,경도,이름` 가운데 하나이고, Open-Meteo 무료 API로 그곳의 예보를 받습니다 | 날씨 카드도, 날씨 요청도 없음 |
 | `button_connector`, `button_tool` | 페이지의 시작·종료 버튼이 메시지를 보낼 커넥터의 표시 이름(claude.ai에 보이는 그대로)과 그 도구의 이름. 아래 「페이지에서 시작하고 끝내기」를 보세요 | 하나라도 비어 있으면 버튼이 없음 |
 | `phone_session_link` | 휴대폰과 태블릿에서 페이지의 세션 출처 링크가 열 주소의 앞부분. 뒤에 전체 세션 id가 붙습니다 (tailnet에 띄운 aiward fleet이면 `https://<이름>.<tailnet>.ts.net:8738/#/open/`) | 휴대폰과 태블릿에서 세션은 링크 없는 글 |
 

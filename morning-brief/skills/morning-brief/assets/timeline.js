@@ -8,10 +8,10 @@ function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
   const wall = s => {
-    const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(s || '');
+    const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
     return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) : NaN;
   };
-  const timed = s => /[T ]\d\d:\d\d/.test(s || '');
+  const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
   const LEVELS = ['high', 'normal', 'low'], GLYPH = { stop: '■', report: '▷', event: '●' };
@@ -40,19 +40,18 @@ function timelineLayout(data, width, measure, now) {
     const x = t => t <= asOf ? (Math.max(t, from) - from) / (asOf - from) * share : share + (Math.min(t, end) - asOf) / (end - asOf) * (size - share);
     return { x, size, share, back: share / ((asOf - from) / HOUR), forth: (size - share) / ((end - asOf) / HOUR) };
   };
-  /* The days ahead are equal columns, one for each day that holds something, tomorrow's wider and with hours; what
-     finds no column joins the last. */
+  /* The days ahead are equal columns, one for each day that holds something, tomorrow's wider and in the
+     order of its hours; what finds no column joins the last. */
   const far = (left, right) => {
     const size = right - left, lead = days[0] === end ? (size > 420 ? 3 : 2.2) : 1;
     const room = Math.max(1, Math.floor(size / Math.max(34, DATE) - lead + 1)), shown = days.slice(0, room), more = days.length > room;
     const unit = size / (lead + shown.length - 1), columns = shown.map((d, i) => ({ day: d, left: left + (i ? lead + i - 1 : 0) * unit, right: left + (lead + i) * unit, rest: more && i === shown.length - 1 }));
     const column = k => columns.filter(c => c.day <= k.t).pop(), hourly = lead > 1 && !columns[0].rest, byHour = k => k.timed && hourly && column(k) === columns[0];
-    const wide = columns[0].right - columns[0].left - 12, hour = t => columns[0].left + 6 + (t - columns[0].day) / DAY * wide;
     const at = k => {
       const c = column(k);
-      return byHour(k) ? hour(k.t) : (c.left + c.right) / 2;
+      return byHour(k) ? c.left + 6 + (k.t - c.day) / DAY * (c.right - c.left - 12) : (c.left + c.right) / 2;
     };
-    return { left, right, columns, unit, at, byHour, hour, each: hourly ? wide / 24 : 0 };
+    return { left, right, columns, unit, at, byHour };
   };
 
   const strip = (top, n, f) => {
@@ -88,16 +87,6 @@ function timelineLayout(data, width, measure, now) {
     }
     const line = (x, kind) => out.lines.push({ x, top, bottom: y, kind });
     const word = (x, at, kind, value, align, room) => out.words.push({ x, top: at, kind, value, align, room });
-    const hours = (a, b, px, at, clear) => {
-      const every = [3, 6, 12].find(h => h * px >= 38);
-      for (let t = Math.ceil((a + 1) / HOUR) * HOUR; every && t < b; t += HOUR) {
-        const hour = t % DAY / HOUR, x = at(t);
-        if (!hour || hour % every) continue;
-        line(x, 'hour');
-        if (clear(x)) word(x, y + 4, 'hour', hour, 'middle');
-      }
-    };
-    if (f && f.each) hours(end, end + DAY, f.each, f.hour, () => true);
     if (n) {
       out.shades.push({ left: 0, width: n.share, top, bottom: y, kind: 'past' });
       for (const k of marks) if (k.m.kind === 'leave' && k.zone === 'today' && k.timed && timed(k.m.end) && k.until > k.t) out.shades.push({ left: n.x(k.t), width: n.x(k.until) - n.x(k.t), top, bottom: y, kind: 'leave' });
@@ -113,8 +102,17 @@ function timelineLayout(data, width, measure, now) {
         else if (at >= free && at + DATE <= (narrow ? n.x(today) : next)) { word(at, top - 19, 'date', d, 'start'); free = at + DATE; }
       }
       const clear = x => Math.abs(x - n.share) > 42 && (live === null || Math.abs(x - live) > 38);
-      hours(from, asOf, n.back, n.x, clear);
-      hours(asOf, end, n.forth, n.x, clear);
+      const hours = (a, b, px) => {
+        const every = [3, 6, 12].find(h => h * px >= 38);
+        for (let t = Math.ceil((a + 1) / HOUR) * HOUR; every && t < b; t += HOUR) {
+          const hour = t % DAY / HOUR, x = n.x(t);
+          if (!hour || hour % every) continue;
+          line(x, 'hour');
+          if (clear(x)) word(x, y + 4, 'hour', hour, 'middle');
+        }
+      };
+      hours(from, asOf, n.back);
+      hours(asOf, end, n.forth);
       line(n.share, 'asof');
       word(n.share + (tight ? 2 : 0), y + 4, 'asof', asOf, tight ? 'end' : 'middle');
       if (live !== null) { line(live, 'now'); word(live - (tight ? 4 : 0), y + 4, 'now', now, tight ? 'start' : 'middle'); }
@@ -133,7 +131,7 @@ function timelineLayout(data, width, measure, now) {
     out.height = strip(HEAD, near(edge), days.length ? far(edge + 26, w) : null) + FOOT;
   } else {
     const y = strip(HEAD, near(w), null) + FOOT;
-    out.height = strip(y + HEAD, null, far(0, w)) + FOOT;
+    out.height = strip(y + HEAD, null, far(0, w)) + 6;
   }
   return out;
 }
@@ -145,7 +143,7 @@ function drawTimeline(host, data, page) {
     result: 'Result', stop: 'Stopped', report: 'Session report', event: 'Event', occasion: 'Occasion', leave: 'Half-day leave', date: '{m}/{d}',
     past: 'Since the last brief', ahead: 'Tomorrow and after', changed: '{n} you meet in use', inside: '{n} on the inside only',
     works: 'How each piece of work went', remains: 'Left: {text}', story: 'How it went', all: 'Show all',
-    how: 'Left of the as-of line is past, right of it is to come. Higher is more worth knowing, as the brief judges it.',
+    how: 'Left of the as-of line is time past, right of it time to come. Higher is more worth knowing, as the brief judges it.',
     hint: 'Press a mark to read it here; the marks of the same work light up with it.', same: '{work} · {n} marks of the same work are lit'
   }, data.labels);
   const DAY = 864e5, day = t => Math.floor(t / DAY) * DAY, GLYPH = { result: '◆', stop: '■', report: '▷', event: '●' };

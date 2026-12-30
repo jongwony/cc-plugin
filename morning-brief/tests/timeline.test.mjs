@@ -172,11 +172,6 @@ test("an occasion known only by a part of the day takes no hour in the picture",
   assert.ok(find(at, done).left < line(at, "asof"));
 });
 
-test("tomorrow's hours are numbered where its column has them", () => {
-  const at = layout(day([mark("2030-03-05T15:00+09:00", "occasion")])), edge = at.words.find(w => w.kind === "tomorrow").x;
-  assert.ok(at.words.some(w => w.kind === "hour" && w.x > edge));
-});
-
 test("a record without marks is still laid out", () => {
   assert.equal(layout({ from: "2030-03-03T06:02+09:00", asOf: "2030-03-04T06:17+09:00" }).placed.length, 0);
 });
@@ -191,7 +186,7 @@ test("two days ahead keep a column each in a language's longer dates", () => {
 });
 
 test("a mark whose time cannot be read is kept, with what was written", () => {
-  const at = layout(day([mark("9:00", "occasion"), mark(undefined, "result"), mark("2030-03-04 09:00+09:00", "occasion")]));
+  const at = layout(day([mark("9:00", "occasion"), mark(undefined, "result"), mark("2030-03-04 9:00+09:00", "occasion")]));
   assert.deepEqual(Array.from(at.marks, k => k.odd).sort(), ["", "9:00", "?"]);
   assert.equal(at.marks.find(k => k.m.at?.startsWith("2030")).timed, true);
 });

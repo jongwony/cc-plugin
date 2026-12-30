@@ -34,7 +34,7 @@ function timelineLayout(data, width, measure, now) {
   const days = [...new Set(marks.filter(k => k.zone === 'ahead').map(k => Math.floor(k.t / DAY) * DAY))];
 
   const GUTTER = Math.ceil(Math.max(...LEVELS.map(l => measure(data.labels?.[l] || l)))) + 8;
-  const w = width - GUTTER, one = width >= 900 || !days.length;
+  const w = width - GUTTER, wide = width >= 900, one = wide || !days.length;
   const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
 
   /* The day's two sides share one scale, unless the past is so long that it would press today flat or a side
@@ -64,7 +64,7 @@ function timelineLayout(data, width, measure, now) {
     const mine = drawn.filter(k => k.zone === 'ahead' ? f : n);
     const lay = busy => LEVELS.map(level => {
       const here = mine.filter(k => k.level === level).map(k => {
-        const ahead = k.zone === 'ahead', roomy = width >= 900 || (ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14);
+        const ahead = k.zone === 'ahead', roomy = wide || (ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14);
         const byDay = ahead ? !f.byHour(k) : !k.timed;
         const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
         const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];

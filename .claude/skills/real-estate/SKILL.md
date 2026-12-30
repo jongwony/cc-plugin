@@ -5,11 +5,11 @@ description: List the reported deals (국토교통부 실거래가, 매매 and �
 
 # real-estate
 
-The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, whose commands are `deals`, `summary` and `ratio`; `help` shows their usage and leaves out `--from`, `--to`, `--limit`, `--area-min`, `--area-max` and `--include-cancelled` of `deals`, `--include-direct` of `summary`, and `--name` and `--months` of `ratio`. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
+The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, whose commands are `deals`, `summary` and `ratio`; `help` shows their usage but not every option: `deals` also takes `--area-min`, `--area-max` and `--include-cancelled`, `summary` takes `--include-direct`, and `ratio` takes `--name` and `--months`. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
 
 ## Find and confirm the target
 
-- A building → find its address with the `address-search` skill. A district alone → straight to the deals, its name as `--region`.
+- A building → find its address with the `address-search` skill. A district alone → straight to the deals, with `--region "<its name>"`.
 - One result, and its building name is the one the user gave → go on, and open the reply with its road-name and lot address so the user can see which building was read.
 - Several results that are the 단지 of one complex → go on with all of them, each row marked with its 단지.
 - Several separate buildings, or a name that differs → show the candidates and wait for the user's choice before any deal is looked up.
@@ -17,7 +17,7 @@ The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <com
 
 ## Call
 
-- `deals --type <type> --deal <sale|rent> --region <10-digit 법정동 code> --name <the shortest distinctive part of the building name> --limit 50`, with `--months 24` where the user names no period (left out, it reads three months); once for `sale` and once for `rent`.
+- `deals --type <type> --deal <sale|rent> --region <10-digit 법정동 code> --name "<the shortest distinctive part of the building name>" --limit 50`, with `--months 24` where the user names no period (left out, it reads three months); once for `sale` and once for `rent`.
 - `--type`: from the user's words; otherwise `rh`, then `apt`, then `offi`, until one has deals.
 - `sh`, `land`, `commercial` and `industrial` deals carry no building name, and most of their lots are masked (`2**`): leave `--name` out, and say that a row cannot be tied to one building. Only `apt`, `rh`, `offi` and `sh` have `rent`.
 - `--name` matches any building whose name contains it. Keep a row only where both its 법정동 and its 지번 are the confirmed building's; another lot counts only where the address search lists that lot under the same complex.
@@ -30,4 +30,4 @@ The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <com
 
 - A table each for 매매 and 전월세, newest first: contract date, area, floor, amount, 신규 or 갱신.
 - Say what bears on the question: the period read; a month that failed to load, which is unknown rather than empty; that unit numbers are not published; that a sale may be reported up to 30 days after its contract; that two identical rows may be one contract reported twice.
-- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` is the 전용면적 in ㎡, 84 for a 34평형, and for `ratio` the `--deposit` the user names), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio.
+- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` is the 전용면적 in ㎡, 84 for a 34평형, and for `ratio` the deposit the user names, as `--deposit "4억 5000만"`), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio.

@@ -8,5 +8,5 @@ The skill folder is the one above this file's folder. What the user installs and
 - `python3` or `npx` not found → the README's first table; `node -v` must read 22 or later.
 - Address search `승인키가 없습니다` → no key stored. `E0001` → a refused key: the script's hint says when its last `=` was lost in copying; otherwise it is another API's key (address search uses the 도로명주소 검색 API, not the 팝업 API) or an expired development key.
 - Deals `키가 설정되지 않았습니다` → no key stored.
-- Deals `미신청` or `키 오류 또는 미신청` → `bash <skill folder>/scripts/korea-realestate.sh doctor` lists each dataset's state. All thirteen refused → the key is wrong or nothing was applied for; some refused → those datasets need an 활용신청, or their 24 months have run out.
+- Deals `등록되지 않은 서비스키`, `미신청` or `키 오류 또는 미신청` → `bash <skill folder>/scripts/korea-realestate.sh doctor` lists each dataset's state. All thirteen refused → the key is wrong or nothing was applied for; some refused → those datasets need an 활용신청, or their 24 months have run out.
 - An approval can take up to an hour to work.

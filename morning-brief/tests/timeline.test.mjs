@@ -212,11 +212,11 @@ test("a row says the time its record gives, and no more", () => {
   assert.deepEqual(Object.fromEntries(rows), { part: "3/3 evening", "Stopped · date": "3/3", range: "09:00–10:00", due: "", whole: "all day", trip: "3/2 09:00–3/5", days: "3/5–3/7 all day", odd: "9:00" });
 });
 
-test("every occasion of today without an hour can be pressed, the high ones first", () => {
+test("every occasion of today without an hour can be pressed, in the order of the list", () => {
   const marks = Array.from({ length: 9 }, (_, i) => mark("2030-03-04", "occasion", { mark: `name${i}`, level: i === 5 ? "high" : "low" }));
   const names = [...drawn(day(marks)).picture.matchAll(/class="btl-n[^>]*>(\w+)</g)].map(m => m[1]);
   assert.equal(names.length, 9);
-  assert.equal(names[0], "name5");
+  assert.deepEqual(names, marks.map(m => m.mark));
 });
 
 test("the list keeps its three parts, today's opened by the weather card, and the past's folds closed", () => {
@@ -231,4 +231,16 @@ test("an occasion under way since before the picture begins is named under today
   assert.match(picture, /class="btl-n[^>]*>trip</);
   assert.doesNotMatch(picture, /class="btl-m/);
   assert.equal(rows.get("trip"), "3/1 10:00–3/4 17:00");
+});
+
+test("half-day leave under way is named from its start, where its hours are shaded", () => {
+  const leave = mark("2030-03-04T09:00+09:00", "leave", { end: "2030-03-04T13:00+09:00" }), at = layout(day([leave], { asOf: "2030-03-04T15:00+09:00" }));
+  const shade = at.shades.find(s => s.kind === "leave");
+  assert.ok(Math.abs(find(at, leave).left - shade.left) < 0.01);
+});
+
+test("what is due at the end of today is named under today, with the words of its time", () => {
+  const { picture, rows } = drawn(day([mark("2030-03-04", "occasion", { text: "filing", mark: "filing", when: "24:00" })]));
+  assert.match(picture, /class="btl-n[^>]*>filing</);
+  assert.equal(rows.get("filing"), "24:00");
 });

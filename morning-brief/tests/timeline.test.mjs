@@ -53,7 +53,6 @@ test("a brief made in the evening keeps the rest of today apart from the days ah
     const at = layout(day([tonight, mark("2030-03-05", "occasion")], more), width), p = find(at, tonight);
     const edge = width < 900 ? at.plot : at.lines.filter(l => l.kind === "day").at(-1).x;
     assert.ok(p.left > line(at, "asof") && p.left + p.width <= edge, `${width}: ${p.left} + ${p.width} before ${edge}`);
-    assert.equal(at.uneven, true);
   }
 });
 
@@ -85,11 +84,9 @@ test("an occasion with a date alone is drawn ahead and not on today's hours", ()
   assert.ok(find(at, later).left > line(at, "asof"));
 });
 
-test("a long range keeps room for today, and says that the scales differ", () => {
+test("a long range keeps room for today", () => {
   const at = layout(day([mark("2030-02-25T10:00+09:00")], { from: "2030-02-22T06:00+09:00" }));
-  assert.equal(at.uneven, true);
   assert.ok(line(at, "asof") < at.plot * .6);
-  assert.equal(layout(day([])).uneven, false);
 });
 
 test("without a day ahead there is no column for one, and the picture keeps one row on a narrow page", () => {
@@ -191,4 +188,10 @@ test("two days ahead keep a column each in a language's longer dates", () => {
     assert.equal(at.words.some(w => w.kind === "rest"), false);
     assert.ok(find(at, next).left < find(at, after).left);
   }
+});
+
+test("a mark whose time cannot be read is kept, with what was written", () => {
+  const at = layout(day([mark("9:00", "occasion"), mark(undefined, "result"), mark("2030-03-04 09:00+09:00", "occasion")]));
+  assert.deepEqual(Array.from(at.marks, k => k.odd).sort(), ["", "9:00", "?"]);
+  assert.equal(at.marks.find(k => k.m.at?.startsWith("2030")).timed, true);
 });

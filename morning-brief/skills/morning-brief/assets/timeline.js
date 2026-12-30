@@ -2,15 +2,16 @@
    references/visual.md §Timeline states what data holds and what page gives. */
 
 /* Where everything stands, for a width in px: measure(text) is a label's width, now a wall-clock time or null.
-   Times are the wall clock their own strings write, whatever zone the device is in. */
+   Times are the wall clock their own strings write, whatever zone the device is in; a mark whose time cannot be
+   read stands under today with that time as it was written. */
 function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
   const wall = s => {
-    const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(s || '');
+    const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(s || '');
     return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) : NaN;
   };
-  const timed = s => /T\d\d:\d\d/.test(s || '');
+  const timed = s => /[T ]\d\d:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
   const LEVELS = ['high', 'normal', 'low'], GLYPH = { stop: '■', report: '▷', event: '●' };
@@ -20,23 +21,22 @@ function timelineLayout(data, width, measure, now) {
   const marks = (data.marks || []).map((m, i) => {
     /* An occasion stands by its hour only where the record gives one: the hour chosen for a part of the day, which
        when names, orders it in the list and places it nowhere. What happened is past at any hour. */
-    const t = wall(m.at), held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && (m.when || m.allDay));
-    return { m, i, t, zone, timed: hour, until: wall(m.end),
+    const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && (m.when || m.allDay));
+    return { m, i, t, zone, odd: isNaN(at) ? String(m.at || '?') : '', timed: hour, until: wall(m.end),
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
-  }).filter(k => !isNaN(k.t)).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
+  }).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
   const drawn = marks.filter(k => k.zone !== 'today' || k.timed);
   const days = [...new Set(marks.filter(k => k.zone === 'ahead').map(k => Math.floor(k.t / DAY) * DAY))];
 
   const GUTTER = Math.ceil(Math.max(...LEVELS.map(l => measure(data.labels?.[l] || l)))) + 8;
   const w = width - GUTTER, one = width >= 900 || !days.length;
-  const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [], uneven: false };
+  const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
 
   /* The day's two sides share one scale, unless the past is so long that it would press today flat or a side
      would be left without room for a named mark. */
   const near = size => {
     const even = size * (asOf - from) / (end - from), floor = Math.min(size * .4, 150);
     const share = Math.max(floor, Math.min(asOf - from > 36 * HOUR ? size * .55 : even, size - floor));
-    out.uneven = Math.abs(share - even) > .5;
     const x = t => t <= asOf ? (Math.max(t, from) - from) / (asOf - from) * share : share + (Math.min(t, end) - asOf) / (end - asOf) * (size - share);
     return { x, size, share, back: share / ((asOf - from) / HOUR), forth: (size - share) / ((end - asOf) / HOUR) };
   };
@@ -64,7 +64,7 @@ function timelineLayout(data, width, measure, now) {
         const byDay = ahead ? !f.byHour(k) : !k.timed, until = byDay ? k.t + DAY : k.t;
         const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, until)) / 2 : k.t), [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
         const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20;
-        const named = (level === 'high' || (level === 'normal' && roomy)) && long <= hi - lo;
+        const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy)) && long <= hi - lo;
         const size = named ? long : 21;
         /* A named mark ends at its time where the time has passed and begins there where it is to come; one placed by
            its day is centred on it. Where its side has no room for that, tick is how far into the mark that place
@@ -89,7 +89,7 @@ function timelineLayout(data, width, measure, now) {
     const line = (x, kind) => out.lines.push({ x, top, bottom: y, kind });
     const word = (x, at, kind, value, align, room) => out.words.push({ x, top: at, kind, value, align, room });
     const hours = (a, b, px, at, clear) => {
-      const every = [1, 3, 6, 12].find(h => h * px >= 38);
+      const every = [3, 6, 12].find(h => h * px >= 38);
       for (let t = Math.ceil((a + 1) / HOUR) * HOUR; every && t < b; t += HOUR) {
         const hour = t % DAY / HOUR, x = at(t);
         if (!hour || hour % every) continue;
@@ -145,9 +145,7 @@ function drawTimeline(host, data, page) {
     result: 'Result', stop: 'Stopped', report: 'Session report', event: 'Event', occasion: 'Occasion', leave: 'Half-day leave', date: '{m}/{d}',
     past: 'Since the last brief', ahead: 'Tomorrow and after', changed: '{n} you meet in use', inside: '{n} on the inside only',
     works: 'How each piece of work went', remains: 'Left: {text}', story: 'How it went', all: 'Show all',
-    how: 'Left of the as-of line is time that has passed, right of it time to come. A filled mark is something that happened, a hollow one an occasion. Higher means more worth knowing, as the brief judges it. A named mark is as long as its name, not as what it names lasts: it ends at the time it happened or began where that has passed, and begins there where it is to come; where only its day has a place, it is centred on the day.',
-    uneven: 'The two sides of the as-of line are drawn to different scales.',
-    tick: 'Where a named mark has no room at its own place, a tick under it shows that place.',
+    how: 'Left of the as-of line is past, right of it is to come. Higher is more worth knowing, as the brief judges it.',
     hint: 'Press a mark to read it here; the marks of the same work light up with it.', same: '{work} · {n} marks of the same work are lit'
   }, data.labels);
   const DAY = 864e5, day = t => Math.floor(t / DAY) * DAY, GLYPH = { result: '◆', stop: '■', report: '▷', event: '●' };
@@ -167,15 +165,15 @@ function drawTimeline(host, data, page) {
   const { marks, asOf } = timelineLayout(data, 1000, measure, null), today = day(asOf);
   const byIndex = new Map(marks.map(k => [String(k.i), k])), works = data.works || [];
   const work = new Map(works.map(x => [x.id, x]));
-  const kind = k => L[k.m.kind] || (k.done ? L.result : L.occasion), exact = k => /T/.test(k.m.end);
+  const kind = k => L[k.m.kind] || (k.done ? L.result : L.occasion), exact = k => /:/.test(k.m.end);
   const glyph = k => k.done ? GLYPH[k.m.kind] || GLYPH.result : '○';
   /* The words of a mark's time: its date where the list it stands in does not give it, its clock or what the
      record says in place of one, and its end, dated where that is another day. */
   const last = k => exact(k) ? day(k.until - 1) : k.until, range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
-    const date = k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
+    const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
     const till = !(k.until > (k.timed ? k.t : day(k.t))) ? '' : '–' + [last(k) > day(k.t) ? md(k.until) : '', exact(k) ? clock(k.until) : ''].filter(Boolean).join(' ');
-    return [[date, k.m.when || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
+    return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };
   const whole = k => k.zone === 'ahead' && !range(k) ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k) || L.today;
   /* The text alone of what page returns, for a place that holds no link. */
@@ -187,7 +185,7 @@ function drawTimeline(host, data, page) {
   };
   const row = k => `<li class="btl-${k.level}"><span class="btl-g" title="${esc(kind(k))}">${glyph(k)}</span><span class="btl-t">${esc(when(k))}</span><span>${[L.result, L.occasion].includes(kind(k)) ? '' : `<span class="btl-dim">${esc(kind(k))} · </span>`}<span class="btl-text">${page.inline(k.m.text)}</span>${work.has(k.m.work) ? ` <span class="btl-dim btl-tag">${esc(work.get(k.m.work).name)}</span>` : ''}${page.after(k.m)}</span></li>`;
   const rows = list => `<ul class="btl-rows">${list.map(row).join('')}</ul>`;
-  const note = key => data.notes?.[key] ? `<p class="btl-dim">${page.inline(data.notes[key])}</p>` : '';
+  const note = key => data.notes?.[key] ? `<p class="btl-dim">${page.inline(data.notes[key])}${page.after({ note: key, text: data.notes[key] })}</p>` : '';
 
   const past = marks.filter(k => k.zone === 'past'), level = l => past.filter(k => k.level === l);
   const fold = (l, label) => level(l).length ? `<details><summary>${esc(fill(label, { n: level(l).length }))}</summary>${rows(level(l))}</details>` : '';
@@ -221,14 +219,14 @@ function drawTimeline(host, data, page) {
 .btl button.btl-go{padding:4px 0;border:0;background:none;color:CanvasText;font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .btl-all:focus-visible,.btl-go:focus-visible{outline:2px solid var(--btl-hot);outline-offset:2px}
 .btl-cols{display:grid;gap:28px}@media(min-width:1000px){.btl-cols{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:36px}}
-.btl h3{display:block;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid CanvasText;color:CanvasText;font-size:17px;line-height:1.45;font-weight:700}.btl h3 .btl-dim{font-weight:400}
+.btl-cols>div>h3,.btl-works>h3{display:block;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid CanvasText;color:CanvasText;font-size:17px;line-height:1.45;font-weight:700}.btl-cols>div>h3 .btl-dim{font-weight:400}
 .btl-rows{list-style:none;margin:0;padding:0;display:grid;gap:7px}.btl-rows li{display:grid;grid-template-columns:18px fit-content(44%) minmax(0,1fr);gap:0 6px;margin:0}
 .btl-rows .btl-day{display:block;margin-top:6px;color:CanvasText;font-size:15px;font-weight:700}.btl-rows .btl-day:first-child{margin-top:0}
 .btl-rows .btl-t{min-width:98px;padding-top:1px;color:CanvasText;font-size:14px;font-variant-numeric:tabular-nums;word-break:keep-all}.btl-g{color:CanvasText}.btl-rows .btl-high .btl-g{color:var(--btl-hot)}.btl-rows .btl-high .btl-text{color:CanvasText;font-weight:700}.btl-rows .btl-low .btl-text{color:var(--btl-dim)}.btl-tag{font-size:13px}
-.btl summary{width:fit-content;max-width:100%;padding:9px 0;color:CanvasText;cursor:pointer}.btl-cols details{margin-top:8px}
-.btl-works{margin-top:28px}.btl-works details{border-bottom:1px solid var(--btl-hair);scroll-margin-top:12px}.btl-works details[open]{padding-bottom:16px}.btl-in{display:grid;gap:8px;padding-left:18px}
+.btl-cols>div>details>summary,.btl-works>details>summary{width:fit-content;max-width:100%;padding:9px 0;color:CanvasText;cursor:pointer}.btl-cols>div>details{margin-top:8px}
+.btl-works{margin-top:28px}.btl-works>details{border-bottom:1px solid var(--btl-hair);scroll-margin-top:12px}.btl-works>details[open]{padding-bottom:16px}.btl-in{display:grid;gap:8px;padding-left:18px}
 @media(max-width:600px){.btl-pick{grid-template-columns:minmax(0,1fr)}.btl-all{justify-self:start}}
-</style><p class="btl-dim btl-how"></p><div class="btl-pic"></div><div class="btl-pick" aria-live="polite"><div></div><button type="button" class="btl-all">${esc(L.all)}</button></div>
+</style><p class="btl-dim btl-how">${esc(L.how)}</p><div class="btl-pic"></div><div class="btl-pick" aria-live="polite"><div></div><button type="button" class="btl-all">${esc(L.all)}</button></div>
 <div class="btl-cols" style="--n:${1 + (since ? 1 : 0) + (coming ? 1 : 0)}">${since ? `<div><h3>${esc(L.past)} <span class="btl-dim">${esc(data.range)}</span></h3>${key}${note('past')}${level('high').length ? rows(level('high')) : ''}${fold('normal', L.changed)}${fold('low', L.inside)}</div>` : ''}
 <div><h3>${esc(L.today)} ${md(today)}(${esc(week(today))})</h3>${page.today?.() || ''}${note('today')}${rows(todays)}</div>
 ${coming ? `<div><h3>${esc(L.ahead)}</h3>${note('ahead')}<ul class="btl-rows">${days.map(d => `<li class="btl-day">${md(d)}(${esc(week(d))})${d - today === DAY ? ` ${esc(L.tomorrow)}` : ''}</li>` + ahead.filter(k => day(k.t) === d).map(row).join('')).join('')}</ul></div>` : ''}</div>
@@ -272,7 +270,6 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
         const id = String(p.i), k = byIndex.get(id);
         return `<button type="button" class="btl-m btl-${p.level}${p.named ? '' : ' btl-dot'}${!p.named && p.text ? ' btl-kind' : ''}${p.open ? ' btl-open' : ''}${lit.has(id) ? '' : ' btl-off'}" ${attrs(k)} style="left:${px(p.left)};top:${px(p.top)};width:${px(p.width)};height:${px(p.height)}">${p.tick === null ? '' : `<i style="left:${px(p.tick)}"></i>`}<span>${esc(p.text)}</span></button>`;
       }).join('');
-    host.querySelector('.btl-how').textContent = [L.how, at.uneven && L.uneven, at.placed.some(p => p.tick !== null) && L.tick].filter(Boolean).join(' ');
     const buttons = stops(), stop = buttons.find(b => pick && b.dataset.m === String(pick.i)) || buttons[0];
     if (stop) stop.tabIndex = 0;
     if (held) buttons.find(b => b.dataset.m === held)?.focus({ preventScroll: true });
@@ -287,7 +284,7 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
   /* One stop for the Tab key; the arrows step through the marks in the order of their times. */
   pic.onkeydown = e => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], b = e.target.closest('[data-m]');
-    if (!step || !b) return;
+    if (!step || !b || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     const list = stops(), next = list[list.indexOf(b) + step];
     if (next) { next.focus({ preventScroll: true }); choose(byIndex.get(next.dataset.m)); }
@@ -298,9 +295,9 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
     if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); }
   };
   show();
-  const sized = new ResizeObserver(() => { if (!host.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) show(); });
+  const sized = new ResizeObserver(() => { if (!pic.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) show(); });
   sized.observe(pic);
-  document.fonts?.ready.then(() => { if (host.isConnected) show(); });
+  document.fonts?.ready.then(() => { if (pic.isConnected) show(); });
   /* The line for now moves on while the page stays open. */
-  const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!document.hidden && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
+  const tick = setInterval(() => { if (!pic.isConnected) clearInterval(tick); else if (!document.hidden && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
 }

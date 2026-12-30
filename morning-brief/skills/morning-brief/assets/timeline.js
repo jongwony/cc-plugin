@@ -65,7 +65,7 @@ function timelineLayout(data, width, measure, now) {
     for (const level of LEVELS) {
       const lay = busy => {
         const here = mine.filter(k => k.level === level).map(k => {
-          const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
+          const ahead = k.zone === 'ahead', roomy = width >= 900 || (ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14);
           const byDay = ahead ? !f.byHour(k) : !k.timed;
           const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
           const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
@@ -87,7 +87,7 @@ function timelineLayout(data, width, measure, now) {
         return { here, rows, step };
       };
       /* On a busy day the past ones of the middle band give up their names before the picture outgrows the screen. */
-      const full = lay(false), quiet = full.rows.length > 8 && lay(true), { here, rows, step } = quiet && quiet.rows.length < full.rows.length ? quiet : full;
+      const full = lay(false), quiet = full.rows.length > 12 && lay(true), { here, rows, step } = quiet && quiet.rows.length < full.rows.length ? quiet : full;
       const high = Math.max(1, rows.length) * step + 12;
       for (const p of here) {
         const h = p.named ? 26 : 20;

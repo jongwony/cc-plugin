@@ -347,3 +347,12 @@ test("an end at midnight is 24:00 of the day it closes", () => {
 test("a page language the browser does not know leaves the timeline standing", () => {
   assert.equal(drawn(day([mark("2030-03-04T10:00+09:00", "occasion", { text: "meeting" })]), "ko_KR").rows.get("meeting"), "10:00");
 });
+
+test("on an unfolded iPhone Duo an ordinary day keeps the names of the middle level", () => {
+  /* 951pt wide, less the page's two 16px gutters. */
+  const past = Array.from({ length: 23 }, (_, i) => mark(new Date(Date.UTC(2030, 2, 3, 9, i * 54)).toISOString().slice(0, 16) + "+09:00", "result", { mark: "done", level: "normal" }));
+  const next = [mark("2030-03-04T10:45+09:00", "occasion", { level: "normal" }), ...Array.from({ length: 9 }, (_, i) => mark(`2030-03-${String(5 + i).padStart(2, "0")}`, "occasion", { level: i ? "normal" : "high", mark: "due" }))];
+  const at = layout(day([...past, ...next]), 919);
+  assert.ok(at.placed.every(p => p.named));
+  assert.ok(at.height < 669);
+});

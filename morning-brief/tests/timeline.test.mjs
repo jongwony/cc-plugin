@@ -297,6 +297,22 @@ test("a dot moved off its day by the as-of line marks that day", () => {
 });
 
 test("a time left in UTC is put into the reader's offset, and one of another offset keeps its clock", () => {
-  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
-  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["Stopped · utc", "3/4 05:10"], ["short", "10:00"]]);
+  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T20:20:00+00:00", "stop", { text: "zero" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
+  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["Stopped · utc", "3/4 05:10"], ["Stopped · zero", "3/4 05:20"], ["short", "10:00"]]);
+});
+
+test("the past part stands where it has something to hold, and the range goes with the stories where it has not", () => {
+  const range = "3/3 06:02 – 3/4 06:17", works = [{ id: "row", name: "row", remain: "left" }], { html } = drawn(day([mark("2030-03-04T10:00+09:00", "occasion")], { range, works }));
+  assert.doesNotMatch(html, /Since the last brief/);
+  assert.ok(html.indexOf(range) > html.indexOf("How each piece"));
+  const both = drawn(day([mark("2030-03-03T10:00+09:00")], { range, works })).html;
+  assert.equal(both.split(range).length, 2);
+});
+
+test("a busy past gives up its middle names, and what is to come keeps them", () => {
+  const past = Array.from({ length: 40 }, (_, i) => mark(`2030-03-03T${String(9 + i % 13).padStart(2, "0")}:${i % 2 ? "30" : "00"}+09:00`, "result", { mark: "eightchr", level: "normal" }));
+  const loud = mark("2030-03-03T12:00+09:00", "stop", { level: "high" }), next = mark("2030-03-04T10:00+09:00", "occasion", { level: "normal" }), at = layout(day([...past, loud, next]), 850);
+  assert.ok(past.every(m => !find(at, m).named));
+  assert.ok(find(at, loud).named && find(at, next).named);
+  assert.ok(layout(day([...past.slice(0, 12), next]), 1200).placed.every(p => p.named));
 });

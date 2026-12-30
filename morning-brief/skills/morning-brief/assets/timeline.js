@@ -12,7 +12,7 @@ function timelineLayout(data, width, measure, now) {
   const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0], offset = (zone[1] === '-' ? -1 : 1) * (zone[2] * HOUR + zone[3] * 6e4);
   const wall = s => {
     const m = /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/\dZ$/.test(s) ? offset : 0) : NaN;
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/(\dZ|[+-]00:?00)$/.test(s) ? offset : 0) : NaN;
   };
   const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
@@ -62,26 +62,33 @@ function timelineLayout(data, width, measure, now) {
     let y = top;
     const mine = drawn.filter(k => k.zone === 'ahead' ? f : n);
     for (const level of LEVELS) {
-      const here = mine.filter(k => k.level === level).map(k => {
-        const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
-        const byDay = ahead ? !f.byHour(k) : !k.timed;
-        const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
-        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
-        const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy)) && long <= hi - lo;
-        const size = named ? long : 21;
-        /* A mark without its name is centred on its time. A named one ends at its time where the time has passed and begins
-           there where it is to come or has its hours shaded; one placed by its day is centred on it. Where its side has no
-           room for that, or a mark ahead is wider than its day, tick is how far into the mark that place is. */
-        const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
-        const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
-        return { k, named, text, size, left, tick: moved ? Math.max(0, Math.min(x - left, size)) : null };
-      }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
-      const rows = [], step = here.some(p => p.named) ? 26 : 24;
-      for (const p of here) {
-        p.row = rows.findIndex(edge => p.left >= edge + 3);
-        if (p.row < 0) p.row = rows.length;
-        rows[p.row] = p.left + p.size;
-      }
+      const lay = busy => {
+        const here = mine.filter(k => k.level === level).map(k => {
+          const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
+          const byDay = ahead ? !f.byHour(k) : !k.timed;
+          const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
+          const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
+          const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy && !(busy && k.done))) && long <= hi - lo;
+          const size = named ? long : 21;
+          /* A mark without its name is centred on its time. A named one ends at its time where the time has passed and begins
+             there where it is to come or has its hours shaded; one placed by its day is centred on it. Where its side has no
+             room for that, or a mark ahead is wider than its day, tick is how far into the mark that place is. */
+          const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
+          const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
+          return { k, named, text, size, left, tick: moved ? Math.max(0, Math.min(x - left, size)) : null };
+        }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
+        const rows = [], step = here.some(p => p.named) ? 26 : 24;
+        for (const p of here) {
+          p.row = rows.findIndex(edge => p.left >= edge + 3);
+          if (p.row < 0) p.row = rows.length;
+          rows[p.row] = p.left + p.size;
+        }
+        return { here, rows, step };
+      };
+      /* On a busy day the past ones of the middle band give up their names before the picture outgrows the screen. */
+      let laid = lay(false);
+      if (laid.rows.length > 8) laid = lay(true);
+      const { here, rows, step } = laid;
       const high = Math.max(1, rows.length) * step + 12;
       for (const p of here) {
         const h = p.named ? 26 : 20;
@@ -195,7 +202,7 @@ function drawTimeline(host, data, page) {
   const key = kinds.length ? `<p class="btl-dim btl-key">${kinds.map(x => `${GLYPH[x]} ${esc(L[x])}`).join(' · ')}</p>` : '';
   const ahead = marks.filter(k => k.zone === 'ahead'), days = [...new Set(ahead.map(k => day(k.t)))];
   const todays = marks.filter(k => k.zone === 'today');
-  const told = works.some(x => page.story(x)), since = past.length || data.notes?.past || told, coming = ahead.length || data.notes?.ahead;
+  const told = works.some(x => page.story(x)), since = past.length || data.notes?.past, coming = ahead.length || data.notes?.ahead;
   host.classList.add('btl');
   host.innerHTML = `<style>
 .btl{--btl-hot:#a8420a;--btl-paper:var(--bg,Canvas);--btl-dim:color-mix(in srgb,currentColor 82%,transparent);--btl-hair:color-mix(in srgb,currentColor 20%,transparent);--btl-mid:color-mix(in srgb,CanvasText 55%,var(--btl-paper));--btl-soft:color-mix(in srgb,currentColor 7%,var(--btl-paper))}
@@ -232,7 +239,7 @@ function drawTimeline(host, data, page) {
 <div class="btl-cols" style="--n:${1 + (since ? 1 : 0) + (coming ? 1 : 0)}">${since ? `<div><h3>${esc(L.past)} <span class="btl-dim">${esc(data.range)}</span></h3>${key}${note('past')}${level('high').length ? rows(level('high')) : ''}${fold('normal', L.changed)}${fold('low', L.inside)}</div>` : ''}
 <div><h3>${esc(L.today)} ${md(today)}(${esc(week(today))})</h3>${page.today?.() || ''}${note('today')}${rows(todays)}</div>
 ${coming ? `<div><h3>${esc(L.ahead)}</h3>${note('ahead')}<ul class="btl-rows">${days.map(d => `<li class="btl-day">${md(d)}(${esc(week(d))})${d - today === DAY ? ` ${esc(L.tomorrow)}` : ''}</li>` + ahead.filter(k => day(k.t) === d).map(row).join('')).join('')}</ul></div>` : ''}</div>
-${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => { const story = page.story(x); return story ? `<details data-work="${i}"><summary><b>${esc(x.name)}</b>${x.remain ? ` <span class="btl-dim">${fill(esc(L.remains), { text: page.inline(x.remain) })}</span>` : ''}${page.after(x)}</summary><div class="btl-in">${story}</div></details>` : ''; }).join('')}</div>` : ''}`;
+${told ? `<div class="btl-works"><h3>${esc(L.works)}${since ? '' : ` <span class="btl-dim">${esc(data.range)}</span>`}</h3>${works.map((x, i) => { const story = page.story(x); return story ? `<details data-work="${i}"><summary><b>${esc(x.name)}</b>${x.remain ? ` <span class="btl-dim">${fill(esc(L.remains), { text: page.inline(x.remain) })}</span>` : ''}${page.after(x)}</summary><div class="btl-in">${story}</div></details>` : ''; }).join('')}</div>` : ''}`;
 
   const pic = host.querySelector('.btl-pic'), said = host.querySelector('.btl-pick > div'), all = host.querySelector('.btl-all');
   let pick = null, width = 0;

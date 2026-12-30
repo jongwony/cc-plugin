@@ -187,10 +187,10 @@ test("a mark whose time cannot be read is kept, with what was written", () => {
 });
 
 /* drawTimeline over the little of a page it needs: what it writes, and the names under today's heading. */
-function drawn(data) {
+function drawn(data, lang) {
   const node = () => ({ style: {}, clientWidth: 1200, innerHTML: "", offsetHeight: 16, contains: () => false, setAttribute() {}, querySelector: () => node(), querySelectorAll: () => [] });
   const parts = { ".btl-pic": node(), ".btl-pick > div": node(), ".btl-all": node() };
-  const host = { classList: { add() {} }, querySelector: q => parts[q] ?? null, innerHTML: "" };
+  const host = { closest: () => lang ? { lang } : null, classList: { add() {} }, querySelector: q => parts[q] ?? null, innerHTML: "" };
   const strip = html => html.replace(/<[^>]*>/g, "");
   const web = vm.createContext({
     document: { createElement: t => t === "canvas" ? { getContext: () => ({ measureText: s => ({ width: measure(s) }) }) } : { content: { querySelectorAll: () => [], get textContent() { return strip(this.html); } }, set innerHTML(v) { this.content.html = v; } } },
@@ -335,4 +335,13 @@ test("a full tomorrow takes no name from the past", () => {
   const past = ["09:00", "14:00", "19:00"].map(t => mark(`2030-03-03T${t}+09:00`, "result", { level: "normal" })), next = Array.from({ length: 12 }, () => mark("2030-03-05", "occasion", { level: "normal" }));
   const at = layout(day([...past, ...next]), 1200);
   assert.ok(past.every(m => find(at, m).named));
+});
+
+test("an end at midnight is 24:00 of the day it closes", () => {
+  const { rows } = drawn(day([mark("2030-03-04T22:00+09:00", "occasion", { text: "late", end: "2030-03-05T00:00+09:00" }), mark("2030-03-04", "occasion", { text: "until", end: "2030-03-05T00:00+09:00" }), mark("2030-03-05T22:00+09:00", "occasion", { text: "two nights", end: "2030-03-07T00:00+09:00" })]));
+  assert.deepEqual(Object.fromEntries(rows), { until: "–24:00", late: "22:00–24:00", "two nights": "22:00–3/6 24:00" });
+});
+
+test("a page language the browser does not know leaves the timeline standing", () => {
+  assert.equal(drawn(day([mark("2030-03-04T10:00+09:00", "occasion", { text: "meeting" })]), "ko_KR").rows.get("meeting"), "10:00");
 });

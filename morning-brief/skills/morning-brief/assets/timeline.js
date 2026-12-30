@@ -31,7 +31,8 @@ function timelineLayout(data, width, measure, now) {
     /* The hour chosen for a part of the day, which when names, gives a mark its place among the others; only today,
        where the as-of line would say that it has passed or not, does it give an occasion none. */
     const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
-    const until = whole(m.end) ? wall(m.end) : NaN, shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
+    /* An end at midnight is the end of the day before it. */
+    const close = whole(m.end) ? wall(m.end) : NaN, until = timed(m.end) && close % DAY === 0 && close > t ? close - 1 : close, shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
     return { m, i, t, zone, shaded, odd: whole(m.at) ? '' : String(m.at || '?'), timed: hour, spare: zone === 'today' && (!hour || t < today), until,
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
   }).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
@@ -165,7 +166,9 @@ function drawTimeline(host, data, page) {
   const DAY = 864e5, day = t => Math.floor(t / DAY) * DAY, GLYPH = { result: '◆', stop: '■', report: '▷', event: '●' };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => key in values ? values[key] : all);
-  const lang = host.closest?.('[lang]')?.lang || undefined;
+  /* A page language the browser does not know leaves the weekdays in the browser's own. */
+  let lang = host.closest?.('[lang]')?.lang || undefined;
+  try { Intl.getCanonicalLocales(lang); } catch { lang = undefined; }
   const names = new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' });
   const two = n => String(n).padStart(2, '0');
   const md = t => { const d = new Date(t); return fill(L.date, { m: d.getUTCMonth() + 1, d: d.getUTCDate() }); };
@@ -181,11 +184,11 @@ function drawTimeline(host, data, page) {
   const glyph = k => k.done ? GLYPH[k.m.kind] || GLYPH.result : '○';
   /* The words of a mark's time: its date where the list it stands in does not give it, its clock or what the
      record says in place of one, and its end, dated where that is another day. */
-  const last = k => exact(k) ? day(k.until - 1) : k.until, range = k => !k.m.when && !k.timed && last(k) > day(k.t);
+  const last = k => day(k.until), range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
     const over = exact(k) && !k.m.when && k.timed ? k.until !== k.t : k.until > day(k.t), dated = k.m.allDay;
-    const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(dated ? last(k) : k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
+    const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };
   const whole = k => k.zone === 'ahead' && !range(k) ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k) || L.today;

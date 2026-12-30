@@ -10,7 +10,7 @@ function timelineLayout(data, width, measure, now) {
   /* 24:00 is the last instant of its own day. */
   const wall = s => {
     const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24') : NaN;
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') : NaN;
   };
   const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
@@ -67,12 +67,12 @@ function timelineLayout(data, width, measure, now) {
         const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
         const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy)) && long <= hi - lo;
         const size = named ? long : 21;
-        /* A named mark ends at its time where the time has passed and begins there where it is to come or has its hours
-           shaded; one placed by its day is centred on it. Where its side has no room for that, or a mark ahead is wider
-           than its day, tick is how far into the mark that place is. */
+        /* A mark without its name is centred on its time. A named one ends at its time where the time has passed and begins
+           there where it is to come or has its hours shaded; one placed by its day is centred on it. Where its side has no
+           room for that, or a mark ahead is wider than its day, tick is how far into the mark that place is. */
         const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
         const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
-        return { k, named, text, size, left, tick: named && moved ? Math.max(0, Math.min(x - left, size)) : null };
+        return { k, named, text, size, left, tick: moved ? Math.max(0, Math.min(x - left, size)) : null };
       }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
       const rows = [], step = here.some(p => p.named) ? 26 : 24;
       for (const p of here) {
@@ -173,7 +173,8 @@ function drawTimeline(host, data, page) {
   const last = k => exact(k) ? day(k.until - 1) : k.until, range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
-    const till = !(k.until > (k.timed ? k.t : day(k.t))) ? '' : '–' + [last(k) > day(k.t) ? md(k.until) : '', exact(k) ? clock(k.until) : ''].filter(Boolean).join(' ');
+    const over = k.until > (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
+    const end = over ? [last(k) > day(k.t) ? md(dated ? last(k) : k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };
   const whole = k => k.zone === 'ahead' && !range(k) ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k) || L.today;
@@ -182,7 +183,7 @@ function drawTimeline(host, data, page) {
     const box = document.createElement('template');
     box.innerHTML = html;
     box.content.querySelectorAll('a[data-rc],[hidden]').forEach(e => e.remove());
-    return box.content.textContent.trim();
+    return box.content.textContent.replace(/[\s·]+$/, '').trim();
   };
   const row = k => `<li class="btl-${k.level}"><span class="btl-g" title="${esc(kind(k))}">${glyph(k)}</span><span class="btl-t">${esc(when(k))}</span><span>${[L.result, L.occasion].includes(kind(k)) ? '' : `<span class="btl-dim">${esc(kind(k))} · </span>`}<span class="btl-text">${page.inline(k.m.text)}</span>${work.has(k.m.work) ? ` <span class="btl-dim btl-tag">${esc(work.get(k.m.work).name)}</span>` : ''}${page.after(k.m)}</span></li>`;
   const rows = list => `<ul class="btl-rows">${list.map(row).join('')}</ul>`;
@@ -213,7 +214,7 @@ function drawTimeline(host, data, page) {
 .btl-w-today{margin-top:20px;line-height:24px;width:max-content;white-space:normal;transform:translateY(-100%)}.btl .btl-n{position:relative;white-space:nowrap;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.btl .btl-n::after{content:"";position:absolute;inset:0 -3px}.btl .btl-n.btl-high{color:var(--btl-hot);font-weight:700}.btl-n[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:3px}
 .btl-m{isolation:isolate}.btl-m i{z-index:-1;top:50%;bottom:-4px;width:4px;margin-left:-2px;background:var(--c)}
 .btl-m.btl-high{--c:var(--btl-hot)}.btl-m.btl-low{--c:var(--btl-mid)}.btl-m.btl-open{color:var(--c)}.btl-m.btl-open::before{background:var(--btl-paper)}
-.btl-m.btl-dot::before{inset:auto;width:14px;height:14px;border-radius:50%}.btl-m.btl-dot.btl-low::before{width:10px;height:10px}.btl-m.btl-dot.btl-kind::before{width:18px;height:18px}.btl-m.btl-dot span{font-size:12px}
+.btl-m.btl-dot::before{inset:auto;width:14px;height:14px;border-radius:50%}.btl-m.btl-dot.btl-low::before{width:10px;height:10px}.btl-m.btl-dot.btl-kind::before{width:18px;height:18px}.btl-m.btl-dot span{font-size:12px}.btl-m.btl-dot i{top:auto;height:4px;bottom:-2px}
 .btl-m.btl-off,.btl-n.btl-off{opacity:.18}.btl-m[aria-pressed=true]::before{outline:2px solid CanvasText;outline-offset:2px}.btl-m:focus-visible,.btl-n:focus-visible{outline:2px solid var(--btl-hot);outline-offset:3px;border-radius:13px}
 .btl-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;min-height:64px;margin:10px 0 18px;padding:8px 14px;background:var(--btl-soft);font-size:15px}
 .btl button.btl-all{min-height:44px;padding:0 18px;border:1px solid CanvasText;border-radius:22px;background:none;color:CanvasText;font:inherit;font-weight:600;cursor:pointer}.btl button.btl-all[aria-pressed=true]{background:CanvasText;color:Canvas}

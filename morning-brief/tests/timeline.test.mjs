@@ -280,3 +280,18 @@ test("a past name with its date alone, moved off its day by the as-of line, mark
   assert.ok(p.left < midnight);
   assert.ok(p.left + p.tick > midnight && p.left + p.tick < line(at, "asof"));
 });
+
+test("a recorded end is shown whatever hour was chosen for the start, and an all-day one by its day alone", () => {
+  const { rows } = drawn(day([
+    mark("2030-03-05T09:00+09:00", "occasion", { text: "nine", when: "morning", end: "2030-03-05T10:00+09:00" }), mark("2030-03-05T10:00+09:00", "occasion", { text: "ten", when: "morning", end: "2030-03-05T10:00+09:00" }),
+    mark("2030-03-04T00:00+09:00", "occasion", { text: "one day", allDay: true, end: "2030-03-05T00:00+09:00" }), mark("2030-03-05T00:00+09:00", "occasion", { text: "two days", allDay: true, end: "2030-03-07T00:00+09:00" })
+  ]));
+  assert.deepEqual(Object.fromEntries(rows), { nine: "morning–10:00", ten: "morning–10:00", "one day": "all day", "two days": "3/5–3/6 all day" });
+});
+
+test("a dot moved off its day by the as-of line marks that day", () => {
+  const early = mark("2030-03-04T05:50+09:00", "result", { level: "low" }), at = layout(day([early], { from: "2030-02-22T06:00+09:00", asOf: "2030-03-04T06:00+09:00" }), 358), p = find(at, early);
+  const midnight = Math.max(...at.lines.filter(l => l.kind === "day" && l.x < line(at, "asof")).map(l => l.x));
+  assert.ok(p.left + p.width / 2 < midnight);
+  assert.ok(p.left + p.tick > midnight);
+});

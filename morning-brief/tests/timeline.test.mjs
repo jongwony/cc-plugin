@@ -147,3 +147,9 @@ test("two marks that share an id stay two marks", () => {
   assert.notEqual(at.placed[0].i, at.placed[1].i);
   assert.ok(find(at, report).left < find(at, result).left);
 });
+
+test("tomorrow's occasions stand apart at any hour of the day", () => {
+  const [flight, pickup, late] = ["04:00", "06:00", "23:30"].map(h => mark(`2030-03-05T${h}+09:00`, "occasion", { mark: "a" }));
+  const at = layout(day([flight, pickup, late])), left = m => find(at, m).left;
+  assert.ok(left(flight) < left(pickup) - 5 && left(pickup) < left(late));
+});

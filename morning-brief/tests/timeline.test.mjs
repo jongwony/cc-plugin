@@ -163,10 +163,21 @@ test("dates keep apart in the form the labels give them", () => {
   }
 });
 
-test("leave is shaded only between the hours its record gives", () => {
-  const shaded = more => layout(day([mark("2030-03-04T09:00+09:00", "leave", { end: "2030-03-04T12:00+09:00", ...more })])).shades.some(s => s.kind === "leave");
-  assert.equal(shaded({}), true);
-  assert.equal(shaded({ when: "morning" }), false);
+test("an occasion known only by a part of the day takes no hour in the picture", () => {
+  const rough = (kind, more) => mark("2030-03-04T12:00+09:00", kind, { when: "afternoon", ...more });
+  const visit = rough("occasion"), leave = rough("leave", { end: "2030-03-04T18:00+09:00" }), sure = { ...leave, when: undefined };
+  const later = mark("2030-03-05T12:00+09:00", "occasion", { when: "afternoon" }), known = mark("2030-03-05", "occasion"), done = mark("2030-03-03T20:00+09:00", "result", { when: "evening" });
+  const at = layout(day([visit, leave, later, known, done], { asOf: "2030-03-04T12:10+09:00" }));
+  assert.equal(find(at, visit), undefined);
+  assert.equal(at.shades.some(s => s.kind === "leave"), false);
+  assert.equal(layout(day([sure])).shades.some(s => s.kind === "leave"), true);
+  assert.equal(find(at, later).left, find(at, known).left);
+  assert.ok(find(at, done).left < line(at, "asof"));
+});
+
+test("tomorrow's hours are numbered where its column has them", () => {
+  const at = layout(day([mark("2030-03-05T15:00+09:00", "occasion")])), edge = at.words.find(w => w.kind === "tomorrow").x;
+  assert.ok(at.words.some(w => w.kind === "hour" && w.x > edge));
 });
 
 test("a record without marks is still laid out", () => {

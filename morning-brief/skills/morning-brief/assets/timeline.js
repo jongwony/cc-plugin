@@ -13,7 +13,7 @@ function timelineLayout(data, width, measure, now) {
   const timed = s => /T\d\d:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
-  const LEVELS = ['high', 'normal', 'low'], GLYPH = { stop: '■', report: '▷' };
+  const LEVELS = ['high', 'normal', 'low'], GLYPH = { stop: '■', report: '▷', event: '●' };
 
   const marks = data.marks.map((m, i) => {
     const t = wall(m.at), zone = t >= end ? 'ahead' : m.kind === 'occasion' || m.kind === 'leave' ? 'today' : 'past';
@@ -55,13 +55,13 @@ function timelineLayout(data, width, measure, now) {
         const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
         const named = level === 'high' || (level === 'normal' && roomy);
         const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark;
-        const size = named ? Math.ceil(measure(text)) + 20 : { high: 18, normal: 16, low: 12 }[level];
+        const size = named ? Math.ceil(measure(text)) + 20 : GLYPH[k.m.kind] ? 20 : level === 'low' ? 12 : 16;
         const x = ahead ? f.at(k) : n.x(k.t), [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
         /* A named mark ends at its time where the time has passed and begins there where it is to come. */
         const left = named ? (k.behind ? x - size : x) : x - size / 2;
         return { k, named, text, size, left: Math.max(lo, Math.min(left, hi - size)) };
       }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
-      const rows = [], step = here.some(p => p.named) ? 26 : 18;
+      const rows = [], step = here.some(p => p.named) ? 26 : 20;
       for (const p of here) {
         p.row = rows.findIndex(edge => p.left >= edge + 3);
         if (p.row < 0) p.row = rows.length;
@@ -69,7 +69,7 @@ function timelineLayout(data, width, measure, now) {
       }
       const high = Math.max(1, rows.length) * step + 12;
       for (const p of here) {
-        const h = p.named ? 26 : 18;
+        const h = p.named ? 26 : 20;
         out.placed.push({ id: p.k.m.id, level, named: p.named, text: p.named ? p.text : GLYPH[p.k.m.kind] || '', open: !p.k.done, left: p.left, top: y + 6 + p.row * step + (step - h) / 2, width: p.size, height: h, t: p.k.t });
       }
       out.bands.push({ level, top: y, bottom: y + high });
@@ -122,14 +122,14 @@ function drawTimeline(host, data, page) {
   'use strict';
   const L = Object.assign({
     high: 'High', normal: 'Mid', low: 'Low', now: 'now', today: 'Today', tomorrow: 'Tomorrow', later: 'later', hour: '{h}h', allDay: 'all day',
-    result: 'Result', stop: 'Stopped', report: 'Session report', planned: 'Planned',
+    result: 'Result', stop: 'Stopped', report: 'Session report', event: 'Event', planned: 'Planned',
     past: 'Since the last brief', ahead: 'Tomorrow and after', changed: '{n} you meet in use', inside: '{n} on the inside only',
     works: 'How each piece of work went', remains: 'Left: {text}', story: 'How it went', all: 'Show all',
     how: 'Left of the as-of line is what happened, in filled marks; right of it is what is to come, in hollow ones. Higher means more worth knowing, as the brief judges it. A named mark ends at its time where that has passed and begins there where it is to come.',
     uneven: 'The two sides of the as-of line are drawn to different scales.',
     hint: 'Press a mark to read it here; the marks of the same work light up with it.', same: '{work} · {n} marks of the same work are lit'
   }, data.labels);
-  const DAY = 864e5, GLYPH = { result: '◆', stop: '■', report: '▷' };
+  const DAY = 864e5, GLYPH = { result: '◆', stop: '■', report: '▷', event: '●' };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, key) => key in values ? values[key] : all);
   const lang = host.closest?.('[lang]')?.lang || undefined;
@@ -153,14 +153,15 @@ function drawTimeline(host, data, page) {
   const whole = k => k.zone === 'ahead' ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k);
   const bare = html => html.replace(/<a\b[^>]*>|<\/a>/g, '');
   const plain = html => html.replace(/<[^>]*>/g, '').replace(/&#(\d+);/g, (all, c) => String.fromCharCode(c)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  const line = k => `<span class="btl-text">${page.inline(k.m.text)}</span>`;
-  const row = k => `<li class="btl-${k.level}"><span class="btl-g" title="${esc(kind(k))}">${glyph(k)}</span><span class="btl-t">${esc(when(k))}</span><span>${line(k)}${work.has(k.m.work) ? ` <span class="btl-dim btl-tag">${esc(work.get(k.m.work).name)}</span>` : ''}${page.after(k.m)}</span></li>`;
+    const row = k => `<li class="btl-${k.level}"><span class="btl-g" title="${esc(kind(k))}">${glyph(k)}</span><span class="btl-t">${esc(when(k))}</span><span><span class="btl-text">${page.inline(k.m.text)}</span>${work.has(k.m.work) ? ` <span class="btl-dim btl-tag">${esc(work.get(k.m.work).name)}</span>` : ''}${page.after(k.m)}</span></li>`;
   const rows = list => `<ul class="btl-rows">${list.map(row).join('')}</ul>`;
   const note = key => data.notes?.[key] ? `<p class="btl-dim">${page.inline(data.notes[key])}</p>` : '';
 
   const asOf = marks.length || data.asOf ? Date.UTC(...data.asOf.slice(0, 10).split('-').map((v, i) => i === 1 ? v - 1 : +v)) : 0;
   const past = marks.filter(k => k.zone === 'past'), level = l => past.filter(k => k.level === l);
   const fold = (l, label) => level(l).length ? `<details${l === 'normal' && !level('high').length ? ' open' : ''}><summary>${esc(fill(label, { n: level(l).length }))}</summary>${rows(level(l))}</details>` : '';
+  const kinds = Object.keys(GLYPH).filter(x => past.some(k => glyph(k) === GLYPH[x]));
+  const key = kinds.length ? `<p class="btl-dim btl-key">${kinds.map(x => `${GLYPH[x]} ${esc(L[x])}`).join(' · ')}</p>` : '';
   const ahead = marks.filter(k => k.zone === 'ahead'), days = [...new Set(ahead.map(k => Math.floor(k.t / DAY) * DAY))];
   const todays = marks.filter(k => k.zone === 'today');
   host.classList.add('btl');
@@ -168,7 +169,7 @@ function drawTimeline(host, data, page) {
 .btl{--btl-hot:#a8420a;--btl-paper:var(--bg,Canvas);--btl-dim:color-mix(in srgb,currentColor 82%,transparent);--btl-hair:color-mix(in srgb,currentColor 20%,transparent);--btl-mid:color-mix(in srgb,CanvasText 55%,var(--btl-paper));--btl-soft:color-mix(in srgb,currentColor 7%,var(--btl-paper))}
 @supports (color:light-dark(#000,#fff)){.btl{--btl-hot:light-dark(#a8420a,#ffa468)}}
 .btl *{box-sizing:border-box;min-width:0}.btl p{margin:0}
-.btl-dim{color:var(--btl-dim);font-size:14px}.btl-how{margin-bottom:8px!important}
+.btl-dim{color:var(--btl-dim);font-size:14px}.btl p.btl-how,.btl p.btl-key{margin-bottom:8px}
 .btl-pic{position:relative;font-size:12.5px;line-height:1.3;font-variant-numeric:tabular-nums}
 .btl-pic i,.btl-pic .btl-w{position:absolute}
 .btl-past{background:var(--btl-soft)}.btl-leave{background:repeating-linear-gradient(135deg,var(--btl-hair) 0 1px,transparent 1px 7px)}
@@ -180,7 +181,7 @@ function drawTimeline(host, data, page) {
 .btl-m{position:absolute;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;color:var(--btl-paper);font:inherit;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;--c:CanvasText}
 .btl-m::before{content:"";position:absolute;inset:2px 0;border:2px solid var(--c);border-radius:11px;background:var(--c);box-shadow:0 0 0 1.5px var(--btl-paper)}.btl-m::after{content:"";position:absolute;inset:-3px -2px}.btl-m span{position:relative}
 .btl-m.btl-high{--c:var(--btl-hot)}.btl-m.btl-low{--c:var(--btl-mid)}.btl-m.btl-open{color:var(--c)}.btl-m.btl-open::before{background:var(--btl-paper)}
-.btl-m.btl-dot::before{inset:auto;width:14px;height:14px;border-radius:50%}.btl-m.btl-dot.btl-high::before{width:16px;height:16px}.btl-m.btl-dot.btl-low::before{width:10px;height:10px}.btl-m.btl-dot span{font-size:7px}
+.btl-m.btl-dot::before{inset:auto;width:14px;height:14px;border-radius:50%}.btl-m.btl-dot.btl-low::before{width:10px;height:10px}.btl-m.btl-dot.btl-kind::before{width:18px;height:18px}.btl-m.btl-dot span{font-size:12px}
 .btl-m.btl-off{opacity:.18}.btl-m[aria-pressed=true]::before{outline:2px solid CanvasText;outline-offset:2px}.btl-m:focus-visible{outline:2px solid var(--btl-hot);outline-offset:3px;border-radius:13px}
 .btl-pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;min-height:64px;margin:10px 0 18px;padding:8px 14px;background:var(--btl-soft);font-size:15px}
 .btl button.btl-all{min-height:44px;padding:0 18px;border:1px solid CanvasText;border-radius:22px;background:none;color:CanvasText;font:inherit;font-weight:600;cursor:pointer}.btl button.btl-all[aria-pressed=true]{background:CanvasText;color:Canvas}
@@ -195,7 +196,7 @@ function drawTimeline(host, data, page) {
 .btl-works{margin-top:28px}.btl-works details{border-bottom:1px solid var(--btl-hair);scroll-margin-top:12px}.btl-works details[open]{padding-bottom:16px}.btl-in{display:grid;gap:8px;padding-left:18px}
 @media(max-width:600px){.btl-pick{grid-template-columns:minmax(0,1fr)}.btl-all{justify-self:start}}
 </style><p class="btl-dim btl-how"></p><div class="btl-pic" role="group" aria-label="${esc(L.today)}"></div><div class="btl-pick" aria-live="polite"><div></div><button type="button" class="btl-all">${esc(L.all)}</button></div>
-<div class="btl-cols" style="--n:${1 + 1 + (ahead.length || data.notes?.ahead ? 1 : 0)}"><div><h3>${esc(L.past)} <span class="btl-dim">${esc(data.range)}</span></h3>${note('past')}${level('high').length ? rows(level('high')) : ''}${fold('normal', L.changed)}${fold('low', L.inside)}</div>
+<div class="btl-cols" style="--n:${1 + 1 + (ahead.length || data.notes?.ahead ? 1 : 0)}"><div><h3>${esc(L.past)} <span class="btl-dim">${esc(data.range)}</span></h3>${key}${note('past')}${level('high').length ? rows(level('high')) : ''}${fold('normal', L.changed)}${fold('low', L.inside)}</div>
 <div><h3>${esc(L.today)} ${md(asOf)}(${esc(week(asOf))})</h3>${note('today')}${page.today?.() || ''}${rows(todays)}</div>
 ${ahead.length || data.notes?.ahead ? `<div><h3>${esc(L.ahead)}</h3>${note('ahead')}<ul class="btl-rows">${days.map(d => `<li class="btl-day">${md(d)}(${esc(week(d))})${d - asOf === DAY ? ` ${esc(L.tomorrow)}` : ''}</li>` + ahead.filter(k => Math.floor(k.t / DAY) * DAY === d).map(row).join('')).join('')}</ul></div>` : ''}</div>
 ${works.some(x => page.story(x)) ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => { const story = page.story(x); return story ? `<details data-work="${i}"><summary><b>${esc(x.name)}</b>${x.remain ? ` <span class="btl-dim">${fill(esc(L.remains), { text: bare(page.inline(x.remain)) })}</span>` : ''}</summary><div class="btl-in">${story}</div></details>` : ''; }).join('')}</div>` : ''}`;
@@ -223,7 +224,7 @@ ${works.some(x => page.story(x)) ? `<div class="btl-works"><h3>${esc(L.works)}</
       + at.placed.sort((a, b) => a.t - b.t).map(p => {
         const k = byId.get(String(p.id)), id = String(p.id);
         const label = [whole(k), kind(k), L[p.level], work.get(k.m.work)?.name, plain(page.inline(k.m.text))].filter(Boolean).join(', ');
-        return `<button type="button" class="btl-m btl-${p.level}${p.named ? '' : ' btl-dot'}${p.open ? ' btl-open' : ''}${lit.has(id) ? '' : ' btl-off'}" data-m="${esc(id)}" tabindex="${id === first ? 0 : -1}" aria-pressed="${!!pick && String(pick.m.id) === id}" aria-label="${esc(label)}" title="${esc(`${whole(k)} ${plain(page.inline(k.m.text))}`)}" style="left:${px(p.left)};top:${px(p.top)};width:${px(p.width)};height:${px(p.height)}"><span>${esc(p.text)}</span></button>`;
+        return `<button type="button" class="btl-m btl-${p.level}${p.named ? '' : ' btl-dot'}${!p.named && p.text ? ' btl-kind' : ''}${p.open ? ' btl-open' : ''}${lit.has(id) ? '' : ' btl-off'}" data-m="${esc(id)}" tabindex="${id === first ? 0 : -1}" aria-pressed="${!!pick && String(pick.m.id) === id}" aria-label="${esc(label)}" title="${esc(`${whole(k)} ${plain(page.inline(k.m.text))}`)}" style="left:${px(p.left)};top:${px(p.top)};width:${px(p.width)};height:${px(p.height)}"><span>${esc(p.text)}</span></button>`;
       }).join('');
     host.querySelector('.btl-how').textContent = L.how + (at.uneven ? ' ' + L.uneven : '');
     if (held) [...pic.querySelectorAll('.btl-m')].find(b => b.dataset.m === held)?.focus({ preventScroll: true });

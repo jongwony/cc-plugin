@@ -82,3 +82,9 @@ test("the line for now shows only on the brief's day, after the as-of time", () 
   assert.equal(has(wall(4, 6)), false);
   assert.equal(has(wall(5, 1)), false);
 });
+
+test("a stop, a session report and an event keep their sign on a mark without a name", () => {
+  const marks = ["result", "stop", "report", "event"].map((kind, i) => mark(`2030-03-03T1${i * 2}:00+09:00`, kind, { level: "low" }));
+  const at = layout(day(marks));
+  assert.deepEqual(marks.map(m => find(at, m).text), ["", "■", "▷", "●"]);
+});

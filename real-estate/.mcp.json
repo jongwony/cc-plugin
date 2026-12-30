@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "korea-realestate": {
-      "command": "bash",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/korea-realestate.sh"]
-    }
-  }
-}

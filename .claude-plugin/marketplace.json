@@ -25,16 +25,6 @@
       "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor, orchestrator or review-loop Stint, or stand up a routine that wakes on an event or a clock"
     },
     {
-      "name": "pdf-split",
-      "source": "./pdf-split",
-      "description": "PDF chapter splitting"
-    },
-    {
-      "name": "media-download",
-      "source": "./media-download",
-      "description": "Media download via yt-dlp with QR decode and metadata extraction"
-    },
-    {
       "name": "caffeinate",
       "source": "./caffeinate",
       "tags": ["opt-in"],
@@ -155,11 +145,6 @@
       "description": "Report a session to aiward, choi's resident session, when the issue it carried settles or stops — aiward reads the session's own record and tells it to go on, pushes choi, or neither"
     },
     {
-      "name": "api-cost",
-      "source": "./api-cost",
-      "description": "Links to the Anthropic, OpenAI and Gemini API cost and usage dashboards"
-    },
-    {
       "name": "tailnet-inbound",
       "source": "./tailnet-inbound",
       "tags": ["opt-in"],
@@ -188,14 +173,6 @@
       "source": "./prompt-jump",
       "tags": ["opt-in"],
       "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
-    },
-    {
-      "name": "real-estate",
-      "source": "./real-estate",
-      "tags": [
-        "opt-in"
-      ],
-      "description": "Find a building in Korea by name or address, confirm it, and list its reported deals (국토교통부 실거래가) — an address-search skill, a real-estate skill, and the korea-realestate MCP server they call"
     }
   ]
 }

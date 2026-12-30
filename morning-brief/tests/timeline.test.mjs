@@ -260,3 +260,22 @@ test("an occasion under way since yesterday is named under today", () => {
   assert.match(picture, /class="btl-n[^>]*>trip</);
   assert.equal(rows.get("trip"), "3/3 10:00–3/5 18:00");
 });
+
+test("a name ahead that is wider than its day marks the place it belongs to", () => {
+  const days = [5, 6, 7, 8, 9].map(d => mark(d === 5 ? "2030-03-05T20:00+09:00" : `2030-03-0${d}`, "occasion", { mark: "eightchr", level: "high" }));
+  for (const width of [390, 1000, 1400]) {
+    const at = layout(day(days), width), heads = at.words.filter(v => ["tomorrow", "column", "rest"].includes(v.kind));
+    for (const m of days) {
+      const p = find(at, m), starts = at.lines.filter(l => l.top <= p.top && l.bottom >= p.top).map(l => l.x).sort((a, b) => a - b);
+      const over = starts.some(x => x > p.left + 0.01 && x < p.left + p.width - 0.01), column = x => starts.filter(s => s <= x).pop();
+      assert.ok(!over || p.tick !== null, `${width}: ${m.at} over its neighbours without its place`);
+      const own = heads.filter(v => v.value <= Date.parse(m.at.slice(0, 10))).pop();
+      if (p.tick !== null) assert.equal(column(p.left + p.tick), column(own.x), `${width}: ${m.at} marked in another day`);
+    }
+  }
+});
+
+test("a past mark with its date alone shows no place of an hour, moved aside or not", () => {
+  const known = mark("2030-03-04", "result", { mark: "eightchr", level: "high" });
+  assert.equal(find(layout(day([known]), 390), known).tick, null);
+});

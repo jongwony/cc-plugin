@@ -52,9 +52,7 @@ function timelineLayout(data, width, measure, now) {
       const c = column(k);
       return byHour(k) ? c.left + 6 + (k.t - c.day) / DAY * (c.right - c.left - 12) : (c.left + c.right) / 2;
     };
-    /* A mark placed by its hour keeps to tomorrow's column where that holds it. */
-    const span = (k, size) => byHour(k) && size <= columns[0].right - left ? [left, columns[0].right] : [left, right];
-    return { columns, unit, at, byHour, span };
+    return { left, right, columns, column, unit, at, byHour };
   };
 
   const strip = (top, n, f) => {
@@ -65,14 +63,15 @@ function timelineLayout(data, width, measure, now) {
         const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
         const byDay = ahead ? !f.byHour(k) : !k.timed;
         const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
-        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? f.span(k, long) : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
+        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
         const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy)) && long <= hi - lo;
         const size = named ? long : 21;
-        /* A named mark ends at its time where the time has passed and begins there where it is to come or has its hours shaded; one placed by
-           its day is centred on it. Where its side has no room for that, tick is how far into the mark that place
-           is. */
-        const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, left = Math.max(lo, Math.min(want, hi - size));
-        return { k, named, text, size, left, tick: named && Math.abs(left - want) > 2 ? Math.max(0, Math.min(x - left, size)) : null };
+        /* A named mark ends at its time where the time has passed and begins there where it is to come or has its hours
+           shaded; one placed by its day is centred on it. Where its side has no room for that, or a mark ahead is wider
+           than its day, tick is how far into the mark that place is; a past day without an hour has none. */
+        const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
+        const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
+        return { k, named, text, size, left, tick: named && moved && (ahead || !byDay) ? Math.max(0, Math.min(x - left, size)) : null };
       }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
       const rows = [], step = here.some(p => p.named) ? 26 : 24;
       for (const p of here) {
@@ -199,7 +198,7 @@ function drawTimeline(host, data, page) {
   host.innerHTML = `<style>
 .btl{--btl-hot:#a8420a;--btl-paper:var(--bg,Canvas);--btl-dim:color-mix(in srgb,currentColor 82%,transparent);--btl-hair:color-mix(in srgb,currentColor 20%,transparent);--btl-mid:color-mix(in srgb,CanvasText 55%,var(--btl-paper));--btl-soft:color-mix(in srgb,currentColor 7%,var(--btl-paper))}
 @supports (color:light-dark(#000,#fff)){.btl{--btl-hot:light-dark(#a8420a,#ffa468)}}
-.btl *,.btl ::before,.btl ::after{box-sizing:border-box}.btl *{min-width:0}.btl p{margin:0}
+.btl *,.btl ::before,.btl ::after{box-sizing:border-box}.btl *{min-width:0}.btl p.btl-dim{margin:0}
 .btl-dim{color:var(--btl-dim);font-size:14px}.btl p.btl-how,.btl p.btl-key{margin-bottom:8px}
 .btl-pic{position:relative;font-size:12.5px;line-height:1.3;font-variant-numeric:tabular-nums}
 .btl-pic i,.btl-pic .btl-w{position:absolute}
@@ -208,7 +207,7 @@ function drawTimeline(host, data, page) {
 .btl-b{left:0;height:1px;background:var(--btl-hair)}
 .btl-w{white-space:nowrap;color:var(--btl-dim)}.btl-middle{transform:translateX(-50%);text-align:center}.btl-end{transform:translateX(-100%)}
 .btl-w b{color:CanvasText;font-size:13.5px}.btl-w-asof{color:CanvasText;font-weight:700}.btl-w-now{color:var(--btl-hot);font-weight:700}
-.btl-m{position:absolute;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;color:var(--btl-paper);font:inherit;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;--c:CanvasText}
+.btl .btl-m,.btl .btl-n{min-height:0}.btl-m{position:absolute;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:none;color:var(--btl-paper);font:inherit;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;--c:CanvasText}
 .btl-m::before{content:"";position:absolute;inset:2px 0;border:2px solid var(--c);border-radius:11px;background:var(--c);box-shadow:0 0 0 1.5px var(--btl-paper)}.btl-m::after{content:"";position:absolute;inset:0 -1px}.btl-m.btl-dot::after{inset:-2px -1px}.btl-m span{position:relative}
 .btl-w-today{margin-top:20px;line-height:24px;width:max-content;white-space:normal;transform:translateY(-100%)}.btl .btl-n{position:relative;white-space:nowrap;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}.btl .btl-n::after{content:"";position:absolute;inset:0 -3px}.btl .btl-n.btl-high{color:var(--btl-hot);font-weight:700}.btl-n[aria-pressed=true]{text-decoration:underline 2px;text-underline-offset:3px}
 .btl-m{isolation:isolate}.btl-m i{z-index:-1;top:50%;bottom:-4px;width:4px;margin-left:-2px;background:var(--c)}

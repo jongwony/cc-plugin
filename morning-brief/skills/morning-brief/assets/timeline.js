@@ -85,8 +85,8 @@ function timelineLayout(data, width, measure, now) {
       }
       return { level, here, step, high: Math.max(1, rows.length) * step + 12 };
     });
-    /* On a day so busy that the marks would reach below the screen of an unfolded iPhone Duo, 669px high, the past ones
-       of the middle band give up their names. */
+    /* On a day so busy that this strip by itself would be higher than the screen of an unfolded iPhone Duo, 669px, the
+       past marks of the middle band give up their names. */
     const tall = bands => bands.reduce((sum, b) => sum + b.high, top + FOOT), full = lay(false), quiet = tall(full) > 669 && lay(true);
     for (const { level, here, step, high } of quiet && tall(quiet) < tall(full) ? quiet : full) {
       for (const p of here) {

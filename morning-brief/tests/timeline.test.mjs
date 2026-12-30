@@ -134,11 +134,6 @@ test("a mark with a day and no hour is centred on its day", () => {
   assert.ok(Math.abs(q.left + q.width / 2 - next.words.find(w => w.kind === "column").x) < 1);
 });
 
-test("what began before the picture has no tick to say when", () => {
-  const trip = mark("2030-03-01T09:00+09:00", "occasion", { end: "2030-03-06T18:00+09:00" });
-  assert.equal(find(layout(day([trip])), trip).tick, null);
-});
-
 test("two marks that share an id stay two marks", () => {
   const report = mark("2030-03-03T12:00+09:00", "report", { id: "pr" }), result = mark("2030-03-03T18:00+09:00", "result", { id: "pr" }), at = layout(day([report, result]));
   assert.notEqual(at.placed[0].i, at.placed[1].i);
@@ -229,4 +224,11 @@ test("the list keeps its three parts, today's opened by the weather card, and th
   const at = s => html.indexOf(s);
   assert.ok(at("Since the last brief") < at("card") && at("card") < at("note!") && at("note!") < at("Tomorrow and after") && at("Tomorrow and after") < at("How each piece"));
   assert.equal(/<details[^>]* open/.test(html), false);
+});
+
+test("an occasion under way since before the picture begins is named under today, with its start", () => {
+  const { picture, rows } = drawn(day([mark("2030-03-01T10:00+09:00", "occasion", { text: "trip", mark: "trip", end: "2030-03-04T17:00+09:00" })]));
+  assert.match(picture, /class="btl-n[^>]*>trip</);
+  assert.doesNotMatch(picture, /class="btl-m/);
+  assert.equal(rows.get("trip"), "3/1 10:00–3/4 17:00");
 });

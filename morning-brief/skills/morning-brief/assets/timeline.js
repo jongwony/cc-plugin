@@ -10,16 +10,10 @@ function timelineLayout(data, width, measure, now) {
   const read = s => /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?(.*)$/.exec(s || '');
   /* Whether all of a time is read; only then does its clock count. */
   const whole = s => /^(:\d\d([.]\d+)?)?(Z|[+-]\d\d:?\d\d)?$/.test(read(s)?.[6] ?? '?'), timed = s => whole(s) && read(s)[4] !== undefined;
-  const zone = s => {
-    const m = /([+-])(\d\d):?(\d\d)$/.exec(read(s)?.[6]);
-    return m ? (m[1] === '-' ? -1 : 1) * (m[2] * HOUR + m[3] * 6e4) : 0;
-  };
-  /* A time by the reader's clock. One written with an offset an hour or less from the brief's is the reader's own, on
-     the other side of a clock change; one in Z or farther off is another place's, and is put into the brief's.
-     24:00 is the last instant of its own day. */
-  const offset = zone(data.asOf), wall = s => {
-    const m = read(s), away = timed(s) && /(Z|[+-]\d\d:?\d\d)$/.test(m[6]) ? offset - zone(s) : 0;
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], ...(timed(s) ? [m[4], m[5]] : [0, 0])) - (timed(s) && m[4] === '24' && m[5] === '00') + (/Z$/.test(s) || Math.abs(away) > HOUR ? away : 0) : NaN;
+  /* A time is drawn by the clock it is written with. 24:00 is the last instant of its own day. */
+  const wall = s => {
+    const m = read(s);
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], ...(timed(s) ? [m[4], m[5]] : [0, 0])) - (timed(s) && m[4] === '24' && m[5] === '00') : NaN;
   };
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
@@ -41,7 +35,7 @@ function timelineLayout(data, width, measure, now) {
 
   const GUTTER = Math.ceil(Math.max(...LEVELS.map(l => measure(data.labels?.[l] || l)))) + 8;
   const w = width - GUTTER, one = width >= 900 || !days.length;
-  const out = { width, plot: w, marks, asOf, offset, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
+  const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
 
   /* The day's two sides share one scale, unless the past is so long that it would press today flat or a side
      would be left without room for a named mark. */
@@ -177,7 +171,10 @@ function drawTimeline(host, data, page) {
   const pen = document.createElement('canvas').getContext('2d');
   const measure = text => { pen.font = '700 13px ' + (getComputedStyle(host).fontFamily || 'sans-serif'); return pen.measureText(text).width; };
 
-  const { marks, asOf, offset } = timelineLayout(data, 1000, measure, null), today = day(asOf), now = () => Date.now() + offset;
+  const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0];
+  const now = () => Date.now() + (zone[1] === '-' ? -1 : 1) * (zone[2] * 36e5 + zone[3] * 6e4);
+
+  const { marks, asOf } = timelineLayout(data, 1000, measure, null), today = day(asOf);
   const byIndex = new Map(marks.map(k => [String(k.i), k])), works = data.works || [];
   const work = new Map(works.map(x => [x.id, x]));
   const kind = k => L[k.m.kind] || (k.done ? L.result : L.occasion), exact = k => /:/.test(k.m.end);
@@ -187,7 +184,7 @@ function drawTimeline(host, data, page) {
   const last = k => day(k.until), range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
-    const over = exact(k) && !k.m.when && k.timed ? k.until !== k.t : k.until > day(k.t), dated = k.m.allDay;
+    const over = k.until > (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
     const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };

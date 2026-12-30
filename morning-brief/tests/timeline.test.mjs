@@ -296,9 +296,9 @@ test("a dot moved off its day by the as-of line marks that day", () => {
   assert.ok(p.left + p.tick > midnight);
 });
 
-test("a time of another place is put into the reader's offset", () => {
-  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
-  assert.deepEqual([...rows], [["Stopped · clock", "3/3 23:00"], ["Stopped · utc", "3/4 05:10"], ["short", "10:00"]]);
+test("a time is drawn by the clock it is written with, a one-digit month or day read too", () => {
+  const { rows } = drawn(day([mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
+  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["short", "10:00"]]);
 });
 
 test("the past part stands where it has something to hold, and the range goes with the stories where it has not", () => {
@@ -315,13 +315,6 @@ test("a busy past gives up its middle names, and what is to come keeps them", ()
   assert.ok(past.every(m => !find(at, m).named));
   assert.ok(find(at, loud).named && find(at, next).named);
   assert.ok(layout(day([...past.slice(0, 12), next]), 1200).placed.every(p => p.named));
-});
-
-test("+00:00 is a reader's own offset, in London across a clock change", () => {
-  const { rows } = drawn(day([mark("2030-03-30T23:30+00:00", "stop", { text: "late" })], { from: "2030-03-29T06:00+00:00", asOf: "2030-04-01T06:17+01:00" }));
-  assert.equal(rows.get("Stopped · late"), "3/30 23:30");
-  const back = drawn(day([mark("2030-11-03T01:50-04:00", "occasion", { text: "call", end: "2030-11-03T01:10-05:00" })], { from: "2030-11-02T06:00-04:00", asOf: "2030-11-03T00:17-04:00" })).rows;
-  assert.equal(back.get("call"), "01:50–01:10");
 });
 
 test("a clock or an end the module cannot read is shown as it was written, never as midnight", () => {

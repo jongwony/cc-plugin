@@ -10,11 +10,10 @@ vm.runInContext(source, page);
 const measure = text => [...text].length * 12;
 const layout = (data, width = 1400, now = null) => page.timelineLayout(data, width, measure, now);
 
-let n = 0;
-const mark = (at, kind = "result", more = {}) => ({ id: `m${n++}`, at, kind, level: "high", mark: "plants", text: "watered", ...more });
+const mark = (at, kind = "result", more = {}) => ({ at, kind, level: "high", mark: "plants", text: "watered", ...more });
 const day = (marks, more = {}) => ({ from: "2030-03-03T06:02+09:00", asOf: "2030-03-04T06:17+09:00", marks, ...more });
 const line = (at, kind) => at.lines.find(l => l.kind === kind).x;
-const find = (at, m) => at.placed.find(p => p.id === m.id);
+const find = (at, m) => at.placed.find(p => at.marks.find(k => k.i === p.i).m === m);
 
 test("a named mark ends at its time where that has passed and begins there where it is to come", () => {
   const past = mark("2030-03-03T18:00+09:00"), next = mark("2030-03-04T09:00+09:00", "occasion");
@@ -37,7 +36,7 @@ test("no two marks lie over each other, and none leaves the plot, at any width",
     for (const p of at.placed) {
       assert.ok(p.left >= -0.01 && p.left + p.width <= at.plot + 0.01, `${width}: ${p.left} + ${p.width} in ${at.plot}`);
       assert.ok(p.top >= 0 && p.top + p.height <= at.height);
-      for (const q of at.placed) if (p !== q) assert.ok(p.left + p.width <= q.left || q.left + q.width <= p.left || p.top + p.height <= q.top || q.top + q.height <= p.top, `${width}: ${p.id} over ${q.id}`);
+      for (const q of at.placed) if (p !== q) assert.ok(p.left + p.width <= q.left || q.left + q.width <= p.left || p.top + p.height <= q.top || q.top + q.height <= p.top, `${width}: ${p.i} over ${q.i}`);
     }
   }
 });
@@ -119,4 +118,32 @@ test("a stop, a session report and an event keep their sign on a mark without a 
   const marks = ["result", "stop", "report", "event"].map((kind, i) => mark(`2030-03-03T1${i * 2}:00+09:00`, kind, { level: "low" }));
   const at = layout(day(marks));
   assert.deepEqual(marks.map(m => find(at, m).text), ["", "■", "▷", "●"]);
+});
+
+test("a past of several days keeps its dates on a narrow picture, clear of today's heading", () => {
+  for (const from of ["2030-03-01T06:02+09:00", "2030-02-22T06:02+09:00"]) for (const width of [358, 500, 750]) {
+    const at = layout(day([], { from }), width), today = at.words.find(w => w.kind === "today").x;
+    const dates = at.words.filter(w => ["day", "date"].includes(w.kind));
+    assert.ok(dates.length > 0, `${from} at ${width}`);
+    dates.forEach((w, i) => assert.ok(w.x + 34 <= (dates[i + 1]?.x ?? today)));
+  }
+});
+
+test("a mark with a day and no hour is centred on its day", () => {
+  const known = mark("2030-03-03"), at = layout(day([known], { from: "2030-03-01T06:02+09:00" }), 1000), p = find(at, known);
+  const [from, to] = at.lines.filter(l => l.kind === "day").map(l => l.x).slice(-2);
+  assert.ok(Math.abs(p.left + p.width / 2 - (from + to) / 2) < 1);
+  const met = mark("2030-03-06T10:00+09:00", "occasion"), next = layout(day([5, 7, 8].map(d => mark(`2030-03-0${d}`, "occasion")).concat(met))), q = find(next, met);
+  assert.ok(Math.abs(q.left + q.width / 2 - next.words.find(w => w.kind === "column").x) < 1);
+});
+
+test("what began before the picture has no tick to say when", () => {
+  const trip = mark("2030-03-01T09:00+09:00", "occasion", { end: "2030-03-06T18:00+09:00" });
+  assert.equal(find(layout(day([trip])), trip).tick, null);
+});
+
+test("two marks that share an id stay two marks", () => {
+  const report = mark("2030-03-03T12:00+09:00", "report", { id: "pr" }), result = mark("2030-03-03T18:00+09:00", "result", { id: "pr" }), at = layout(day([report, result]));
+  assert.notEqual(at.placed[0].i, at.placed[1].i);
+  assert.ok(find(at, report).left < find(at, result).left);
 });

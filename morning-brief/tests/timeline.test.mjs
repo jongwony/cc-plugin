@@ -348,11 +348,21 @@ test("a page language the browser does not know leaves the timeline standing", (
   assert.equal(drawn(day([mark("2030-03-04T10:00+09:00", "occasion", { text: "meeting" })]), "ko_KR").rows.get("meeting"), "10:00");
 });
 
-test("on an unfolded iPhone Duo an ordinary day keeps the names of the middle level", () => {
-  /* 951pt wide, less the page's two 16px gutters. */
-  const past = Array.from({ length: 23 }, (_, i) => mark(new Date(Date.UTC(2030, 2, 3, 9, i * 54)).toISOString().slice(0, 16) + "+09:00", "result", { mark: "done", level: "normal" }));
-  const next = [mark("2030-03-04T10:45+09:00", "occasion", { level: "normal" }), ...Array.from({ length: 9 }, (_, i) => mark(`2030-03-${String(5 + i).padStart(2, "0")}`, "occasion", { level: i ? "normal" : "high", mark: "due" }))];
-  const at = layout(day([...past, ...next]), 919);
-  assert.ok(at.placed.every(p => p.named));
-  assert.ok(at.height < 669);
+/* 951pt wide, less the page's two 16px gutters; a digit is about 6px wide there, a syllable of Hangul 11. */
+const unfolded = marks => page.timelineLayout(day(marks), 919, text => [...text].reduce((sum, c) => sum + (c > "\u1100" ? 11.3 : 6.3), 0), null);
+const results = (count, name) => Array.from({ length: count }, (_, i) => mark(new Date(Date.UTC(2030, 2, 3, 6, 30 + i * 1400 / count)).toISOString().slice(0, 16) + "+09:00", "result", { mark: name, level: "normal" }));
+const coming = [mark("2030-03-04T10:45+09:00", "occasion", { mark: "회의", level: "normal" }), ...Array.from({ length: 9 }, (_, i) => mark(`2030-03-${String(5 + i).padStart(2, "0")}`, "occasion", { mark: "마감일정", level: "normal" }))];
+
+test("on an unfolded iPhone Duo an ordinary day keeps the names of the middle level, however long", () => {
+  for (const name of ["화분", "화분에 물", "화분에 물주기"]) {
+    const at = unfolded([...results(22, name), ...coming]);
+    assert.ok(at.placed.every(p => p.named), name);
+    assert.ok(at.height <= 669, name);
+  }
+});
+
+test("on an unfolded iPhone Duo a day that would outgrow the screen gives up the past names alone", () => {
+  const at = unfolded([...results(60, "화분에 물주기"), ...coming]);
+  assert.ok(at.placed.every(p => p.named === p.open));
+  assert.ok(at.height <= 669);
 });

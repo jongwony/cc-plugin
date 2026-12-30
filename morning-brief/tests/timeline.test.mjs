@@ -65,7 +65,7 @@ test("a named mark that has no room to stand at its time shows the time by a tic
   assert.equal(find(at, free).tick, null);
   assert.ok(time(find(at, late)) > hour(time(find(at, late))) && find(at, late).left < time(find(at, late)) - 40);
   assert.ok(time(find(at, early)) < 10);
-  assert.ok(Math.abs(time(find(at, last)) - at.words.filter(w => w.kind === "column").at(-1).x) < 1);
+  assert.ok(Math.abs(time(find(at, last)) - at.words.filter(w => ["column", "rest"].includes(w.kind)).at(-1).x) < 1);
 });
 
 test("today's heading ends where today's own hours end", () => {
@@ -152,4 +152,23 @@ test("tomorrow's occasions stand apart at any hour of the day", () => {
   const [flight, pickup, late] = ["04:00", "06:00", "23:30"].map(h => mark(`2030-03-05T${h}+09:00`, "occasion", { mark: "a" }));
   const at = layout(day([flight, pickup, late])), left = m => find(at, m).left;
   assert.ok(left(flight) < left(pickup) - 5 && left(pickup) < left(late));
+});
+
+test("dates keep apart in the form the labels give them", () => {
+  const labels = { date: "{m}월 {d}일" }, marks = Array.from({ length: 8 }, (_, i) => mark(`2030-12-${10 + i}`, "occasion"));
+  for (const width of [390, 900, 1400]) {
+    const at = layout(day(marks, { labels, from: "2030-02-28T06:00+09:00" }), width), wide = measure("12월 30일");
+    const heads = at.words.filter(w => ["column", "rest"].includes(w.kind)).map(w => w.x), dates = at.words.filter(w => w.kind === "date").map(w => w.x);
+    for (const xs of [heads, dates]) for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= wide, `${width}: ${xs[i - 1]}, ${xs[i]}`);
+  }
+});
+
+test("leave is shaded only between the hours its record gives", () => {
+  const shaded = more => layout(day([mark("2030-03-04T09:00+09:00", "leave", { end: "2030-03-04T12:00+09:00", ...more })])).shades.some(s => s.kind === "leave");
+  assert.equal(shaded({}), true);
+  assert.equal(shaded({ when: "morning" }), false);
+});
+
+test("a record without marks is still laid out", () => {
+  assert.equal(layout({ from: "2030-03-03T06:02+09:00", asOf: "2030-03-04T06:17+09:00" }).placed.length, 0);
 });

@@ -168,7 +168,7 @@ sequenceDiagram
 
 버튼을 처음 누르면 claude.ai가 이 페이지에 커넥터를 쓰게 할지 묻습니다. 2026-12-24에 Mac의 Chrome에서 보니, 같은 선언으로 다시 게시한 페이지는 다시 묻지 않았고, 커넥터의 이름과 도구가 바뀌어 선언이 달라지자 다시 물었습니다. 그래서 `button_connector`나 `button_tool`을 바꾸면 그 뒤 아침 실행이나 refresh가 게시한 페이지에서 한 번 더 허락해야 합니다. 커넥터의 이름을 바꾸거나 다시 만들면, 설정을 고치고 페이지가 새로 게시될 때까지 버튼은 메시지를 보내지 못합니다. 하루가 지난 뒤에 다시 묻는지와 휴대폰에서 이 창이 뜨는지는 확인하지 않았습니다.
 
-버튼을 그리는 모듈(`skills/morning-brief/assets/item-buttons.js`)의 테스트는 `node --test morning-brief/tests/`로 돌립니다.
+버튼을 그리는 모듈(`skills/morning-brief/assets/item-buttons.js`)과 타임라인을 그리는 모듈(`skills/morning-brief/assets/timeline.js`)의 테스트는 `node --test morning-brief/tests/`로 돌립니다.
 
 ## 매일 돌리기
 

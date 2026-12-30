@@ -34,7 +34,7 @@ function timelineLayout(data, width, measure, now) {
   const days = [...new Set(marks.filter(k => k.zone === 'ahead').map(k => Math.floor(k.t / DAY) * DAY))];
 
   const GUTTER = Math.ceil(Math.max(...LEVELS.map(l => measure(data.labels?.[l] || l)))) + 8;
-  const w = width - GUTTER, one = width >= 900 || !days.length;
+  const w = width - GUTTER, wide = width >= 900, one = wide || !days.length;
   const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
 
   /* The day's two sides share one scale, unless the past is so long that it would press today flat or a side
@@ -62,33 +62,33 @@ function timelineLayout(data, width, measure, now) {
   const strip = (top, n, f) => {
     let y = top;
     const mine = drawn.filter(k => k.zone === 'ahead' ? f : n);
-    for (const level of LEVELS) {
-      const lay = busy => {
-        const here = mine.filter(k => k.level === level).map(k => {
-          const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
-          const byDay = ahead ? !f.byHour(k) : !k.timed;
-          const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
-          const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
-          const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy && !(busy && k.done))) && long <= hi - lo;
-          const size = named ? long : 21;
-          /* A mark without its name is centred on its time. A named one ends at its time where the time has passed and begins
-             there where it is to come or has its hours shaded; one placed by its day is centred on it. Where its side has no
-             room for that, or a mark ahead is wider than its day, tick is how far into the mark that place is. */
-          const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
-          const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
-          return { k, named, text, size, left, tick: moved ? Math.max(0, Math.min(x - left, size)) : null };
-        }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
-        const rows = [], step = here.some(p => p.named) ? 26 : 24;
-        for (const p of here) {
-          p.row = rows.findIndex(edge => p.left >= edge + 3);
-          if (p.row < 0) p.row = rows.length;
-          rows[p.row] = p.left + p.size;
-        }
-        return { here, rows, step };
-      };
-      /* On a busy day the past ones of the middle band give up their names before the picture outgrows the screen. */
-      const full = lay(false), quiet = full.rows.length > 8 && lay(true), { here, rows, step } = quiet && quiet.rows.length < full.rows.length ? quiet : full;
-      const high = Math.max(1, rows.length) * step + 12;
+    const lay = busy => LEVELS.map(level => {
+      const here = mine.filter(k => k.level === level).map(k => {
+        const ahead = k.zone === 'ahead', roomy = wide || (ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14);
+        const byDay = ahead ? !f.byHour(k) : !k.timed;
+        const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
+        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
+        const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy && !(busy && k.done))) && long <= hi - lo;
+        const size = named ? long : 21;
+        /* A mark without its name is centred on its time. A named one ends at its time where the time has passed and begins
+           there where it is to come or has its hours shaded; one placed by its day is centred on it. Where its side has no
+           room for that, or a mark ahead is wider than its day, tick is how far into the mark that place is. */
+        const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
+        const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
+        return { k, named, text, size, left, tick: moved ? Math.max(0, Math.min(x - left, size)) : null };
+      }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
+      const rows = [], step = here.some(p => p.named) ? 26 : 24;
+      for (const p of here) {
+        p.row = rows.findIndex(edge => p.left >= edge + 3);
+        if (p.row < 0) p.row = rows.length;
+        rows[p.row] = p.left + p.size;
+      }
+      return { level, here, step, high: Math.max(1, rows.length) * step + 12 };
+    });
+    /* On a day so busy that this strip by itself would be higher than the screen of an unfolded iPhone Duo, 669px, the
+       past marks of the middle band give up their names. */
+    const tall = bands => bands.reduce((sum, b) => sum + b.high, top + FOOT), full = lay(false), quiet = tall(full) > 669 && lay(true);
+    for (const { level, here, step, high } of quiet && tall(quiet) < tall(full) ? quiet : full) {
       for (const p of here) {
         const h = p.named ? 26 : 20;
         out.placed.push({ i: p.k.i, level, named: p.named, text: p.named ? p.text : GLYPH[p.k.m.kind] || '', open: !p.k.done, left: p.left, top: y + 6 + p.row * step + (step - h) / 2, width: p.size, height: h, t: p.k.t, tick: p.tick });

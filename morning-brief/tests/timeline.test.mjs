@@ -31,15 +31,47 @@ test("no two marks lie over each other, and none leaves the plot, at any width",
   const levels = ["high", "normal", "low"], marks = [];
   for (let i = 0; i < 60; i++) marks.push(mark(new Date(Date.UTC(2030, 2, 3, 6, 10 + i * 23)).toISOString().slice(0, 16) + "+09:00", ["result", "stop", "report"][i % 3], { level: levels[i % 3] }));
   for (let i = 0; i < 20; i++) marks.push(mark(`2030-03-${String(5 + i).padStart(2, "0")}${i % 2 ? "T10:00+09:00" : ""}`, "occasion", { level: levels[i % 3] }));
-  for (const width of [320, 390, 720, 899, 900, 1400]) {
-    const at = layout(day(marks), width);
-    assert.equal(at.placed.length, marks.length);
+  for (const asOf of ["2030-03-04T06:17+09:00", "2030-03-04T20:00+09:00", "2030-03-04T23:10+09:00"]) for (const width of [320, 390, 720, 899, 900, 1400]) {
+    const at = layout(day([...marks, mark("2030-03-04T21:00+09:00", "occasion", { mark: "eightchr" })], { asOf }), width);
+    assert.equal(at.placed.length, marks.length + 1);
     for (const p of at.placed) {
       assert.ok(p.left >= -0.01 && p.left + p.width <= at.plot + 0.01, `${width}: ${p.left} + ${p.width} in ${at.plot}`);
       assert.ok(p.top >= 0 && p.top + p.height <= at.height);
       for (const q of at.placed) if (p !== q) assert.ok(p.left + p.width <= q.left || q.left + q.width <= p.left || p.top + p.height <= q.top || q.top + q.height <= p.top, `${width}: ${p.id} over ${q.id}`);
     }
   }
+});
+
+test("something that happened with only its date known stands left of the as-of line", () => {
+  const known = mark("2030-03-03"), at = layout(day([known]));
+  assert.ok(find(at, known).left + find(at, known).width <= line(at, "asof"));
+  assert.equal(find(at, known).tick, null);
+});
+
+test("a brief made in the evening keeps the rest of today apart from the days ahead", () => {
+  const tonight = mark("2030-03-04T21:00+09:00", "occasion", { mark: "eightchr" }), more = { from: "2030-03-03T09:00+09:00", asOf: "2030-03-04T20:00+09:00" };
+  for (const width of [390, 1000]) {
+    const at = layout(day([tonight, mark("2030-03-05", "occasion")], more), width), p = find(at, tonight);
+    const edge = width < 900 ? at.plot : at.lines.filter(l => l.kind === "day").at(-1).x;
+    assert.ok(p.left > line(at, "asof") && p.left + p.width <= edge, `${width}: ${p.left} + ${p.width} before ${edge}`);
+    assert.equal(at.uneven, true);
+  }
+});
+
+test("a named mark that has no room to stand at its time shows the time by a tick", () => {
+  const late = mark("2030-03-04T22:30+09:00", "occasion", { mark: "eightchr" }), early = mark("2030-03-03T06:30+09:00"), free = mark("2030-03-04T09:00+09:00", "occasion");
+  const last = mark("2030-03-09", "occasion", { mark: "eightchr" }), at = layout(day([late, early, free, ...[5, 6, 7, 8].map(d => mark(`2030-03-0${d}`, "occasion")), last]), 1000);
+  const hour = t => at.lines.filter(l => l.kind === "hour").map(l => l.x).find(x => Math.abs(x - t) < 40);
+  const time = p => p.left + p.tick;
+  assert.equal(find(at, free).tick, null);
+  assert.ok(time(find(at, late)) > hour(time(find(at, late))) && find(at, late).left < time(find(at, late)) - 40);
+  assert.ok(time(find(at, early)) < 10);
+  assert.ok(Math.abs(time(find(at, last)) - at.words.filter(w => w.kind === "column").at(-1).x) < 1);
+});
+
+test("today's heading ends where today's own hours end", () => {
+  const at = layout(day([5, 6, 7, 8, 9].map(d => mark(`2030-03-0${d}`, "occasion"))), 1000), today = at.words.find(w => w.kind === "today");
+  assert.ok(today.x + today.room <= at.words.find(w => w.kind === "tomorrow").x);
 });
 
 test("an occasion of today that has passed by a later run stays hollow, left of the as-of line", () => {

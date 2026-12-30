@@ -20,7 +20,7 @@ function timelineLayout(data, width, measure, now) {
   const marks = (data.marks || []).map((m, i) => {
     /* An occasion stands by its hour only where the record gives one: the hour chosen for a part of the day, which
        when names, orders it in the list and places it nowhere. What happened is past at any hour. */
-    const t = wall(m.at), held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.when);
+    const t = wall(m.at), held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && (m.when || m.allDay));
     return { m, i, t, zone, timed: hour, until: wall(m.end),
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
   }).filter(k => !isNaN(k.t)).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
@@ -46,13 +46,13 @@ function timelineLayout(data, width, measure, now) {
     const size = right - left, lead = days[0] === end ? (size > 420 ? 3 : 2.2) : 1;
     const room = Math.max(1, Math.floor(size / Math.max(34, DATE) - lead + 1)), shown = days.slice(0, room), more = days.length > room;
     const unit = size / (lead + shown.length - 1), columns = shown.map((d, i) => ({ day: d, left: left + (i ? lead + i - 1 : 0) * unit, right: left + (lead + i) * unit, rest: more && i === shown.length - 1 }));
-    const column = k => columns.filter(c => c.day <= k.t).pop(), byHour = k => k.timed && lead > 1 && column(k) === columns[0];
+    const column = k => columns.filter(c => c.day <= k.t).pop(), hourly = lead > 1 && !columns[0].rest, byHour = k => k.timed && hourly && column(k) === columns[0];
     const wide = columns[0].right - columns[0].left - 12, hour = t => columns[0].left + 6 + (t - columns[0].day) / DAY * wide;
     const at = k => {
       const c = column(k);
       return byHour(k) ? hour(k.t) : (c.left + c.right) / 2;
     };
-    return { left, right, columns, unit, at, byHour, hour, each: lead > 1 ? wide / 24 : 0 };
+    return { left, right, columns, unit, at, byHour, hour, each: hourly ? wide / 24 : 0 };
   };
 
   const strip = (top, n, f) => {
@@ -129,7 +129,7 @@ function timelineLayout(data, width, measure, now) {
 
   const HEAD = 38, FOOT = 26;
   if (one) {
-    const reach = days.length ? Math.min(w * .4, (days.length + 2) * 64) : 0, edge = w - reach;
+    const reach = days.length ? Math.min(w * .4, (days.length + 2) * Math.max(64, DATE) + 26) : 0, edge = w - reach;
     out.height = strip(HEAD, near(edge), days.length ? far(edge + 26, w) : null) + FOOT;
   } else {
     const y = strip(HEAD, near(w), null) + FOOT;
@@ -142,10 +142,10 @@ function drawTimeline(host, data, page) {
   'use strict';
   const L = Object.assign({
     high: 'High', normal: 'Mid', low: 'Low', now: 'now', today: 'Today', tomorrow: 'Tomorrow', later: 'later', hour: '{h}h', allDay: 'all day',
-    result: 'Result', stop: 'Stopped', report: 'Session report', event: 'Event', occasion: 'On the calendar', leave: 'Half-day leave', date: '{m}/{d}',
+    result: 'Result', stop: 'Stopped', report: 'Session report', event: 'Event', occasion: 'Occasion', leave: 'Half-day leave', date: '{m}/{d}',
     past: 'Since the last brief', ahead: 'Tomorrow and after', changed: '{n} you meet in use', inside: '{n} on the inside only',
     works: 'How each piece of work went', remains: 'Left: {text}', story: 'How it went', all: 'Show all',
-    how: 'Left of the as-of line is time that has passed, right of it time to come. A filled mark is something that happened, a hollow one an occasion of the calendar. Higher means more worth knowing, as the brief judges it. A named mark is as long as its name, not as what it names lasts: it ends at the time it happened or began where that has passed, and begins there where it is to come; where only its day has a place, it is centred on the day.',
+    how: 'Left of the as-of line is time that has passed, right of it time to come. A filled mark is something that happened, a hollow one an occasion. Higher means more worth knowing, as the brief judges it. A named mark is as long as its name, not as what it names lasts: it ends at the time it happened or began where that has passed, and begins there where it is to come; where only its day has a place, it is centred on the day.',
     uneven: 'The two sides of the as-of line are drawn to different scales.',
     tick: 'Where a named mark has no room at its own place, a tick under it shows that place.',
     hint: 'Press a mark to read it here; the marks of the same work light up with it.', same: '{work} · {n} marks of the same work are lit'
@@ -222,9 +222,9 @@ function drawTimeline(host, data, page) {
 .btl-all:focus-visible,.btl-go:focus-visible{outline:2px solid var(--btl-hot);outline-offset:2px}
 .btl-cols{display:grid;gap:28px}@media(min-width:1000px){.btl-cols{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:36px}}
 .btl h3{display:block;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid CanvasText;color:CanvasText;font-size:17px;line-height:1.45;font-weight:700}.btl h3 .btl-dim{font-weight:400}
-.btl-rows{list-style:none;margin:0;padding:0;display:grid;gap:7px}.btl-rows li{display:grid;grid-template-columns:18px minmax(98px,auto) minmax(0,1fr);gap:0 6px;margin:0}
+.btl-rows{list-style:none;margin:0;padding:0;display:grid;gap:7px}.btl-rows li{display:grid;grid-template-columns:18px fit-content(44%) minmax(0,1fr);gap:0 6px;margin:0}
 .btl-rows .btl-day{display:block;margin-top:6px;color:CanvasText;font-size:15px;font-weight:700}.btl-rows .btl-day:first-child{margin-top:0}
-.btl-t{padding-top:1px;color:CanvasText;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}.btl-g{color:CanvasText}.btl-rows .btl-high .btl-g{color:var(--btl-hot)}.btl-rows .btl-high .btl-text{color:CanvasText;font-weight:700}.btl-rows .btl-low .btl-text{color:var(--btl-dim)}.btl-tag{font-size:13px}
+.btl-rows .btl-t{min-width:98px;padding-top:1px;color:CanvasText;font-size:14px;font-variant-numeric:tabular-nums;word-break:keep-all}.btl-g{color:CanvasText}.btl-rows .btl-high .btl-g{color:var(--btl-hot)}.btl-rows .btl-high .btl-text{color:CanvasText;font-weight:700}.btl-rows .btl-low .btl-text{color:var(--btl-dim)}.btl-tag{font-size:13px}
 .btl summary{width:fit-content;max-width:100%;padding:9px 0;color:CanvasText;cursor:pointer}.btl-cols details{margin-top:8px}
 .btl-works{margin-top:28px}.btl-works details{border-bottom:1px solid var(--btl-hair);scroll-margin-top:12px}.btl-works details[open]{padding-bottom:16px}.btl-in{display:grid;gap:8px;padding-left:18px}
 @media(max-width:600px){.btl-pick{grid-template-columns:minmax(0,1fr)}.btl-all{justify-self:start}}
@@ -302,5 +302,5 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
   sized.observe(pic);
   document.fonts?.ready.then(() => { if (host.isConnected) show(); });
   /* The line for now moves on while the page stays open. */
-  const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!document.hidden && day(now()) === today) draw(); }, 6e4);
+  const tick = setInterval(() => { if (!host.isConnected) clearInterval(tick); else if (!document.hidden && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
 }

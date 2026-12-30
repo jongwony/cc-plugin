@@ -183,3 +183,12 @@ test("tomorrow's hours are numbered where its column has them", () => {
 test("a record without marks is still laid out", () => {
   assert.equal(layout({ from: "2030-03-03T06:02+09:00", asOf: "2030-03-04T06:17+09:00" }).placed.length, 0);
 });
+
+test("two days ahead keep a column each in a language's longer dates", () => {
+  const next = mark("2030-03-05T09:00+09:00", "occasion"), after = mark("2030-03-06T09:00+09:00", "occasion");
+  for (const width of [390, 900, 1400]) {
+    const at = layout(day([next, after], { labels: { date: "{m}월 {d}일" } }), width);
+    assert.equal(at.words.some(w => w.kind === "rest"), false);
+    assert.ok(find(at, next).left < find(at, after).left);
+  }
+});

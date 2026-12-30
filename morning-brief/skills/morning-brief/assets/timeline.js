@@ -68,10 +68,10 @@ function timelineLayout(data, width, measure, now) {
         const size = named ? long : 21;
         /* A named mark ends at its time where the time has passed and begins there where it is to come or has its hours
            shaded; one placed by its day is centred on it. Where its side has no room for that, or a mark ahead is wider
-           than its day, tick is how far into the mark that place is; a past day without an hour has none. */
+           than its day, tick is how far into the mark that place is. */
         const want = named && !byDay ? (k.behind && !k.shaded ? x - size : x) : x - size / 2, own = ahead ? f.column(k) : null;
         const left = Math.max(lo, Math.min(want, (ahead && !byDay ? own.right : hi) - size)), moved = Math.abs(left - want) > 2 || (ahead && size > own.right - own.left);
-        return { k, named, text, size, left, tick: named && moved && (ahead || !byDay) ? Math.max(0, Math.min(x - left, size)) : null };
+        return { k, named, text, size, left, tick: named && moved ? Math.max(0, Math.min(x - left, size)) : null };
       }).sort((a, b) => a.left - b.left || a.k.t - b.k.t);
       const rows = [], step = here.some(p => p.named) ? 26 : 24;
       for (const p of here) {
@@ -291,9 +291,9 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
     if (box) { box.open = true; box.scrollIntoView({ block: 'start' }); }
   };
   show();
-  const sized = new ResizeObserver(() => { if (!pic.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) show(); });
+  const sized = new ResizeObserver(() => { if (!pic.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) draw(); });
   sized.observe(pic);
-  document.fonts?.ready.then(() => { if (pic.isConnected) show(); });
+  document.fonts?.ready.then(() => { if (pic.isConnected) draw(); });
   /* The line for now moves on while the page stays open, but not under a press. */
   const tick = setInterval(() => { if (!pic.isConnected) clearInterval(tick); else if (!document.hidden && !pic.querySelector(':active') && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
 }

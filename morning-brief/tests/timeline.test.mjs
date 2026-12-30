@@ -275,7 +275,9 @@ test("a name ahead that is wider than its day marks the place it belongs to", ()
   }
 });
 
-test("a past mark with its date alone shows no place of an hour, moved aside or not", () => {
-  const known = mark("2030-03-04", "result", { mark: "eightchr", level: "high" });
-  assert.equal(find(layout(day([known]), 390), known).tick, null);
+test("a past name with its date alone, moved off its day by the as-of line, marks that day", () => {
+  const known = mark("2030-03-04", "result", { mark: "eightchr", level: "high" }), at = layout(day([known]), 390), p = find(at, known);
+  const midnight = at.lines.find(l => l.kind === "day").x;
+  assert.ok(p.left < midnight);
+  assert.ok(p.left + p.tick > midnight && p.left + p.tick < line(at, "asof"));
 });

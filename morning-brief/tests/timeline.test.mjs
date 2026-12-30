@@ -295,3 +295,8 @@ test("a dot moved off its day by the as-of line marks that day", () => {
   assert.ok(p.left + p.width / 2 < midnight);
   assert.ok(p.left + p.tick > midnight);
 });
+
+test("a time left in UTC is put into the reader's offset, and one of another offset keeps its clock", () => {
+  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
+  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["Stopped · utc", "3/4 05:10"], ["short", "10:00"]]);
+});

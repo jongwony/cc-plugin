@@ -7,10 +7,12 @@
 function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
-  /* 24:00 is the last instant of its own day. */
+  /* The reader's offset. A time is read by the clock it is written with, which is the reader's; one in UTC is put
+     into it. 24:00 is the last instant of its own day. */
+  const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0], offset = (zone[1] === '-' ? -1 : 1) * (zone[2] * HOUR + zone[3] * 6e4);
   const wall = s => {
-    const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') : NaN;
+    const m = /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/\dZ$/.test(s) ? offset : 0) : NaN;
   };
   const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
@@ -32,7 +34,7 @@ function timelineLayout(data, width, measure, now) {
 
   const GUTTER = Math.ceil(Math.max(...LEVELS.map(l => measure(data.labels?.[l] || l)))) + 8;
   const w = width - GUTTER, one = width >= 900 || !days.length;
-  const out = { width, plot: w, marks, asOf, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
+  const out = { width, plot: w, marks, asOf, offset, height: 0, bands: [], lines: [], words: [], shades: [], placed: [] };
 
   /* The day's two sides share one scale, unless the past is so long that it would press today flat or a side
      would be left without room for a named mark. */
@@ -160,10 +162,8 @@ function drawTimeline(host, data, page) {
   const clock = t => { const d = new Date(t); return (t + 1) % DAY === 0 ? '24:00' : `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
   const pen = document.createElement('canvas').getContext('2d');
   const measure = text => { pen.font = '700 13px ' + (getComputedStyle(host).fontFamily || 'sans-serif'); return pen.measureText(text).width; };
-  const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0];
-  const now = () => Date.now() + (zone[1] === '-' ? -1 : 1) * (zone[2] * 36e5 + zone[3] * 6e4);
 
-  const { marks, asOf } = timelineLayout(data, 1000, measure, null), today = day(asOf);
+  const { marks, asOf, offset } = timelineLayout(data, 1000, measure, null), today = day(asOf), now = () => Date.now() + offset;
   const byIndex = new Map(marks.map(k => [String(k.i), k])), works = data.works || [];
   const work = new Map(works.map(x => [x.id, x]));
   const kind = k => L[k.m.kind] || (k.done ? L.result : L.occasion), exact = k => /:/.test(k.m.end);
@@ -200,7 +200,7 @@ function drawTimeline(host, data, page) {
   host.innerHTML = `<style>
 .btl{--btl-hot:#a8420a;--btl-paper:var(--bg,Canvas);--btl-dim:color-mix(in srgb,currentColor 82%,transparent);--btl-hair:color-mix(in srgb,currentColor 20%,transparent);--btl-mid:color-mix(in srgb,CanvasText 55%,var(--btl-paper));--btl-soft:color-mix(in srgb,currentColor 7%,var(--btl-paper))}
 @supports (color:light-dark(#000,#fff)){.btl{--btl-hot:light-dark(#a8420a,#ffa468)}}
-.btl *,.btl ::before,.btl ::after{box-sizing:border-box}.btl *{min-width:0}.btl p.btl-dim{margin:0}
+.btl *,.btl ::before,.btl ::after{box-sizing:border-box}.btl *{min-width:0}.btl p.btl-dim{margin:0}.btl{overflow-wrap:break-word}
 .btl-dim{color:var(--btl-dim);font-size:14px}.btl p.btl-how,.btl p.btl-key{margin-bottom:8px}
 .btl-pic{position:relative;font-size:12.5px;line-height:1.3;font-variant-numeric:tabular-nums}
 .btl-pic i,.btl-pic .btl-w{position:absolute}
@@ -294,7 +294,8 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
   };
   show();
   const sized = new ResizeObserver(() => { if (!pic.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) draw(); });
-  sized.observe(pic);
+  /* The caption has the picture's width, and a redraw leaves its size alone. */
+  sized.observe(host.querySelector('.btl-how'));
   document.fonts?.ready.then(() => { if (pic.isConnected) draw(); });
   /* The line for now moves on while the page stays open, but not under a press. */
   const tick = setInterval(() => { if (!pic.isConnected) clearInterval(tick); else if (!document.hidden && !pic.querySelector(':active') && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);

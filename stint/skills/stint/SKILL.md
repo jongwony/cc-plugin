@@ -124,8 +124,12 @@ What each type is, and what its brief states:
   sessions and relays between them.** Its brief states:
   - that it does none of the divided work itself;
   - where it starts in a repository, that it stays in the main checkout on the main branch;
-  - what is already assigned and to whom, and where it keeps that ledger as it divides the rest,
-    read again after a compaction;
+  - what is already assigned and to whom, and where it keeps its ledger as it divides the rest,
+    read again after a compaction: the work as a graph, each piece with what it needs, who has it
+    and its state;
+  - that a piece starts once what it needs is done, and that neither the ledger nor what the user
+    is told gives a minute the work is expected to be done; where the user asks how long, the
+    answer comes from measured durations;
   - when it ends: handed an end, that once the end is reached it reports to the user and then asks
     for its own retirement; handed none, that it ends on the user's word and never on its own.
 - **Review loop: its whole work is one `/review-loop`**, which it drives as that skill's §Driving

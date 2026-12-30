@@ -18,7 +18,7 @@
 
 ## Rows
 
-- In the saved brief, where it has area parts, the rows are grouped under area words in the day's area sequence; the page lists by time.
+- In the saved brief, where it has area parts, the rows are grouped under area words in the day's area sequence.
 - A row is one project touched in the range: a Linear project; else a Linear issue; else a repository line; else a thread.
 - A session joins the project its own records show it worked on; a session without such a record is "미배정". The brief's own procedure — the runs that produce a brief or a refresh — is reading, not work on a project; a session's other work joins as any session's does.
 - A project enters only where the range holds a result, a stop, a remainder at the end, or a session report for it. Sessions that hold none are counted in the closing.

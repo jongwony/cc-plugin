@@ -301,6 +301,15 @@ test("a time is drawn by the clock it is written with, a one-digit month or day 
   assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["short", "10:00"]]);
 });
 
+test("what has happened stays in the past part, and a recorded end is shown, whichever clock each is written with", () => {
+  const { html, rows } = drawn(day([
+    mark("2030-03-05T00:30+14:00", "report", { text: "done" }), mark("2030-03-04T16:00+09:00", "occasion", { text: "flight", end: "2030-03-04T09:00-08:00" }),
+    mark("2030-03-05T10:00+09:00", "occasion", { text: "over the date line", end: "2030-03-04T23:00-10:00" }), mark("2030-03-04T18:00+09:00", "occasion", { text: "no end" })
+  ], { asOf: "2030-03-04T06:00-10:00" }));
+  assert.deepEqual(Object.fromEntries(rows), { "Session report · done": "3/5 00:30", flight: "16:00–09:00", "over the date line": "10:00–3/4 23:00", "no end": "18:00" });
+  assert.ok(html.indexOf("done") < html.indexOf("flight"));
+});
+
 test("the past part stands where it has something to hold, and the range goes with the stories where it has not", () => {
   const range = "3/3 06:02 – 3/4 06:17", works = [{ id: "row", name: "row", remain: "left" }], { html } = drawn(day([mark("2030-03-04T10:00+09:00", "occasion")], { range, works }));
   assert.doesNotMatch(html, /Since the last brief/);

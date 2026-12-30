@@ -24,7 +24,7 @@ function timelineLayout(data, width, measure, now) {
   const marks = (data.marks || []).map((m, i) => {
     /* The hour chosen for a part of the day, which when names, gives a mark its place among the others; only today,
        where the as-of line would say that it has passed or not, does it give an occasion none. */
-    const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
+    const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = !held ? 'past' : t >= end ? 'ahead' : 'today', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
     /* An end at midnight is the end of the day before it. */
     const close = whole(m.end) ? wall(m.end) : NaN, until = timed(m.end) && close % DAY === 0 && close > t ? close - 1 : close, shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
     return { m, i, t, zone, shaded, odd: whole(m.at) ? '' : String(m.at || '?'), timed: hour, spare: zone === 'today' && (!hour || t < today), until,
@@ -184,8 +184,8 @@ function drawTimeline(host, data, page) {
   const last = k => day(k.until), range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
-    const over = k.until > (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
-    const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
+    const over = k.m.end && k.until !== (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
+    const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) !== day(k.t) ? md(k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };
   const whole = k => k.zone === 'ahead' && !range(k) ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k) || L.today;

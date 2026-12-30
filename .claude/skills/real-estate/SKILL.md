@@ -18,7 +18,7 @@ The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <com
 ## Call
 
 - `deals --type <type> --deal <sale|rent> --region <10-digit 법정동 code> --name "<the shortest distinctive part of the building name>" --limit 50`, with `--months 24` where the user names no period (left out, it reads three months); once for `sale` and once for `rent`.
-- `--type`: from the user's words; otherwise `rh`, then `apt`, then `offi`, until one has deals.
+- `--type`: `apt` 아파트, `rh` 연립·다세대(빌라), `offi` 오피스텔, `sh` 단독·다가구, `presale` 분양·입주권, `commercial` 상업업무용, `land` 토지, `industrial` 공장·창고. From the user's words; otherwise `rh`, then `apt`, then `offi`, until one has deals.
 - `sh`, `land`, `commercial` and `industrial` deals carry no building name, and most of their lots are masked (`2**`): leave `--name` out, and say that a row cannot be tied to one building. Only `apt`, `rh`, `offi` and `sh` have `rent`.
 - `--name` matches any building whose name contains it. Keep a row only where both its 법정동 and its 지번 are the confirmed building's; another lot counts only where the address search lists that lot under the same complex.
 - No row → `--name "(<lot>)"`, the form in which most nameless buildings are listed; then no `--name`, matched by 지번. Still none → a longer period.
@@ -30,4 +30,4 @@ The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <com
 
 - A table each for 매매 and 전월세, newest first: contract date, area, floor, amount, 신규 or 갱신.
 - Say what bears on the question: the period read; a month that failed to load, which is unknown rather than empty; that unit numbers are not published; that a sale may be reported up to 30 days after its contract; that two identical rows may be one contract reported twice.
-- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` is the 전용면적 in ㎡, 84 for a 34평형, and for `ratio` the deposit the user names, as `--deposit "4억 5000만"`), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio.
+- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` is the 전용면적 in ㎡, 84 for a 34평형, and for `ratio` the deposit the user names, as `--deposit "4억 5000만"`), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio. `summary` and `ratio` cover only the last `--months`, at most 24, and ignore `--from` and `--to`: for an earlier period, give the `deals` rows.

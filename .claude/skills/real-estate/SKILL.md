@@ -5,7 +5,7 @@ description: List the reported deals (국토교통부 실거래가, 매매 and �
 
 # real-estate
 
-The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, whose commands are `deals`, `summary` and `ratio`; `help` shows their usage but not every option: `deals` also takes `--area-min`, `--area-max` and `--include-cancelled`, `summary` takes `--include-direct`, and `ratio` takes `--name` and `--months`. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
+The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, with `deals`, `summary` or `ratio` as the command; `help` shows their usage but not every option: `deals` also takes `--area-min`, `--area-max` and `--include-cancelled`, `summary` takes `--include-direct`, and `ratio` takes `--name` and `--months`. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
 
 ## Find and confirm the target
 

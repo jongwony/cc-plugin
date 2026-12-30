@@ -81,9 +81,10 @@ brief has to say.
 - **Monitor** watches something and reports on it, and changes nothing. It keeps its place in a
   scratch file and picks the watch up from there after a compaction.
 - **Orchestrator** is for work you know from the start is all division. It divides the work among other
-  sessions and passes messages between them. It does none of that work itself and stays on the
-  repository's main branch. If you gave it an end, it reports to you when it gets there and then asks
-  to be retired; if not, it ends only when you say so.
+  sessions and passes messages between them. It keeps the work as a graph of what waits on what, and
+  tells you how long something will take only when you ask. It does none of that work itself and stays
+  on the repository's main branch. If you gave it an end, it reports to you when it gets there and then
+  asks to be retired; if not, it ends only when you say so.
 - **Review loop** drives one `/review-loop` over a change and reports the result to the session that
   launched it. The review runs apart from the session whose change it reviews.
 

@@ -29,7 +29,7 @@
 
 ## Page
 
-- The page draws the rows in its timeline (`visual.md` §Timeline): their results, stops and session reports are its marks. The rest of a row is its piece of work's story there, under the area and the remainder its `works` entry gives the fold: the project's full name with its link and kind, its status, the count of its sessions, the trail line, the opened row's paragraph, and its figure.
+- The page draws the rows in its timeline (`visual.md` §Timeline). What of a row is no mark there is its piece of work's story, under the area and the remainder its `works` entry gives the fold: the project's full name with its link and kind, its status, the count of its sessions, the trail line, the opened row's paragraph, and its figure.
 - The opened row's figure is the project's session tree: an edge means "spawned", drawn from the spawned session's `parent`, else unknown; a node shows its first and last observed events, never a duration; a result attaches to a node only where a record connects them ("작업한 PR #N · 병합 HH:MM"); a launched session whose work was another project's is a dim stub under its parent, counted under its own project. Nodes wrap, with a gloss in `<language>` in the body face, times in monospace, and the session name dimmed.
 - A result, a stop ("멈춤") and a session report each carry their own glyph and word.
 

@@ -160,15 +160,15 @@ test("dates keep apart in the form the labels give them", () => {
   }
 });
 
-test("an occasion known only by a part of the day takes no hour in the picture", () => {
+test("an occasion of today known only by a part of the day takes no hour in the picture", () => {
   const rough = (kind, more) => mark("2030-03-04T12:00+09:00", kind, { when: "afternoon", ...more });
   const visit = rough("occasion"), leave = rough("leave", { end: "2030-03-04T18:00+09:00" }), sure = { ...leave, when: undefined };
-  const later = mark("2030-03-05T12:00+09:00", "occasion", { when: "afternoon" }), known = mark("2030-03-05", "occasion"), done = mark("2030-03-03T20:00+09:00", "result", { when: "evening" });
-  const at = layout(day([visit, leave, later, known, done], { asOf: "2030-03-04T12:10+09:00" }));
+  const later = mark("2030-03-05T12:00+09:00", "occasion", { when: "afternoon" }), evening = mark("2030-03-05T20:00+09:00", "occasion", { when: "evening" }), done = mark("2030-03-03T20:00+09:00", "result", { when: "evening" });
+  const at = layout(day([visit, leave, later, evening, done], { asOf: "2030-03-04T12:10+09:00" }));
   assert.equal(find(at, visit), undefined);
   assert.equal(at.shades.some(s => s.kind === "leave"), false);
   assert.equal(layout(day([sure])).shades.some(s => s.kind === "leave"), true);
-  assert.equal(find(at, later).left, find(at, known).left);
+  assert.ok(find(at, later).left < find(at, evening).left);
   assert.ok(find(at, done).left < line(at, "asof"));
 });
 
@@ -189,4 +189,44 @@ test("a mark whose time cannot be read is kept, with what was written", () => {
   const at = layout(day([mark("9:00", "occasion"), mark(undefined, "result"), mark("2030-03-04 9:00+09:00", "occasion")]));
   assert.deepEqual(Array.from(at.marks, k => k.odd).sort(), ["", "9:00", "?"]);
   assert.equal(at.marks.find(k => k.m.at?.startsWith("2030")).timed, true);
+});
+
+/* drawTimeline over the little of a page it needs: what it writes, and the names under today's heading. */
+function drawn(data) {
+  const node = () => ({ style: {}, clientWidth: 1200, innerHTML: "", offsetHeight: 16, contains: () => false, setAttribute() {}, querySelector: () => node(), querySelectorAll: () => [] });
+  const parts = { ".btl-pic": node(), ".btl-pick > div": node(), ".btl-all": node() };
+  const host = { classList: { add() {} }, querySelector: q => parts[q] ?? null, innerHTML: "" };
+  const strip = html => html.replace(/<[^>]*>/g, "");
+  const web = vm.createContext({
+    document: { createElement: t => t === "canvas" ? { getContext: () => ({ measureText: s => ({ width: measure(s) }) }) } : { content: { querySelectorAll: () => [], get textContent() { return strip(this.html); } }, set innerHTML(v) { this.content.html = v; } } },
+    getComputedStyle: () => ({}), ResizeObserver: class { observe() {} }, setInterval() {}
+  });
+  vm.runInContext(source, web);
+  web.drawTimeline(host, data, { inline: t => t, after: e => e.note ? "!" : "", today: () => "<p>card</p>", story: w => w.id === "row" ? "story" : "" });
+  const rows = [...host.innerHTML.matchAll(/<li class="btl-(?:high|normal|low)">.*?<span class="btl-t">(.*?)<\/span><span>(.*?)<\/li>/g)].map(m => [m[1], strip(m[2])]);
+  return { html: host.innerHTML, rows: new Map(rows.map(([time, text]) => [text, time])), picture: parts[".btl-pic"].innerHTML };
+}
+
+test("a row says the time its record gives, and no more", () => {
+  const { rows } = drawn(day([
+    mark("2030-03-03T20:00+09:00", "result", { text: "part", when: "evening" }), mark("2030-03-03", "stop", { text: "date" }),
+    mark("2030-03-04T09:00+09:00", "occasion", { text: "range", end: "2030-03-04T10:00+09:00" }), mark("2030-03-04", "occasion", { text: "due" }),
+    mark("2030-03-04", "occasion", { text: "whole", allDay: true }), mark("2030-03-02T09:00+09:00", "occasion", { text: "trip", end: "2030-03-05" }),
+    mark("2030-03-05", "occasion", { text: "days", end: "2030-03-07", allDay: true }), mark("9:00", "occasion", { text: "odd" })
+  ]));
+  assert.deepEqual(Object.fromEntries(rows), { part: "3/3 evening", "Stopped · date": "3/3", range: "09:00–10:00", due: "", whole: "all day", trip: "3/2 09:00–3/5", days: "3/5–3/7 all day", odd: "9:00" });
+});
+
+test("every occasion of today without an hour can be pressed, the high ones first", () => {
+  const marks = Array.from({ length: 9 }, (_, i) => mark("2030-03-04", "occasion", { mark: `name${i}`, level: i === 5 ? "high" : "low" }));
+  const names = [...drawn(day(marks)).picture.matchAll(/class="btl-n[^>]*>(\w+)</g)].map(m => m[1]);
+  assert.equal(names.length, 9);
+  assert.equal(names[0], "name5");
+});
+
+test("the list keeps its three parts, today's opened by the weather card, and the past's folds closed", () => {
+  const { html } = drawn(day([mark("2030-03-03T10:00+09:00", "result", { level: "low" }), mark("2030-03-05", "occasion")], { notes: { today: "note" }, works: [{ id: "row", name: "row" }] }));
+  const at = s => html.indexOf(s);
+  assert.ok(at("Since the last brief") < at("card") && at("card") < at("note!") && at("note!") < at("Tomorrow and after") && at("Tomorrow and after") < at("How each piece"));
+  assert.equal(/<details[^>]* open/.test(html), false);
 });

@@ -297,8 +297,8 @@ test("a dot moved off its day by the as-of line marks that day", () => {
 });
 
 test("a time left in UTC is put into the reader's offset, and one of another offset keeps its clock", () => {
-  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T20:20:00+00:00", "stop", { text: "zero" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
-  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["Stopped · utc", "3/4 05:10"], ["Stopped · zero", "3/4 05:20"], ["short", "10:00"]]);
+  const { rows } = drawn(day([mark("2030-03-03T20:10:00Z", "stop", { text: "utc" }), mark("2030-03-03T09:00-05:00", "stop", { text: "clock" }), mark("2030-3-6T10:00+09:00", "occasion", { text: "short" })]));
+  assert.deepEqual([...rows], [["Stopped · clock", "3/3 09:00"], ["Stopped · utc", "3/4 05:10"], ["short", "10:00"]]);
 });
 
 test("the past part stands where it has something to hold, and the range goes with the stories where it has not", () => {
@@ -315,4 +315,22 @@ test("a busy past gives up its middle names, and what is to come keeps them", ()
   assert.ok(past.every(m => !find(at, m).named));
   assert.ok(find(at, loud).named && find(at, next).named);
   assert.ok(layout(day([...past.slice(0, 12), next]), 1200).placed.every(p => p.named));
+});
+
+test("+00:00 is a reader's own offset, in London across a clock change", () => {
+  const { rows } = drawn(day([mark("2030-03-30T23:30+00:00", "stop", { text: "late" })], { from: "2030-03-29T06:00+00:00", asOf: "2030-04-01T06:17+01:00" }));
+  assert.equal(rows.get("Stopped · late"), "3/30 23:30");
+});
+
+test("a clock or an end the module cannot read is shown as it was written, never as midnight", () => {
+  const { rows } = drawn(day([mark("2030-03-04 (Mon) 15:00", "occasion", { text: "spelled" }), mark("2030-03-06  14:00+09:00", "occasion", { text: "spaced" }), mark("2030-03-04T09:00+09:00", "occasion", { text: "short end", end: "10:00" }), mark("2030-03-03T09:00:12.5+09:00", "stop", { text: "seconds" })]));
+  assert.deepEqual(Object.fromEntries(rows), { spelled: "2030-03-04 (Mon) 15:00", spaced: "2030-03-06  14:00+09:00", "short end": "09:00–10:00", "Stopped · seconds": "3/3 09:00" });
+  const at = layout(day([mark("2030-03-04 (Mon) 15:00", "occasion")]));
+  assert.equal(at.placed.length, 0);
+});
+
+test("a full tomorrow takes no name from the past", () => {
+  const past = ["09:00", "14:00", "19:00"].map(t => mark(`2030-03-03T${t}+09:00`, "result", { level: "normal" })), next = Array.from({ length: 12 }, () => mark("2030-03-05", "occasion", { level: "normal" }));
+  const at = layout(day([...past, ...next]), 1200);
+  assert.ok(past.every(m => find(at, m).named));
 });

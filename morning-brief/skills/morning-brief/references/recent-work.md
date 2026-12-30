@@ -18,6 +18,7 @@
 
 ## Rows
 
+- In the saved brief and the reply, where the brief has area parts, the rows are grouped under area words in the day's area sequence; the page lists by time.
 - A row is one project touched in the range: a Linear project; else a Linear issue; else a repository line; else a thread.
 - A session joins the project its own records show it worked on; a session without such a record is "미배정". The brief's own procedure — the runs that produce a brief or a refresh — is reading, not work on a project; a session's other work joins as any session's does.
 - A project enters only where the range holds a result, a stop, a remainder at the end, or a session report for it. Sessions that hold none are counted in the closing.
@@ -31,7 +32,7 @@
 
 - The page draws the rows in its timeline (`visual.md` §Timeline). What of a row is no mark there is its piece of work's story, under the area and the remainder its `works` entry gives the fold: the project's full name with its link and kind, its status, the count of its sessions, the trail line, the opened row's paragraph, and its figure.
 - The opened row's figure is the project's session tree: an edge means "spawned", drawn from the spawned session's `parent`, else unknown; a node shows its first and last observed events, never a duration; a result attaches to a node only where a record connects them ("작업한 PR #N · 병합 HH:MM"); a launched session whose work was another project's is a dim stub under its parent, counted under its own project. Nodes wrap, with a gloss in `<language>` in the body face, times in monospace, and the session name dimmed.
-- A result, a stop ("멈춤") and a session report each carry their own glyph and word, a result's word in the key above the list alone.
+- A result, a stop ("멈춤") and a session report each carry their own glyph, and their word where the module gives it.
 
 ## Saved
 

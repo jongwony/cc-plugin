@@ -7,14 +7,15 @@
 function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
-  /* The reader's offset. A time is read by the clock it is written with, which is the reader's; one in UTC is put
-     into it. 24:00 is the last instant of its own day. */
+  /* The reader's offset. A time is read by the clock it is written with, which is the reader's; one ending in Z,
+     which the reader's never does, is put into it. 24:00 is the last instant of its own day. */
   const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0], offset = (zone[1] === '-' ? -1 : 1) * (zone[2] * HOUR + zone[3] * 6e4);
+  const read = s => /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?(.*)$/.exec(s || ''), timed = s => read(s)?.[4] !== undefined;
+  const whole = s => /^(:\d\d([.]\d+)?)?(Z|[+-]\d\d:?\d\d)?$/.test(read(s)?.[6] ?? '?');
   const wall = s => {
-    const m = /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/(\dZ|[+-]00:?00)$/.test(s) ? offset : 0) : NaN;
+    const m = read(s);
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/\dZ$/.test(s) ? offset : 0) : NaN;
   };
-  const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
   const LEVELS = ['high', 'normal', 'low'], GLYPH = { stop: '■', report: '▷', event: '●' };
@@ -26,7 +27,7 @@ function timelineLayout(data, width, measure, now) {
        where the as-of line would say that it has passed or not, does it give an occasion none. */
     const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
     const until = wall(m.end), shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
-    return { m, i, t, zone, shaded, odd: isNaN(at) ? String(m.at || '?') : '', timed: hour, spare: zone === 'today' && (!hour || t < today), until,
+    return { m, i, t, zone, shaded, odd: whole(m.at) ? '' : String(m.at || '?'), timed: hour, spare: zone === 'today' && (!hour || t < today), until,
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
   }).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
   const drawn = marks.filter(k => !k.spare);
@@ -86,9 +87,7 @@ function timelineLayout(data, width, measure, now) {
         return { here, rows, step };
       };
       /* On a busy day the past ones of the middle band give up their names before the picture outgrows the screen. */
-      let laid = lay(false);
-      if (laid.rows.length > 8) laid = lay(true);
-      const { here, rows, step } = laid;
+      const full = lay(false), quiet = full.rows.length > 8 && lay(true), { here, rows, step } = quiet && quiet.rows.length < full.rows.length ? quiet : full;
       const high = Math.max(1, rows.length) * step + 12;
       for (const p of here) {
         const h = p.named ? 26 : 20;
@@ -181,7 +180,7 @@ function drawTimeline(host, data, page) {
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
     const over = k.until > (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
-    const end = over ? [last(k) > day(k.t) ? md(dated ? last(k) : k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
+    const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(dated ? last(k) : k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };
   const whole = k => k.zone === 'ahead' && !range(k) ? `${md(k.t)}(${week(k.t)}) ${when(k)}`.trim() : when(k) || L.today;

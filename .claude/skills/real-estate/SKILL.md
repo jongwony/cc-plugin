@@ -5,7 +5,7 @@ description: List the reported deals (국토교통부 실거래가, 매매 and �
 
 # real-estate
 
-The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, whose commands are `deals`, `summary` and `ratio`; `help` lists their options. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
+The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <command>`, whose commands are `deals`, `summary` and `ratio`; `help` shows their usage and leaves out `--from`, `--to`, `--limit`, `--area-min`, `--area-max` and `--include-cancelled` of `deals`, `--include-direct` of `summary`, and `--months` of `ratio`. A missing program, or a key or 활용신청 error → `${CLAUDE_SKILL_DIR}/references/setup.md`.
 
 ## Find and confirm the target
 
@@ -30,4 +30,4 @@ The deals come from `bash "${CLAUDE_SKILL_DIR}/scripts/korea-realestate.sh" <com
 
 - A table each for 매매 and 전월세, newest first: contract date, area, floor, amount, 신규 or 갱신.
 - Say what bears on the question: the period read; a month that failed to load, which is unknown rather than empty; that unit numbers are not published; that a sale may be reported up to 30 days after its contract; that two identical rows may be one contract reported twice.
-- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` in ㎡, and for `ratio` the `--deposit` the user names), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio.
+- A 시세 or 전세가율 question → `summary` or `ratio` (`apt`, `rh`, `offi`; `--area` is the 전용면적 in ㎡, 84 for a 34평형, and for `ratio` the `--deposit` the user names), with the sample size beside the figure. Quote it for a building only where the `단지:` line shows the confirmed 법정동 and 지번. `ratio` pairs leases with sales by name alone, so where the `rent` rows of that name hold another lot, give the rows instead of the ratio.

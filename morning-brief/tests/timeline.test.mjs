@@ -239,8 +239,24 @@ test("half-day leave under way is named from its start, where its hours are shad
   assert.ok(Math.abs(find(at, leave).left - shade.left) < 0.01);
 });
 
-test("what is due at the end of today is named under today, with the words of its time", () => {
-  const { picture, rows } = drawn(day([mark("2030-03-04", "occasion", { text: "filing", mark: "filing", when: "24:00" })]));
+test("what is due at the end of a day stands under that day, after its other occasions, with the words of its time", () => {
+  const due = d => mark(`2030-03-0${d}T23:59+09:00`, "occasion", { text: `filing ${d}`, mark: "filing", when: "24:00" }), meeting = d => mark(`2030-03-0${d}T09:00+09:00`, "occasion", { text: `meeting ${d}` });
+  const { picture, rows } = drawn(day([due(4), due(5), meeting(4), meeting(5)]));
   assert.match(picture, /class="btl-n[^>]*>filing</);
-  assert.equal(rows.get("filing"), "24:00");
+  assert.deepEqual([...rows], [["meeting 4", "09:00"], ["filing 4", "24:00"], ["meeting 5", "09:00"], ["filing 5", "24:00"]]);
+});
+
+test("a name of tomorrow evening keeps to tomorrow's column", () => {
+  const dinner = mark("2030-03-05T20:00+09:00", "occasion", { mark: "eightchr", level: "high" }), later = ["2030-03-06", "2030-03-07", "2030-03-08"].map(d => mark(d, "occasion"));
+  for (const width of [390, 1000, 1400]) {
+    const at = layout(day([dinner, ...later]), width), name = find(at, dinner), next = at.lines.filter(l => l.top <= name.top && l.bottom >= name.top).map(l => l.x);
+    assert.ok(name.tick !== null, `${width}: the place of its hour is marked`);
+    assert.ok(next.every(x => x <= name.left + 0.01 || x >= name.left + name.width - 0.01), `${width}: ${name.left}+${name.width} over ${next}`);
+  }
+});
+
+test("an occasion under way since yesterday is named under today", () => {
+  const { picture, rows } = drawn(day([mark("2030-03-03T10:00+09:00", "occasion", { text: "trip", mark: "trip", end: "2030-03-05T18:00+09:00" })]));
+  assert.match(picture, /class="btl-n[^>]*>trip</);
+  assert.equal(rows.get("trip"), "3/3 10:00–3/5 18:00");
 });

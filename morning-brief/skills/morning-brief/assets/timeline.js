@@ -23,7 +23,7 @@ function timelineLayout(data, width, measure, now) {
        where the as-of line would say that it has passed or not, does it give an occasion none. */
     const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
     const until = wall(m.end), shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
-    return { m, i, t, zone, shaded, odd: isNaN(at) ? String(m.at || '?') : '', timed: hour, spare: zone === 'today' && (!hour || t < from), until,
+    return { m, i, t, zone, shaded, odd: isNaN(at) ? String(m.at || '?') : '', timed: hour, spare: zone === 'today' && (!hour || t < today), until,
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
   }).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
   const drawn = marks.filter(k => !k.spare);
@@ -52,7 +52,9 @@ function timelineLayout(data, width, measure, now) {
       const c = column(k);
       return byHour(k) ? c.left + 6 + (k.t - c.day) / DAY * (c.right - c.left - 12) : (c.left + c.right) / 2;
     };
-    return { left, right, columns, unit, at, byHour };
+    /* A mark placed by its hour keeps to tomorrow's column where that holds it. */
+    const span = (k, size) => byHour(k) && size <= columns[0].right - left ? [left, columns[0].right] : [left, right];
+    return { columns, unit, at, byHour, span };
   };
 
   const strip = (top, n, f) => {
@@ -62,8 +64,8 @@ function timelineLayout(data, width, measure, now) {
       const here = mine.filter(k => k.level === level).map(k => {
         const ahead = k.zone === 'ahead', roomy = ahead ? f.unit >= 44 : (k.behind ? n.back : n.forth) >= 14;
         const byDay = ahead ? !f.byHour(k) : !k.timed;
-        const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t), [lo, hi] = ahead ? [f.left, f.right] : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
-        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20;
+        const x = ahead ? f.at(k) : n.x(byDay ? (Math.max(from, k.t) + Math.min(asOf, k.t + DAY)) / 2 : k.t);
+        const text = (GLYPH[k.m.kind] ? GLYPH[k.m.kind] + ' ' : '') + k.m.mark, long = Math.ceil(measure(text)) + 20, [lo, hi] = ahead ? f.span(k, long) : k.behind ? [0, n.share - 2] : [n.share + 2, n.size];
         const named = (level === 'high' || k.m.kind === 'leave' || (level === 'normal' && roomy)) && long <= hi - lo;
         const size = named ? long : 21;
         /* A named mark ends at its time where the time has passed and begins there where it is to come or has its hours shaded; one placed by
@@ -293,6 +295,6 @@ ${told ? `<div class="btl-works"><h3>${esc(L.works)}</h3>${works.map((x, i) => {
   const sized = new ResizeObserver(() => { if (!pic.isConnected) sized.disconnect(); else if (pic.clientWidth !== width) show(); });
   sized.observe(pic);
   document.fonts?.ready.then(() => { if (pic.isConnected) show(); });
-  /* The line for now moves on while the page stays open. */
-  const tick = setInterval(() => { if (!pic.isConnected) clearInterval(tick); else if (!document.hidden && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
+  /* The line for now moves on while the page stays open, but not under a press. */
+  const tick = setInterval(() => { if (!pic.isConnected) clearInterval(tick); else if (!document.hidden && !pic.querySelector(':active') && (day(now()) === today || pic.querySelector('.btl-l-now'))) draw(); }, 6e4);
 }

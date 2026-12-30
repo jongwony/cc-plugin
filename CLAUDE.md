@@ -32,11 +32,14 @@ maps, also follows `scripts/install-rules.md` §Claude Duet.
 
 - **Helper scripts.** Whatever runtime a script needs is a prerequisite rather
   than a vendored artifact: the skill says so, and says how to install it.
+- **Plugin or project skill.** A skill for occasional use is a project skill,
+  `.claude/skills/<name>/`, seen only by sessions opened in this repository; one
+  in everyday use is a plugin.
 - **Agent vs Skill.** Agent = how to behave (principles, boundaries, error
   philosophy). Skill = what to do (workflow, procedures, commands).
 - **Branch naming.** The issue identifier a branch carries (`rules/promise-unit.md`)
   takes the form `roo-39-description`, or follows a type prefix where one is used.
-- **Importing external-tool capability — 3 tests, all required.** (1)
+- **Importing external-tool capability into a plugin — 3 tests, all required.** (1)
   *Irreducibility*: not reproducible from existing primitives (ergonomic wrappers
   stay inside scripts). (2) *Environment neutrality*: a protocol-level capability
   that works without the originating tool installed. (3) *SSOT respect*:

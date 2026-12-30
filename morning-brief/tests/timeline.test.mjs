@@ -239,11 +239,10 @@ test("half-day leave under way is named from its start, where its hours are shad
   assert.ok(Math.abs(find(at, leave).left - shade.left) < 0.01);
 });
 
-test("what is due at the end of a day stands under that day, after its other occasions, with the words of its time", () => {
-  const due = d => mark(`2030-03-0${d}T23:59+09:00`, "occasion", { text: `filing ${d}`, mark: "filing", when: "24:00" }), meeting = d => mark(`2030-03-0${d}T09:00+09:00`, "occasion", { text: `meeting ${d}` });
-  const { picture, rows } = drawn(day([due(4), due(5), meeting(4), meeting(5)]));
-  assert.match(picture, /class="btl-n[^>]*>filing</);
-  assert.deepEqual([...rows], [["meeting 4", "09:00"], ["filing 4", "24:00"], ["meeting 5", "09:00"], ["filing 5", "24:00"]]);
+test("24:00 is the end of its own day, after everything else of that day", () => {
+  const due = d => mark(`2030-03-0${d}T24:00+09:00`, "occasion", { text: `filing ${d}` }), at = (d, time) => mark(`2030-03-0${d}T${time}+09:00`, "occasion", { text: `${time} ${d}` });
+  const { rows } = drawn(day([due(4), due(5), at(4, "23:59"), at(5, "09:00"), at(6, "00:00"), mark("2030-03-04T14:00+09:00", "leave", { text: "off", end: "2030-03-04T24:00+09:00" })]));
+  assert.deepEqual([...rows], [["Half-day leave · off", "14:00–24:00"], ["23:59 4", "23:59"], ["filing 4", "24:00"], ["09:00 5", "09:00"], ["filing 5", "24:00"], ["00:00 6", "00:00"]]);
 });
 
 test("a name of tomorrow evening keeps to tomorrow's column", () => {

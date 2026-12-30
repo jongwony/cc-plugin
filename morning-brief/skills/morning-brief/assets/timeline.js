@@ -7,9 +7,10 @@
 function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
+  /* 24:00 is the last instant of its own day. */
   const wall = s => {
     const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d?):(\d\d))?/.exec(s || '');
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) : NaN;
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24') : NaN;
   };
   const timed = s => /[T ]\d\d?:\d\d/.test(s || '');
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
@@ -156,7 +157,7 @@ function drawTimeline(host, data, page) {
   const two = n => String(n).padStart(2, '0');
   const md = t => { const d = new Date(t); return fill(L.date, { m: d.getUTCMonth() + 1, d: d.getUTCDate() }); };
   const week = t => names.format(new Date(t));
-  const clock = t => { const d = new Date(t); return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
+  const clock = t => { const d = new Date(t); return (t + 1) % DAY === 0 ? '24:00' : `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`; };
   const pen = document.createElement('canvas').getContext('2d');
   const measure = text => { pen.font = '700 13px ' + (getComputedStyle(host).fontFamily || 'sans-serif'); return pen.measureText(text).width; };
   const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0];

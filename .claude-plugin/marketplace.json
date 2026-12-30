@@ -151,12 +151,6 @@
       "description": "Keep this Mac reachable from a second tailnet beside Tailscale.app, through a userspace tailscaled that starts at each login until turned off"
     },
     {
-      "name": "iphone-unlock",
-      "source": "./iphone-unlock",
-      "tags": ["opt-in"],
-      "description": "Unlock a test iPhone attached by USB without touching it: types the passcode kept in the macOS Keychain, started only on the user's yes; for one app the user sets, it confirms Sign in with Apple the same way"
-    },
-    {
       "name": "skydive",
       "source": "./skydive",
       "tags": ["opt-in"],

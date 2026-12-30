@@ -1,11 +1,11 @@
 # real-estate
 
-건물 이름만 말하면 주소를 찾아 맞는 건물인지 확인하고, 국토교통부 실거래가(매매·전월세)를 목록으로 보여 주는 플러그인입니다.
+건물 이름만 말하면 주소를 찾아 맞는 건물인지 확인하고, 국토교통부 실거래가(매매·전월세)를 목록으로 보여 주는 스킬입니다. 주소를 찾는 일은 옆 폴더의 `address-search` 스킬이 맡습니다. 두 스킬 모두 이 저장소에서 연 세션에서만 보입니다.
 
 ```mermaid
 flowchart LR
   A[건물 이름] --> B[address-search<br/>도로명주소 API]
-  B -->|한 곳, 이름 일치| D[korea-realestate MCP<br/>실거래가 조회]
+  B -->|한 곳, 이름 일치| D[korea-realestate-mcp<br/>실거래가 조회]
   B -->|여러 곳이거나 이름이 다름| C[사용자가 고름] --> D
   B -->|없음| E[동네를 물음]
   D --> F[매매·전월세 표]
@@ -17,9 +17,9 @@ flowchart LR
 |---|---|
 | `address-search` skill | 건물 이름, 도로명, 지번으로 주소와 법정동코드를 찾음 |
 | `real-estate` skill | 대상을 확인한 뒤 실거래가를 조회하고 정리 |
-| `korea-realestate` MCP 서버 | 국토교통부 실거래가 조회. [korea-realestate-mcp](https://github.com/hall7024/korea-realestate-mcp) 0.1.2를 버전을 고정해 실행 |
+| `scripts/korea-realestate.sh` | 국토교통부 실거래가 조회. [korea-realestate-mcp](https://github.com/hall7024/korea-realestate-mcp) 0.1.2의 명령줄 도구를 버전을 고정해 조회할 때만 실행 |
 
-조회는 정부 서버(`business.juso.go.kr`, `apis.data.go.kr`)로만 갑니다. MCP 서버 프로그램은 처음 실행할 때 npm에서 내려받습니다.
+조회는 정부 서버(`business.juso.go.kr`, `apis.data.go.kr`)로만 갑니다. 조회 프로그램은 처음 실행할 때 npm에서 내려받습니다.
 
 ## 준비
 
@@ -27,7 +27,7 @@ flowchart LR
 
 | 필요한 것 | 쓰는 곳 | 확인 |
 |---|---|---|
-| Node.js 22 이상 | 실거래가 MCP 서버 | `node -v` |
+| Node.js 22 이상 | 실거래가 조회 | `node -v` |
 | `python3` | 주소 검색 | `python3 --version` |
 
 **2. 키** (둘 다 무료)
@@ -50,21 +50,14 @@ flowchart LR
 
 단독·다가구, 토지, 상업업무용, 공장·창고, 분양·입주권은 볼 때 신청하면 됩니다.
 
-**4. 키 저장** — 환경변수가 있으면 그 값을 쓰고, 없으면 macOS 로그인 Keychain에서 읽습니다. 터미널에서 아래 명령을 실행하면 값을 묻습니다. 키를 대화창에 붙여 넣지 마세요. 플러그인을 설치한 뒤에 공공데이터포털 키를 저장했다면 새 세션을 열어야 적용됩니다.
+**4. 키 저장** — 환경변수가 있으면 그 값을 쓰고, 없으면 macOS 로그인 Keychain에서 읽습니다. 터미널에서 아래 명령을 실행하면 값을 묻습니다. 키를 대화창에 붙여 넣지 마세요.
 
 ```
 security add-generic-password -U -a "$USER" -s api-key/juso-go-kr -w
 security add-generic-password -U -a "$USER" -s api-key/data-go-kr -w
 ```
 
-## 설치
-
-```
-claude plugin marketplace add jongwony/cc-plugin
-claude plugin install real-estate@cc-plugin
-```
-
-같은 MCP 서버를 따로 등록해 두었다면 하나를 지우세요. 조회가 막히면 Claude에게 "실거래가 키 상태 확인해 줘"라고 하면 됩니다. Claude가 [`references/setup.md`](references/setup.md)를 읽고 어느 키나 신청이 빠졌는지 찾습니다.
+조회가 막히면 Claude에게 "실거래가 키 상태 확인해 줘"라고 하면 됩니다. Claude가 [`references/setup.md`](references/setup.md)를 읽고 어느 키나 신청이 빠졌는지 찾습니다.
 
 ## 알아 둘 점
 

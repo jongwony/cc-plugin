@@ -25,16 +25,6 @@
       "description": "A line of work handed to a session that answers for it and launches sessions under it when the work divides: spawn a regular, monitor, orchestrator or review-loop Stint, or stand up a routine that wakes on an event or a clock"
     },
     {
-      "name": "pdf-split",
-      "source": "./pdf-split",
-      "description": "PDF chapter splitting"
-    },
-    {
-      "name": "media-download",
-      "source": "./media-download",
-      "description": "Media download via yt-dlp with QR decode and metadata extraction"
-    },
-    {
       "name": "caffeinate",
       "source": "./caffeinate",
       "tags": ["opt-in"],
@@ -61,12 +51,6 @@
       "name": "morning-brief",
       "source": "./morning-brief",
       "description": "Morning brief from connected work tools, every day — verified to-dos owed today, news, work to push forward, today's calendar and weather, the projects touched since the last morning, and the personal brief alone on rest days — in the user's language"
-    },
-    {
-      "name": "handwriting",
-      "source": "./handwriting",
-      "tags": ["opt-in"],
-      "description": "Apple Notes handwriting reader — scan Apple Pencil drawings via NoteStore.sqlite and read them multimodally"
     },
     {
       "name": "unfold",
@@ -103,11 +87,6 @@
       "name": "explain",
       "source": "./explain",
       "description": "Explain a concept, codebase, paper, or system to one specific reader — sequenced on what that reader already holds, with the cognitive-science evidence behind each directive; a word, label or reference in the conversation or a report, resolved to what it stands for where it appeared; and a pull request around a drawn diff of the structure it reshapes"
-    },
-    {
-      "name": "higgsfield",
-      "source": "./higgsfield",
-      "description": "Generate Seedance 2.5 video on Higgsfield through the higgsfield CLI — multi-shot cinematic clips with native dialogue, image-to-video, audio lipsync, clip edit and extension"
     },
     {
       "name": "ink-figure",
@@ -166,11 +145,6 @@
       "description": "Report a session to aiward, choi's resident session, when the issue it carried settles or stops — aiward reads the session's own record and tells it to go on, pushes choi, or neither"
     },
     {
-      "name": "api-cost",
-      "source": "./api-cost",
-      "description": "Links to the Anthropic, OpenAI and Gemini API cost and usage dashboards"
-    },
-    {
       "name": "tailnet-inbound",
       "source": "./tailnet-inbound",
       "tags": ["opt-in"],
@@ -199,14 +173,6 @@
       "source": "./prompt-jump",
       "tags": ["opt-in"],
       "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
-    },
-    {
-      "name": "real-estate",
-      "source": "./real-estate",
-      "tags": [
-        "opt-in"
-      ],
-      "description": "Find a building in Korea by name or address, confirm it, and list its reported deals (국토교통부 실거래가) — an address-search skill, a real-estate skill, and the korea-realestate MCP server they call"
     }
   ]
 }

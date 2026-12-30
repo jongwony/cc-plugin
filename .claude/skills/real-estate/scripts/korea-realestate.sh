@@ -1,7 +1,7 @@
 #!/bin/bash
-# Start the korea-realestate MCP server with the data.go.kr key taken from the
-# environment or, on macOS, the login Keychain. The key reaches the server
-# through its environment only; without one the server starts and its tools say so.
+# Run one korea-realestate-mcp command with the data.go.kr key taken from the
+# environment or, on macOS, the login Keychain. The key reaches the program
+# through its environment only; without one the command says so.
 # --ignore-scripts keeps a package's install script from running beside the key.
 set -u; set +x
 if [[ -z "${DATA_GO_KR_SERVICE_KEY:-}" ]] && command -v security >/dev/null 2>&1; then

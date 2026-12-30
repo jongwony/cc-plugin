@@ -7,14 +7,19 @@
 function timelineLayout(data, width, measure, now) {
   'use strict';
   const HOUR = 36e5, DAY = 24 * HOUR;
-  /* The reader's offset. A time is read by the clock it is written with, which is the reader's; one ending in Z,
-     which the reader's never does, is put into it. 24:00 is the last instant of its own day. */
-  const zone = /([+-])(\d\d):?(\d\d)$/.exec(data.asOf) || [0, '+', 0, 0], offset = (zone[1] === '-' ? -1 : 1) * (zone[2] * HOUR + zone[3] * 6e4);
-  const read = s => /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?(.*)$/.exec(s || ''), timed = s => read(s)?.[4] !== undefined;
-  const whole = s => /^(:\d\d([.]\d+)?)?(Z|[+-]\d\d:?\d\d)?$/.test(read(s)?.[6] ?? '?');
-  const wall = s => {
-    const m = read(s);
-    return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) - (m[4] === '24' && m[5] === '00') + (/\dZ$/.test(s) ? offset : 0) : NaN;
+  const read = s => /^(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?(.*)$/.exec(s || '');
+  /* Whether all of a time is read; only then does its clock count. */
+  const whole = s => /^(:\d\d([.]\d+)?)?(Z|[+-]\d\d:?\d\d)?$/.test(read(s)?.[6] ?? '?'), timed = s => whole(s) && read(s)[4] !== undefined;
+  const zone = s => {
+    const m = /([+-])(\d\d):?(\d\d)$/.exec(read(s)?.[6]);
+    return m ? (m[1] === '-' ? -1 : 1) * (m[2] * HOUR + m[3] * 6e4) : 0;
+  };
+  /* A time by the reader's clock. One written with an offset an hour or less from the brief's is the reader's own, on
+     the other side of a clock change; one in Z or farther off is another place's, and is put into the brief's.
+     24:00 is the last instant of its own day. */
+  const offset = zone(data.asOf), wall = s => {
+    const m = read(s), away = timed(s) && /(Z|[+-]\d\d:?\d\d)$/.test(m[6]) ? offset - zone(s) : 0;
+    return m ? Date.UTC(m[1], m[2] - 1, m[3], ...(timed(s) ? [m[4], m[5]] : [0, 0])) - (timed(s) && m[4] === '24' && m[5] === '00') + (/Z$/.test(s) || Math.abs(away) > HOUR ? away : 0) : NaN;
   };
   const asOf = wall(data.asOf), today = Math.floor(asOf / DAY) * DAY, end = today + DAY;
   const first = wall(data.from), from = Math.floor(Math.min(isNaN(first) ? asOf - DAY : first, asOf - HOUR) / HOUR) * HOUR;
@@ -26,7 +31,7 @@ function timelineLayout(data, width, measure, now) {
     /* The hour chosen for a part of the day, which when names, gives a mark its place among the others; only today,
        where the as-of line would say that it has passed or not, does it give an occasion none. */
     const at = wall(m.at), t = isNaN(at) ? today : at, held = m.kind === 'occasion' || m.kind === 'leave', zone = t >= end ? 'ahead' : held ? 'today' : 'past', hour = timed(m.at) && !(held && m.allDay) && !(zone === 'today' && m.when);
-    const until = wall(m.end), shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
+    const until = whole(m.end) ? wall(m.end) : NaN, shaded = m.kind === 'leave' && zone === 'today' && hour && timed(m.end) && until > t;
     return { m, i, t, zone, shaded, odd: whole(m.at) ? '' : String(m.at || '?'), timed: hour, spare: zone === 'today' && (!hour || t < today), until,
       level: LEVELS.includes(m.level) ? m.level : 'normal', done: zone === 'past', behind: zone === 'past' || (hour && t < asOf) };
   }).sort((a, b) => a.t - b.t || a.timed - b.timed || a.i - b.i);
@@ -179,7 +184,7 @@ function drawTimeline(host, data, page) {
   const last = k => exact(k) ? day(k.until - 1) : k.until, range = k => !k.m.when && !k.timed && last(k) > day(k.t);
   const when = k => {
     const date = k.odd ? '' : k.zone === 'past' || range(k) || (k.zone === 'today' && day(k.t) !== today) ? md(k.t) : '';
-    const over = k.until > (k.timed && !k.m.when ? k.t : day(k.t)), dated = k.m.allDay;
+    const over = exact(k) && !k.m.when && k.timed ? k.until !== k.t : k.until > day(k.t), dated = k.m.allDay;
     const end = k.m.end && isNaN(k.until) ? String(k.m.end) : over ? [last(k) > day(k.t) ? md(dated ? last(k) : k.until) : '', exact(k) && !dated ? clock(k.until) : ''].filter(Boolean).join(' ') : '', till = end && '–' + end;
     return [[date, k.m.when || k.odd || (k.timed ? clock(k.t) : '')].filter(Boolean).join(' ') + till, k.m.allDay ? L.allDay : ''].filter(Boolean).join(' ');
   };

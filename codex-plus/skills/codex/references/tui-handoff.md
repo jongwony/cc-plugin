@@ -27,13 +27,11 @@
 - **Under codex's default features the session runs multi-agent v1**, where a run without
   `--daemon` gets v2.
 - **The run's commands and codex's hooks get the daemon's environment**, not what is
-  exported to the wrapper. On a daemon that carries `REX_BLOCK`, the Rex terminal app's
-  hook tells the model to run its commands through `rex`. A sandboxed run is refused
-  there. Before a `-s danger-full-access` run, check with
-  `ps eww -p "$(lsof -t <socketPath>)" | grep -c REX_BLOCK=`, its `socketPath` from
-  `codex app-server daemon version`; where it prints 1, have the user restart the daemon
+  exported to the wrapper. On a daemon started with `REX_BLOCK` set, as in a pane of the
+  Rex terminal app, Rex's hook tells the model to run its commands through `rex`. A
+  sandboxed run is refused there; a `-s danger-full-access` run is not. The user clears it
   with `env -u REX_BLOCK codex app-server daemon restart`, which interrupts the runs in
-  progress on it.
+  progress on that daemon.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
   reported when the session was set up**.
 

@@ -54,8 +54,8 @@ for name, call, target in (
     try:
         call(target)
         print(f"{name}=reached", end=" ")
-    except OSError:
-        print(f"{name}=refused", end=" ")
+    except OSError as error:
+        print(f"{name}={type(error).__name__}", end=" ")
 print("rex=" + ("told" if os.environ.get("HOOK_SAW") else "silent"))
 PY
 
@@ -82,8 +82,8 @@ check() {
   fi
 }
 
-SHUT="closed=refused named=refused localhost=reached internet=reached rex=silent"
-OPEN="closed=refused named=reached localhost=reached internet=reached rex=silent"
+SHUT="closed=PermissionError named=PermissionError localhost=reached internet=reached rex=silent"
+OPEN="closed=PermissionError named=reached localhost=reached internet=reached rex=silent"
 check "workspace-write" "$SHUT"
 check "read-only" "$SHUT" -s read-only
 check "resume" "$SHUT" -S 00000000-0000-0000-0000-000000000000

@@ -10,11 +10,20 @@ Requirements: the `codex` CLI, signed in. `codex debug models` lists the models,
 
 ## Behavior change in 3.7.0: a sandboxed run reaches no unix socket
 
-A run with `-s workspace-write` (the default) or `-s read-only` now goes to the network through codex's own proxy. Before 3.7.0, the network was open directly, and codex's macOS sandbox then also opened each unix socket of your user account. A run could tell a terminal app to start a command, and that command ran outside the sandbox.
+On macOS, a run with `-s workspace-write` (the default) or `-s read-only` now goes to the network through codex's own HTTP(S) proxy. Before 3.7.0, the network was open directly, and codex's macOS sandbox then also opened each unix socket of your user account. A run could tell a terminal app to start a command, and that command ran outside the sandbox. On Linux, nothing changes.
+
+```mermaid
+flowchart LR
+  R["sandboxed run"] ==>|"changed: HTTP(S) by codex's proxy"| N["internet"]
+  R -->|"as before"| L["localhost"]
+  R ==>|"changed: refused"| S["unix sockets:<br>terminal app, docker, ssh-agent"]
+  S --> O["commands outside<br>the sandbox"]
+  R ==>|"new: --unix-socket PATH"| P["the one named socket"]
+```
 
 What works as before:
 
-- programs that follow the proxy variables, for example `curl`, `gh`, `git`, `npm` and `uv`
+- programs that follow the proxy variables, for example `curl`, `gh`, `git` over HTTPS, `npm` and `uv`
 - servers on localhost
 - MCP servers and computer use, which run outside the sandbox
 
@@ -22,12 +31,13 @@ What a sandboxed run can no longer do:
 
 - connect to a unix socket, for example the socket of docker, of ssh-agent or of a terminal app
 - make a unix socket of its own, as `multiprocessing.Manager` in Python does
-- resolve a name directly, or open a TCP connection that does not go through the proxy
+- resolve a name directly, or open a TCP connection that does not go through the proxy, as `git` over ssh does
+- reach a private IP address (10.x, 172.16.x or 192.168.x), because `NO_PROXY` keeps these addresses off the proxy. To reach one, clear `NO_PROXY` and `no_proxy` for that command
 - reach the internet with a program that ignores the proxy variables, for example one that uses `URLSession` in Swift
 
-To leave one socket open, add `--unix-socket <absolute path>`. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.
+To leave one socket open, add `--unix-socket <absolute path>`. A socket that your codex config allows also stays open. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.
 
-The wrapper also removes `REX_BLOCK` from the environment of the run. With this variable, the hook that the Rex terminal app adds to codex tells the model to run commands in Rex panes.
+The wrapper also removes `REX_BLOCK` from the environment of the run. With this variable, the hook that the Rex terminal app adds to codex tells the model to run commands in Rex panes. A `--daemon` run gets the environment of the daemon instead, so there the hook can still speak.
 
 This was tried with codex 0.180.0 on macOS. `codex features list` shows whether your codex has the feature that it uses, `network_proxy`.
 

@@ -26,8 +26,9 @@ readonly DEFAULT_MODEL="gpt-6.3-astra"
 # script's to pre-empt.
 readonly DEFAULT_EFFORT="medium"
 # Every sandbox runs with the network on: read-only and workspace-write through
-# the sandbox_mode block below, by way of codex's own proxy, which keeps unix
-# sockets closed but for the ones --unix-socket names.
+# the sandbox_mode block below. On macOS that is by way of codex's own HTTP(S)
+# proxy, which keeps unix sockets closed but for the ones --unix-socket or the
+# codex config opens.
 readonly DEFAULT_SANDBOX="workspace-write"
 # The permission profile a read-only run goes through. read-only's network
 # switch is a profile's, not a sandbox_mode table's.
@@ -75,14 +76,15 @@ Options:
                          with network access through the permission profile
                          codex_plus_read_only, with approval_policy never;
                          codex's stderr line `sandbox: read-only (network
-                         access enabled)` shows it. In both, the network goes
-                         through codex's proxy: HTTP(S), and TCP by SOCKS, for
-                         programs that follow the proxy variables, and
-                         localhost directly. Direct DNS, other direct TCP and
-                         unix sockets are refused
+                         access enabled)` shows it. On macOS, in both, the
+                         network is HTTP(S) through codex's proxy, for programs
+                         that follow the proxy variables, and localhost
+                         directly. Direct DNS and TCP, git over ssh included,
+                         and unix sockets that the codex config does not open
+                         are refused
       --unix-socket PATH Leave the unix socket at PATH, absolute, open to a
-                         sandboxed run, or every socket under it where PATH is
-                         a directory. Repeatable; pass it again on a resume.
+                         run sandboxed on macOS, or every socket under it where
+                         PATH is a directory. Repeatable; pass it again on a resume.
                          What listens there acts outside the sandbox
   -C, --cwd DIR          Working directory for codex (default: the caller's; on
                          a resume, the session's own, as of codex 0.179.0)
@@ -266,10 +268,12 @@ CODEX_ARGS=(exec --skip-git-repo-check)
 # extending :read-only. approval_policy=never on read-only: under a codex
 # config's on-request, the model can ask to run a command outside the sandbox.
 CODEX_ARGS+=(--config "sandbox_mode=\"$SANDBOX\"")
-if [[ "$SANDBOX" != "danger-full-access" ]]; then
+# macOS only: on Linux the proxy also cuts localhost, and a socket named to it
+# stays closed.
+if [[ "$OSTYPE" == darwin* && "$SANDBOX" != "danger-full-access" ]]; then
   SOCKET_RULES=""
   for path in ${UNIX_SOCKETS[@]+"${UNIX_SOCKETS[@]}"}; do SOCKET_RULES+="\"$path\"=\"allow\","; done
-  CODEX_ARGS+=(--config "features.network_proxy={enabled=true,domains={\"*\"=\"allow\"},allow_local_binding=true,unix_sockets={${SOCKET_RULES%,}}}")
+  CODEX_ARGS+=(--config "features.network_proxy={enabled=true,domains={\"*\"=\"allow\"},allow_local_binding=true,enable_socks5=false,unix_sockets={${SOCKET_RULES%,}}}")
 fi
 case "$SANDBOX" in
   workspace-write) CODEX_ARGS+=(--config "sandbox_workspace_write.network_access=true") ;;

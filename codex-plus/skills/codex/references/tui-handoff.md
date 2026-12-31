@@ -30,7 +30,8 @@
   exported to the wrapper. On a daemon started in a pane of the Rex terminal app, Rex's
   hook tells the model to run its commands through `rex`. A sandboxed run is refused
   there; before a `-s danger-full-access` run, have the user restart the daemon with
-  `env -u REX_BLOCK codex app-server daemon start`.
+  `env -u REX_BLOCK codex app-server daemon restart`, which interrupts the runs in
+  progress on it.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
   reported when the session was set up**.
 

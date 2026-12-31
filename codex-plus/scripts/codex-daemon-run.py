@@ -176,12 +176,13 @@ class AppServer:
 
 def settings(args):
     config = {"model_reasoning_effort": args.effort, **NETWORKED[args.sandbox]}
-    if args.sandbox != "danger-full-access":
+    if sys.platform == "darwin" and args.sandbox != "danger-full-access":
         # The same proxy codex-run.sh sets for a run without --daemon.
         config["features.network_proxy"] = {
             "enabled": True,
             "domains": {"*": "allow"},
             "allow_local_binding": True,
+            "enable_socks5": False,
             "unix_sockets": {path: "allow" for path in args.unix_socket},
         }
     if args.no_subagents:

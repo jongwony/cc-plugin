@@ -32,7 +32,7 @@ What a sandboxed run can no longer do:
 - connect to a unix socket, for example the socket of docker, of ssh-agent or of a terminal app
 - make a unix socket of its own, as `multiprocessing.Manager` in Python does
 - resolve a name directly, or open a TCP connection that does not go through the proxy, as `git` over ssh does
-- reach a private IP address (10.x, 172.16.x or 192.168.x), because `NO_PROXY` keeps these addresses off the proxy. To reach one, clear `NO_PROXY` and `no_proxy` for that command
+- reach a private IP address with a program that follows the no-proxy variables that codex sets, as `curl` does. Such a program does not use the proxy for these addresses. To reach one, clear the no-proxy variables that the program reads, for example `NO_PROXY` and `no_proxy`, for that command
 - reach the internet with a program that ignores the proxy variables, for example one that uses `URLSession` in Swift
 
 To leave one socket open, add `--unix-socket <absolute path>`. A socket that your codex config allows also stays open. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.

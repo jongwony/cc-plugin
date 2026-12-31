@@ -18,7 +18,7 @@ flowchart LR
   R -->|"as before"| L["localhost"]
   R ==>|"changed: refused"| S["unix sockets:<br>terminal app, docker, ssh-agent"]
   S --> O["commands outside<br>the sandbox"]
-  R ==>|"new: --unix-socket PATH"| P["the one named socket"]
+  R ==>|"new: --unix-socket PATH"| P["the named socket"]
 ```
 
 What works as before:
@@ -35,7 +35,7 @@ What a sandboxed run can no longer do:
 - reach a private IP address with a program that follows the no-proxy variables that codex sets, as `curl` does. Such a program does not use the proxy for these addresses. To reach one, clear the no-proxy variables that the program reads, for example `NO_PROXY` and `no_proxy`, for that command
 - reach the internet with a program that ignores the proxy variables, for example one that uses `URLSession` in Swift
 
-To leave one socket open, add `--unix-socket <absolute path>`. A socket that your codex config allows also stays open. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.
+To leave a socket open, add `--unix-socket <absolute path>`. If the path is a directory, every socket under it stays open. What listens on an open socket acts outside the sandbox. A socket that your codex config allows also stays open. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.
 
 The wrapper also removes `REX_BLOCK` from the environment of the run. With this variable, the hook that the Rex terminal app adds to codex tells the model to run commands in Rex panes. A `--daemon` run gets the environment of the daemon instead, so there the hook can still speak.
 
@@ -57,7 +57,7 @@ flowchart LR
   classDef new stroke-width:3px
 ```
 
-- This option needs `python3` and codex's daemon. If the daemon is not running, start it in your terminal with `codex app-server daemon start`.
+- This option needs `python3` and codex's daemon. If the daemon is not running, start it in your terminal with `env -u REX_BLOCK codex app-server daemon start`.
 - When Claude stops the run, codex shuts the session down: the task, its commands and its sub-agents. A message that you queued in the terminal stays in the input box. When the run ends by itself, nothing is stopped, and codex goes on with your queued message.
 - The commands that the run starts get the daemon's environment, not the variables that are exported to the wrapper.
 - A request that needs your approval is refused, not held for you to answer, also when you have the run open. Only a request from a `prompt-user` rule goes to your open terminal.

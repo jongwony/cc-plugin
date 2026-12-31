@@ -54,7 +54,7 @@ def daemon_socket(codex):
         prefix = f"CODEX_HOME={shlex.quote(home)} " if home else ""
         raise Failure(
             f"codex's daemon is not reachable ({reason}): if it is not running, start it "
-            f"in your own terminal with `{prefix}codex app-server daemon start`"
+            f"in your own terminal with `{prefix}env -u REX_BLOCK codex app-server daemon start`"
         )
     try:
         info = json.loads(result.stdout)

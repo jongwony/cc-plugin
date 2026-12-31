@@ -82,9 +82,10 @@ Options:
                          directly. Direct DNS and TCP, git over ssh included,
                          and unix sockets that the codex config does not open
                          are refused
-      --unix-socket PATH Leave the unix socket at PATH, absolute, open to a
-                         run sandboxed on macOS, or every socket under it where
-                         PATH is a directory. Repeatable; pass it again on a resume.
+      --unix-socket PATH Leave the existing unix socket at PATH, absolute, open
+                         to a run sandboxed on macOS, or, where PATH is an
+                         existing directory, every socket under it, one made
+                         later included. Repeatable; pass it again on a resume.
                          What listens there acts outside the sandbox
   -C, --cwd DIR          Working directory for codex (default: the caller's; on
                          a resume, the session's own, as of codex 0.179.0)

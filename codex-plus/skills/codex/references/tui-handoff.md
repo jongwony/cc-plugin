@@ -4,9 +4,8 @@
 
 - **Start the run with `--daemon`**, unless SKILL.md keeps it off. A run started without
   it cannot be opened until it ends.
-- **The daemon must already be running**; otherwise the wrapper exits 1 and names
-  `env -u REX_BLOCK codex app-server daemon start`, which the user runs in their own
-  terminal.
+- **The daemon must already be running**; otherwise the wrapper exits 1 and names the
+  command that starts it, which the user runs in their own terminal.
 - **The user can also open the run from the list in `codex agents`.** Closing the terminal
   leaves the run going.
 - **To stop the run, stop the wrapper** (TaskStop, or SIGTERM to it). That shuts the
@@ -30,8 +29,10 @@
 - **The run's commands and codex's hooks get the daemon's environment**, not what is
   exported to the wrapper. On a daemon that carries `REX_BLOCK`, the Rex terminal app's
   hook tells the model to run its commands through `rex`. A sandboxed run is refused
-  there; before a `-s danger-full-access` run, have the user restart that daemon with
-  `env -u REX_BLOCK codex app-server daemon restart`, which interrupts the runs in
+  there. Before a `-s danger-full-access` run, check with
+  `ps eww -p "$(lsof -t <socketPath>)" | grep -c REX_BLOCK=`, its `socketPath` from
+  `codex app-server daemon version`; where it prints 1, have the user restart the daemon
+  with `env -u REX_BLOCK codex app-server daemon restart`, which interrupts the runs in
   progress on it.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
   reported when the session was set up**.
@@ -46,7 +47,7 @@ that never ran with `--daemon`.
   `Computer Use was not approved to use <App>`, with no prompt shown anywhere.
 - **Open the session in a visible terminal**, from the session's directory, with the
   gated call as the only work of the turn:
-  `codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
+  `env -u REX_BLOCK codex --no-daemon resume <SESSION_ID> -m <MODEL> -s <SANDBOX> '<prompt that repeats only the gated call>'`.
   Pass the session's model and sandbox again. After `Allow` the same call returns
   `not approved` again in the headless continuation; after `Always allow` it succeeds
   there and in a new `codex exec` session.

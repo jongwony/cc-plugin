@@ -26,8 +26,11 @@
   from a `prompt-user` rule, which goes to the open terminal.
 - **Under codex's default features the session runs multi-agent v1**, where a run without
   `--daemon` gets v2.
-- **The run's commands get the daemon's environment**, not what is exported to the
-  wrapper.
+- **The run's commands and codex's hooks get the daemon's environment**, not what is
+  exported to the wrapper. On a daemon started in a pane of the Rex terminal app, Rex's
+  hook tells the model to run its commands through `rex`. A sandboxed run is refused
+  there; before a `-s danger-full-access` run, have the user restart the daemon with
+  `env -u REX_BLOCK codex app-server daemon start`.
 - **The banner's `model:`, `reasoning effort:` and `sandbox:` lines are what the daemon
   reported when the session was set up**.
 

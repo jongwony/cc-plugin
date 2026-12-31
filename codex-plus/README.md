@@ -8,6 +8,29 @@ To run on another codex account, sign that account in under its own `CODEX_HOME`
 
 Requirements: the `codex` CLI, signed in. `codex debug models` lists the models, each model's effort ladder and its service tiers. The ladder is codex's listing of a model's efforts; codex reports an effort the model rejects when the run starts.
 
+## Behavior change in 3.7.0: a sandboxed run reaches no unix socket
+
+A run with `-s workspace-write` (the default) or `-s read-only` now goes to the network through codex's own proxy. Before 3.7.0, the network was open directly, and codex's macOS sandbox then also opened each unix socket of your user account. A run could tell a terminal app to start a command, and that command ran outside the sandbox.
+
+What works as before:
+
+- programs that follow the proxy variables, for example `curl`, `gh`, `git`, `npm` and `uv`
+- servers on localhost
+- MCP servers and computer use, which run outside the sandbox
+
+What a sandboxed run can no longer do:
+
+- connect to a unix socket, for example the socket of docker, of ssh-agent or of a terminal app
+- make a unix socket of its own, as `multiprocessing.Manager` in Python does
+- resolve a name directly, or open a TCP connection that does not go through the proxy
+- reach the internet with a program that ignores the proxy variables, for example one that uses `URLSession` in Swift
+
+To leave one socket open, add `--unix-socket <absolute path>`. A run with `-s danger-full-access` has no sandbox, and nothing changes for its network.
+
+The wrapper also removes `REX_BLOCK` from the environment of the run. With this variable, the hook that the Rex terminal app adds to codex tells the model to run commands in Rex panes.
+
+This was tried with codex 0.180.0 on macOS. `codex features list` shows whether your codex has the feature that it uses, `network_proxy`.
+
 ## New in 3.6.12: open a run while it is going
 
 `codex-run.sh --daemon` sets a new session up on codex's shared daemon and runs the task there through `codex exec --remote`. You can then open the run in any terminal with `codex resume <SESSION_ID>`, or pick it from the list in `codex agents`. When you close that terminal, the run continues. Ask Claude for a run that you can join.

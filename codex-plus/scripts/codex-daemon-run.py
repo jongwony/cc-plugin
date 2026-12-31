@@ -3,7 +3,7 @@
 
 codex-run.sh --daemon runs this with its resolved options, then hands the turn to
 `codex exec --remote`. This starts the session, sets its model, effort, sandbox,
-directory, tier and sub-agent setting, names it, and prints the daemon's socket
+directory, tier, sub-agent setting and network proxy, names it, and prints the daemon's socket
 path and the session id on stdout. The banner and diagnostics go to stderr; exit 1
 on a failure.
 """
@@ -176,6 +176,14 @@ class AppServer:
 
 def settings(args):
     config = {"model_reasoning_effort": args.effort, **NETWORKED[args.sandbox]}
+    if args.sandbox != "danger-full-access":
+        # The same proxy codex-run.sh sets for a run without --daemon.
+        config["features.network_proxy"] = {
+            "enabled": True,
+            "domains": {"*": "allow"},
+            "allow_local_binding": True,
+            "unix_sockets": {path: "allow" for path in args.unix_socket},
+        }
     if args.no_subagents:
         config["agents.enabled"] = False
     resume = {"cwd": args.cwd, "model": args.model, "config": config, "excludeTurns": True}
@@ -245,6 +253,7 @@ def main():
     parser.add_argument("--cwd", required=True)
     parser.add_argument("--tier")
     parser.add_argument("--no-subagents", action="store_true")
+    parser.add_argument("--unix-socket", action="append", default=[])
     args = parser.parse_args()
     try:
         path = daemon_socket(args.codex)

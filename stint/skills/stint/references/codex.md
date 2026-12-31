@@ -37,9 +37,10 @@ channel.
   command there must have network access, or its reports do not get out; and the
   session must not be `-s read-only`, which does not open again. Work that fails
   one of these gets no channel; its caller collects the result.
-- **Start it with `codex-run.sh --daemon` of the same skill, and give it later
-  turns with `codex queue --resume`**, with the return address below where you
-  need the result. A message queued during a run off Codex's daemon opens no
+- **Start it with `codex-run.sh --daemon` of the same skill, adding `--unix-socket`
+  with the socket `<aiward-send>` connects to, which its script names, where the
+  first run is sandboxed, and give it later turns with `codex queue --resume`**,
+  with the return address below where you need the result. A message queued during a run off Codex's daemon opens no
   turn (observed on 0.180.0), so a run that skill keeps off the daemon gets no
   channel, and a `-S` resume cuts the channel while it runs. The creator stays
   until the first run ends: stopping the wrapper before then stops the session.

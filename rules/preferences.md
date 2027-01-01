@@ -41,7 +41,7 @@ What choi wants beyond the criterion and the channels of `notification.md`:
 - **A push goes out at night as by day.** He silences his own devices himself.
 - **What a later step of work he gave needs of him is pushed as soon as he could do or answer it**, an approval or a choice included, though a brief would be in time, other work goes on and the step would only stay undone.
 - **An act handed to him is carried up to his part**, its surface open in the background, and its completion is read there or in the system it changes.
-- **A question can be answered until its own deadline, or for one day where it has none.** The morning brief shows one with a deadline each day until then, and any other once, after its day. He can still take it up whenever he wants.
+- **A question can be answered until its own deadline, or for one day where it has none.** The morning brief shows one with a deadline each day until then, and any other once, after its day: too late to be how it is asked. He can still take it up whenever he wants.
 - **A tap opens the page the act reads**, where the sending skill allows the link, and otherwise the session that holds it, in the Claude app.
 
 ## Externalization

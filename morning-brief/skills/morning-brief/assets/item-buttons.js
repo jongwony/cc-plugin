@@ -13,13 +13,14 @@ function itemButtonState(item, press, answer, unsent) {
   const settled = !!a && (!p || answers(p));
   const u = unsent && !answers(unsent) ? unsent : null;
   const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
-  const over = !!a && a.ended === true;
-  const session = over ? '' : full(a ? a.sessionId : item.session);
-  /* An answer's address counts where its n is above the item's, the n of the answer the record has taken in;
-     otherwise, or where it has none, the record's does, for the session the record names. */
+  /* The item's n is that of the answer the record has taken in. An answer with a higher one speaks over the
+     record; any other gives way to it, and its reason stands only while the record still has its session. */
   const later = !!a && a.n > (item.n ?? -1);
+  const ended = !!a && a.ended === true, over = later && ended;
+  const session = over ? '' : full(later ? a.sessionId : item.session);
+  /* A later answer without an address leaves the record's, for the session the record names. */
   const rex = d => d && typeof d.rex === 'string' && /^rex:\/\/session\/\S+$/.test(d.rex) ? d.rex : '';
-  const failed = settled && !over && (!!a.reason || !full(a.sessionId));
+  const failed = settled && !ended && (!!a.reason || !full(a.sessionId)) && (later || session === full(a.sessionId));
   return {
     waiting: p && !settled ? p.button : '',
     pressedAt: p && !settled ? p.pressedAt : '',

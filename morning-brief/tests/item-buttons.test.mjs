@@ -181,14 +181,38 @@ test("a Rex address is the session's it came with, and the later of the record's
     ["an answer after that refresh", { session: B, rex: at("record"), n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],
     ["a refresh took the day session's answer in", { session: B, rex: at("record"), n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
     ["the day session's answer", {}, { button: "start", n: 0, sessionId: A, rex: at("answer") }, at("answer")],
-    ["a refresh took the answer in and no session has the item", { n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
-    ["a refresh took the answer in and found another session", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
+    ["a refresh took the answer in and found another session", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, at("record")],
     ["another session's answer after the record", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A, rex: at("answer") }, at("answer")],
-    ["another session's answer has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A }, link(A)],
+    ["another session's answer after the record has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A }, link(A)],
   ]) {
     const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
     if (answer) await p.answer(answer);
     assert.equal(p.row()[0].href, href, what);
+  }
+});
+
+test("once a refresh has taken an answer in, the record says which session has the item", async () => {
+  const started = { button: "start", n: 1, sessionId: A }, refused = { button: "start", n: 1, reason: "no room" };
+  const kept = { button: "end", n: 1, reason: "work left", sessionId: A }, ended = { button: "end", n: 1, ended: true };
+  for (const [what, item, answer, labels, line, opens] of [
+    ["its session has finished", { n: 1 }, started, ["Start", "End"], ""],
+    ["a refused start, and a session found since", { session: B, n: 1 }, refused, ["Open session", "End"], "", B],
+    ["a refused start, and still no session", { n: 1 }, refused, ["Start", "End"], "Not done. no room"],
+    ["a refused end, its session still there", { session: A, n: 1 }, kept, ["Open session", "End"], "Not done. work left", A],
+    ["a refused end, its session finished since", { n: 1 }, kept, ["Start", "End"], ""],
+    ["an end, and the item offered again", { n: 1 }, ended, ["Start", "End"], ""],
+    ["a day session's session has finished", { n: 0 }, { ...started, n: 0 }, ["Start", "End"], ""],
+    ["a later answer names a session", { n: 1 }, { ...started, n: 2 }, ["Open session", "End"], "", A],
+    ["a later answer is a refusal", { session: B, n: 1 }, { ...refused, n: 2 }, ["Start", "End"], "Not done. no room"],
+    ["a later answer is an end", { session: B, n: 1 }, { ...ended, n: 2 }, ["Start"], "Ended"],
+  ]) {
+    const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
+    await p.answer(answer);
+    assert.deepEqual(p.labels(), labels, what);
+    assert.equal(p.line(), line, what);
+    if (opens) assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + opens, what);
+    await p.press(labels.includes("End") ? "End" : "Start");
+    assert.equal(messages(p)[0][1].n, answer.n + 1, what);
   }
 });
 

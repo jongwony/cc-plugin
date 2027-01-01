@@ -182,6 +182,7 @@ test("a Rex address is the session's it came with, and the later of the record's
     ["a refresh took the day session's answer in", { session: B, rex: at("record"), n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
     ["the day session's answer", {}, { button: "start", n: 0, sessionId: A, rex: at("answer") }, at("answer")],
     ["a refresh took the answer in and found another session", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, at("record")],
+    ["the record is ahead of the answer", { session: B, rex: at("record"), n: 2 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, at("record")],
     ["another session's answer after the record", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A, rex: at("answer") }, at("answer")],
     ["another session's answer after the record has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A }, link(A)],
   ]) {

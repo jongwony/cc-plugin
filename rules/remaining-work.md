@@ -5,3 +5,4 @@
 - **Work divided into pieces is kept as a graph, and the graph, not the clock, orders it**: each piece with what it needs, who has it and its state. A piece starts as soon as what it needs is done; an hour or a date is such a need only where the piece itself is bound to it. While one piece waits, on choi or on anything else, the others go on. Neither the graph nor what choi is told gives a minute the work is expected to be done; where he asks how long, the answer comes from measured durations.
 - **A commitment with a deadline, when handed to a chart, names what brings it back before that date.**
 - **What is open is read out when choi asks for it**, through the `residue` skill. A reply carries what its own turn changed, not a recurring block of unchanged state.
+- **On the harness's usage-limit notice, a session with work left goes on with it until the harness cuts the turn**, instead of ending the turn on the notice.

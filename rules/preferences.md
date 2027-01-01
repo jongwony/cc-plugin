@@ -34,6 +34,16 @@ The rules below are in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.cl
 
 - **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent. A run that verifies a UI takes its delegate from `delegate-model.md`, whatever its channel.
 
+## Notifications
+
+What choi wants beyond the criterion and the channels of `notification.md`:
+
+- **A push goes out at night as by day.** He silences his own devices himself.
+- **What a later step of work he gave needs of him is pushed as soon as he could do or answer it**, an approval or a choice included, though a brief would be in time, other work goes on and the step would only stay undone.
+- **An act handed to him is carried up to his part**, its surface open in the background, and its completion is read there or in the system it changes.
+- **A question with no deadline of its own can be answered for one day.** The morning brief shows it once, after that day, and one with a deadline each day until then. He can still take it up whenever he wants.
+- **A tap opens the page the act reads**, where the sender can link it, and otherwise the session that holds it, in the Claude app.
+
 ## Externalization
 
 Governs any artifact published for a reader. Where one file would serve both readers, it is an instruction surface (`instruction-surfaces.md`) and the picture moves to the human-facing document.

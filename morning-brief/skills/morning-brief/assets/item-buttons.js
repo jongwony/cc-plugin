@@ -99,7 +99,7 @@ function itemButtons(record) {
         return b;
       };
       const kids = [];
-      const rex = mobile ? '' : v.rex, link = base && v.session ? base + v.session : '';
+      const rex = set.rex === true && !mobile ? v.rex : '', link = base && v.session ? base + v.session : '';
       const open = (href, className, textContent) => kids.push(make('a', { className, href, target: '_blank', rel: 'noopener noreferrer', textContent }));
       if (v.session && (rex || link)) open(rex || link, 'ibt ibt-main', L.open);
       if (!v.session && item.start) kids.push(act('start', true));
@@ -112,7 +112,7 @@ function itemButtons(record) {
         unsent || (v.failed ? say('failed', { reason: v.reason }).trim() : ''),
         v.waiting && clock(v.pressedAt) ? say('pressed', { time: clock(v.pressedAt) }) : ''
       ].filter(Boolean).join(' · ');
-      const focus = focused && (kids.find(n => n.dataset.act === focused.dataset.act) || kids[0]);
+      const focus = focused && (kids.find(n => n.dataset.act === focused.dataset.act && n.className === focused.className) || kids[0]);
       if (focus) focus.focus();
     }
     s.drawn = key;

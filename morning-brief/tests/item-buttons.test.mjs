@@ -23,7 +23,7 @@ class Node {
 }
 
 // One load of the page: `store` outlives it, as the artifact's database does.
-const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, without, cached = false, links = {} } = {}) => {
+const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, without, cached = false, links = {}, rex = { rex: true } } = {}) => {
   const slots = Object.keys(items).map(id => Object.assign(new Node("div"), { dataset: { buttons: id } }));
   const note = new Node("p"), sent = [], listeners = {}, errors = {}, writes = [];
   let subscriptions = 0;
@@ -40,7 +40,7 @@ const load = async ({ items = { "water-plants": { start: true, end: true } }, st
     claude: { use: async name => view && name !== without ? { mcp, db }[name] : null },
   });
   vm.runInContext(source, page);
-  const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", items } };
+  const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", ...rex, items } };
   page.itemButtons(record);
   await settle();
   const row = (i = 0) => slots[i].children[0].children, find = label => row().find(n => n.textContent === label);
@@ -181,6 +181,17 @@ test("a Rex address is the session's it came with, and the record's stands over 
   assert.equal(renewed.row()[0].href, "http://127.0.0.1:1/open/" + A);
 });
 
+test("without the record's `rex` no address is used, the item's or an answer's", async () => {
+  for (const rex of [{ rex: false }, {}]) {
+    const p = await load({ rex, items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + B);
+    await p.answer({ button: "start", n: 1, sessionId: A, rex: "rex://session/answer" });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  }
+});
+
 test("only a rex://session/ address stands in for the session link", async () => {
   for (const rex of ["javascript:alert(1)", "https://x.example/", "rex://session/a b", "rex://quit", 7]) {
     const p = await load();
@@ -258,6 +269,20 @@ test("a redraw leaves the focus on the button that had it", async () => {
   p.row()[1].focus();
   await p.press("End");
   assert.equal(Node.active, p.row()[1]);
+  Node.active = null;
+});
+
+test("a redraw leaves the focus on the link that had it, and a start's goes to the session's button", async () => {
+  const p = await load({ items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
+  for (const i of [2, 0]) {
+    p.row()[i].focus();
+    await p.answer({ button: "end", n: i + 1, reason: "work left " + i, sessionId: B });
+    assert.equal(Node.active, p.row()[i]);
+  }
+  const started = await load();
+  started.row()[0].focus();
+  await started.answer({ button: "start", n: 1, sessionId: A });
+  assert.equal(Node.active, started.row()[0]);
   Node.active = null;
 });
 

@@ -139,7 +139,7 @@ def id_keys(obj):
 def tool_call(c):
     """An mcp__ call as {tool, ids?}, ids where its input carries them; nothing else of it is read."""
     name, args = c.get('name') or '', c.get('input')
-    if not name.startswith('mcp__') or 'ntfy' in name or name.split('__')[-1].startswith(('heypippy_', 'quipu_')):
+    if not name.startswith('mcp__') or 'ntfy' in name or name.split('__')[-1].startswith('heypippy_'):
         return None
     ids = id_keys(args)
     return {'tool': name, 'ids': ids} if ids else {'tool': name}

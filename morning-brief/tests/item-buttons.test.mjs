@@ -201,10 +201,15 @@ test("without the record's `rex` no address is used, the item's or an answer's",
 });
 
 test("only a rex://session/ address stands in for the session link", async () => {
-  for (const rex of ["javascript:alert(1)", "https://x.example/", "rex://session/a b", "rex://quit", 7]) {
+  for (const rex of ["javascript:alert(1)", "https://x.example/", "rex://session/", "rex://session/a b", "rex://session/a\nb", "rex://quit", 7]) {
     const p = await load();
     await p.answer({ button: "start", n: 1, sessionId: A, rex });
     assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  }
+  for (const rex of ["rex://session/session:1?window_id=window:2", "rex://session/session%3A1"]) {
+    const p = await load();
+    await p.answer({ button: "start", n: 1, sessionId: A, rex });
+    assert.equal(p.row()[0].href, rex);
   }
 });
 

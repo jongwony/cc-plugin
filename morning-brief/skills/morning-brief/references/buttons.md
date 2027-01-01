@@ -29,7 +29,7 @@ Where the database could not be read, no item is newly called deferred, a date a
 
 Where `<rex address>` is set, a session that a button opens can have an address of its own in Rex, and on a desktop the button goes straight to it.
 
-- It is asked for by whoever writes that session, at that moment: this run for each `session` of the record, right before step 6 publishes; a refresh at its merge; the day session with its answer. It runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out, and the button goes to `<session link>`.
+- Whoever writes that session asks for it at that moment, this run right before step 6 publishes: it runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out, and the button goes to `<session link>`.
 - It is asked for no other session the page links: each address keeps a Rex session standing, and the program that makes them ends the oldest past its limit, those others still use included.
 - It can end before the day does, and Rex then shows its own list without a word. So beside a button with `rex` the module draws a link to `<session link>`, under the label `list`. A phone or tablet takes no `rex`.
 
@@ -60,7 +60,7 @@ The receiver relies on these; a change to them is a change on both sides.
 ## Refresh
 
 - The merge writes `<buttons>`, and `rex` where the record's `buttons` holds it, into the record in place of the values there, and the publish treats the page's declaration as §The page says. With `<buttons>` empty it takes `buttons` out of the record, and after publishing `mcp` and `db` out of the page's declaration. On a page whose `data-brief-contract` or record does not hold `buttons`, it adds none, leaves the declaration alone, and the closing says once that the next morning's page draws them.
-- The two collections are read as in §What was pressed, for today: **Ended** there is the user's report of the item's standing, and each item's `session` is read again as §Which items reads it, with its `rex` asked for again where the record's `buttons` holds `rex`; where it holds none and `<rex address>` is set, the closing says once that the buttons of the next morning's page open in Rex.
+- The two collections are read as in §What was pressed, for today: **Ended** there is the user's report of the item's standing, and each item's `session` is read again as §Which items reads it, with its `n`, and its `rex` asked for again where the record's `buttons` holds `rex`; where it holds none and `<rex address>` is set, the closing says once that the buttons of the next morning's page open in Rex.
 - An item where `recedes` holds loses its buttons, and one whose offered step the page rewords loses **start**. Where the page draws buttons, an arrival with a next step to offer gets an id and buttons, and its entry in the checkpoint block holds that step and the line of §The saved brief.
 
 ## The day session

@@ -29,9 +29,8 @@ Where the database could not be read, no item is newly called deferred, a date a
 
 Where `<rex address>` is set, a session that a button opens can have an address of its own in Rex, and on a desktop the button goes straight to it.
 
-- Whoever writes that session asks for it at that moment, this run right before step 6 publishes: it runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out, and the button goes to `<session link>`.
+- Whoever writes that session asks for it just before, this run right before step 6 publishes: it runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out, and the button goes to `<session link>`.
 - It is asked for no other session the page links: each address keeps a Rex session standing, and the program that makes them ends the oldest past its limit, those others still use included.
-- It can end before the day does, and Rex then shows its own list without a word. So beside a button with `rex` the module draws a link to `<session link>`, under the label `list`. A phone or tablet takes no `rex`.
 
 ## The saved brief
 
@@ -69,4 +68,4 @@ Before it gives an item with a `morning-brief:item` line to a session, the day s
 
 - A session has it, or a press still waits for its answer: the item is taken. It goes on with that session, or waits for the answer.
 - The answer holds `ended`: the item is over, and goes to a session only where the user asks for it again.
-- Otherwise it opens the session, its name as §Message and documents says, and then reads the two documents again. Where a press now waits, it writes nothing until that press has its answer; the session just opened may work meanwhile. Where the answer has changed since, to `ended` or to another session that has the item, the item stands as that answer says, and the session just opened is closed. Otherwise, unless the answer already names that session, it writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n, sessionId}`, with `rex` where §Rex address gives one, `n` as §Message and documents gives it, only where that document is still as it last read it.
+- Otherwise it opens the session, its name as §Message and documents says, asks for its address as §Rex address says, and then reads the two documents again. Where a press now waits, it writes nothing until that press has its answer; the session just opened may work meanwhile. Where the answer has changed since, to `ended` or to another session that has the item, the item stands as that answer says, and the session just opened is closed. Otherwise, unless the answer already names that session, it writes `sessions/<YYYY-MM-DD>_<id>` as `{button: "start", n, sessionId}`, with that address as `rex` where there is one, `n` as §Message and documents gives it, only where that document is still as it last read it.

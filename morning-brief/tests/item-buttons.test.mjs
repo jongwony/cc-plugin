@@ -168,17 +168,25 @@ test("a session with a Rex address opens there on a desktop, with the session li
   assert.equal(alone.line(), "In session " + B);
 });
 
-test("a Rex address is the session's it came with, and the record's stands over an answer's", async () => {
-  const p = await load({ items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
-  await p.answer({ button: "end", n: 1, reason: "work left", sessionId: B, rex: "rex://session/answer" });
-  assert.equal(p.row()[0].href, "rex://session/record");
-  await p.answer({ button: "start", n: 2, sessionId: A, rex: "rex://session/answer" });
-  assert.equal(p.row()[0].href, "rex://session/answer");
-  await p.answer({ button: "start", n: 3, sessionId: A });
-  assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
-  const renewed = await load({ items: { "water-plants": { start: true, end: true, session: A } } });
-  await renewed.answer({ button: "start", n: 1, sessionId: A, rex: "rex://session/answer" });
-  assert.equal(renewed.row()[0].href, "http://127.0.0.1:1/open/" + A);
+test("a Rex address is the session's it came with, and the later of the record's and an answer's", async () => {
+  const at = x => "rex://session/" + x, link = id => "http://127.0.0.1:1/open/" + id;
+  const refused = { button: "end", reason: "work left", sessionId: B };
+  for (const [what, item, answer, href] of [
+    ["no answer", { session: B, rex: at("record") }, null, at("record")],
+    ["an answer after the record renews its address", { session: B, rex: at("record") }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
+    ["an answer after the record gives it its first", { session: B }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
+    ["an answer after the record found none", { session: B, rex: at("record") }, { ...refused, n: 1 }, link(B)],
+    ["a refresh took the answer in and found none", { session: B, n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, link(B)],
+    ["a refresh took the answer in and renewed it", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, at("record")],
+    ["an answer after that refresh", { session: B, rex: at("record"), n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],
+    ["a refresh took the day session's answer in", { session: B, rex: at("record"), n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
+    ["the day session's answer", {}, { button: "start", n: 0, sessionId: A, rex: at("answer") }, at("answer")],
+    ["another session's answer has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A }, link(A)],
+  ]) {
+    const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
+    if (answer) await p.answer(answer);
+    assert.equal(p.row()[0].href, href, what);
+  }
 });
 
 test("without the record's `rex` no address is used, the item's or an answer's", async () => {
@@ -276,7 +284,7 @@ test("a redraw leaves the focus on the link that had it, and a start's goes to t
   const p = await load({ items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
   for (const i of [2, 0]) {
     p.row()[i].focus();
-    await p.answer({ button: "end", n: i + 1, reason: "work left " + i, sessionId: B });
+    await p.answer({ button: "end", n: i + 1, reason: "work left " + i, sessionId: B, rex: "rex://session/record" });
     assert.equal(Node.active, p.row()[i]);
   }
   const started = await load();

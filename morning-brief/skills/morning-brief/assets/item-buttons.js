@@ -15,8 +15,9 @@ function itemButtonState(item, press, answer, unsent) {
   const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
   const over = !!a && a.ended === true;
   const session = over ? '' : full(a ? a.sessionId : item.session);
-  /* A refresh writes the session an answer named into the record and asks again: for that session the record's
-     address stands, or its having none. */
+  /* For the session both name, the later one's address counts, or its having none: the answer's where its n is
+     above the item's, the n of the answer the record has taken in. */
+  const taken = session === item.session && !(a && a.n > (item.n ?? -1));
   const rex = d => d && typeof d.rex === 'string' && /^rex:\/\/session\/[\w:.-]+$/.test(d.rex) ? d.rex : '';
   const failed = settled && !over && (!!a.reason || !full(a.sessionId));
   return {
@@ -24,7 +25,7 @@ function itemButtonState(item, press, answer, unsent) {
     pressedAt: p && !settled ? p.pressedAt : '',
     ended: settled && over,
     session,
-    rex: session ? rex(session === item.session ? item : a) : '',
+    rex: session ? rex(taken ? item : a) : '',
     failed,
     reason: failed && a.reason ? String(a.reason) : '',
     unsent: u ? u.button : '',

@@ -155,6 +155,40 @@ test("a phone opens the phone's link, and a device with no link shows the sessio
   assert.equal(p.line(), "In session " + B);
 });
 
+test("a session with a Rex address opens there on a desktop, with the session link beside it", async () => {
+  const items = { "water-plants": { start: true, end: true, session: B, rex: "rex://session/session:1" } };
+  const p = await load({ items });
+  assert.deepEqual(p.labels(), ["Open session", "End", "Rex shows only its list? Open it here"]);
+  assert.deepEqual([p.row()[0].href, p.row()[2].href], ["rex://session/session:1", "http://127.0.0.1:1/open/" + B]);
+  const phone = await load({ items, phone: true });
+  assert.deepEqual(phone.labels(), ["Open session", "End"]);
+  assert.equal(phone.row()[0].href, "https://phone.example/session/" + B);
+  const alone = await load({ items, links: { sessionLink: "" } });
+  assert.deepEqual(alone.labels(), ["Open session", "End"]);
+  assert.equal(alone.line(), "In session " + B);
+});
+
+test("a Rex address is the session's it came with, and the record's stands over an answer's", async () => {
+  const p = await load({ items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
+  await p.answer({ button: "end", n: 1, reason: "work left", sessionId: B, rex: "rex://session/answer" });
+  assert.equal(p.row()[0].href, "rex://session/record");
+  await p.answer({ button: "start", n: 2, sessionId: A, rex: "rex://session/answer" });
+  assert.equal(p.row()[0].href, "rex://session/answer");
+  await p.answer({ button: "start", n: 3, sessionId: A });
+  assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  const renewed = await load({ items: { "water-plants": { start: true, end: true, session: A } } });
+  await renewed.answer({ button: "start", n: 1, sessionId: A, rex: "rex://session/answer" });
+  assert.equal(renewed.row()[0].href, "http://127.0.0.1:1/open/" + A);
+});
+
+test("only a rex://session/ address stands in for the session link", async () => {
+  for (const rex of ["javascript:alert(1)", "https://x.example/", "rex://session/a b", "rex://quit", 7]) {
+    const p = await load();
+    await p.answer({ button: "start", n: 1, sessionId: A, rex });
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  }
+});
+
 test("what the database holds never becomes a link unless it is a full session id", async () => {
   const p = await load({ store: { presses: {}, sessions: { "2026-12-24_water-plants": { button: "start", n: 1, sessionId: "javascript:alert(1)" } } } });
   assert.deepEqual(p.labels(), ["Start", "End"]);

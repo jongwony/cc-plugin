@@ -15,8 +15,8 @@ function itemButtonState(item, press, answer, unsent) {
   const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
   const over = !!a && a.ended === true;
   const session = over ? '' : full(a ? a.sessionId : item.session);
-  /* An answer's address, or its having none, counts where its n is above the item's, the n of the answer the
-     record has taken in; otherwise the record's does, for the session the record names. */
+  /* An answer's address counts where its n is above the item's, the n of the answer the record has taken in;
+     otherwise, or where it has none, the record's does, for the session the record names. */
   const later = !!a && a.n > (item.n ?? -1);
   const rex = d => d && typeof d.rex === 'string' && /^rex:\/\/session\/\S+$/.test(d.rex) ? d.rex : '';
   const failed = settled && !over && (!!a.reason || !full(a.sessionId));
@@ -25,7 +25,7 @@ function itemButtonState(item, press, answer, unsent) {
     pressedAt: p && !settled ? p.pressedAt : '',
     ended: settled && over,
     session,
-    rex: session && (later || session === item.session) ? rex(later ? a : item) : '',
+    rex: session && (later && rex(a) || session === item.session && rex(item)) || '',
     failed,
     reason: failed && a.reason ? String(a.reason) : '',
     unsent: u ? u.button : '',
@@ -39,7 +39,7 @@ function itemButtons(record) {
   if (!set) return;
   if (itemButtons.redraw) { itemButtons.redraw(); return; }
   const L = Object.assign({
-    start: 'Start', end: 'End', open: 'Open session', list: 'Rex shows only its list? Open it here', opening: 'Opening', ending: 'Ending', ended: 'Ended',
+    start: 'Start', end: 'End', open: 'Open session', list: 'Not open in Rex? Open it here', opening: 'Opening', ending: 'Ending', ended: 'Ended',
     held: 'In session {id}', pressed: 'pressed at {time}', failed: 'Not done. {reason}',
     unsent: 'No receipt came ({code}). You can press again; it counts once.',
     connect: 'Not sent ({code}). Check that {connector} is connected in the Claude settings, then press again.',

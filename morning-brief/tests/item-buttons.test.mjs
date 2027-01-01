@@ -158,7 +158,7 @@ test("a phone opens the phone's link, and a device with no link shows the sessio
 test("a session with a Rex address opens there on a desktop, with the session link beside it", async () => {
   const items = { "water-plants": { start: true, end: true, session: B, rex: "rex://session/session:1" } };
   const p = await load({ items });
-  assert.deepEqual(p.labels(), ["Open session", "End", "Rex shows only its list? Open it here"]);
+  assert.deepEqual(p.labels(), ["Open session", "End", "Not open in Rex? Open it here"]);
   assert.deepEqual([p.row()[0].href, p.row()[2].href], ["rex://session/session:1", "http://127.0.0.1:1/open/" + B]);
   const phone = await load({ items, phone: true });
   assert.deepEqual(phone.labels(), ["Open session", "End"]);
@@ -175,7 +175,7 @@ test("a Rex address is the session's it came with, and the later of the record's
     ["no answer", { session: B, rex: at("record") }, null, at("record")],
     ["an answer after the record renews its address", { session: B, rex: at("record") }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
     ["an answer after the record gives it its first", { session: B }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
-    ["an answer after the record found none", { session: B, rex: at("record") }, { ...refused, n: 1 }, link(B)],
+    ["an answer after the record without an address", { session: B, rex: at("record") }, { ...refused, n: 1 }, at("record")],
     ["a refresh took the answer in and found none", { session: B, n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, link(B)],
     ["a refresh took the answer in and renewed it", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, at("record")],
     ["an answer after that refresh", { session: B, rex: at("record"), n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],

@@ -15,12 +15,17 @@ function itemButtonState(item, press, answer, unsent) {
   const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
   const over = !!a && a.ended === true;
   const session = over ? '' : full(a ? a.sessionId : item.session);
+  /* An answer's address counts where its n is above the item's, the n of the answer the record has taken in;
+     otherwise, or where it has none, the record's does, for the session the record names. */
+  const later = !!a && a.n > (item.n ?? -1);
+  const rex = d => d && typeof d.rex === 'string' && /^rex:\/\/session\/\S+$/.test(d.rex) ? d.rex : '';
   const failed = settled && !over && (!!a.reason || !full(a.sessionId));
   return {
     waiting: p && !settled ? p.button : '',
     pressedAt: p && !settled ? p.pressedAt : '',
     ended: settled && over,
     session,
+    rex: session && (later && rex(a) || session === item.session && rex(item)) || '',
     failed,
     reason: failed && a.reason ? String(a.reason) : '',
     unsent: u ? u.button : '',
@@ -34,7 +39,7 @@ function itemButtons(record) {
   if (!set) return;
   if (itemButtons.redraw) { itemButtons.redraw(); return; }
   const L = Object.assign({
-    start: 'Start', end: 'End', open: 'Open session', opening: 'Opening', ending: 'Ending', ended: 'Ended',
+    start: 'Start', end: 'End', open: 'Open session', list: 'Not open in Rex? Open it here', opening: 'Opening', ending: 'Ending', ended: 'Ended',
     held: 'In session {id}', pressed: 'pressed at {time}', failed: 'Not done. {reason}',
     unsent: 'No receipt came ({code}). You can press again; it counts once.',
     connect: 'Not sent ({code}). Check that {connector} is connected in the Claude settings, then press again.',
@@ -71,7 +76,8 @@ function itemButtons(record) {
 .ibt{display:inline-flex;align-items:center;justify-content:center;min-height:36px;min-width:72px;padding:0 16px;border:0;border-radius:6px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;font:inherit;font-weight:600;text-decoration:none;cursor:pointer}
 .ibt-main{background:CanvasText;color:Canvas}
 .ibt[aria-disabled=true]{background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;opacity:.7;cursor:default}
-.ibt:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ibt-list{align-self:center;color:inherit;font-size:13px;opacity:.75}
+.ibt:focus-visible,.ibt-list:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .ibt-main:focus-visible{outline-color:CanvasText}
 .ibt-say:empty,[data-buttons-note]:empty{display:none}
 @media(pointer:coarse){.ibt{min-height:44px}}` }));
@@ -94,9 +100,12 @@ function itemButtons(record) {
         return b;
       };
       const kids = [];
-      if (v.session && base) kids.push(make('a', { className: 'ibt ibt-main', href: base + v.session, target: '_blank', rel: 'noopener noreferrer', textContent: L.open }));
+      const rex = set.rex === true && !mobile ? v.rex : '', link = base && v.session ? base + v.session : '';
+      const open = (href, className, textContent) => kids.push(make('a', { className, href, target: '_blank', rel: 'noopener noreferrer', textContent }));
+      if (v.session && (rex || link)) open(rex || link, 'ibt ibt-main', L.open);
       if (!v.session && item.start) kids.push(act('start', true));
       if (!v.ended && item.end) kids.push(act('end', false));
+      if (rex && link) open(link, 'ibt-list', L.list);
       row.replaceChildren(...kids);
       line.textContent = [
         v.session && !base ? say('held', { id: v.session }) : '',
@@ -104,7 +113,7 @@ function itemButtons(record) {
         unsent || (v.failed ? say('failed', { reason: v.reason }).trim() : ''),
         v.waiting && clock(v.pressedAt) ? say('pressed', { time: clock(v.pressedAt) }) : ''
       ].filter(Boolean).join(' · ');
-      const focus = focused && (kids.find(n => n.dataset.act === focused.dataset.act) || kids[0]);
+      const focus = focused && (kids.find(n => n.dataset.act === focused.dataset.act && n.className === focused.className) || kids[0]);
       if (focus) focus.focus();
     }
     s.drawn = key;

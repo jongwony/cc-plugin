@@ -1,7 +1,7 @@
 {
   "name": "morning-brief",
   "description": "A morning brief from the user's connected work tools, every day — to-dos owed today, verified against each source's latest state, news they would otherwise miss, work to push forward, today's calendar and weather, the projects their work touched since the last morning, and on rest days the personal brief alone — in the user's language",
-  "version": "0.30.30",
+  "version": "0.31.8",
   "userConfig": {
     "output_dir": {
       "type": "string",
@@ -43,6 +43,12 @@
       "type": "string",
       "title": "Button connector tool",
       "description": "Name of that connector's tool that takes the message, called with text and id; leave this or the connector empty for a page without buttons",
+      "required": false
+    },
+    "rex_address_command": {
+      "type": "string",
+      "title": "Rex address command",
+      "description": "Command that prints the rex:// address of a running session, called with the full session id as its last argument; on a desktop the page's button that opens a session then goes straight to Rex. The service that makes such addresses documents its own command. Set the session link too: it opens the session once its address has ended. Leave empty to have the button go to the session link",
       "required": false
     }
   },

@@ -23,7 +23,7 @@ class Node {
 }
 
 // One load of the page: `store` outlives it, as the artifact's database does.
-const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, without, cached = false, links = {} } = {}) => {
+const load = async ({ items = { "water-plants": { start: true, end: true } }, store = { presses: {}, sessions: {} }, call, write, phone = false, view = true, without, cached = false, links = {}, rex = { rex: true } } = {}) => {
   const slots = Object.keys(items).map(id => Object.assign(new Node("div"), { dataset: { buttons: id } }));
   const note = new Node("p"), sent = [], listeners = {}, errors = {}, writes = [];
   let subscriptions = 0;
@@ -40,7 +40,7 @@ const load = async ({ items = { "water-plants": { start: true, end: true } }, st
     claude: { use: async name => view && name !== without ? { mcp, db }[name] : null },
   });
   vm.runInContext(source, page);
-  const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", items } };
+  const record = { sessionLink: "http://127.0.0.1:1/open/", phoneSessionLink: "https://phone.example/session/", ...links, buttons: { date: "2026-12-24", connector: "My agent", tool: "send", ...rex, items } };
   page.itemButtons(record);
   await settle();
   const row = (i = 0) => slots[i].children[0].children, find = label => row().find(n => n.textContent === label);
@@ -155,6 +155,67 @@ test("a phone opens the phone's link, and a device with no link shows the sessio
   assert.equal(p.line(), "In session " + B);
 });
 
+test("a session with a Rex address opens there on a desktop, with the session link beside it", async () => {
+  const items = { "water-plants": { start: true, end: true, session: B, rex: "rex://session/session:1" } };
+  const p = await load({ items });
+  assert.deepEqual(p.labels(), ["Open session", "End", "Not open in Rex? Open it here"]);
+  assert.deepEqual([p.row()[0].href, p.row()[2].href], ["rex://session/session:1", "http://127.0.0.1:1/open/" + B]);
+  const phone = await load({ items, phone: true });
+  assert.deepEqual(phone.labels(), ["Open session", "End"]);
+  assert.equal(phone.row()[0].href, "https://phone.example/session/" + B);
+  const alone = await load({ items, links: { sessionLink: "" } });
+  assert.deepEqual(alone.labels(), ["Open session", "End"]);
+  assert.equal(alone.line(), "In session " + B);
+});
+
+test("a Rex address is the session's it came with, and the later of the record's and an answer's", async () => {
+  const at = x => "rex://session/" + x, link = id => "http://127.0.0.1:1/open/" + id;
+  const refused = { button: "end", reason: "work left", sessionId: B };
+  for (const [what, item, answer, href] of [
+    ["no answer", { session: B, rex: at("record") }, null, at("record")],
+    ["an answer after the record renews its address", { session: B, rex: at("record") }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
+    ["an answer after the record gives it its first", { session: B }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
+    ["an answer after the record without an address", { session: B, rex: at("record") }, { ...refused, n: 1 }, at("record")],
+    ["a refresh took the answer in and found none", { session: B, n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, link(B)],
+    ["a refresh took the answer in and renewed it", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, at("record")],
+    ["an answer after that refresh", { session: B, rex: at("record"), n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],
+    ["a refresh took the day session's answer in", { session: B, rex: at("record"), n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
+    ["the day session's answer", {}, { button: "start", n: 0, sessionId: A, rex: at("answer") }, at("answer")],
+    ["a refresh took the answer in and no session has the item", { n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
+    ["a refresh took the answer in and found another session", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
+    ["another session's answer after the record", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A, rex: at("answer") }, at("answer")],
+    ["another session's answer has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A }, link(A)],
+  ]) {
+    const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
+    if (answer) await p.answer(answer);
+    assert.equal(p.row()[0].href, href, what);
+  }
+});
+
+test("without the record's `rex` no address is used, the item's or an answer's", async () => {
+  for (const rex of [{ rex: false }, {}]) {
+    const p = await load({ rex, items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + B);
+    await p.answer({ button: "start", n: 1, sessionId: A, rex: "rex://session/answer" });
+    assert.deepEqual(p.labels(), ["Open session", "End"]);
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  }
+});
+
+test("only a rex://session/ address stands in for the session link", async () => {
+  for (const rex of ["javascript:alert(1)", "https://x.example/", "rex://session/", "rex://session/a b", "rex://session/a\nb", "rex://quit", 7]) {
+    const p = await load();
+    await p.answer({ button: "start", n: 1, sessionId: A, rex });
+    assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + A);
+  }
+  for (const rex of ["rex://session/session:1?window_id=window:2", "rex://session/session%3A1"]) {
+    const p = await load();
+    await p.answer({ button: "start", n: 1, sessionId: A, rex });
+    assert.equal(p.row()[0].href, rex);
+  }
+});
+
 test("what the database holds never becomes a link unless it is a full session id", async () => {
   const p = await load({ store: { presses: {}, sessions: { "2026-12-24_water-plants": { button: "start", n: 1, sessionId: "javascript:alert(1)" } } } });
   assert.deepEqual(p.labels(), ["Start", "End"]);
@@ -224,6 +285,20 @@ test("a redraw leaves the focus on the button that had it", async () => {
   p.row()[1].focus();
   await p.press("End");
   assert.equal(Node.active, p.row()[1]);
+  Node.active = null;
+});
+
+test("a redraw leaves the focus on the link that had it, and a start's goes to the session's button", async () => {
+  const p = await load({ items: { "water-plants": { start: true, end: true, session: B, rex: "rex://session/record" } } });
+  for (const i of [2, 0]) {
+    p.row()[i].focus();
+    await p.answer({ button: "end", n: i + 1, reason: "work left " + i, sessionId: B, rex: "rex://session/record" });
+    assert.equal(Node.active, p.row()[i]);
+  }
+  const started = await load();
+  started.row()[0].focus();
+  await started.answer({ button: "start", n: 1, sessionId: A });
+  assert.equal(Node.active, started.row()[0]);
   Node.active = null;
 });
 

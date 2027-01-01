@@ -12,10 +12,10 @@ function itemButtonState(item, press, answer, unsent) {
   const answers = q => !!a && (a.n > q.n || a.n === q.n && a.button === q.button);
   const settled = !!a && (!p || answers(p));
   const u = unsent && !answers(unsent) ? unsent : null;
-  const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
-  /* The item's n is that of the answer the record has taken in. An answer with a higher one speaks over the
-     record; any other gives way to it, and its reason stands only while the record still has its session. */
-  const later = !!a && a.n > (item.n ?? -1);
+  const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0, item.n ?? 0) + 1;
+  /* The item's button and n are those of the answer the record has taken in. That answer and any with a lower n
+     give way to the record, their reason standing only while it still has their session; any other speaks over it. */
+  const later = !!a && !(item.n > a.n || item.n === a.n && item.button === a.button);
   const ended = !!a && a.ended === true, over = later && ended;
   const session = over ? '' : full(later ? a.sessionId : item.session);
   /* A later answer without an address leaves the record's, for the session the record names. */

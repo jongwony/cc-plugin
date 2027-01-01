@@ -8,18 +8,19 @@ function itemButtonState(item, press, answer, unsent) {
   'use strict';
   const full = id => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : '';
   const whole = d => d && Number.isInteger(d.n) && d.n >= 0 ? d : null;
-  const p = whole(press), a = whole(answer);
+  const p = whole(press), a = whole(answer), r = whole(item);
   const answers = q => !!a && (a.n > q.n || a.n === q.n && a.button === q.button);
   const settled = !!a && (!p || answers(p));
   const u = unsent && !answers(unsent) ? unsent : null;
-  const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0) + 1;
-  const over = !!a && a.ended === true;
-  const session = over ? '' : full(a ? a.sessionId : item.session);
-  /* An answer's address counts where its n is above the item's, the n of the answer the record has taken in;
-     otherwise, or where it has none, the record's does, for the session the record names. */
-  const later = !!a && a.n > (item.n ?? -1);
+  const next = button => u && u.button === button ? u.n : Math.max(p ? p.n : 0, a ? a.n : 0, u ? u.n : 0, r ? r.n : 0) + 1;
+  /* The item's button and n are those of the answer the record has taken in. That answer and any with a lower n
+     give way to the record, their reason standing only while it still has their session; any other speaks over it. */
+  const later = !!a && !(r && (r.n > a.n || r.n === a.n && r.button === a.button));
+  const ended = !!a && a.ended === true, over = later && ended;
+  const session = over ? '' : full(later ? a.sessionId : item.session);
+  /* A later answer without an address leaves the record's, for the session the record names. */
   const rex = d => d && typeof d.rex === 'string' && /^rex:\/\/session\/\S+$/.test(d.rex) ? d.rex : '';
-  const failed = settled && !over && (!!a.reason || !full(a.sessionId));
+  const failed = settled && !ended && (!!a.reason || !full(a.sessionId)) && (later || session === full(a.sessionId));
   return {
     waiting: p && !settled ? p.button : '',
     pressedAt: p && !settled ? p.pressedAt : '',

@@ -176,20 +176,60 @@ test("a Rex address is the session's it came with, and the later of the record's
     ["an answer after the record renews its address", { session: B, rex: at("record") }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
     ["an answer after the record gives it its first", { session: B }, { ...refused, n: 1, rex: at("answer") }, at("answer")],
     ["an answer after the record without an address", { session: B, rex: at("record") }, { ...refused, n: 1 }, at("record")],
-    ["a refresh took the answer in and found none", { session: B, n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, link(B)],
-    ["a refresh took the answer in and renewed it", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, at("record")],
-    ["an answer after that refresh", { session: B, rex: at("record"), n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],
-    ["a refresh took the day session's answer in", { session: B, rex: at("record"), n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
+    ["a refresh took the answer in and found none", { session: B, button: "start", n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, link(B)],
+    ["a refresh took the answer in and renewed it", { session: B, rex: at("record"), button: "start", n: 1 }, { button: "start", n: 1, sessionId: B, rex: at("answer") }, at("record")],
+    ["an answer after that refresh", { session: B, rex: at("record"), button: "start", n: 1 }, { ...refused, n: 2, rex: at("answer") }, at("answer")],
+    ["a refresh took the day session's answer in", { session: B, rex: at("record"), button: "start", n: 0 }, { button: "start", n: 0, sessionId: B, rex: at("answer") }, at("record")],
     ["the day session's answer", {}, { button: "start", n: 0, sessionId: A, rex: at("answer") }, at("answer")],
-    ["a refresh took the answer in and no session has the item", { n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
-    ["a refresh took the answer in and found another session", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, link(A)],
-    ["another session's answer after the record", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 2, sessionId: A, rex: at("answer") }, at("answer")],
-    ["another session's answer has none", { session: B, rex: at("record"), n: 1 }, { button: "start", n: 1, sessionId: A }, link(A)],
+    ["a refresh took the answer in and found another session", { session: B, rex: at("record"), button: "start", n: 1 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, at("record")],
+    ["the record is ahead of the answer", { session: B, rex: at("record"), button: "start", n: 2 }, { button: "start", n: 1, sessionId: A, rex: at("answer") }, at("record")],
+    ["another session's answer after the record", { session: B, rex: at("record"), button: "start", n: 1 }, { button: "start", n: 2, sessionId: A, rex: at("answer") }, at("answer")],
+    ["another session's answer after the record has none", { session: B, rex: at("record"), button: "start", n: 1 }, { button: "start", n: 2, sessionId: A }, link(A)],
   ]) {
     const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
     if (answer) await p.answer(answer);
     assert.equal(p.row()[0].href, href, what);
   }
+});
+
+test("once a refresh has taken an answer in, the record says which session has the item", async () => {
+  const started = { button: "start", n: 1, sessionId: A }, refused = { button: "start", n: 1, reason: "no room" };
+  const kept = { button: "end", n: 1, reason: "work left", sessionId: A }, ended = { button: "end", n: 1, ended: true };
+  for (const [what, item, answer, labels, line, opens] of [
+    ["its session has finished", { button: "start", n: 1 }, started, ["Start", "End"], ""],
+    ["a refused start, and a session found since", { session: B, button: "start", n: 1 }, refused, ["Open session", "End"], "", B],
+    ["a refused start, and still no session", { button: "start", n: 1 }, refused, ["Start", "End"], "Not done. no room"],
+    ["a refused end, its session still there", { session: A, button: "end", n: 1 }, kept, ["Open session", "End"], "Not done. work left", A],
+    ["a refused end, its session finished since", { button: "end", n: 1 }, kept, ["Start", "End"], ""],
+    ["an end, and the item offered again", { button: "end", n: 1 }, ended, ["Start", "End"], ""],
+    ["a day session's session has finished", { button: "start", n: 0 }, { ...started, n: 0 }, ["Start", "End"], ""],
+    ["a later answer names a session", { button: "start", n: 1 }, { ...started, n: 2 }, ["Open session", "End"], "", A],
+    ["a later answer is a refusal", { session: B, button: "start", n: 1 }, { ...refused, n: 2 }, ["Start", "End"], "Not done. no room"],
+    ["a later answer is an end", { session: B, button: "start", n: 1 }, { ...ended, n: 2 }, ["Start"], "Ended"],
+    ["a refused end, then the start that shares its n", { button: "end", n: 1 }, started, ["Open session", "End"], "", A],
+    ["a start, then the end that shares its n", { session: A, button: "start", n: 1 }, ended, ["Start"], "Ended"],
+    ["a record that does not say which button", { session: B, n: 1 }, started, ["Open session", "End"], "", A],
+    ["a record ahead of the answer", { session: B, button: "start", n: 2 }, started, ["Open session", "End"], "", B],
+  ]) {
+    const p = await load({ items: { "water-plants": { start: true, end: true, ...item } } });
+    await p.answer(answer);
+    assert.deepEqual(p.labels(), labels, what);
+    assert.equal(p.line(), line, what);
+    if (opens) assert.equal(p.row()[0].href, "http://127.0.0.1:1/open/" + opens, what);
+    await p.press(labels.includes("End") ? "End" : "Start");
+    assert.equal(messages(p)[0][1].n, Math.max(answer.n, item.n ?? 0) + 1, what);
+  }
+});
+
+test("a press counts on from the record where the store is empty, and its answer speaks", async () => {
+  const p = await load({ items: { "water-plants": { start: true, end: true, session: A, button: "start", n: 1 } } });
+  await p.press("End");
+  assert.equal(messages(p)[0][1].n, 2);
+  await p.answer({ button: "end", n: 2, ended: true });
+  assert.equal(p.line(), "Ended");
+  const q = await load({ items: { "water-plants": { start: true, end: true, button: "start", n: "start-1" } } });
+  await q.press("Start");
+  assert.equal(messages(q)[0][1].n, 1, "an n that is no count is none");
 });
 
 test("without the record's `rex` no address is used, the item's or an answer's", async () => {

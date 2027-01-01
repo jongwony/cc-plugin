@@ -29,7 +29,7 @@ Where the database could not be read, no item is newly called deferred, a date a
 
 Where `<rex address>` is set, a session that a button opens can have an address of its own in Rex, and on a desktop the button goes straight to it.
 
-- Whoever writes that session asks for it just before, this run right before step 6 publishes: it runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out, and the button goes to `<session link>`.
+- Whoever writes that session asks for it just before, this run right before step 6 publishes: it runs `<rex address> <full session id>`, outside any sandbox and for 10 seconds at most. Where the command succeeds and prints one line that begins with `rex://session/`, that line is `rex` beside the session id. Any other outcome, such as a session that is not running, leaves `rex` out.
 - It is asked for no other session the page links: each address keeps a Rex session standing, and the program that makes them ends the oldest past its limit, those others still use included.
 
 ## The saved brief

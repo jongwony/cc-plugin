@@ -227,6 +227,9 @@ test("a press counts on from the record where the store is empty, and its answer
   assert.equal(messages(p)[0][1].n, 2);
   await p.answer({ button: "end", n: 2, ended: true });
   assert.equal(p.line(), "Ended");
+  const q = await load({ items: { "water-plants": { start: true, end: true, button: "start", n: "start-1" } } });
+  await q.press("Start");
+  assert.equal(messages(q)[0][1].n, 1, "an n that is no count is none");
 });
 
 test("without the record's `rex` no address is used, the item's or an answer's", async () => {

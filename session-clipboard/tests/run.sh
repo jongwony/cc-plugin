@@ -1,0 +1,61 @@
+#!/bin/bash
+# Runs the shim on two made-up sessions, and checks that the user's clipboard did not change, by its change
+# count alone: nothing here reads or writes what it holds. Run it while nobody copies on this Mac.
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+unset VIMRUNTIME
+count() { /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSPasteboard.generalPasteboard.changeCount"; }
+fail=0
+is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: [$2] is not [$3]"; fail=1; fi; }
+end() { echo "{\"session_id\":\"$1\"}" | "$root/scripts/session-end.sh"; }
+
+before="$(count)"
+CLAUDE_ENV_FILE="$tmp/env" "$root/scripts/session-start.sh"
+# shellcheck source=/dev/null
+. "$tmp/env"
+is "pbcopy is the shim" "$(type -P pbcopy)" "$root/shim/pbcopy"
+a="test-a-$$" b="test-b-$$"
+as() { local s="$1"; shift; CLAUDE_CODE_SESSION_ID="$s" "$@"; }
+
+as "$a" pbpaste >"$tmp/out" 2>"$tmp/err"; is "a paste before any copy fails" "$?" 1
+is "it prints nothing" "$(wc -c <"$tmp/out" | tr -d ' ')" 0
+is "it names the way to the user's clipboard" "$(grep -c -- '-pboard general' "$tmp/err")" 1
+
+printf 'one' | as "$a" pbcopy 2>"$tmp/err"; is "copy" "$?" 0
+is "the copy says whose clipboard it went to" "$(grep -c "the user's is unchanged" "$tmp/err")" 1
+printf 'two' | as "$b" pbcopy 2>/dev/null
+is "session a pastes its own" "$(as "$a" pbpaste 2>/dev/null)" one
+is "session b pastes its own" "$(as "$b" pbpaste 2>/dev/null)" two
+is "sh -c" "$(as "$a" sh -c pbpaste 2>/dev/null)" one
+is "python subprocess" "$(as "$a" python3 -c 'import subprocess; print(subprocess.run(["pbpaste"], capture_output=True, text=True).stdout)')" one
+
+printf '\xea\xb0\x80 \xff\x00z\n\n' > "$tmp/bytes"
+as "$a" pbcopy < "$tmp/bytes" 2>/dev/null; as "$a" pbpaste 2>/dev/null > "$tmp/out"
+cmp -s "$tmp/bytes" "$tmp/out"; is "bytes come back as they went in" "$?" 0
+as "$a" pbcopy < /dev/null 2>/dev/null; is "an empty copy pastes as empty" "$(as "$a" pbpaste 2>/dev/null | wc -c | tr -d ' ')" 0
+
+if command -v nvim >/dev/null; then
+  as "$a" env VIMRUNTIME= pbcopy </dev/null 2>/dev/null
+  printf 'yanked\n' > "$tmp/v"
+  as "$a" nvim --headless -u NONE --cmd 'set clipboard=unnamedplus' "$tmp/v" +yank +put +'wq' >/dev/null 2>&1
+  is "nvim yanks to the session's and puts from it" "$(tr '\n' ' ' <"$tmp/v")" "yanked yanked "
+  is "nvim's yank is in the session's" "$(as "$a" pbpaste 2>/dev/null)" yanked
+fi
+
+end "$a"; end "$b"
+as "$a" pbpaste >/dev/null 2>&1; is "nothing is left after the session" "$?" 1
+
+# What goes on to the real commands, seen on a copy of the shim whose real commands are stand-ins.
+mkdir -p "$tmp/p/shim" "$tmp/p/scripts" "$tmp/real"
+for n in pbcopy pbpaste; do
+  printf '#!/bin/bash\necho "real %s $*"\n' "$n" > "$tmp/real/$n"
+  sed "s#/usr/bin/\$name#$tmp/real/\$name#" "$root/shim/pbcopy" > "$tmp/p/shim/$n"
+done
+chmod +x "$tmp"/real/* "$tmp"/p/shim/*
+is "-pboard general goes to the user's (paste)" "$(as "$a" "$tmp/p/shim/pbpaste" -pboard general)" "real pbpaste -pboard general"
+is "-pboard general goes to the user's (copy)" "$(as "$a" "$tmp/p/shim/pbcopy" -pboard general </dev/null)" "real pbcopy -pboard general"
+is "outside a session the real one runs" "$(as "" "$tmp/p/shim/pbpaste")" "real pbpaste "
+
+is "the user's clipboard did not change" "$(count)" "$before"
+exit $fail

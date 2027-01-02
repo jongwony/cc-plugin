@@ -1,0 +1,27 @@
+{
+  "description": "session-clipboard: put the session's pbcopy and pbpaste first on PATH, and drop its pasteboard when it ends.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-end.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

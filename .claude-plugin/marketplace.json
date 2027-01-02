@@ -167,6 +167,12 @@
       "source": "./prompt-jump",
       "tags": ["opt-in"],
       "description": "A band above the prompt that points at a previous prompt; opt+{ and opt+} jump the fullscreen transcript between your prompts, and opt+j or /prompts opens a window that finds one by its words"
+    },
+    {
+      "name": "session-clipboard",
+      "source": "./session-clipboard",
+      "tags": ["opt-in"],
+      "description": "Gives each Claude Code session on macOS a clipboard of its own, so that what an agent copies in its shell does not replace the user's clipboard and what the user copied is not pasted by an agent"
     }
   ]
 }

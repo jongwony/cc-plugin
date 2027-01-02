@@ -89,8 +89,8 @@ brief has to say.
 - **Review loop** drives one `/review-loop` over a change and reports the result to the session that
   launched it. The review runs apart from the session whose change it reviews.
 
-The type also settles auto-compaction when the session starts. A regular Stint follows your own
-setting; for the other three, your setting does not change it.
+The type also settles auto-compaction. A regular Stint follows your own setting. For the other three,
+the type fixes it when the session starts, and your setting does not change it.
 
 | Type | Auto-compaction | Window |
 |---|---|---|
@@ -99,8 +99,8 @@ setting; for the other three, your setting does not change it.
 | Orchestrator | on | 800k tokens |
 | Review loop | on | 600k tokens |
 
-The session compacts by itself a little before its context reaches the window. A session left idle for
-about an hour can compact earlier, from 200k.
+With auto-compaction on, the session compacts by itself a little before its context reaches the window,
+and one left idle for about an hour can compact earlier, from 200k.
 
 Work that also needs watching can be split. The Stint implements and opens the pull request, and a
 monitor under it watches the pull request and messages it when a review comment arrives or a check

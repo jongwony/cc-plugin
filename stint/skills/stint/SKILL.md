@@ -152,8 +152,7 @@ What each type is, and what its brief states:
 - **Dropping `--worktree` does not let a Stint edit the shared checkout** — it gives up the
   named branch, and the session's edits there are refused until it isolates itself under
   `.claude/worktrees/`.
-- **`<type-settings>` is the type's line in §Stint types**, on every spawn; a regular Stint's spawn
-  leaves `--settings` out.
+- **`--settings '<type-settings>'` is the type's line in §Stint types**, on every spawn.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
   without one gets one mid-run only as §Resuming says.

@@ -99,6 +99,9 @@ the type fixes it when the session starts, and your setting does not change it.
 | Orchestrator | on | 800k tokens |
 | Review loop | on | 600k tokens |
 
+Your output style goes only to an orchestrator and to a Stint you are to talk with. Every other Stint starts in the
+default style, which leaves the style's text out of each of its calls.
+
 With auto-compaction on, the session compacts by itself a little before its context reaches the window,
 and one left idle for about an hour can compact once it holds 200k.
 

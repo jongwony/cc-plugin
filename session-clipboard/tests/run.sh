@@ -6,8 +6,7 @@ unset -f pbcopy pbpaste
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 count() { /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSPasteboard.generalPasteboard.changeCount"; }
-fail=0
-is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: not [$3]"; fail=1; fi; } # not what came: it could be the user's
+is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: not [$3]"; exit 1; fi; } # what came is not shown, and nothing runs after it: it could be the user's
 end() { echo "{\"session_id\":\"$1\"}" | "$root/scripts/session-end.sh"; }
 
 before="$(count)"
@@ -71,10 +70,13 @@ for n in pbcopy pbpaste; do
 done
 is "-pboard general goes to the user's (paste)" "$(as "$a" "$tmp/p/shim/pbpaste" -pboard general)" "real pbpaste -pboard general"
 is "-pboard general goes to the user's (copy)" "$(as "$a" "$tmp/p/shim/pbcopy" -pboard general </dev/null)" "real pbcopy -pboard general"
+is "help is asked of the real one in its own spelling" "$(as "$a" "$tmp/p/shim/pbpaste" --help)" "real pbpaste -help"
+for o in --pboard -pboard=general; do
+  is "$o is refused" "$(as "$a" "$tmp/p/shim/pbpaste" "$o" general 2>"$tmp/err"; echo $?)" 2
+done
 # shellcheck disable=SC2016
 is "Claude Code's own copy goes to the user's" "$(as "$a" bash -c 'exec -a claude /bin/bash -c "\"\$1\"; :" - "$1"' - "$tmp/p/shim/pbcopy" </dev/null)" "real pbcopy "
 is "without a session id the user's is left alone" "$(as "" "$tmp/p/shim/pbpaste" 2>"$tmp/err"; echo $?)" 1
 is "and the call says so" "$(grep -c 'CLAUDE_CODE_SESSION_ID is not set' "$tmp/err")" 1
 
 is "the user's clipboard did not change" "$(count)" "$before"
-exit $fail

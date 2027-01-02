@@ -23,7 +23,8 @@ named after the session. Your clipboard is a different one, and stays as it is.
   the same with and without this plugin.
 - **A paste from an empty session's clipboard fails** with exit status 1, where
   the system's `pbpaste` would print nothing and succeed. So does either command
-  in a process that has lost `CLAUDE_CODE_SESSION_ID`.
+  in a process that has lost `CLAUDE_CODE_SESSION_ID`, and one with an option it
+  does not know.
 - **Programs the shell command starts follow along**: a script, Python's
   `subprocess`, and Neovim with `clipboard=unnamedplus`.
 - **The session's clipboard is released when Claude Code leaves the session**: at
@@ -81,6 +82,9 @@ Elsewhere the plugin does nothing.
 
 A session takes it up when it starts. One that is already running goes on with the
 system's `pbcopy` and `pbpaste`, also after `/reload-plugins`: start it again.
+
+Turned off, the plugin is out of every new session. One that started with it keeps
+the plugin's `pbcopy` and `pbpaste`, also when it is resumed.
 
 ## Test
 

@@ -1,15 +1,21 @@
 #!/bin/bash
 # Stands before /usr/bin/pbcopy and /usr/bin/pbpaste on a session's PATH; pbpaste is a link to this file.
-# A call that names a pasteboard (-pboard general) or asks for help goes to the real one.
+# A call that names a pasteboard (-pboard general) goes to the real one.
 name="$(basename "$0")"
 real="/usr/bin/$name"
 for arg in "$@"; do
-  case "$arg" in -pboard|-help|--help) exec "$real" "$@" ;; esac
+  case "$arg" in -pboard) exec "$real" "$@" ;; esac
 done
 # Claude Code itself calls pbcopy for the user's /copy; a session's shell command has a shell or a program as its parent.
 case "$(/bin/ps -o comm= -p "$PPID" 2>/dev/null)" in claude|claude\ *|*/claude) exec "$real" "$@" ;; esac
 
 say() { echo "session-clipboard: $*" >&2; return 0; }
+# An option the real commands do not know is refused here, so that a slip in -pboard is not taken for the session's clipboard.
+case "${1:-}" in
+  ''|-Prefer) ;;
+  -help|--help) exec "$real" -help ;;
+  *) say "$name does not know $1, and did nothing. Only where the user asked for their clipboard: $name -pboard general"; exit 2 ;;
+esac
 id="${CLAUDE_CODE_SESSION_ID:-}"
 [ -n "$id" ] || { say "CLAUDE_CODE_SESSION_ID is not set, so there is no session's clipboard to use, and the user's was left alone. Only where the user asked for theirs: $name -pboard general"; exit 1; }
 js="$(cd "$(dirname "$0")/../scripts" && pwd)/pasteboard.js"

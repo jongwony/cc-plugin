@@ -58,7 +58,9 @@ for n in pbcopy pbpaste; do
   sed "s#/usr/bin/\$name#$tmp/real/\$name#" "$root/shim/pbcopy" > "$tmp/p/shim/$n"
 done
 chmod +x "$tmp"/real/* "$tmp"/p/shim/*
-if grep -qF '/usr/bin/$name' "$tmp"/p/shim/*; then echo "FAIL the copy of the shim still names the real commands: stopped before running it"; exit 1; fi
+for n in pbcopy pbpaste; do
+  grep -qxF "real=\"$tmp/real/\$name\"" "$tmp/p/shim/$n" || { echo "FAIL the copy of $n does not name its stand-in: stopped before running it"; exit 1; }
+done
 is "-pboard general goes to the user's (paste)" "$(as "$a" "$tmp/p/shim/pbpaste" -pboard general)" "real pbpaste -pboard general"
 is "-pboard general goes to the user's (copy)" "$(as "$a" "$tmp/p/shim/pbcopy" -pboard general </dev/null)" "real pbcopy -pboard general"
 is "without a session id the user's is left alone" "$(as "" "$tmp/p/shim/pbpaste" 2>"$tmp/err"; echo $?)" 1

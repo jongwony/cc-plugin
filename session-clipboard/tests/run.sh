@@ -7,7 +7,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 count() { /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSPasteboard.generalPasteboard.changeCount"; }
 fail=0
-is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: [$2] is not [$3]"; fail=1; fi; }
+is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: not [$3]"; fail=1; fi; } # not what came: it could be the user's
 end() { echo "{\"session_id\":\"$1\"}" | "$root/scripts/session-end.sh"; }
 
 before="$(count)"
@@ -20,6 +20,8 @@ for n in pbcopy pbpaste; do
 done
 echo "ok   pbcopy and pbpaste are the shim"
 is "the session is told at its start" "$(grep -c -- '-pboard general' <<<"$told")" 1
+is "it is told also where PATH could not be set" "$(CLAUDE_ENV_FILE="$tmp/none/env" "$root/scripts/session-start.sh" 2>/dev/null; echo $?)" "$told
+0"
 is "a subagent is told the same" "$("$root/scripts/session-start.sh" subagent | python3 -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])')" "$told"
 a="test-a-$$" b="test-b-$$"
 as() { local s="$1"; shift; CLAUDE_CODE_SESSION_ID="$s" "$@"; }

@@ -14,3 +14,4 @@ echo "$note"
 shim="$(cd "$(dirname "$0")/../shim" && pwd)" || exit 0
 # shellcheck disable=SC2016
 printf 'export PATH=%q:"$PATH"\n' "$shim" >> "$CLAUDE_ENV_FILE"
+exit 0 # the session is told only by a hook that succeeds

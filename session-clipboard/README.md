@@ -49,17 +49,17 @@ named after the session. Your clipboard is a different one, and stays as it is.
 - **Hooks and MCP servers**: Claude Code starts them with its own environment, not
   the one of the session's shell.
 - **A program that uses the system's pasteboard itself**, without `pbcopy`.
-- **A terminal pane or a tmux server that was already running**: it has an
-  environment of its own.
+- **A pane of a terminal or a tmux server that was already running**, a new one
+  included: it has the environment of that program.
 
 The other way round, it reaches some things that are yours:
 
 - **A command you type with `!`** runs in the session's shell. Use `-pboard
   general` there to copy to your clipboard or paste from it.
 - **A program that stays on after a session's shell started it**, such as a tmux
-  server or an editor, keeps the session's `pbcopy` and `pbpaste`: what you copy
-  in it through them does not reach your clipboard. Start it from a terminal of
-  your own.
+  server, an editor or a Claude Code with its hooks and MCP servers, keeps the
+  session's `pbcopy` and `pbpaste`: what you copy in it through them does not
+  reach your clipboard. Start it from a terminal of your own.
 - **A program that copies something for you to paste**, such as `gh auth login
   --clipboard`, puts it on the session's clipboard and reports it copied; your
   Cmd+V gives what you had before. So does one that presses Cmd+V for you. One

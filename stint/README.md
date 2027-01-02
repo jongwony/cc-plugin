@@ -102,9 +102,10 @@ the type fixes it when the session starts, and your setting does not change it.
 With auto-compaction on, the session compacts by itself a little before its context reaches the window,
 and one left idle for about an hour can compact once it holds 200k.
 
-Your output style goes only to a Stint you are to talk with or may step into, which an orchestrator usually is. If you
-mean to talk with another, say so when you hand the work over. Every other Stint on your machine starts in the default
-style, which leaves the style's text out of each of its calls, and keeps that style if you join it later.
+Your output style goes only to a session you are to talk with, as an orchestrator usually is, or to one opened because
+you may want to step into it. If you mean to talk with another, say so when you hand the work over. Every other session
+this plugin starts on your machine starts in the default style, which leaves the style's text out of each of its calls,
+and keeps that style if you join it later.
 
 Work that also needs watching can be split. The Stint implements and opens the pull request, and a
 monitor under it watches the pull request and messages it when a review comment arrives or a check

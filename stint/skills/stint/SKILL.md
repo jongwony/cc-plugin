@@ -98,13 +98,17 @@ Independent work needs something to start it. Route to exactly one.
 ## Stint types
 
 The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
-so their spawn line leaves out `--worktree`. The type also settles auto-compaction: three types fix
-it through the spawn line's `--settings`, whatever the user's own setting is:
+so their spawn line leaves out `--worktree`. The type also settles `--settings`: auto-compaction,
+which three types fix whatever the user's own setting is, and the output style, which is the user's
+own only where the user is to talk with the session or it is opened because they may step into it.
+Each line below is for its type's usual case; where a session differs, its type's line is that one
+with `"outputStyle":"default"` added or left out:
 
-- monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000}'`
+- monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000,"outputStyle":"default"}'`
 - orchestrator → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":800000}'`
-- review loop → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":600000}'`
-- regular → no `--settings`; the user's own setting holds
+- review loop → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":600000,"outputStyle":"default"}'`
+- regular → `--settings '{"outputStyle":"default"}'`, or no `--settings` where `outputStyle` is left
+  out; the user's own compaction setting holds
 
 What each type is, and what its brief states:
 

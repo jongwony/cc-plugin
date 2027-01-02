@@ -16,31 +16,46 @@ named after the session. Your clipboard is a different one, and stays as it is.
 | `/usr/bin/pbcopy`, `/usr/bin/pbpaste` | your clipboard |
 
 - **You can still hand something over.** Ask the agent to use what you copied, or
-  to put something on your clipboard. Each call tells the agent, on stderr, whose
-  clipboard it worked on and how to reach yours when you asked for that.
+  to put something on your clipboard. Each call on the session's clipboard says so
+  on stderr, with how to reach yours when you asked for that; only Neovim, which
+  would read that as part of the text, is not told.
   `-pboard general` is the system command's own option, so a script that carries
   it means the same with and without this plugin.
-- **A paste before the session has copied anything fails** with exit status 1,
-  where the system's `pbpaste` would print nothing and succeed.
+- **A paste from an empty session's clipboard fails** with exit status 1, where
+  the system's `pbpaste` would print nothing and succeed. So does either command
+  in a process that has lost `CLAUDE_CODE_SESSION_ID`.
 - **Programs the shell command starts follow along**: a script, Python's
   `subprocess`, and Neovim with `clipboard=unnamedplus`.
-- **The session's clipboard is released when the session ends.** It holds plain
-  text, byte for byte.
+- **The session's clipboard is released when the session exits**, so a resumed
+  session starts with an empty one. A session that is killed leaves it behind. It
+  holds plain text, byte for byte.
 
 ## What it does not reach
 
 - **Copy and paste inside an app.** Cmd+C and Cmd+V, whoever presses them, use
   your clipboard; the session's is not seen there. An agent that puts text into
   an app should set the field's value or type it.
-- **A login shell** (`zsh -l`). macOS puts `/usr/bin` first on its PATH again, so
-  `pbcopy` is the system's there. Codex runs its commands in one, also when a
-  Claude session starts it.
+- **A shell where the plugin's folder is not first on PATH.** `pbcopy` is the
+  system's there and works on your clipboard, without a word. That is so in a
+  login shell (`zsh -l`), where macOS puts `/usr/bin` first again; Codex runs its
+  commands in one, also when a Claude session starts it. It is so too where
+  another hook writes PATH whole after this one, and in Claude Code's PowerShell
+  tool, which takes no variable from any hook once one of them extends PATH.
 - **A program that uses the system's pasteboard itself**, without `pbcopy`.
 - **A terminal pane or a tmux server that was already running**: it has an
   environment of its own.
 
-A command you type yourself with `!` runs in the session's shell, so a plain
-`! pbpaste` there shows the session's clipboard.
+The other way round, it reaches some things that are yours:
+
+- **A command you type with `!`** runs in the session's shell. Use `-pboard
+  general` there to copy to your clipboard or paste from it.
+- **A program that stays on after a session's shell started it**, such as a tmux
+  server or an editor, keeps the session's `pbcopy` and `pbpaste`: what you copy
+  in it through them does not reach your clipboard. Start it from a terminal of
+  your own.
+- **A program that copies and then presses Cmd+V for you** pastes what was on your
+  clipboard instead, unless it names `-pboard general`. `voice-dictation` does
+  from 1.1.12: update it, and restart its daemon, before you turn this on.
 
 ## Requirements
 

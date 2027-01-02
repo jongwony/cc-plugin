@@ -1,16 +1,17 @@
 #!/bin/bash
 # Stands before /usr/bin/pbcopy and /usr/bin/pbpaste on a session's PATH; pbpaste is a link to this file.
-# A call that names a pasteboard (-pboard general), asks for help, or runs outside a session goes to the real one.
+# A call that names a pasteboard (-pboard general) or asks for help goes to the real one.
 name="$(basename "$0")"
 real="/usr/bin/$name"
-id="${CLAUDE_CODE_SESSION_ID:-}"
-[ -n "$id" ] || exec "$real" "$@"
 for arg in "$@"; do
   case "$arg" in -pboard|-help|--help) exec "$real" "$@" ;; esac
 done
 
-# Neovim reads a clipboard command's stderr as part of the text.
-say() { [ -n "${VIMRUNTIME:-}" ] || echo "session-clipboard: $*" >&2; }
+# Neovim reads the stderr of a clipboard command it starts as part of the text.
+case "$(/bin/ps -o comm= -p "$PPID")" in *nvim) quiet=1 ;; *) quiet= ;; esac
+say() { [ -n "$quiet" ] || echo "session-clipboard: $*" >&2; }
+id="${CLAUDE_CODE_SESSION_ID:-}"
+[ -n "$id" ] || { say "CLAUDE_CODE_SESSION_ID is not set, so there is no session's clipboard to use, and the user's was left alone. Only where the user asked for theirs: $name -pboard general"; exit 1; }
 js="$(cd "$(dirname "$0")/../scripts" && pwd)/pasteboard.js"
 
 if [ "$name" = pbcopy ]; then
@@ -20,7 +21,8 @@ else
   /usr/bin/osascript -l JavaScript "$js" paste "$id"
   case $? in
     0) say "this is what the session copied, not the user's clipboard. Only where the user asked to use what they copied: pbpaste -pboard general" ;;
-    3) say "this session has copied nothing. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
+    3) say "this session's clipboard is empty. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
+    141) exit 141 ;; # the reader closed the pipe early
     *) say "nothing could be read"; exit 1 ;;
   esac
 fi

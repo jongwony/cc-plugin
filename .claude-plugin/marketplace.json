@@ -172,7 +172,7 @@
       "name": "session-clipboard",
       "source": "./session-clipboard",
       "tags": ["opt-in"],
-      "description": "Gives each Claude Code session on macOS a clipboard of its own, so that what an agent copies in its shell does not replace the user's clipboard and what the user copied is not pasted by an agent"
+      "description": "Gives each Claude Code session on macOS a clipboard of its own, so that pbcopy in an agent's shell does not replace what the user copied and pbpaste there does not read it"
     }
   ]
 }

@@ -98,13 +98,13 @@ Independent work needs something to start it. Route to exactly one.
 ## Stint types
 
 The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
-so their spawn line leaves out `--worktree`. The type also fixes the auto-compaction the spawn
-line's `--settings` carries, whatever the user's own setting is:
+so their spawn line leaves out `--worktree`. The type also settles auto-compaction: three types fix
+it through the spawn line's `--settings`, whatever the user's own setting is:
 
-- monitor → `{"autoCompactEnabled":true,"autoCompactWindow":400000}`
-- orchestrator → `{"autoCompactEnabled":true,"autoCompactWindow":800000}`
-- review loop → `{"autoCompactEnabled":true,"autoCompactWindow":600000}`
-- regular → `{"autoCompactEnabled":false}`
+- monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000}'`
+- orchestrator → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":800000}'`
+- review loop → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":600000}'`
+- regular → no `--settings`; the user's own setting holds
 
 What each type is, and what its brief states:
 
@@ -142,7 +142,7 @@ What each type is, and what its brief states:
 ```bash
 ( cd <project-dir> && claude --bg --worktree <surface> \
                              --remote-control "<name>" -n "<name>" \
-                             --settings '<type-settings>' \
+                             <type-settings> \
                              --permission-mode auto -- "<brief>" )
 ```
 
@@ -204,8 +204,8 @@ What each type is, and what its brief states:
 - **A session carries across accounts by fork.** From the session's cwd,
   `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session "<prompt>"`
   continues it on the other account and leaves the source untouched. A Stint's fork adds its type's
-  `--settings` (§Resuming). The fork records both organizations, so it cannot be moved to the cloud
-  with `/teleport`.
+  line (§Resuming). The fork records both organizations, so it cannot be moved to the cloud with
+  `/teleport`.
 - **Workspace trust is per account.** A spawn into a directory the other account has not trusted
   stops with `Workspace not trusted`. Where the user trusted that path on the main account, copy
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when

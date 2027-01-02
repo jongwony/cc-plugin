@@ -9,8 +9,8 @@ if [ "${1:-}" = subagent ]; then
   printf '{"hookSpecificOutput":{"hookEventName":"SubagentStart","additionalContext":"%s"}}\n' "$note"
   exit 0
 fi
+echo "$note"
 [ -n "${CLAUDE_ENV_FILE:-}" ] || exit 0
 shim="$(cd "$(dirname "$0")/../shim" && pwd)" || exit 0
 # shellcheck disable=SC2016
-printf 'export PATH=%q:"$PATH"\n' "$shim" >> "$CLAUDE_ENV_FILE" || exit 0
-echo "$note"
+printf 'export PATH=%q:"$PATH"\n' "$shim" >> "$CLAUDE_ENV_FILE"

@@ -1,7 +1,7 @@
 {
   "name": "session-clipboard",
   "description": "Gives each Claude Code session on macOS a clipboard of its own: pbcopy and pbpaste in the session's shell work on a pasteboard named after the session, and -pboard general reaches the user's clipboard",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "author": {
     "name": "Jongwon Choi",
     "url": "https://github.com/jongwony"

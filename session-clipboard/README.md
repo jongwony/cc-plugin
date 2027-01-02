@@ -27,8 +27,10 @@ named after the session. Your clipboard is a different one, and stays as it is.
 - **Programs the shell command starts follow along**: a script, Python's
   `subprocess`, and Neovim with `clipboard=unnamedplus`.
 - **The session's clipboard is released when Claude Code leaves the session**: at
-  an exit, `/clear` or `/resume`. What was copied before is then gone. A kill or a
-  slow exit can leave it behind. It holds plain text, byte for byte.
+  an exit, `/clear` or `/resume`, also while another process has the same session
+  open. What was copied before is then gone. A kill, a slow exit, or a program that
+  goes on and copies later can leave text behind. It holds plain text, byte for
+  byte.
 - **`/copy` is yours**: what Claude Code itself copies goes to your clipboard. The
   plugin knows it by the process that calls, so a shell command that is replaced
   by one of the two (`exec pbcopy`, `exec pbpaste`) works on yours too.
@@ -44,6 +46,8 @@ named after the session. Your clipboard is a different one, and stays as it is.
   commands in one, also when a Claude session starts it. It is so too where
   another hook writes PATH whole after this one, and in Claude Code's PowerShell
   tool, which takes no variable from any hook once one of them extends PATH.
+- **Hooks and MCP servers**: Claude Code starts them with its own environment, not
+  the one of the session's shell.
 - **A program that uses the system's pasteboard itself**, without `pbcopy`.
 - **A terminal pane or a tmux server that was already running**: it has an
   environment of its own.

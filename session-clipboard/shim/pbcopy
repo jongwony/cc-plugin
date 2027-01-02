@@ -23,6 +23,6 @@ else
     0) ;; # without a word: a caller that joins stderr to stdout would take it as text
     3) say "this session's clipboard is empty. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
     141) exit 141 ;; # the reader closed the pipe early
-    *) say "nothing could be read; a sandbox can keep the clipboard out of reach"; exit 1 ;;
+    *) say "the paste did not complete; a sandbox can keep the clipboard out of reach"; exit 1 ;;
   esac
 fi

@@ -42,7 +42,8 @@ printf '\xea\xb0\x80 \xff\x00z\n\n' > "$tmp/bytes"
 as "$a" pbcopy < "$tmp/bytes" 2>/dev/null; as "$a" pbpaste 2>/dev/null > "$tmp/out"
 cmp -s "$tmp/bytes" "$tmp/out"; is "bytes come back as they went in" "$?" 0
 head -c 1000000 /dev/zero | tr '\0' x | as "$a" pbcopy 2>/dev/null
-as "$a" pbpaste 2>"$tmp/err" | head -c 3 >/dev/null; is "a reader that closes early is no failed read" "$(grep -c 'nothing could be read' "$tmp/err")" 0
+is "a reader that closes early gets its bytes" "$(as "$a" pbpaste 2>"$tmp/err" | head -c 3)" xxx
+is "and that is no failed paste" "$(wc -c <"$tmp/err" | tr -d ' ')" 0
 as "$a" pbcopy < /dev/null 2>/dev/null; as "$a" pbpaste >"$tmp/out" 2>/dev/null; is "an empty copy pastes" "$?" 0
 is "as empty" "$(wc -c <"$tmp/out" | tr -d ' ')" 0
 

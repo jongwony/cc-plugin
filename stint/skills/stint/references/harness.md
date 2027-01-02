@@ -312,7 +312,8 @@ user's setting against the one a running session's `--settings` carries has not 
 with a plugin's style in the user's settings, a `--bg` spawn with `"outputStyle":"default"` beside
 the two compaction keys started with no output-style attachment in its record, and one without the
 flag started with the user's style. Headless, the same key made the first call about 3,800 tokens
-smaller.
+smaller. The documentation ranks `--settings` above the local settings file that `/config` and
+`/output-style` write, so by it neither changes the style of a session started with the key (not run).
 
 **A watch paced by a background `sleep` goes on after a compaction.** In one watcher compacted by
 hand, the `sleep` started before the compaction ended after it and woke the next cycle, with nothing

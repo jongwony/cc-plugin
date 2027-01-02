@@ -100,7 +100,7 @@ the type fixes it when the session starts, and your setting does not change it.
 | Review loop | on | 600k tokens |
 
 With auto-compaction on, the session compacts by itself a little before its context reaches the window,
-and one left idle for about an hour can compact earlier, from 200k.
+and one left idle for about an hour can compact once it holds 200k.
 
 Work that also needs watching can be split. The Stint implements and opens the pull request, and a
 monitor under it watches the pull request and messages it when a review comment arrives or a check

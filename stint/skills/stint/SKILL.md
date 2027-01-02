@@ -101,9 +101,9 @@ The work the brief entrusts decides the type. A monitor and an orchestrator edit
 so their spawn line leaves out `--worktree`. The type also settles auto-compaction: three types fix
 it through the spawn line's `--settings`, whatever the user's own setting is:
 
-- monitor → `{"autoCompactEnabled":true,"autoCompactWindow":400000}`
-- orchestrator → `{"autoCompactEnabled":true,"autoCompactWindow":800000}`
-- review loop → `{"autoCompactEnabled":true,"autoCompactWindow":600000}`
+- monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000}'`
+- orchestrator → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":800000}'`
+- review loop → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":600000}'`
 - regular → no `--settings`; the user's own setting holds
 
 What each type is, and what its brief states:
@@ -142,7 +142,7 @@ What each type is, and what its brief states:
 ```bash
 ( cd <project-dir> && claude --bg --worktree <surface> \
                              --remote-control "<name>" -n "<name>" \
-                             --settings '<type-settings>' \
+                             <type-settings> \
                              --permission-mode auto -- "<brief>" )
 ```
 
@@ -152,7 +152,7 @@ What each type is, and what its brief states:
 - **Dropping `--worktree` does not let a Stint edit the shared checkout** — it gives up the
   named branch, and the session's edits there are refused until it isolates itself under
   `.claude/worktrees/`.
-- **`--settings '<type-settings>'` is the type's line in §Stint types**, on every spawn.
+- **`<type-settings>` is the type's line in §Stint types**, on every spawn.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
   without one gets one mid-run only as §Resuming says.
@@ -204,8 +204,8 @@ What each type is, and what its brief states:
 - **A session carries across accounts by fork.** From the session's cwd,
   `CLAUDE_CONFIG_DIR=<alt-config> claude -p --resume <sessionId> --fork-session "<prompt>"`
   continues it on the other account and leaves the source untouched. A Stint's fork adds its type's
-  `--settings` (§Resuming). The fork records both organizations, so it cannot be moved to the cloud
-  with `/teleport`.
+  line (§Resuming). The fork records both organizations, so it cannot be moved to the cloud with
+  `/teleport`.
 - **Workspace trust is per account.** A spawn into a directory the other account has not trusted
   stops with `Workspace not trusted`. Where the user trusted that path on the main account, copy
   that project's `hasTrustDialogAccepted` from the main state file (`~/.claude.json` when

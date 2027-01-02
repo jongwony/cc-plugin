@@ -1,5 +1,5 @@
 {
-  "description": "session-clipboard: put the session's pbcopy and pbpaste first on PATH, and drop its pasteboard when it ends.",
+  "description": "session-clipboard: put the session's pbcopy and pbpaste first on PATH, tell the session and its subagents, and drop its pasteboard when it ends.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\" subagent",
             "timeout": 5
           }
         ]

@@ -16,11 +16,11 @@ named after the session. Your clipboard is a different one, and stays as it is.
 | `/usr/bin/pbcopy`, `/usr/bin/pbpaste` | your clipboard |
 
 - **You can still hand something over.** Ask the agent to use what you copied, or
-  to put something on your clipboard. The session is told at its start which
-  clipboard is which, and a copy, or a paste that finds nothing, says it again on
-  stderr.
-  `-pboard general` is the system command's own option, so a script that carries
-  it means the same with and without this plugin.
+  to put something on your clipboard. The session and each of its
+  subagents are told at their start which clipboard is which, and a copy, or a
+  paste that finds nothing, says it again on stderr. `-pboard general` is the
+  system command's own option, so a script that carries it means the same with
+  and without this plugin.
 - **A paste from an empty session's clipboard fails** with exit status 1, where
   the system's `pbpaste` would print nothing and succeed. So does either command
   in a process that has lost `CLAUDE_CODE_SESSION_ID`.
@@ -29,7 +29,9 @@ named after the session. Your clipboard is a different one, and stays as it is.
 - **The session's clipboard is released when Claude Code leaves the session**: at
   an exit, `/clear` or `/resume`. What was copied before is then gone. A kill or a
   slow exit can leave it behind. It holds plain text, byte for byte.
-- **`/copy` is yours**: what Claude Code itself copies goes to your clipboard.
+- **`/copy` is yours**: what Claude Code itself copies goes to your clipboard. The
+  plugin knows it by the process that calls, so a shell command that is replaced
+  by `pbcopy` (`exec pbcopy`) goes there too.
 
 ## What it does not reach
 
@@ -54,15 +56,18 @@ The other way round, it reaches some things that are yours:
   server or an editor, keeps the session's `pbcopy` and `pbpaste`: what you copy
   in it through them does not reach your clipboard. Start it from a terminal of
   your own.
-- **A program that copies and then presses Cmd+V for you** pastes what was on your
-  clipboard instead, unless it names `-pboard general`. `voice-dictation` does
-  from 1.1.12: update it, and restart its daemon, before you turn this on.
+- **A program that copies something for you to paste**, such as `gh auth login
+  --clipboard`, puts it on the session's clipboard and reports it copied; your
+  Cmd+V gives what you had before. So does one that presses Cmd+V for you. One
+  that names `-pboard general` is right: `voice-dictation` does from 1.1.12.
+  Update it, and restart its daemon, before you turn this on.
 
 ## Requirements
 
-macOS, and Claude Code 2.1.295 or later: before it, a session lost the plugin's
-commands after an in-app `/resume` or `/branch`. Nothing to install: it runs on
-the system's `osascript`. Elsewhere the plugin does nothing.
+macOS, and Claude Code 2.1.347 or later: before it, a session could lose the
+plugin's commands after an in-app `/resume`, or fail in every shell command after
+many compactions. Nothing to install: it runs on the system's `osascript`.
+Elsewhere the plugin does nothing.
 
 ## Install
 

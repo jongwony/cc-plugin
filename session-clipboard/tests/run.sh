@@ -11,6 +11,7 @@ is() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: [$2] is not 
 end() { echo "{\"session_id\":\"$1\"}" | "$root/scripts/session-end.sh"; }
 
 before="$(count)"
+[[ "$before" =~ ^[0-9]+$ ]] || { echo "FAIL the change count of the user's clipboard could not be read"; exit 1; }
 told="$(CLAUDE_ENV_FILE="$tmp/env" "$root/scripts/session-start.sh")"
 # shellcheck source=/dev/null
 . "$tmp/env"
@@ -19,6 +20,7 @@ for n in pbcopy pbpaste; do
 done
 echo "ok   pbcopy and pbpaste are the shim"
 is "the session is told at its start" "$(grep -c -- '-pboard general' <<<"$told")" 1
+is "a subagent is told the same" "$("$root/scripts/session-start.sh" subagent | python3 -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])')" "$told"
 a="test-a-$$" b="test-b-$$"
 as() { local s="$1"; shift; CLAUDE_CODE_SESSION_ID="$s" "$@"; }
 

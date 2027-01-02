@@ -7,7 +7,7 @@ for arg in "$@"; do
   case "$arg" in -pboard|-help|--help) exec "$real" "$@" ;; esac
 done
 # Claude Code itself calls pbcopy for the user's /copy; a session's shell command has a shell or a program as its parent.
-case "$(/bin/ps -o comm= -p "$PPID")" in claude|claude\ *|*/claude) exec "$real" "$@" ;; esac
+case "$(/bin/ps -o comm= -p "$PPID" 2>/dev/null)" in claude|claude\ *|*/claude) exec "$real" "$@" ;; esac
 
 say() { echo "session-clipboard: $*" >&2; return 0; }
 id="${CLAUDE_CODE_SESSION_ID:-}"
@@ -15,14 +15,14 @@ id="${CLAUDE_CODE_SESSION_ID:-}"
 js="$(cd "$(dirname "$0")/../scripts" && pwd)/pasteboard.js"
 
 if [ "$name" = pbcopy ]; then
-  /usr/bin/osascript -l JavaScript "$js" copy "$id" || { say "nothing was copied"; exit 1; }
+  /usr/bin/osascript -l JavaScript "$js" copy "$id" || { say "nothing was copied; a sandbox can keep the clipboard out of reach"; exit 1; }
   say "copied to this session's own clipboard; the user's is unchanged. Only where the user asked to have it on theirs: pbcopy -pboard general"
 else
   /usr/bin/osascript -l JavaScript "$js" paste "$id"
   case $? in
     0) ;; # without a word: a caller that joins stderr to stdout would take it as text
-    3) say "this session's clipboard is empty, or a sandbox keeps it out of reach. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
+    3) say "this session's clipboard is empty. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
     141) exit 141 ;; # the reader closed the pipe early
-    *) say "nothing could be read"; exit 1 ;;
+    *) say "nothing could be read; a sandbox can keep the clipboard out of reach"; exit 1 ;;
   esac
 fi

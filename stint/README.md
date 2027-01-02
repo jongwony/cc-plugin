@@ -99,10 +99,11 @@ the type fixes it when the session starts, and your setting does not change it.
 | Orchestrator | on | 800k tokens |
 | Review loop | on | 600k tokens |
 
-Your output style goes only to an orchestrator and to a Stint you are to talk with. Every other Stint starts in the
-default style, which leaves the style's text out of each of its calls. If you join one of those later, it keeps
-answering in the default style. By Claude Code's documentation, `/config` and `/output-style` do not change that
-there, because the flag the session was started with outranks the setting they write.
+Your output style goes only to an orchestrator and to a Stint you say you will talk with. Every other Stint starts
+in the default style, which leaves the style's text out of each of its calls. If you join one of those later, it
+keeps answering in the default style. By Claude Code's documentation, `/config` and `/output-style` do not change
+that there, because the flag the session was started with outranks the setting they write. To get your style, ask
+for a copy of that session, which can start without the flag.
 
 With auto-compaction on, the session compacts by itself a little before its context reaches the window,
 and one left idle for about an hour can compact once it holds 200k.

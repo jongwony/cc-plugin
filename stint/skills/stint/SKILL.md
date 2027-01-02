@@ -107,7 +107,8 @@ one below without `outputStyle`:
 - monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000,"outputStyle":"default"}'`
 - orchestrator → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":800000}'`
 - review loop → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":600000,"outputStyle":"default"}'`
-- regular → `--settings '{"outputStyle":"default"}'`; the user's own compaction setting holds
+- regular → `--settings '{"outputStyle":"default"}'`, or no `--settings` where `outputStyle` is left
+  out; the user's own compaction setting holds
 
 What each type is, and what its brief states:
 

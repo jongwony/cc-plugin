@@ -89,11 +89,12 @@ brief has to say.
 - **Review loop** drives one `/review-loop` over a change and reports the result to the session that
   launched it. The review runs apart from the session whose change it reviews.
 
-The type also sets auto-compaction when the session starts, and your own setting does not change it.
+The type also settles auto-compaction when the session starts. A regular Stint follows your own
+setting; for the other three, your setting does not change it.
 
 | Type | Auto-compaction | Window |
 |---|---|---|
-| Regular | off | — |
+| Regular | your setting | your setting |
 | Monitor | on | 400k tokens |
 | Orchestrator | on | 800k tokens |
 | Review loop | on | 600k tokens |

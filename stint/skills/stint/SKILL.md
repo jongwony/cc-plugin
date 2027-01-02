@@ -98,13 +98,13 @@ Independent work needs something to start it. Route to exactly one.
 ## Stint types
 
 The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
-so their spawn line leaves out `--worktree`. The type also fixes the auto-compaction the spawn
-line's `--settings` carries, whatever the user's own setting is:
+so their spawn line leaves out `--worktree`. The type also settles auto-compaction: three types fix
+it through the spawn line's `--settings`, whatever the user's own setting is:
 
 - monitor → `{"autoCompactEnabled":true,"autoCompactWindow":400000}`
 - orchestrator → `{"autoCompactEnabled":true,"autoCompactWindow":800000}`
 - review loop → `{"autoCompactEnabled":true,"autoCompactWindow":600000}`
-- regular → `{"autoCompactEnabled":false}`
+- regular → no `--settings`; the user's own setting holds
 
 What each type is, and what its brief states:
 
@@ -152,7 +152,8 @@ What each type is, and what its brief states:
 - **Dropping `--worktree` does not let a Stint edit the shared checkout** — it gives up the
   named branch, and the session's edits there are refused until it isolates itself under
   `.claude/worktrees/`.
-- **`<type-settings>` is the type's line in §Stint types**, on every spawn.
+- **`<type-settings>` is the type's line in §Stint types**, on every spawn; a regular Stint's spawn
+  leaves `--settings` out.
 - **`--remote-control` buys the app bridge and nothing else.** The messaging socket and the
   fleet row come from the backgrounded launch itself. Pass it on every spawn; a worker started
   without one gets one mid-run only as §Resuming says.

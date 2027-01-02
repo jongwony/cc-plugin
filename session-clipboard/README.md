@@ -16,9 +16,9 @@ named after the session. Your clipboard is a different one, and stays as it is.
 | `/usr/bin/pbcopy`, `/usr/bin/pbpaste` | your clipboard |
 
 - **You can still hand something over.** Ask the agent to use what you copied, or
-  to put something on your clipboard. Each call on the session's clipboard says so
-  on stderr, with how to reach yours when you asked for that; only Neovim, which
-  would read that as part of the text, is not told.
+  to put something on your clipboard. The session is told at its start which
+  clipboard is which, and a copy, or a paste that finds nothing, says it again on
+  stderr.
   `-pboard general` is the system command's own option, so a script that carries
   it means the same with and without this plugin.
 - **A paste from an empty session's clipboard fails** with exit status 1, where
@@ -26,9 +26,10 @@ named after the session. Your clipboard is a different one, and stays as it is.
   in a process that has lost `CLAUDE_CODE_SESSION_ID`.
 - **Programs the shell command starts follow along**: a script, Python's
   `subprocess`, and Neovim with `clipboard=unnamedplus`.
-- **The session's clipboard is released when the session exits**, so a resumed
-  session starts with an empty one. A session that is killed leaves it behind. It
-  holds plain text, byte for byte.
+- **The session's clipboard is released when Claude Code leaves the session**: at
+  an exit, `/clear` or `/resume`. What was copied before is then gone. A kill or a
+  slow exit can leave it behind. It holds plain text, byte for byte.
+- **`/copy` is yours**: what Claude Code itself copies goes to your clipboard.
 
 ## What it does not reach
 
@@ -59,8 +60,9 @@ The other way round, it reaches some things that are yours:
 
 ## Requirements
 
-macOS. Nothing to install: it runs on the system's `osascript`. Elsewhere the
-plugin does nothing.
+macOS, and Claude Code 2.1.295 or later: before it, a session lost the plugin's
+commands after an in-app `/resume` or `/branch`. Nothing to install: it runs on
+the system's `osascript`. Elsewhere the plugin does nothing.
 
 ## Install
 

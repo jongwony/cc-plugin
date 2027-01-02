@@ -6,10 +6,10 @@ real="/usr/bin/$name"
 for arg in "$@"; do
   case "$arg" in -pboard|-help|--help) exec "$real" "$@" ;; esac
 done
+# Claude Code itself calls pbcopy for the user's /copy; a session's shell command has a shell or a program as its parent.
+case "$(/bin/ps -o comm= -p "$PPID")" in claude|claude\ *|*/claude) exec "$real" "$@" ;; esac
 
-# Neovim reads the stderr of a clipboard command it starts as part of the text.
-case "$(/bin/ps -o comm= -p "$PPID")" in *nvim) quiet=1 ;; *) quiet= ;; esac
-say() { [ -n "$quiet" ] || echo "session-clipboard: $*" >&2; }
+say() { echo "session-clipboard: $*" >&2; return 0; }
 id="${CLAUDE_CODE_SESSION_ID:-}"
 [ -n "$id" ] || { say "CLAUDE_CODE_SESSION_ID is not set, so there is no session's clipboard to use, and the user's was left alone. Only where the user asked for theirs: $name -pboard general"; exit 1; }
 js="$(cd "$(dirname "$0")/../scripts" && pwd)/pasteboard.js"
@@ -20,8 +20,8 @@ if [ "$name" = pbcopy ]; then
 else
   /usr/bin/osascript -l JavaScript "$js" paste "$id"
   case $? in
-    0) say "this is what the session copied, not the user's clipboard. Only where the user asked to use what they copied: pbpaste -pboard general" ;;
-    3) say "this session's clipboard is empty. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
+    0) ;; # without a word: a caller that joins stderr to stdout would take it as text
+    3) say "this session's clipboard is empty, or a sandbox keeps it out of reach. Only where the user asked to use what they copied: pbpaste -pboard general"; exit 1 ;;
     141) exit 141 ;; # the reader closed the pipe early
     *) say "nothing could be read"; exit 1 ;;
   esac

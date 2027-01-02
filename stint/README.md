@@ -99,13 +99,12 @@ the type fixes it when the session starts, and your setting does not change it.
 | Orchestrator | on | 800k tokens |
 | Review loop | on | 600k tokens |
 
-Your output style goes only to a Stint you are to talk with: an orchestrator, unless you will not talk with it, and any
-other you say you will talk with. Every other Stint on your machine starts in the default style, which leaves the
-style's text out of each of its calls, and keeps that style if you join it later. To have yours there, ask for it: that
-takes a copy of the session.
-
 With auto-compaction on, the session compacts by itself a little before its context reaches the window,
 and one left idle for about an hour can compact once it holds 200k.
+
+Your output style goes only to a Stint you are to talk with or may step into, which an orchestrator usually is. If you
+mean to talk with another, say so when you hand the work over. Every other Stint on your machine starts in the default
+style, which leaves the style's text out of each of its calls, and keeps that style if you join it later.
 
 Work that also needs watching can be split. The Stint implements and opens the pull request, and a
 monitor under it watches the pull request and messages it when a review comment arrives or a check

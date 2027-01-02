@@ -100,9 +100,10 @@ Independent work needs something to start it. Route to exactly one.
 The work the brief entrusts decides the type. A monitor and an orchestrator edit no repository,
 so their spawn line leaves out `--worktree`. The type also settles `--settings`: auto-compaction,
 which three types fix whatever the user's own setting is, and the output style, which is the user's
-own only where the user is to talk with the session. An orchestrator is such a session by its type;
-where the brief or the user's word makes one of another type such a session, its type's line is the
-one below without `outputStyle`:
+own only where the user is to talk with the session, one opened because the user may step into it
+included. The lines below take an orchestrator as such a session and the other three as not; where a
+session is otherwise, its type's line is the one below with `"outputStyle":"default"` added or left
+out:
 
 - monitor → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":400000,"outputStyle":"default"}'`
 - orchestrator → `--settings '{"autoCompactEnabled":true,"autoCompactWindow":800000}'`

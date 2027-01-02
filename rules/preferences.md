@@ -33,6 +33,7 @@ The rules below are in `<config>/rules/` (`$CLAUDE_CONFIG_DIR`, otherwise `~/.cl
 ## Tools
 
 - **Automation reach — start at the first channel that covers the target; step down only when it does not expose the needed action or fails on it, not when the harness denies it there (`consent-tiers.md`)**: a skill, MCP tool, API or CLI → a page in a Chrome tab: the `chrome-agent:chrome-operator` agent → a desktop app window: the `ocu-agent:ocu-operator` agent. A run that verifies a UI takes its delegate from `delegate-model.md`, whatever its channel.
+- **The user's clipboard holds what he copied: an agent reads or fills it only where he asks for that.** Copy and paste inside any app, Cmd+C and Cmd+V included, work on that clipboard, so text goes into an app by setting the field's value or typing it, and what the agent carries for itself goes through a file or a clipboard of its own.
 
 ## Notifications
 

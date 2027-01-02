@@ -16,11 +16,11 @@ named after the session. Your clipboard is a different one, and stays as it is.
 | `/usr/bin/pbcopy`, `/usr/bin/pbpaste` | your clipboard |
 
 - **You can still hand something over.** Ask the agent to use what you copied, or
-  to put something on your clipboard. The session and each of its
-  subagents are told at their start which clipboard is which, and a copy, or a
-  paste that finds nothing, says it again on stderr. `-pboard general` is the
-  system command's own option, so a script that carries it means the same with
-  and without this plugin.
+  to put something on your clipboard. The session and its subagents, which share
+  its clipboard, are told at their start how to see which clipboard a shell works
+  on; a copy, or a paste that finds nothing, says it again on stderr. `-pboard
+  general` is the system command's own option, so a script that carries it means
+  the same with and without this plugin.
 - **A paste from an empty session's clipboard fails** with exit status 1, where
   the system's `pbpaste` would print nothing and succeed. So does either command
   in a process that has lost `CLAUDE_CODE_SESSION_ID`.
@@ -31,7 +31,7 @@ named after the session. Your clipboard is a different one, and stays as it is.
   slow exit can leave it behind. It holds plain text, byte for byte.
 - **`/copy` is yours**: what Claude Code itself copies goes to your clipboard. The
   plugin knows it by the process that calls, so a shell command that is replaced
-  by `pbcopy` (`exec pbcopy`) goes there too.
+  by one of the two (`exec pbcopy`, `exec pbpaste`) works on yours too.
 
 ## What it does not reach
 
@@ -75,7 +75,8 @@ Elsewhere the plugin does nothing.
 /plugin install session-clipboard@cc-plugin
 ```
 
-A session takes it up when it starts.
+A session takes it up when it starts. One that is already running goes on with the
+system's `pbcopy` and `pbpaste`, also after `/reload-plugins`: start it again.
 
 ## Test
 
